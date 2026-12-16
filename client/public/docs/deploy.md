@@ -47,6 +47,53 @@ Variables the file leaves alone are yours to set in the dashboard:
 - **Tuning:** `SORLEAN_RATE_*`, `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `SORLEAN_THREADS` (default 8), `SORLEAN_POOL_SIZE`.
 - **Demo:** `SORLEAN_SEED_DEMO` and `SORLEAN_PUBLIC_DEMO`, below.
 
+## Every variable in one block
+
+The same list as a block you can paste into **Variables → Raw Editor** and fill in. On Railway, the IaC file already
+generates the secrets and wires the database and Redis references, so only the optional groups below are yours to add.
+
+```bash
+# ── Required ────────────────────────────────────────────────────────────────
+DATABASE_URL=postgresql://user:password@host:5432/sorlean   # owner connection; the bootstrap loads the schema with it
+REDIS_URL=redis://default:password@host:6379                # rate limits, sessions and caches, shared by every worker
+SORLEAN_GATEWAY_PASSWORD=<openssl rand -hex 20>             # set on the erp_gateway role at every start (16+ chars)
+SORLEAN_SECRET_KEY=<openssl rand -hex 32>                   # encrypts the API key behind each browser session
+SORLEAN_ADMIN_KEY=<openssl rand -hex 24>                    # first administrator's API key, registered on first start (32+ chars)
+SORLEAN_COMPANY_NAME=My Company                             # first company, read on first start only
+SORLEAN_COUNTRY=BE                                          # its localisation pack: BE, FR, GB, LU or NL
+SORLEAN_TRUST_PROXY=1                                       # behind a proxy that sets X-Forwarded-For (Railway: yes)
+
+# ── Magic-link sign-in (recommended; without it, people sign in with API keys) ─
+SORLEAN_BASE_URL=https://erp.example.com                    # public address the links point at (never taken from headers)
+SORLEAN_EMAIL_PROVIDER=resend                               # resend | brevo | console (console = link in the server log)
+RESEND_API_KEY=                                             # when the provider is resend
+BREVO_API_KEY=                                              # when the provider is brevo
+SORLEAN_MAIL_FROM=Sorlean <signin@erp.example.com>          # From header, a sender your provider has verified
+
+# ── AI assistant and setup wizard (optional; 503 assistant_not_configured without) ─
+GROQ_API_KEY=
+GROQ_TEXT_MODEL=
+HF_API_KEY=
+HF_VISION_MODEL=
+
+# ── Bank feeds over PSD2 (optional; see /docs/accounting-bank) ──────────────
+ENABLEBANKING_APP_ID=
+ENABLEBANKING_PRIVATE_KEY_FILE=
+ENABLEBANKING_REDIRECT_URL=
+
+# ── Tuning (optional; sensible defaults) ────────────────────────────────────
+WEB_CONCURRENCY=2                                           # gunicorn workers
+SORLEAN_THREADS=8                                           # threads per worker
+SORLEAN_POOL_SIZE=10                                        # database connections per worker
+SORLEAN_SESSION_IDLE=43200                                  # session idle timeout, seconds
+SORLEAN_SESSION_MAX=604800                                  # session absolute lifetime, seconds
+# SORLEAN_RATE_API=1200/60                                  # override any rate limit as <count>/<seconds>
+
+# ── Public demo instead of an empty company (never with real data) ──────────
+# SORLEAN_SEED_DEMO=1
+# SORLEAN_PUBLIC_DEMO=1
+```
+
 ## What the first start does
 
 `server/bootstrap.py` runs before gunicorn on every start, under a PostgreSQL advisory lock so that replicas take turns:
