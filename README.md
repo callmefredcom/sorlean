@@ -5,7 +5,7 @@ The headless foundation for your business operations.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f46e5.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/live%20demo-sorlean.com-4f46e5.svg)](https://sorlean.com)
-[![Deploy on Railway](https://railway.com/button.svg)](#deploy-on-railway)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/_wqo97?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
 https://github.com/user-attachments/assets/46c68b3f-f6b6-44e3-beca-ef21f9553e49
 
@@ -146,12 +146,15 @@ optional. There is no Node: the client's CSS is built by a pinned, checksum-veri
 
 ### Deploy on Railway
 
-<!-- One-click deploys need a Railway template code: create it with `railway templates create --json`
-     on a deployed project (public repository required), then replace TEMPLATE_CODE and uncomment.
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
--->
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/_wqo97?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
-`.railway/railway.ts` declares the whole thing: the gateway with the web client, PostgreSQL and Redis, wired together,
+One click creates your own Sorlean in your Railway account: the gateway with the web client, PostgreSQL and Redis,
+with the gateway password, the session secret and your administrator's API key generated for you. You are asked for
+two things only, your company's name and its country (`BE`, `FR`, `GB`, `LU` or `NL`, which picks the chart of accounts
+and taxes). When it is up, generate a domain for the `sorlean` service, copy `SORLEAN_ADMIN_KEY` from its Variables
+tab, and sign in at `https://<your-domain>/app/`.
+
+To manage the same setup as code instead, `.railway/railway.ts` declares the whole thing: the gateway with the web client, PostgreSQL and Redis, wired together,
 with the gateway password, the session secret and the first administrator's key generated for you.
 
 ```bash

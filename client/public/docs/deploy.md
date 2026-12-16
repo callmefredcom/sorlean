@@ -2,6 +2,17 @@
 
 One file, `.railway/railway.ts`, describes a complete Sorlean: the gateway serving the API and the web client, a PostgreSQL database and a Redis cache. Applying it creates all three, wires them together and generates the secrets. The first start loads the schema and creates your company.
 
+## Deploy in one click
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/_wqo97?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
+
+1. **Click the button** and sign in to Railway. The stack is created in your account and billed to it.
+2. **Answer two questions:** `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY` (BE, FR, GB, LU or NL: the localisation pack with the chart of accounts, taxes and tax regimes). The gateway password, the session secret and the administrator's key are generated for you.
+3. **Deploy.** The first start installs the PDF engine, loads the schema and creates your company, in a minute or two.
+4. **Give it an address** (**Settings → Networking → Generate Domain** on the `sorlean` service), copy `SORLEAN_ADMIN_KEY` from its **Variables** tab, and sign in at `https://<your-domain>/app/`.
+
+The rest of this page does the same from the command line, with the setup kept as code.
+
 ## What you get
 
 | Service | What it runs | Why |
@@ -170,12 +181,12 @@ The storefront never needs the database: an API key and the gateway's address ar
 To offer the same setup to others in one click, turn a deployed project into a template:
 
 1. **The repository must be public.** A template clones the GitHub source into the deployer's own account, which a private repository refuses.
-2. Deploy once (above), then run `railway templates create --json` against the project (or use **Settings → Generate Template from Project** in the dashboard). Railway turns the three services, their variable references and the generated secrets into an unpublished template and prints its code.
-3. Tidy the draft in the dashboard's template editor (names, the overview text), and only **publish** it if you want it listed on the marketplace — the button works with an unpublished template's code too.
-4. Put the button in the README, replacing `TEMPLATE_CODE`:
+2. Deploy once (above), then run `railway templates create --json` against the project (or use **Settings → Generate Template from Project** in the dashboard). Railway turns the three services, their variable references and the secret generators into an unpublished template and prints its code. Each deploy from it generates its own secrets.
+3. Know what a generated template leaves out: plain values (deployers are asked for `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY`, which is what you want) and the build command (the first start installs Typst instead). Tidy names and the overview text in the dashboard's template editor, and only **publish** it if you want it listed on the marketplace: the button works with an unpublished template's code too.
+4. Put the button in your README, with your template's code:
 
 ```md
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/YOUR_TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 ```
 
 Whoever clicks it gets their own copy of the whole stack — gateway, PostgreSQL, Redis, secrets generated — billed to their account, not yours.
