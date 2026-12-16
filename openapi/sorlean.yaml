@@ -35173,6 +35173,20 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: site_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where site_id equals this value.
+      - name: visitor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where visitor_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/Order'
@@ -63636,6 +63650,118 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /web/actions/blog_feed:
+    post:
+      operationId: web_blog_feed
+      tags:
+      - web
+      summary: The latest published blog posts of a site (title, teaser, author, date)
+      description: 'The latest published blog posts of a site (title, teaser, author, date). Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.blog_feed
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                limit:
+                  type: integer
+                  default: 12
+                  description: Limit.
+              required:
+              - site_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/blog_post_view:
+    post:
+      operationId: web_blog_post_view
+      tags:
+      - web
+      summary: One published blog post of a site, or null
+      description: 'One published blog post of a site, or null. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.blog_post_view
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                post_id:
+                  type: integer
+                  format: int64
+                  description: Id of the post.
+                  x-references: web.blog_post
+              required:
+              - site_id
+              - post_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/cart_add:
     post:
       operationId: web_cart_add
@@ -63799,6 +63925,69 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/actions/cart_pay:
+    post:
+      operationId: web_cart_pay
+      tags:
+      - web
+      summary: Pay the visitor's checked-out cart with an online payment provider
+      description: 'Pay the visitor''s checked-out cart with an online payment provider. A provider in test mode settles at
+        once: the payment is booked and the order confirmed (delivery and invoicing follow the normal sales flow). Returns
+        {order_id, name, access_token, state}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.cart_pay
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                visitor_token:
+                  type: string
+                  description: Visitor token.
+                provider_code:
+                  type: string
+                  description: Provider code.
+              required:
+              - site_id
+              - visitor_token
+              - provider_code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/cart_remind:
     post:
       operationId: web_cart_remind
@@ -63841,6 +64030,214 @@ paths:
                     type:
                     - integer
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/cart_set_quantity:
+    post:
+      operationId: web_cart_set_quantity
+      tags:
+      - web
+      summary: Set the quantity of one line of the visitor's own cart (0 removes it)
+      description: 'Set the quantity of one line of the visitor''s own cart (0 removes it). Returns the updated cart.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.cart_set_quantity
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                visitor_token:
+                  type: string
+                  description: Visitor token.
+                line_id:
+                  type: integer
+                  format: int64
+                  description: Id of the line.
+                quantity:
+                  type: number
+                  description: Quantity.
+              required:
+              - site_id
+              - visitor_token
+              - line_id
+              - quantity
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/cart_view:
+    post:
+      operationId: web_cart_view
+      tags:
+      - web
+      summary: The open cart of the visitor holding this token
+      description: 'The open cart of the visitor holding this token: lines with prices, totals and, once checked out, the
+        customer. An empty cart when the visitor has none. Only the token''s own cart is ever returned. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.cart_view
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                visitor_token:
+                  type: string
+                  description: Visitor token.
+              required:
+              - site_id
+              - visitor_token
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/contact_submit:
+    post:
+      operationId: web_contact_submit
+      tags:
+      - web
+      summary: The public contact form
+      description: 'The public contact form: creates a CRM lead for the site''s sales team and salesperson, with the message,
+        the contact details and the visit''s campaign attribution (UTM source, medium, campaign). The caller must hold a visitor
+        token; at most 5 messages per visitor and 3 per address per hour. Returns {received: true}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.contact_submit
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                visitor_token:
+                  type: string
+                  description: Visitor token.
+                name:
+                  type: string
+                  description: Name.
+                email:
+                  type: string
+                  description: Email.
+                message:
+                  type: string
+                  description: Message.
+                phone:
+                  type: string
+                  description: Optional.
+                company_name:
+                  type: string
+                  description: Optional.
+                source:
+                  type: string
+                  description: Optional.
+                medium:
+                  type: string
+                  description: Optional.
+                campaign:
+                  type: string
+                  description: Optional.
+              required:
+              - site_id
+              - visitor_token
+              - name
+              - email
+              - message
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -64168,6 +64565,107 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/actions/jobs_list:
+    post:
+      operationId: web_jobs_list
+      tags:
+      - web
+      summary: The open, published positions of the site's company
+      description: 'The open, published positions of the site''s company. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.jobs_list
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+              required:
+              - site_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/order_view:
+    post:
+      operationId: web_order_view
+      tags:
+      - web
+      summary: The status page of an online order, by its access token (the link in the confirmation)
+      description: 'The status page of an online order, by its access token (the link in the confirmation): lines, total,
+        payment and delivery state. Null for an unknown token. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.order_view
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access_token:
+                  type: string
+                  description: Access token.
+              required:
+              - access_token
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/page_publish:
     post:
       operationId: web_page_publish
@@ -64220,6 +64718,65 @@ paths:
                     - integer
                     - 'null'
                     format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/page_render:
+    post:
+      operationId: web_page_render
+      tags:
+      - web
+      summary: The live (published, frozen, schedule-honoured) public page at this URL, or null
+      description: 'The live (published, frozen, schedule-honoured) public page at this URL, or null. Drafts, restricted pages
+        and layouts are never returned. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.page_render
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                url:
+                  type: string
+                  description: Url.
+                lang:
+                  type: string
+                  description: Optional.
+              required:
+              - site_id
+              - url
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -64331,6 +64888,182 @@ paths:
                 properties:
                   result:
                     type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/shop_catalog:
+    post:
+      operationId: web_shop_catalog
+      tags:
+      - web
+      summary: The shop's published, sellable products for a site — optionally one shop category or a search — with the…
+      description: 'The shop''s published, sellable products for a site — optionally one shop category or a search — with
+        the lowest list price, plus the category tree with product counts. Read-only; never returns costs.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.shop_catalog
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                category_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: web.shop_category
+                q:
+                  type: string
+                  description: Optional.
+                limit:
+                  type: integer
+                  default: 24
+                  description: Limit.
+                offset:
+                  type: integer
+                  default: 0
+                  description: Offset.
+              required:
+              - site_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/shop_product_detail:
+    post:
+      operationId: web_shop_product_detail
+      tags:
+      - web
+      summary: One published product of a site by its web slug (or id)
+      description: 'One published product of a site by its web slug (or id): description, variants with list price and stock
+        availability, rating and shop categories. Null when it is not for sale online. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.shop_product_detail
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                slug:
+                  type: string
+                  description: Slug.
+              required:
+              - site_id
+              - slug
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/storefront:
+    post:
+      operationId: web_storefront
+      tags:
+      - web
+      summary: Everything a public site needs around its pages
+      description: 'Everything a public site needs around its pages: site name, theme and language, the navigation menu, the
+        company''s contact details and the payment providers it accepts. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.storefront
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+              required:
+              - site_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -87465,6 +88198,20 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Website the enquiry came from (web.contact_submit). Id of a web.site row.
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: The website visitor who wrote it; their page views show what they read first. Id of a web.visitor row.
     CrmLeadInput:
       type: object
       description: Writable fields of crm.lead.
@@ -87673,6 +88420,20 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Website the enquiry came from (web.contact_submit). Id of a web.site row.
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: The website visitor who wrote it; their page views show what they read first. Id of a web.visitor row.
     CrmPipeline:
       type: object
       description: Open and closed opportunities with prorated revenue, age and next activity, for pipeline analysis and forecasts.

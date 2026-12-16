@@ -488,6 +488,20 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: site_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where site_id equals this value.
+      - name: visitor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where visitor_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/Order'
@@ -1524,6 +1538,20 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Website the enquiry came from (web.contact_submit). Id of a web.site row.
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: The website visitor who wrote it; their page views show what they read first. Id of a web.visitor row.
     CrmLeadInput:
       type: object
       description: Writable fields of crm.lead.
@@ -1732,6 +1760,20 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Website the enquiry came from (web.contact_submit). Id of a web.site row.
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: The website visitor who wrote it; their page views show what they read first. Id of a web.visitor row.
     CrmPipeline:
       type: object
       description: Open and closed opportunities with prorated revenue, age and next activity, for pipeline analysis and forecasts.

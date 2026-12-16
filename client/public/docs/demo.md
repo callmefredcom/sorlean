@@ -48,6 +48,24 @@ Each company has its localisation pack (chart of accounts, taxes, tax regimes), 
 
 Northwind Trading also runs four workflows: large order approval, expense approval, new-hire onboarding and month-end close, with open tasks waiting in several users' My work. See [Workflows](/docs/workflows).
 
+## The storefront add-on
+
+The demo's public website runs as a separate process, so the admin demo stays exactly as it is without it:
+
+```bash
+./site.sh [port] [api_url] [db] [site_id]     # defaults: 8091, http://127.0.0.1:8090, sorlean_demo, 1
+```
+
+It needs the API running first. It creates an API key for the site company's `public` user, passes it to the storefront through the environment, and sets the site's address so the admin dashboard links to it. Then browse `http://127.0.0.1:8091/`, place an order with the test card, and watch it appear in **Quotations & Orders**; send the contact form and it appears in **Leads**. See [Website and marketing](/docs/website-marketing#the-public-storefront).
+
+| Storefront variable | Purpose |
+|---|---|
+| `SORLEAN_API_URL` | The gateway it talks to |
+| `SORLEAN_SITE_KEY` | API key of the site company's `public` user (set by `site.sh`; never logged) |
+| `SORLEAN_SITE_ID` | The `web.site` to serve |
+| `SORLEAN_SITE_SECRET` | Signs the forms' CSRF tokens; random per start when unset |
+| `SORLEAN_SITE_SECURE` | `1` behind HTTPS, so cookies get the Secure flag |
+
 ## Demo users and roles
 
 | Login | Roles | What they see |
@@ -118,7 +136,7 @@ A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired
 .venv/bin/python tests/e2e_api.py          # the API end to end, on a database it creates
 ```
 
-`test.sh` runs 922 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
+`test.sh` runs 953 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
 
 ## In production
 

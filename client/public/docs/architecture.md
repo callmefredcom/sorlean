@@ -6,11 +6,11 @@ Sorlean is a PostgreSQL schema loaded from plain SQL files, a generic gateway th
 
 ```text
   heads (replaceable, no rules inside)
-  ┌────────────────┐ ┌──────────────┐ ┌────────────┐ ┌────────────┐
-  │ browser client │ │ AI assistant │ │ agents,    │ │ your next  │
-  │ /app/          │ │ text -> SQL  │ │ curl       │ │ app        │
-  └───────┬────────┘ └──────┬───────┘ └─────┬──────┘ └─────┬──────┘
-          └─────────────────┴───────┬───────┴──────────────┘
+  ┌────────────────┐ ┌──────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐
+  │ browser client │ │ storefront   │ │ AI         │ │ agents,    │ │ your next  │
+  │ /app/          │ │ storefront/  │ │ assistant  │ │ curl       │ │ app        │
+  └───────┬────────┘ └──────┬───────┘ └─────┬──────┘ └─────┬──────┘ └─────┬──────┘
+          └─────────────────┴───────┬───────┴──────────────┴──────────────┘
                      HTTP + API key │  /openapi.json (generated)
                   ┌─────────────────▼──────────────────┐
                   │ gateway: server/sorlean_api.py     │
@@ -56,6 +56,16 @@ Every table and view of the default schema, grouped by domain. Drag to pan, scro
 | `16_llm.sql` | Language-model prices and the usage log |
 | `17_demo.sql`, `18_demo_wizard.sql` | The demo data generator and the setup wizard's purge |
 | `19_workflow.sql` | Workflow definitions, steps, runs and tasks |
+| `20_statements_close.sql` | Statutory balance sheet and profit and loss, fiscal years, year-end closing and reopening |
+| `21_vat_return.sql` | VAT returns in the official box layouts, filings with a tax lock, Intervat and MTD exports |
+| `22_assets_deferrals_budgets.sql` | Fixed assets and depreciation, deferred expenses and revenue, budgets against actuals |
+| `23_collections_payments_einvoicing.sql` | Payment reminders, SEPA credit transfers and direct debits, Peppol and Factur-X e-invoices |
+| `24_tax_consolidation.sql` | Cash-basis VAT, early-payment discounts, global rounding, One-Stop Shop, group consolidation |
+| `25_bank_import.sql` | Bank statements imported from camt.053, CODA, MT940, OFX, CSV and JSON |
+| `26_bank_matching.sql` | Structured payment references, explained match suggestions, automatic reconciliation, matching rules |
+| `27_bank_feeds.sql` | PSD2 bank feeds: consent, sync and error states |
+| `28_signin.sql` | Magic-link sign-in: single-use, hashed, rate-capped tokens exchanged for a session |
+| `29_storefront.sql` | The public website's contract: token-gated reads and writes for a public site head (pages, shop, cart, checkout, payment, order status, blog, jobs, contact form to CRM) |
 | `90_reference_data.sql` | Countries, currencies and languages (generated) |
 | `99_finalize.sql` | `core.apply_conventions()`, column grants, seed roles, field restrictions, jobs |
 

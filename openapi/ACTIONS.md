@@ -215,17 +215,29 @@ Point of sale: registers, sessions, tickets, payments, restaurant floors.
 
 Websites, pages, e-commerce, blog, forum, e-learning, surveys, gamification.
 
+- `web_blog_feed` *(read)* — The latest published blog posts of a site (title, teaser, author, date)
+- `web_blog_post_view` *(read)* — One published blog post of a site, or null
 - `web_cart_add` — Add a quantity of a published variant to the shopper's cart on a site (negative quantity removes)
 - `web_cart_checkout` — Identify the customer of a shopping cart before payment
+- `web_cart_pay` — Pay the visitor's checked-out cart with an online payment provider
 - `web_cart_remind` — Queue one reminder e-mail for each identified cart that has been idle for p_idle (default 4 hours) (never…
+- `web_cart_set_quantity` — Set the quantity of one line of the visitor's own cart (0 removes it)
+- `web_cart_view` *(read)* — The open cart of the visitor holding this token
+- `web_contact_submit` — The public contact form
 - `web_content_complete` — Mark a lesson as completed for a learner
 - `web_course_enroll` — Enroll a party (default
 - `web_forum_accept_answer` — Mark an answer as the accepted one (question author or moderator); rewards the answer's author with karma
 - `web_forum_post_moderate` — Close, flag, mark offensive or reopen a forum post
 - `web_forum_vote` — Vote on a forum post as the current user
+- `web_jobs_list` *(read)* — The open, published positions of the site's company
+- `web_order_view` *(read)* — The status page of an online order, by its access token (the link in the confirmation)
 - `web_page_publish` — Publish the page's current draft
+- `web_page_render` *(read)* — The live (published, frozen, schedule-honoured) public page at this URL, or null
 - `web_page_restore` — Copy a frozen version back into the page's draft (the published version is untouched until the next publish)
 - `web_page_unpublish` — Take a page offline
+- `web_shop_catalog` *(read)* — The shop's published, sellable products for a site — optionally one shop category or a search — with the…
+- `web_shop_product_detail` *(read)* — One published product of a site by its web slug (or id)
+- `web_storefront` *(read)* — Everything a public site needs around its pages
 - `web_survey_submit` — Submit the answers of a survey response identified by its token
 - `web_visit` — Record one page view (tracked with consent)
 

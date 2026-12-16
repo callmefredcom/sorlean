@@ -2,6 +2,42 @@
 
 The website and marketing domains store content and run campaign logic; rendering a public site is a head's job. This page is the operator's guide: how pages go live, how the shop identifies its customers, how forums police themselves, and how mailings, A/B tests and event reminders run. The data model is summarised in [The business domains](/docs/modules#website).
 
+## The public storefront
+
+Sorlean ships a working public website for the demo company: home and content pages, a shop with categories and search, product pages, a cart, checkout with payment, an order-status page, the blog, open positions and a contact form. It is a **second head**, separate from the admin client, and the clearest proof of "interface optional": it holds no rules and no database access, only an API key.
+
+Start it next to the demo (it is an optional add-on; the admin side runs without it):
+
+```bash
+./demo.sh                 # the API and admin client on :8090
+./site.sh                 # the storefront on :8091, in a second terminal
+```
+
+`site.sh` creates an API key for the site company's `public` user and hands it to the storefront through the environment (it is never printed), then points the site's address (`web.site.domain`) at it. The admin **Dashboard** then shows a website card with **Visit website** and live counts of shop orders, open carts and web enquiries, for roles that may read them.
+
+What it is wired to:
+
+- **Pages** come from `web.live_page`: what editors publish is what visitors see; drafts never leak.
+- **Products** are the catalogue's published, sellable products with their list prices and stock; the product pages and the shop categories are ordinary catalogue and website data.
+- **The cart is a sales order.** Checkout identifies the customer (`web.cart_checkout`), payment confirms the order, and from there it is the normal flow: the delivery is reserved, the invoice follows. The order appears in **Quotations & Orders** with its website.
+- **The contact form creates a CRM lead** (`web.contact_submit`) for the site's sales team and salesperson, with the visitor's UTM source, medium and campaign, and a link to the visitor so their page views show what they read first.
+
+### How a public site stays safe on one shared user
+
+Every visitor reaches the API as the same `public` user, whose role reads only website and catalogue data. Carts, orders and leads are reachable only through the storefront actions of `sql/29_storefront.sql`, and each checks what the anonymous caller proves:
+
+| Action | Proof required |
+|---|---|
+| `web_storefront`, `web_page_render`, `web_shop_catalog`, `web_shop_product_detail`, `web_blog_feed`, `web_jobs_list` | None: public content only, never costs or drafts |
+| `web_visit`, `web_cart_add`, `web_cart_view`, `web_cart_set_quantity`, `web_cart_checkout`, `web_cart_pay`, `web_contact_submit` | The visitor token the head keeps in an HttpOnly cookie |
+| `web_order_view` | The order's access token (the address of the order page) |
+
+So one visitor's token never opens another visitor's cart. The storefront itself adds the browser-side protections: a CSRF token on every form, `SameSite=Lax` cookies, a Content-Security-Policy that allows no scripts at all (the storefront runs without JavaScript), allowlist sanitising of CMS content, and a honeypot on the contact form. The database caps contact messages at 5 per visitor and 3 per address per hour.
+
+### Payments
+
+Payment providers in **test** mode settle inside Sorlean: paying books the payment and confirms the order at once, which is what the demo's card provider does. A provider in live mode needs its own redirect and webhook integration, which is not part of Sorlean; the storefront shows it as not connected.
+
 ## Pages: draft, publish, restore
 
 A page's `content` is always the **draft** — what editors are working on. Visitors never see it directly:

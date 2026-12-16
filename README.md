@@ -12,7 +12,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-261 tables · 24 views · 3,950 columns · 172 business actions · 1,020 row-level security policies · 1,403 API operations
+261 tables · 24 views · 3,952 columns · 184 business actions · 1,020 row-level security policies · 1,415 API operations
 
 ---
 
@@ -31,7 +31,7 @@ Sorlean gives every rule one home, and that home is the database:
 |---|---|
 | Shape of the data | `CHECK` lists, foreign keys, unique indexes, format checks added by convention |
 | Everything derivable: totals, tax lines, balances due, stock on hand, statuses | Triggers. No client ever computes a total |
-| Business operations: confirm an order, post an invoice, validate a transfer | 172 SQL functions whose comment starts with `@action` |
+| Business operations: confirm an order, post an invoice, validate a transfer | 184 SQL functions whose comment starts with `@action` |
 | State machines | Columns tagged `[action-only]`. A direct `UPDATE` fails with `action_only` and a hint naming the action |
 | Who sees which rows | Row-level security on every table, deny by default, generated from role grants |
 | Who sees which columns | Column privileges: product costs are invisible to customers *at the database level* |
@@ -71,6 +71,9 @@ head can forget one.
 - **The contract is generated, never written.** Tables become resources, `CHECK` lists become enums, foreign keys
   become `x-references`, comments become descriptions, `@action` functions become operations. Schema and contract
   cannot drift, and the end-to-end tests validate every response against the spec.
+- **The storefront is a second head.** `storefront/server.py` renders the public website (shop, checkout, blog, contact)
+  server-side with no JavaScript and no database access: just an API key for the company's `public` user. Carts,
+  orders and leads open only through actions that check the visitor's token.
 - **The web client knows nothing about invoices.** It reads `/openapi.json` and renders lists, forms, action
   buttons, state locks and the actions that apply in each state. Rewrite it in another framework and not one rule
   moves.
@@ -113,7 +116,12 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ./demo.sh                      # schema + Northwind demo data + API + web client on http://127.0.0.1:8080/
 ```
 
-Open `http://127.0.0.1:8080/` for the landing page, then pick a demo user. Sam sees only their own orders, the portal
+Open `http://127.0.0.1:8080/` for the landing page, then pick a demo user.
+
+**The public website, as a second head.** In another terminal, `./site.sh` starts the demo company's storefront on
+`http://127.0.0.1:8091/`: pages, shop, cart, checkout with a test card, blog, jobs and a contact form. It holds no
+rules and no database access, only an API key; its orders land in the admin's sales orders, its contact form in CRM
+leads, and the admin dashboard links to it. Sam sees only their own orders, the portal
 customer sees no product costs, and the read-only agent can look but not act.
 
 ```bash
@@ -219,6 +227,8 @@ sql/19_workflow.sql                workflows: definitions, steps, runs and tasks
 sql/20 … 24_*.sql                  accounting: statements and closing, VAT returns, assets and deferrals,
                                    collections, SEPA and e-invoicing, advanced taxes and consolidation
 sql/25 … 27_*.sql                  bank reconciliation: statement import, matching, PSD2 bank feeds
+sql/28_signin.sql                  magic-link sign-in
+sql/29_storefront.sql              the public website's contract: token-gated shop, cart, checkout, leads
 sql/90_reference_data.sql          251 countries, 152 currencies, 126 languages (from Unicode CLDR)
 sql/99_finalize.sql                conventions applied to every table: RLS, audit, guards, indexes, grants, roles
 packs/be|fr|gb|lu|nl.json          charts of accounts, taxes and tax regimes, built from official national sources
@@ -226,10 +236,11 @@ server/sorlean_api.py              the generic gateway (WSGI)
 server/kv.py                       rate limits, browser sessions and caches: Redis, or in-process without it
 server/bootstrap.py                first start on a hosted platform: schema, gateway password, company, gunicorn
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (700 paths, 1,403 operations), generated
+openapi/sorlean.yaml               the whole API (712 paths, 1,415 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
-openapi/ACTIONS.md                 one-line index of the 172 business actions
+openapi/ACTIONS.md                 one-line index of the 184 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
+storefront/, site.sh               the public storefront: a second, script-free head on the same API
 client/public/docs/                the Help Docs, served at /docs and inside the app at /app/help
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,

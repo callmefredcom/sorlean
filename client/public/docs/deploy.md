@@ -118,6 +118,17 @@ A demo database is rebuilt from scratch when the SQL files change, so a redeploy
 
 Push to the branch and Railway redeploys. On an existing database, the bootstrap compares the SQL files with the ones the database was loaded from. When they differ, it logs a warning and starts anyway. Sorlean has no automatic migrations yet, so apply schema changes to a production database yourself, after a backup. The [Extending Sorlean](/docs/extending) page shows how changes are written.
 
+## Adding the public storefront
+
+The storefront (`storefront/server.py`) deploys as a second service from the same repository, next to the gateway:
+
+1. In the dashboard, add a service from the repository with the start command `gunicorn -w 2 -b [::]:$PORT 'storefront.server:create_app()'`.
+2. Create an API key for the company's `public` user with `api_key_create` (as the administrator), and set it as `SORLEAN_SITE_KEY` on the new service.
+3. Set `SORLEAN_API_URL` to the gateway's private address (`http://${{sorlean.RAILWAY_PRIVATE_DOMAIN}}:${{sorlean.PORT}}`), `SORLEAN_SITE_ID`, a random `SORLEAN_SITE_SECRET`, and `SORLEAN_SITE_SECURE=1`.
+4. Give it a domain, and put that address in the site's `domain` so the admin dashboard links to it.
+
+The storefront never needs the database: an API key and the gateway's address are all it holds.
+
 ## A Deploy on Railway button
 
 To offer the same setup to others in one click, turn a deployed project into a template:

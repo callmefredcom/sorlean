@@ -43,6 +43,7 @@ export async function renderDashboard(main) {
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const tiles = h("div", { class: "grid grid-cols-2 lg:grid-cols-4 gap-3" });
+  const website = h("div", { class: "empty:hidden" });
   const feed = h("ol", { class: "divide-y divide-line" });
   const recent = h("div", { class: "divide-y divide-line" });
   clear(main).append(h("div", { class: "px-4 sm:px-6 py-6 space-y-6 animate-fade-in max-w-[1400px]" },
@@ -51,6 +52,7 @@ export async function renderDashboard(main) {
       h("p", { class: "text-sm text-ink-3 mt-0.5" }, state.setup ? `Here's where things stand at ${state.setup.name}.` : "Here's where things stand across your companies.")),
     onboardingBanner(),
     tiles,
+    website,
     h("div", { class: "grid grid-cols-1 lg:grid-cols-5 gap-4" },
       h("section", { class: "card lg:col-span-3 overflow-hidden" },
         h("div", { class: "flex items-center justify-between px-4 h-11 border-b border-line" },
@@ -62,6 +64,9 @@ export async function renderDashboard(main) {
           h("h2", { class: "text-sm font-semibold flex items-center gap-1.5" }, icon("pulse", "w-4 h-4 text-accent"), "Business events"),
           spec.resources.get("core/events") ? h("a", { href: listHref(spec.resources.get("core/events"), { order: "-id" }), class: "text-xs text-ink-3 hover:text-ink" }, "All events") : null),
         feed))));
+
+  // the public website: a separate head (./site.sh), linked here once a site has a web address
+  if (canRead("web") && inSetup("web")) websiteCard(website);
 
   // KPI tiles
   for (const k of KPIS) {
@@ -179,4 +184,35 @@ function rawFilterParam(filter) {
   };
   add(filter);
   return chips.length ? JSON.stringify(chips) : null;
+}
+
+/** A card linking to each live public website, with what came in through it: shop orders and web enquiries. */
+async function websiteCard(slot) {
+  let sites;
+  try { sites = (await get("/web/sites", { active: true, fields: "id,name,domain", limit: 5 })).data.filter((x) => /^https?:\/\//.test(x.domain || "")); }
+  catch { return; }
+  for (const site of sites) {
+    const count = async (path, query) => {
+      try { return (await get(path, { ...query, count: true, limit: 1 })).total; } catch { return null; }
+    };
+    // each figure only for roles that may read it: an HR officer gets the link, not sales numbers
+    const [orders, carts, leads] = await Promise.all([
+      canRead("sales") ? count("/sales/sales_orders", { site_id: site.id, state: "confirmed" }) : null,
+      canRead("sales") ? count("/sales/sales_orders", { site_id: site.id, state: "draft" }) : null,
+      canRead("crm") ? count("/crm/leads", { site_id: site.id }) : null,
+    ]);
+    const stat = (n, label, href) => n == null ? null :
+      h("a", { href, class: "px-3 py-2 rounded-md hover:bg-subtle" }, h("span", { class: "block text-lg font-semibold tabular-nums" }, String(n)), h("span", { class: "text-2xs text-ink-3" }, label));
+    slot.append(h("section", { class: "card p-4 flex flex-wrap items-center gap-4 mb-3" },
+      h("div", { class: "flex items-center gap-3 min-w-0 flex-1" },
+        h("span", { class: "w-9 h-9 rounded-lg bg-accent-soft text-accent grid place-items-center shrink-0" }, icon("globe", "w-5 h-5")),
+        h("div", { class: "min-w-0" },
+          h("p", { class: "text-sm font-semibold truncate" }, site.name),
+          h("p", { class: "text-xs text-ink-3 truncate" }, "Public website · a separate head on the same API"))),
+      h("div", { class: "flex items-center gap-1" },
+        stat(orders, "shop orders", `/app/r/sales/sales_orders?site_id=${site.id}`),
+        stat(carts, "open carts", `/app/r/sales/sales_orders?site_id=${site.id}&state=draft`),
+        stat(leads, "web enquiries", `/app/r/crm/leads?site_id=${site.id}`)),
+      h("a", { href: site.domain, target: "_blank", rel: "noopener", class: "btn btn-primary" }, "Visit website", icon("external", "w-3.5 h-3.5"))));
+  }
 }

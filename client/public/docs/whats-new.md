@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — the public storefront
+
+- **A real website for the demo company, as a second head.** `./site.sh` starts Northwind's public site next to the admin demo: pages, a shop with categories and search, product pages, cart, checkout with a test card, an order-status page, the blog, open positions and a contact form. It runs without any JavaScript and without database access — only an API key — which is the "interface optional" idea made visible. See [Website and marketing](/docs/website-marketing#the-public-storefront).
+- **Wired to the ERP, not beside it.** Shop orders are ordinary sales orders that reserve stock and confirm on payment; the contact form creates CRM leads for the site's sales team with the visit's UTM attribution and a link to the visitor's page views.
+- **Safe on one shared user.** Every visitor arrives as the company's `public` user, and carts, orders and leads open only through actions that check the visitor token or the order's access token. CSRF tokens, SameSite cookies, a no-script Content-Security-Policy, sanitised CMS content and spam caps complete it.
+- **Linked from the dashboard.** Once a site has an address, the admin dashboard shows it with **Visit website** and live counts of shop orders, open carts and web enquiries.
+
 ## 16 December 2026 — a granular web and marketing layer
 
 - **Pages now work the headless-CMS way.** A page's `content` is the draft; `web.page_publish` freezes it as a numbered version — at once or at a scheduled time — and `web.live_page` is exactly what a public site should render. Any version restores into the draft, and `web.page_unpublish` takes a page offline. Pages carry a locale. See [Website and marketing](/docs/website-marketing).
