@@ -7,7 +7,7 @@ The headless foundation for your business operations.
 [![Live demo](https://img.shields.io/badge/live%20demo-sorlean.com-4f46e5.svg)](https://sorlean.com)
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/sorlean?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
-https://github.com/user-attachments/assets/46c68b3f-f6b6-44e3-beca-ef21f9553e49
+https://github.com/user-attachments/assets/927ccd9d-59c5-481b-a0cc-767463e66cdc
 
 **The 4-minute walkthrough** ([full quality, 1080p](https://github.com/callmefredcom/sorlean/releases/download/v0.1.0/sorlean-walkthrough.mp4)) · **[Try the live demo](https://sorlean.com)**: describe
 your business and get your own company in seconds · Open source under the [MIT License](LICENSE)
