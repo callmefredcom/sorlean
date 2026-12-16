@@ -36,7 +36,7 @@ export function openPalette(initial = "") {
       if (!ql || r.title.toLowerCase().includes(ql) || r.entity.includes(ql)) out.push({ kind: "nav", label: r.title, sub: r.entity, href: listHref(r), icon: "grid" });
     }
     out.sort((a, b) => (a.label.toLowerCase().startsWith(ql) ? 0 : 1) - (b.label.toLowerCase().startsWith(ql) ? 0 : 1) || a.label.localeCompare(b.label));
-    return out.slice(0, q ? 5 : 8);
+    return q ? out.slice(0, 8) : out;
   }
 
   function draw(records, loading) {
