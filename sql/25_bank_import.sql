@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 25_bank_import — bank statements and their import from the files banks deliver:
+-- Sorlean · 25_bank_import — bank statements and their import from the files banks deliver:
 --   ISO 20022 camt.053 (BankToCustomerStatement), Belgian CODA 2.6 (Febelfin), SWIFT MT940,
 --   OFX 1.x / 2.x, CSV with a column mapping, and the neutral JSON that bank feeds produce.
 -- Every parser turns a file into one neutral shape, and one loader stores it:

@@ -10,8 +10,8 @@ import { h, icon, clear, fill, toast, badge, fmtNumber, fmtMoney, humanizeValue 
 import { navigate } from "../router.js";
 import { topicLabel } from "./workflow_panel.js";
 
-const THREAD = "leanerp.assistant.thread";
-const WORKFLOW_DRAFT = "leanerp.workflow.draft";   // the draft handed to the designer (/app/workflows/new?draft=1)
+const THREAD = "sorlean.assistant.thread";
+const WORKFLOW_DRAFT = "sorlean.workflow.draft";   // the draft handed to the designer (/app/workflows/new?draft=1)
 const WORKFLOW_STARTER = "Draft a workflow…";
 const MAX_ENTRIES = 40;
 const MAX_IMAGE = 6 * 1024 * 1024;
@@ -787,7 +787,7 @@ export function createChat({ compact = false, getContext = null } = {}) {
 
 // ------------------------------------------------------------------ the full-page view
 export function renderAssistant(main) {
-  document.title = "Assistant — LeanERP";
+  document.title = "Assistant — Sorlean";
   const chat = createChat();
   const clearBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => chat.clearThread() },
     icon("trash", "w-3.5 h-3.5"), "Clear");

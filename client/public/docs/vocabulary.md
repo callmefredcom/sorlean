@@ -1,10 +1,10 @@
 # Vocabulary and naming conventions
 
-LeanERP uses one plain-English vocabulary across the schema, the API and the client, and one naming grammar for every table, column, action and event.
+Sorlean uses one plain-English vocabulary across the schema, the API and the client, and one naming grammar for every table, column, action and event.
 
 ## Why the words matter
 
-The schema is the product, so its names are the interface. A person reading a table, an agent reading the OpenAPI contract and a developer writing SQL all meet the same words. LeanERP picks the word a business person would use, keeps it everywhere (table, REST path, event topic, client label) and never mixes in a second term for the same thing.
+The schema is the product, so its names are the interface. A person reading a table, an agent reading the OpenAPI contract and a developer writing SQL all meet the same words. Sorlean picks the word a business person would use, keeps it everywhere (table, REST path, event topic, client label) and never mixes in a second term for the same thing.
 
 ## Glossary
 

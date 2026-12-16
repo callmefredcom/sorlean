@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 26_bank_matching — matching bank statement lines with what
+-- Sorlean · 26_bank_matching — matching bank statement lines with what
 -- the books already know.
 --   * structured payment references on customer invoices: Belgian OGM
 --     (+++ddd/dddd/ddddd+++, mod 97) or ISO 11649 RF creditor references,

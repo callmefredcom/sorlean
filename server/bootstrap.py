@@ -7,17 +7,17 @@
 
 Everything runs on the owner connection (DATABASE_URL) under an advisory lock, so replicas starting together wait for
 each other. The gateway itself never uses that connection: it signs in as erp_gateway, a role with no privileges of
-its own (see server/leanerp_api.py). Nothing secret is printed.
+its own (see server/sorlean_api.py). Nothing secret is printed.
 
 Environment:
     DATABASE_URL               owner connection (Railway: the Postgres service's DATABASE_URL)
-    LEANERP_GATEWAY_PASSWORD   password given to erp_gateway on every start (16+ characters); the gateway connects with it
-    LEANERP_ADMIN_KEY          API key of the first administrator (32+ characters), registered once on an empty database
-    LEANERP_COMPANY_NAME       first company's name (default "My Company")
-    LEANERP_COUNTRY            its country: BE, FR, GB, LU or NL (default BE), whose localisation pack is loaded
-    LEANERP_SEED_DEMO=1        load the Northwind demo (demo/seed.sql) instead of an empty company. A demo database
+    SORLEAN_GATEWAY_PASSWORD   password given to erp_gateway on every start (16+ characters); the gateway connects with it
+    SORLEAN_ADMIN_KEY          API key of the first administrator (32+ characters), registered once on an empty database
+    SORLEAN_COMPANY_NAME       first company's name (default "My Company")
+    SORLEAN_COUNTRY            its country: BE, FR, GB, LU or NL (default BE), whose localisation pack is loaded
+    SORLEAN_SEED_DEMO=1        load the Northwind demo (demo/seed.sql) instead of an empty company. A demo database
                                is reloaded from scratch when the SQL files change, since there are no migrations yet.
-    LEANERP_PUBLIC_DEMO=1      with the demo: the sign-in page offers the demo users and the setup wizard provisions
+    SORLEAN_PUBLIC_DEMO=1      with the demo: the sign-in page offers the demo users and the setup wizard provisions
                                visitor companies. Anyone who reaches the site can sign in, so use it for showcases only.
     WEB_CONCURRENCY            gunicorn workers (default 2; always 1 for a public demo, whose wizard jobs live in memory)
     PORT                       port to listen on (Railway sets it)
@@ -98,14 +98,14 @@ def load_schema(conn):
 
 
 def drop_schema(conn):
-    """Demo databases only: remove every LeanERP schema and the profile roles left without privileges."""
+    """Demo databases only: remove every Sorlean schema and the profile roles left without privileges."""
     for s in SCHEMAS:
         conn.execute(f'drop schema if exists "{s}" cascade')
     roles = conn.execute("select rolname from pg_roles r where rolname like 'erp\\_api\\_%' "
                          "and not exists (select 1 from pg_shdepend d where d.refobjid = r.oid)").fetchall()
     for (r,) in roles:
         conn.execute(f'drop role if exists "{r}"')
-    conn.execute("drop table if exists public.leanerp_install")
+    conn.execute("drop table if exists public.sorlean_install")
 
 
 def seed_demo(conn):
@@ -114,21 +114,21 @@ def seed_demo(conn):
     body = text[text.index("\nbegin;"):text.index("\ncommit;")]
     for code in re.findall(r":'pack_(\w+)'", body):
         pack = open(os.path.join(ROOT, "packs", f"{code}.json"), encoding="utf-8").read()
-        assert "$leanerp_pack$" not in pack
-        body = body.replace(f":'pack_{code}'", f"$leanerp_pack${pack}$leanerp_pack$")
+        assert "$sorlean_pack$" not in pack
+        body = body.replace(f":'pack_{code}'", f"$sorlean_pack${pack}$sorlean_pack$")
     with conn.transaction():
         conn.execute(body.replace("\nbegin;", "\n", 1))
     say("demo data loaded (Northwind Trading and its subsidiaries)")
 
 
 def first_company(conn, admin_key):
-    """An empty install: the first company with its localisation pack, and an administrator holding LEANERP_ADMIN_KEY."""
+    """An empty install: the first company with its localisation pack, and an administrator holding SORLEAN_ADMIN_KEY."""
     from psycopg.types.json import Jsonb
-    name = os.environ.get("LEANERP_COMPANY_NAME", "").strip() or "My Company"
-    country = (os.environ.get("LEANERP_COUNTRY", "").strip() or "BE").upper()
+    name = os.environ.get("SORLEAN_COMPANY_NAME", "").strip() or "My Company"
+    country = (os.environ.get("SORLEAN_COUNTRY", "").strip() or "BE").upper()
     pack_path = os.path.join(ROOT, "packs", f"{country.lower()}.json")
     if not os.path.isfile(pack_path):
-        fail(f"LEANERP_COUNTRY={country}: no localisation pack (choose one of "
+        fail(f"SORLEAN_COUNTRY={country}: no localisation pack (choose one of "
              + ", ".join(sorted(os.path.basename(p)[:2].upper() for p in glob.glob(os.path.join(ROOT, "packs", "*.json")))) + ")")
     with conn.transaction():
         conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")   # maintenance mode
@@ -139,9 +139,9 @@ def first_company(conn, admin_key):
                            (pid, cid)).fetchone()[0]
         conn.execute("insert into core.user_role select %s, id from core.role where code = 'admin'", (uid,))
         conn.execute("insert into core.user_company values (%s, %s) on conflict do nothing", (uid, cid))
-        conn.execute("insert into core.credential (user_id, kind, name, secret_hash) values (%s, 'api_key', 'LEANERP_ADMIN_KEY', "
+        conn.execute("insert into core.credential (user_id, kind, name, secret_hash) values (%s, 'api_key', 'SORLEAN_ADMIN_KEY', "
                      "encode(digest(%s, 'sha256'), 'hex'))", (uid, admin_key))
-    say(f"first company created: {name} ({country}), with the administrator 'admin' (API key: the LEANERP_ADMIN_KEY variable)")
+    say(f"first company created: {name} ({country}), with the administrator 'admin' (API key: the SORLEAN_ADMIN_KEY variable)")
 
 
 def demo_keys(conn, path):
@@ -158,46 +158,46 @@ def demo_keys(conn, path):
 def prepare():
     import psycopg
     from psycopg import sql as S
-    owner = os.environ.get("DATABASE_URL") or os.environ.get("LEANERP_OWNER_DSN")
+    owner = os.environ.get("DATABASE_URL") or os.environ.get("SORLEAN_OWNER_DSN")
     if not owner:
         fail("DATABASE_URL is not set: link a PostgreSQL database (Railway: DATABASE_URL = ${{Postgres.DATABASE_URL}})")
-    gw_pass = os.environ.get("LEANERP_GATEWAY_PASSWORD", "")
+    gw_pass = os.environ.get("SORLEAN_GATEWAY_PASSWORD", "")
     if len(gw_pass) < 16 or gw_pass == "change-me":
-        fail("LEANERP_GATEWAY_PASSWORD must be set to a random value of 16 characters or more")
-    demo, public_demo = flag("LEANERP_SEED_DEMO"), flag("LEANERP_PUBLIC_DEMO")
-    admin_key = os.environ.get("LEANERP_ADMIN_KEY", "")
+        fail("SORLEAN_GATEWAY_PASSWORD must be set to a random value of 16 characters or more")
+    demo, public_demo = flag("SORLEAN_SEED_DEMO"), flag("SORLEAN_PUBLIC_DEMO")
+    admin_key = os.environ.get("SORLEAN_ADMIN_KEY", "")
     current = sql_hash()
     with psycopg.connect(owner, autocommit=True) as conn:
         conn.execute("select pg_advisory_lock(%s)", (LOCK,))
         try:
             loaded = conn.execute("select to_regclass('core.company') is not null").fetchone()[0]
             stored = None
-            if loaded and conn.execute("select to_regclass('public.leanerp_install') is not null").fetchone()[0]:
-                stored = conn.execute("select sql_hash from public.leanerp_install").fetchone()[0]
+            if loaded and conn.execute("select to_regclass('public.sorlean_install') is not null").fetchone()[0]:
+                stored = conn.execute("select sql_hash from public.sorlean_install").fetchone()[0]
             if loaded and stored != current:
                 if demo:
                     say("the SQL files changed since this demo database was loaded: reloading it from scratch")
                     drop_schema(conn)
                     loaded = False
                 else:
-                    say("WARNING: the SQL files differ from the ones this database was loaded with. LeanERP has no automatic "
+                    say("WARNING: the SQL files differ from the ones this database was loaded with. Sorlean has no automatic "
                         "migrations yet: apply the changes yourself, or start from a fresh database.")
             if not loaded:
                 load_schema(conn)
                 if demo:
                     seed_demo(conn)
-                conn.execute("create table if not exists public.leanerp_install (sql_hash text not null, mode text not null, "
+                conn.execute("create table if not exists public.sorlean_install (sql_hash text not null, mode text not null, "
                              "loaded_at timestamptz not null default now())")
-                conn.execute("delete from public.leanerp_install")
-                conn.execute("insert into public.leanerp_install (sql_hash, mode) values (%s, %s)", (current, "demo" if demo else "empty"))
+                conn.execute("delete from public.sorlean_install")
+                conn.execute("insert into public.sorlean_install (sql_hash, mode) values (%s, %s)", (current, "demo" if demo else "empty"))
             conn.execute(S.SQL("alter role erp_gateway password {}").format(S.Literal(gw_pass)))
             if not demo and not conn.execute("select exists (select 1 from core.company)").fetchone()[0]:
                 if len(admin_key) < 32:
-                    fail("LEANERP_ADMIN_KEY must be set (32 characters or more) to create the first administrator")
+                    fail("SORLEAN_ADMIN_KEY must be set (32 characters or more) to create the first administrator")
                 first_company(conn, admin_key)
             keys_path = None
             if demo and public_demo:
-                keys_path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "leanerp-demo-keys.json")
+                keys_path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "sorlean-demo-keys.json")
                 demo_keys(conn, keys_path)
         finally:
             conn.execute("select pg_advisory_unlock(%s)", (LOCK,))
@@ -208,17 +208,17 @@ def prepare():
 
 def serve():
     gateway_dsn, owner, keys_path = prepare()
-    env = dict(os.environ, LEANERP_DSN=gateway_dsn, LEANERP_TRUST_PROXY=os.environ.get("LEANERP_TRUST_PROXY", "1"))
+    env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=os.environ.get("SORLEAN_TRUST_PROXY", "1"))
     workers = os.environ.get("WEB_CONCURRENCY", "2")
     if keys_path:
-        env.update(LEANERP_DEMO_KEYS=keys_path, LEANERP_PROVISION_DSN=owner)
+        env.update(SORLEAN_DEMO_KEYS=keys_path, SORLEAN_PROVISION_DSN=owner)
         workers = "1"   # the setup wizard keeps its provisioning jobs in the process
     port = os.environ.get("PORT", "8080")
     say(f"starting gunicorn on port {port} with {workers} worker(s)")
     os.chdir(ROOT)
-    os.execvpe(sys.executable, [sys.executable, "-m", "gunicorn", "-w", workers, "--threads", os.environ.get("LEANERP_THREADS", "8"),
+    os.execvpe(sys.executable, [sys.executable, "-m", "gunicorn", "-w", workers, "--threads", os.environ.get("SORLEAN_THREADS", "8"),
                                 "-b", f"[::]:{port}", "--timeout", "120", "--access-logfile", "-", "--forwarded-allow-ips", "*",
-                                "server.leanerp_api:create_app()"], env)
+                                "server.sorlean_api:create_app()"], env)
 
 
 if __name__ == "__main__":

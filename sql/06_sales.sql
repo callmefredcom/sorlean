@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 06_sales — quotations, sales orders, invoicing from orders,
+-- Sorlean · 06_sales — quotations, sales orders, invoicing from orders,
 -- loyalty / coupons / gift cards.
 -- =====================================================================
 

@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 09_hr — employees, contracts, skills, attendance, time off,
+-- Sorlean · 09_hr — employees, contracts, skills, attendance, time off,
 -- expenses, recruitment, fleet, lunch.
 -- =====================================================================
 

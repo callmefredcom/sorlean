@@ -35,7 +35,7 @@ slashToSearch(top);
 document.querySelector('header a[data-doc="start"]').addEventListener("click", (e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); go("start", ""); } });
 document.getElementById("theme").addEventListener("click", () => {
   const dark = document.documentElement.classList.toggle("dark");
-  try { localStorage.setItem("leanerp.theme", dark ? "dark" : "light"); } catch { /* not remembered */ }
+  try { localStorage.setItem("sorlean.theme", dark ? "dark" : "light"); } catch { /* not remembered */ }
 });
 window.addEventListener("popstate", () => draw(current(), location.hash.slice(1)));
 draw(current(), location.hash.slice(1));

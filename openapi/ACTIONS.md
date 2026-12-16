@@ -1,4 +1,4 @@
-# LeanERP actions
+# Sorlean actions
 
 Every business operation of the API: `POST /{domain}/actions/{name}`. Generated from the `@action` SQL functions. *(read)* = changes nothing.
 

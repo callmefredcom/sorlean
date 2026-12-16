@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: LeanERP API — pos
+  title: Sorlean API — pos
   version: 0.1.0
-  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+  description: "REST API over the Sorlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
     \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
@@ -31,9 +31,9 @@ info:
     \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
     \ name an action.\n12. **Mind the rate limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`\n\
     \   and `RateLimit-Reset`; past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.\n\
-    13. **Browsers use sessions, not keys.** `POST /auth/sessions {\"key\": ...}` returns a `lsess_...` token that works as\
-    \ a\n   Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send the\
-    \ API\n   key itself.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    13. **Browsers use sessions, not keys.** `POST /auth/sessions {\"key\": ...}` returns a `sorsess_...` token that works\
+    \ as a\n   Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send\
+    \ the API\n   key itself.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
     \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
     \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
     \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\

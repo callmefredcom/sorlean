@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Generate the LeanERP OpenAPI 3.1 specification from the live PostgreSQL catalog.
+"""Generate the Sorlean OpenAPI 3.1 specification from the live PostgreSQL catalog.
 
 The database is the single source of truth: tables, columns, types, CHECK
 enumerations, foreign keys, COMMENTs and '@action' functions become resources,
 schemas and operations. Nothing in the spec is written by hand except the
 shared components below.
 
-Usage:  PGHOST=/tmp PGUSER=postgres python3 tools/gen_openapi.py leanerp openapi/
-Output: openapi/leanerp.yaml          every domain
+Usage:  PGHOST=/tmp PGUSER=postgres python3 tools/gen_openapi.py sorlean openapi/
+Output: openapi/sorlean.yaml          every domain
         openapi/domains/<domain>.yaml one self-contained spec per domain
         openapi/ACTIONS.md            one-line index of every action
 """
 import json, os, re, subprocess, sys
 import yaml
 
-DB = sys.argv[1] if len(sys.argv) > 1 else "leanerp"
+DB = sys.argv[1] if len(sys.argv) > 1 else "sorlean"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "openapi"
 SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing",
            "mfg", "hr", "project", "pos", "web", "marketing"]
@@ -622,7 +622,7 @@ def build_action(fn, paths):
 
 
 INTRO = """\
-REST API over the LeanERP PostgreSQL schema, generated from the database catalog.
+REST API over the Sorlean PostgreSQL schema, generated from the database catalog.
 
 ## How to use it (read this first)
 
@@ -658,7 +658,7 @@ REST API over the LeanERP PostgreSQL schema, generated from the database catalog
    read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name` name an action.
 12. **Mind the rate limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`
    and `RateLimit-Reset`; past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.
-13. **Browsers use sessions, not keys.** `POST /auth/sessions {"key": ...}` returns a `lsess_...` token that works as a
+13. **Browsers use sessions, not keys.** `POST /auth/sessions {"key": ...}` returns a `sorsess_...` token that works as a
    Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send the API
    key itself.
 
@@ -860,16 +860,16 @@ def build(domains, title_suffix=""):
             "id": {"type": "string", "description": "Session id, for DELETE /auth/sessions/{id}."},
             "user_id": {"type": "integer"}, "login": {"type": "string"},
             "created_at": {"type": "integer", "description": "Unix time."}, "last_seen_at": {"type": "integer", "description": "Unix time of the last use (to the minute)."},
-            "expires_at": {"type": "integer", "description": "Unix time of the absolute end (LEANERP_SESSION_MAX after creation)."},
-            "idle_seconds": {"type": "integer", "description": "The session ends after this long without use (LEANERP_SESSION_IDLE)."},
+            "expires_at": {"type": "integer", "description": "Unix time of the absolute end (SORLEAN_SESSION_MAX after creation)."},
+            "idle_seconds": {"type": "integer", "description": "The session ends after this long without use (SORLEAN_SESSION_IDLE)."},
             "ip": {"type": "string"}, "user_agent": {"type": "string"},
             "current": {"type": "boolean", "description": "Listing only: the session this request was made with."}}}
         problem = {"content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         extra_paths["/auth/sessions"] = {
             "post": {"operationId": "auth_session_create", "tags": ["core"], "summary": "Sign in: exchange an API key for a session token",
-                     "description": "Validates the key and returns an opaque `lsess_...` token to send as `Authorization: Bearer <token>`. The key "
+                     "description": "Validates the key and returns an opaque `sorsess_...` token to send as `Authorization: Bearer <token>`. The key "
                                     "itself is kept on the server, encrypted, so a browser never stores it. A session ends after "
-                                    "LEANERP_SESSION_IDLE seconds without use (default 12 h) and at the latest LEANERP_SESSION_MAX after creation "
+                                    "SORLEAN_SESSION_IDLE seconds without use (default 12 h) and at the latest SORLEAN_SESSION_MAX after creation "
                                     "(default 7 days); revoking the API key ends its sessions. Rate-limited per address. No authorization header.",
                      "security": [],
                      "requestBody": {"required": True, "content": {"application/json": {"schema": {
@@ -893,7 +893,7 @@ def build(domains, title_suffix=""):
     comps["schemas"].update(dict(sorted(schemas.items())))
     spec = {
         "openapi": "3.1.0",
-        "info": {"title": "LeanERP API" + title_suffix, "version": "0.1.0", "description": INTRO,
+        "info": {"title": "Sorlean API" + title_suffix, "version": "0.1.0", "description": INTRO,
                  "license": {"name": "MIT", "identifier": "MIT"}},
         "servers": [{"url": "https://erp.example.com/api/v1", "description": "Replace with your deployment."}],
         "security": [{"apiKey": []}],
@@ -921,19 +921,19 @@ def count_ops(spec):
 
 if __name__ == "__main__":
     spec, actions = build(set(SCHEMAS))
-    write(spec, os.path.join(OUT, "leanerp.yaml"))
+    write(spec, os.path.join(OUT, "sorlean.yaml"))
     ids = {o["operationId"] for p in spec["paths"].values() for m, o in p.items() if isinstance(o, dict) and "operationId" in o}
     all_ids = [o["operationId"] for p in spec["paths"].values() for m, o in p.items() if isinstance(o, dict) and "operationId" in o]
     dup = sorted({i for i in all_ids if all_ids.count(i) > 1})
     assert not dup, f"duplicate operation ids (rename the action function): {dup}"
     missing = [w for w in re.findall(r"`([a-z]+_[a-z_]+)`", INTRO) if w.split("_")[0] in SCHEMAS and w not in ids]
     assert not missing, f"intro mentions unknown operations: {missing}"
-    print(f"leanerp.yaml: {len(spec['paths'])} paths, {count_ops(spec)} operations, {len(spec['components']['schemas'])} schemas, {len(actions)} actions")
+    print(f"sorlean.yaml: {len(spec['paths'])} paths, {count_ops(spec)} operations, {len(spec['components']['schemas'])} schemas, {len(actions)} actions")
     for d in SCHEMAS:
         s, _ = build({d}, f" — {d}")
         write(s, os.path.join(OUT, "domains", f"{d}.yaml"))
     with open(os.path.join(OUT, "ACTIONS.md"), "w") as f:
-        f.write("# LeanERP actions\n\nEvery business operation of the API: `POST /{domain}/actions/{name}`. "
+        f.write("# Sorlean actions\n\nEvery business operation of the API: `POST /{domain}/actions/{name}`. "
                 "Generated from the `@action` SQL functions. *(read)* = changes nothing.\n")
         cur = None
         for schema, fn, summary, ro in sorted(actions, key=lambda a: (SCHEMAS.index(a[0]), a[1])):

@@ -3,7 +3,7 @@
  "name": "Netherlands",
  "country": "NL",
  "code_digits": 6,
- "source": "LeanERP chart of accounts (no statutory chart in NL); Belastingdienst aangifte omzetbelasting rubrieken 1a-5g",
+ "source": "Sorlean chart of accounts (no statutory chart in NL); Belastingdienst aangifte omzetbelasting rubrieken 1a-5g",
  "country_groups": {
   "EU": [
    "AT",

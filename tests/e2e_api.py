@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end test of the reference API gateway, acting as AI agents with API keys.
 
-Loads a fresh database, starts server/leanerp_api.py as the unprivileged erp_gateway role and
-drives quote-to-cash over HTTP. Every response is validated against openapi/leanerp.yaml.
+Loads a fresh database, starts server/sorlean_api.py as the unprivileged erp_gateway role and
+drives quote-to-cash over HTTP. Every response is validated against openapi/sorlean.yaml.
 
     PGHOST=/tmp PGUSER=postgres python3 tests/e2e_api.py [dbname]
 """
@@ -13,10 +13,10 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB = sys.argv[1] if len(sys.argv) > 1 else "leanerp_e2e"
+DB = sys.argv[1] if len(sys.argv) > 1 else "sorlean_e2e"
 PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
-SPEC = yaml.safe_load(open(os.path.join(ROOT, "openapi", "leanerp.yaml")))
+SPEC = yaml.safe_load(open(os.path.join(ROOT, "openapi", "sorlean.yaml")))
 REG = Registry().with_resource("urn:spec", Resource(contents=SPEC, specification=DRAFT202012))
 OPS = {}
 for path, item in SPEC["paths"].items():
@@ -98,9 +98,9 @@ def main():
     demo_keys = os.path.join(ROOT, "tests", ".e2e_keys.json")
     with open(demo_keys, "w") as f:
         f.write("[]")
-    env["LEANERP_PROVISION_DSN"] = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}"
-    env["LEANERP_RATE_SESSION_CREATE"] = "6/60"   # low, so the e2e run reaches the sign-in limit
-    srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "leanerp_api.py"), "--port", str(PORT),
+    env["SORLEAN_PROVISION_DSN"] = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}"
+    env["SORLEAN_RATE_SESSION_CREATE"] = "6/60"   # low, so the e2e run reaches the sign-in limit
+    srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "sorlean_api.py"), "--port", str(PORT),
                             "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e", "--demo", demo_keys],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     try:
@@ -428,7 +428,7 @@ def main():
         ok(health["kv"]["ok"] and health["kv"]["backend"] == ("redis" if env.get("REDIS_URL") else "memory"), f"/health reports the shared-state backend ({health['kv']['backend']})")
         st, sess = call(None, "POST", "/auth/sessions", {"key": K}, expect=201)
         T = sess["token"]
-        ok(T.startswith("lsess_") and K not in json.dumps(sess) and sess["user"]["id"] == 701, "POST /auth/sessions exchanges a key for a session token (the key is not echoed)")
+        ok(T.startswith("sorsess_") and K not in json.dumps(sess) and sess["user"]["id"] == 701, "POST /auth/sessions exchanges a key for a session token (the key is not echoed)")
         st, sme = call(T, "GET", "/me", expect=200)
         ok(sme["user"]["id"] == 701, "the session token works as a Bearer credential")
         st, lst = call(T, "GET", "/auth/sessions", expect=200)
@@ -441,7 +441,7 @@ def main():
         st, err = call(T, "GET", "/me")
         ok(st == 401, "after sign-out the token is refused (401)")
         statuses, retry = [], None
-        for _ in range(8):   # LEANERP_RATE_SESSION_CREATE=6/60 in this run
+        for _ in range(8):   # SORLEAN_RATE_SESSION_CREATE=6/60 in this run
             try:
                 urllib.request.urlopen(urllib.request.Request(BASE + "/auth/sessions", data=json.dumps({"key": K}).encode(), method="POST",
                                                               headers={"Content-Type": "application/json"})); statuses.append(201)

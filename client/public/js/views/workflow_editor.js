@@ -12,7 +12,7 @@ import { openFilterBuilder, filterJson, describeFilter } from "./list.js";
 import { designerDomains, entityTitle } from "./workflows.js";
 import { filterText, topicSelect } from "./workflow_panel.js";
 
-const DRAFT_KEY = "leanerp.workflow.draft";
+const DRAFT_KEY = "sorlean.workflow.draft";
 const PERSON_MODES = new Set(["manual", "action", "approval"]);
 const ACTION_MODES = new Set(["action", "automated", "approval"]);
 const CONDITION_MODES = new Set(["wait", "action"]);
@@ -151,7 +151,7 @@ export async function renderWorkflowEditor(main, id, query = {}) {
   const designer = () => isDesigner(wf.entity.split(".")[0]);
   const isNew = !id;
   const topics = await eventTopics();
-  document.title = `${isNew ? "New workflow" : wf.name} — Workflows — LeanERP`;
+  document.title = `${isNew ? "New workflow" : wf.name} — Workflows — Sorlean`;
 
   // a reader who may not design: the definition as a read-only summary, no forms
   if (!isNew && !designer()) {

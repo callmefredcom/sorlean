@@ -4,7 +4,7 @@ import { get, post, session, signIn, ApiError } from "../api.js";
 import { h, icon, logo, avatar, clear, fill, toast, modal, stepper } from "../ui.js";
 import { applyTheme, currentTheme } from "../state.js";
 
-const SEATS_KEY = "leanerp.seats";   // the visitor's seats, kept for "switch seat" (sessionStorage, like the demo keys)
+const SEATS_KEY = "sorlean.seats";   // the visitor's seats, kept for "switch seat" (sessionStorage, like the demo keys)
 const PRESETS = [
   ["Sales-led agency", "We're a sales-led agency: account managers prospect, quote and invoice B2B clients, no stock."],
   ["Wholesaler / trader", "We're a wholesaler: we buy goods from suppliers, keep them in a warehouse and sell to retailers."],
@@ -60,7 +60,7 @@ async function signInAs(u, onSignedIn) {
 }
 
 export async function renderSetup(root, { onSignedIn }) {
-  document.title = "Set up your company — LeanERP";
+  document.title = "Set up your company — Sorlean";
   const themeBtn = h("button", { class: "btn btn-ghost btn-icon", "aria-label": "Toggle dark mode", onclick: () => { applyTheme(currentTheme() === "dark" ? "light" : "dark"); themeBtn.replaceChildren(icon(currentTheme() === "dark" ? "sun" : "moon")); } },
     icon(currentTheme() === "dark" ? "sun" : "moon"));
   const progress = h("div", { class: "mb-5" });
@@ -68,7 +68,7 @@ export async function renderSetup(root, { onSignedIn }) {
   clear(root).append(
     h("div", { class: "min-h-screen flex flex-col" },
       h("header", { class: "flex items-center justify-between px-5 h-14" },
-        h("a", { href: "/", "aria-label": "About LeanERP (landing page)", class: "rounded-md" }, logo(28)),
+        h("a", { href: "/", "aria-label": "About Sorlean (landing page)", class: "rounded-md" }, logo(28)),
         h("div", { class: "flex items-center gap-1" }, h("a", { href: "/app/signin", class: "btn btn-ghost btn-sm" }, "Sign in"), themeBtn)),
       h("main", { id: "main", class: "flex-1 px-4 pb-16" },
         h("div", { class: "w-full max-w-[640px] mx-auto pt-2 sm:pt-6" }, progress, panel))));

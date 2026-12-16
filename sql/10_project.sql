@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 10_project — projects, tasks, milestones, timesheets,
+-- Sorlean · 10_project — projects, tasks, milestones, timesheets,
 -- and service delivery from sales orders.
 -- =====================================================================
 

@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 08_mfg — bills of materials, production orders, work orders,
+-- Sorlean · 08_mfg — bills of materials, production orders, work orders,
 -- repair, equipment maintenance, and the replenishment scheduler.
 -- =====================================================================
 

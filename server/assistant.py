@@ -1,7 +1,7 @@
-"""LeanERP AI assistant: natural-language questions -> SQL -> rows, vision ingestion of receipts, and
+"""Sorlean AI assistant: natural-language questions -> SQL -> rows, vision ingestion of receipts, and
 workflow drafting (a sentence -> a core.workflow definition proposal).
 
-Mounted by leanerp_api as POST /assistant/query, POST /assistant/ingest, POST /assistant/workflow_draft
+Mounted by sorlean_api as POST /assistant/query, POST /assistant/ingest, POST /assistant/workflow_draft
 and GET /assistant/config (model names only), after authentication. Every provider call is reported, with its token usage,
 latency and outcome, to a log callback the gateway supplies (core.llm_call, priced by the database).
 The LLM never gets credentials and its SQL never gets privileges: every statement runs on the
@@ -25,11 +25,11 @@ import psycopg
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Injected by leanerp_api right after it defines them (avoids a circular import).
+# Injected by sorlean_api right after it defines them (avoids a circular import).
 Problem = None
 Raw = None
 
-USER_AGENT = "LeanERP/0.2"   # Groq's CDN rejects urllib's default agent with a 403
+USER_AGENT = "Sorlean/0.2"   # Groq's CDN rejects urllib's default agent with a 403
 TIMEOUT = 60
 MAX_ROWS = 500
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
@@ -327,7 +327,7 @@ class Assistant:
 
     # -------------------------------------------------------------- /assistant/query
     def _system_prompt(self):
-        return ("You translate business questions into one PostgreSQL SELECT for the LeanERP database.\n"
+        return ("You translate business questions into one PostgreSQL SELECT for the Sorlean database.\n"
                 "Schema — table(column type, column type->referenced.table, ...):\n"
                 + self.digest + "\n\n"
                 "Rules:\n"
@@ -675,7 +675,7 @@ class Assistant:
 
     # -------------------------------------------------------------- /assistant/workflow_draft
     WORKFLOW_RULES = (
-        "You draft LeanERP workflows: the ordered steps a record of one entity goes through. Reply with JSON only, in the shape "
+        "You draft Sorlean workflows: the ordered steps a record of one entity goes through. Reply with JSON only, in the shape "
         "of the examples. The server validates every name you use and the client creates nothing without the user's approval.\n\n"
         "Draft shape: {\"name\", \"description\", \"entity\": \"schema.table\", \"trigger_topic\": topic|null, "
         "\"trigger_filter\": filter|null, \"manual_start\": bool, \"steps\": [step...], \"notes\": [\"what you could not express\"]}.\n"

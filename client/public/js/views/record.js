@@ -41,7 +41,7 @@ export async function renderRecord(main, res, id) {
   if (!main.isConnected) return;   // the user navigated away while this record was loading
   const editable = res.canPatch && canWrite(res.schema);
   const label = () => labelOf(res, row);
-  document.title = `${label()} — ${res.title} — LeanERP`;
+  document.title = `${label()} — ${res.title} — Sorlean`;
 
   // ------------------------------------------------------------ header
   const statusProps = Object.values(res.props).filter((p) => isStatusField(p) && !hidden.has(p.name) && ["state", "status", "payment_status"].includes(p.name));

@@ -28,13 +28,13 @@ export function loadPage(slug) {
 export const slugify = (s) => String(s).toLowerCase().replace(/[`*_[\]()]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 // ------------------------------------------------------------------ onboarding progress (per viewer, best effort)
-const PROGRESS_KEY = "leanerp.onboarding";
+const PROGRESS_KEY = "sorlean.onboarding";
 export function readProgress() {
   try { return JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}") || {}; } catch { return {}; }
 }
 function writeProgress(p) {
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch { /* private mode: progress lasts for this page only */ }
-  window.dispatchEvent(new CustomEvent("leanerp:onboarding", { detail: p }));
+  window.dispatchEvent(new CustomEvent("sorlean:onboarding", { detail: p }));
 }
 /** {done, total} of the onboarding checklist on the "start" page. */
 export async function onboardingStatus() {
@@ -248,7 +248,7 @@ function stepsBlock(lines, ctx) {
     }));
   };
   reset.addEventListener("click", () => { writeProgress({}); draw(); });
-  window.addEventListener("leanerp:onboarding", () => { if (items.isConnected) draw(); });
+  window.addEventListener("sorlean:onboarding", () => { if (items.isConnected) draw(); });
   draw();
   return h("section", { class: "my-6 rounded-xl border border-line bg-surface shadow-sm overflow-hidden", "aria-label": "Onboarding checklist" },
     h("div", { class: "px-4 pt-4 pb-3 space-y-2 border-b border-line" },
@@ -474,7 +474,7 @@ export async function renderDocs(root, opts) {
           href: "#" + x.id, "data-anchor-link": x.id, class: "block -ml-px border-l border-transparent pl-3 text-ink-3 hover:text-ink hover:border-line-strong leading-5",
         }, x.text)))));
     }
-    document.title = `${page.title} — LeanERP Help`;
+    document.title = `${page.title} — Sorlean Help`;
   }
 
   const mobileNav = h("details", { class: "lg:hidden mb-5 rounded-lg border border-line bg-surface" },

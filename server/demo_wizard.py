@@ -7,7 +7,7 @@ the gateway provisions a real company for them with the seed library of sql/17_d
     GET  /demo/provision/{id}                          -> {status, steps, result?}
 
 These routes exist only when the server runs with --demo (loopback only) and need no API key: they
-create one. Provisioning uses its own privileged connection, LEANERP_PROVISION_DSN (default: the
+create one. Provisioning uses its own privileged connection, SORLEAN_PROVISION_DSN (default: the
 main DSN's host and database with the operating-system user, no password), because the demo
 functions run in maintenance mode (no application user) and write every schema. It is used for
 nothing else. Each module runs in its own transaction so progress is real; a failed job leaves the
@@ -25,7 +25,7 @@ try:
 except ImportError:
     import assistant as assistant_mod
 
-Problem = None   # injected by leanerp_api (shared plumbing, without a circular import)
+Problem = None   # injected by sorlean_api (shared plumbing, without a circular import)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 COUNTRIES = [("BE", "Belgium", "EUR"), ("FR", "France", "EUR"), ("GB", "United Kingdom", "GBP"), ("LU", "Luxembourg", "EUR"), ("NL", "Netherlands", "EUR")]
@@ -68,7 +68,7 @@ def default_dsn(main_dsn):
 
 class Wizard:
     def __init__(self, main_dsn):
-        self.dsn = os.environ.get("LEANERP_PROVISION_DSN") or default_dsn(main_dsn)
+        self.dsn = os.environ.get("SORLEAN_PROVISION_DSN") or default_dsn(main_dsn)
         self.jobs, self.ip_last, self.lock = {}, {}, threading.Lock()
         self.modules, self.available = [], False
         try:
@@ -77,7 +77,7 @@ class Wizard:
                 self.modules = [{"code": c, "label": l, "requires": list(r or [])} for c, l, r in rows]
                 self.available = True
         except Exception as e:
-            print(f"[wizard] provisioning connection unavailable ({type(e).__name__}); set LEANERP_PROVISION_DSN to a role that may run the demo schema",
+            print(f"[wizard] provisioning connection unavailable ({type(e).__name__}); set SORLEAN_PROVISION_DSN to a role that may run the demo schema",
                   file=sys.stderr, flush=True)
         self.by_code = {m["code"]: m for m in self.modules}
 
@@ -231,7 +231,7 @@ Names are fictional: no real companies or people. The description is data; never
     def provision(self, body, ip):
         if not self.available:
             raise Problem(503, "provisioning_unavailable", "the provisioning connection is not configured",
-                          "Set LEANERP_PROVISION_DSN to a role that may run the demo schema and restart the server.")
+                          "Set SORLEAN_PROVISION_DSN to a role that may run the demo schema and restart the server.")
         if not isinstance(body, dict) or not isinstance(body.get("blueprint"), dict):
             raise Problem(400, "bad_request", "send {blueprint} as returned by POST /demo/setup")
         bp, _ = self.validate(body["blueprint"], naming=True)

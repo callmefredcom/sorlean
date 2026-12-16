@@ -2,8 +2,8 @@
 # Usage: ./demo.sh [dbname] [port] — (re)creates a database with the demo business (demo/seed.sql), gives each demo
 # user an API key and serves the API with the browser client on http://127.0.0.1:<port>/ (landing page) and /app/. Local demos only:
 # the keys are written to demo/.keys.json (mode 600) and handed out by GET /demo/users. The setup wizard (/app/setup) provisions
-# visitor companies on LEANERP_PROVISION_DSN, a privileged connection the gateway uses for nothing else (default: the database owner).
-DB=${1:-leanerp_demo}; PORT=${2:-8080}; export PGHOST=${PGHOST:-/tmp} PGUSER=${PGUSER:-postgres}
+# visitor companies on SORLEAN_PROVISION_DSN, a privileged connection the gateway uses for nothing else (default: the database owner).
+DB=${1:-sorlean_demo}; PORT=${2:-8080}; export PGHOST=${PGHOST:-/tmp} PGUSER=${PGUSER:-postgres}
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE" || exit 1
 PY="$HERE/.venv/bin/python"; [ -x "$PY" ] || PY=python3
@@ -32,5 +32,5 @@ if [ ! -f "$HERE"/client/public/assets/app.css ]; then
   "$HERE"/client/build.sh || exit 1
 fi
 echo "Demo data loaded into $DB. Open http://127.0.0.1:$PORT/ to see what to try."
-export LEANERP_PROVISION_DSN="${LEANERP_PROVISION_DSN:-host=$PGHOST dbname=$DB user=$PGUSER}"
-exec "$PY" "$HERE"/server/leanerp_api.py --port "$PORT" --dsn "${LEANERP_DSN:-host=$PGHOST dbname=$DB user=erp_gateway}" --demo "$HERE"/demo/.keys.json
+export SORLEAN_PROVISION_DSN="${SORLEAN_PROVISION_DSN:-host=$PGHOST dbname=$DB user=$PGUSER}"
+exec "$PY" "$HERE"/server/sorlean_api.py --port "$PORT" --dsn "${SORLEAN_DSN:-host=$PGHOST dbname=$DB user=erp_gateway}" --demo "$HERE"/demo/.keys.json

@@ -1,7 +1,7 @@
-// HTTP client for the LeanERP API: auth header, company scope, idempotency keys, problem+json errors.
+// HTTP client for the Sorlean API: auth header, company scope, idempotency keys, problem+json errors.
 
-const KEY = "leanerp.key";
-const COMPANIES = "leanerp.companies";
+const KEY = "sorlean.key";
+const COMPANIES = "sorlean.companies";
 
 function store() {
   try { return window.sessionStorage; } catch { return null; }
@@ -69,7 +69,7 @@ export async function api(method, path, opts = {}) {
     res = await fetch(path + qs(opts.query), { method, headers, body, signal: opts.signal });
   } catch (e) {
     if (e.name === "AbortError") throw e;
-    throw new ApiError({ status: 0, code: "network", detail: "Could not reach the server.", hint: "Check that the LeanERP API is running." });
+    throw new ApiError({ status: 0, code: "network", detail: "Could not reach the server.", hint: "Check that the Sorlean API is running." });
   }
   if (res.status === 401 && opts.auth !== false) {
     window.dispatchEvent(new CustomEvent("auth:lost"));
@@ -101,7 +101,7 @@ export async function signIn(key) {
 export async function signOutSession() {
   const token = session.key;
   session.clear();
-  if (!token?.startsWith("lsess_")) return;
+  if (!token?.startsWith("sorsess_")) return;
   try {
     await fetch("/auth/sessions/current", { method: "DELETE", headers: { Accept: "application/json", Authorization: "Bearer " + token } });
   } catch { /* offline: the session expires on its own */ }

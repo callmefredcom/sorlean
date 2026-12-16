@@ -1,6 +1,6 @@
 # Using the API
 
-Everything LeanERP does is available over one REST API: rows are resources, business operations are actions, and every error tells you how to recover. The contract is generated from the database, so it never drifts from what the server actually does.
+Everything Sorlean does is available over one REST API: rows are resources, business operations are actions, and every error tells you how to recover. The contract is generated from the database, so it never drifts from what the server actually does.
 
 ## Base URL and the contract
 
@@ -27,7 +27,7 @@ Send an API key (or a session token, below) as a bearer token on every call exce
 curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8090/me
 ```
 
-A missing header returns 401 with the detail "send your API key as `Authorization: Bearer <key>`"; an unknown, expired or disabled key returns 401 `unauthorized`. Keys start with `lerp_` (shown here as `lerp_xxxxxxxx`).
+A missing header returns 401 with the detail "send your API key as `Authorization: Bearer <key>`"; an unknown, expired or disabled key returns 401 `unauthorized`. Keys start with `sor_` (shown here as `sor_xxxxxxxx`).
 
 Keys are created by the `api_key_create` action: you can create one for yourself, and an administrator can create one for any user. It returns the key once.
 
@@ -47,13 +47,13 @@ In SQL the same is `select core.api_key_create(<user_id>)`. Give each AI agent i
 A browser should not keep an API key. `POST /auth/sessions` exchanges a key for a session token; the web client does this when you sign in, and keeps only the token, in that tab:
 
 ```bash
-curl -X POST http://127.0.0.1:8090/auth/sessions -H "Content-Type: application/json" -d '{"key": "lerp_xxxxxxxx"}'
-# {"token": "lsess_...", "session": {"id": "3f9c...", "expires_at": 1797465600, "idle_seconds": 43200, ...}, "user": {"id": 3, "login": "sam"}}
+curl -X POST http://127.0.0.1:8090/auth/sessions -H "Content-Type: application/json" -d '{"key": "sor_xxxxxxxx"}'
+# {"token": "sorsess_...", "session": {"id": "3f9c...", "expires_at": 1797465600, "idle_seconds": 43200, ...}, "user": {"id": 3, "login": "sam"}}
 ```
 
-- The token works wherever a key does: `Authorization: Bearer lsess_...`. Your rights are exactly the key's.
-- The key stays on the server, encrypted with `LEANERP_SECRET_KEY`. Only a hash of the token is stored.
-- A session ends after 12 hours without use (`LEANERP_SESSION_IDLE`) and at the latest 7 days after sign-in (`LEANERP_SESSION_MAX`). Revoking the API key ends its sessions.
+- The token works wherever a key does: `Authorization: Bearer sorsess_...`. Your rights are exactly the key's.
+- The key stays on the server, encrypted with `SORLEAN_SECRET_KEY`. Only a hash of the token is stored.
+- A session ends after 12 hours without use (`SORLEAN_SESSION_IDLE`) and at the latest 7 days after sign-in (`SORLEAN_SESSION_MAX`). Revoking the API key ends its sessions.
 - `GET /auth/sessions` lists your live sessions (address, browser, last use; `current` marks this one). `DELETE /auth/sessions/{id}` ends one, and `DELETE /auth/sessions/current` signs out.
 - Sign-ins are rate-limited per address, and so are failed authentications: repeated wrong keys or dead tokens get 429.
 
@@ -191,7 +191,7 @@ Actions marked `x-read-only: true` in the contract change nothing and are safe t
 Every error is `application/problem+json` with a stable `code`, a human `detail`, and where the server knows them a `hint` (what to do next) and a `field` (the offending field):
 
 ```json
-{"type": "https://leanerp.dev/problems/action_only", "title": "Unprocessable", "status": 422,
+{"type": "https://sorlean.com/problems/action_only", "title": "Unprocessable", "status": 422,
  "code": "action_only", "detail": "state can only be changed by an action",
  "hint": "draft -> sent -> confirmed, or cancelled. Use sales.order_confirm / order_cancel / order_send.",
  "field": "state"}
@@ -227,6 +227,6 @@ The gateway counts requests in fixed windows. The counters live in Redis when `R
 | `demo`: the demo's sign-in list and setup wizard | 60 per minute | address |
 | `provision`: provisioning a visitor company | 5 per hour | address |
 
-Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `LEANERP_RATE_<NAME>=<count>/<seconds>`, for example `LEANERP_RATE_API=1200/60`. Behind a proxy (Railway, a load balancer), set `LEANERP_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`.
+Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `SORLEAN_RATE_<NAME>=<count>/<seconds>`, for example `SORLEAN_RATE_API=1200/60`. Behind a proxy (Railway, a load balancer), set `SORLEAN_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`.
 
 If Redis cannot be reached, requests still go through. Limits fail open and caches miss, and the server logs the problem once a minute. `GET /health` reports the backend: `{"status": "ok", "kv": {"backend": "redis", "ok": true}}`.

@@ -1,6 +1,6 @@
-# Extending LeanERP
+# Extending Sorlean
 
-You extend LeanERP in SQL: a table, a function or a row in a configuration table. Follow the conventions below and the security, audit trail, trash, search, API and contract all follow without extra code.
+You extend Sorlean in SQL: a table, a function or a row in a configuration table. Follow the conventions below and the security, audit trail, trash, search, API and contract all follow without extra code.
 
 ## The workflow in one list
 
@@ -137,10 +137,10 @@ When a custom field is filtered, sorted or joined on often, promote it to a real
 The contract is never written by hand. After any schema change, run the generator against a database that has the change loaded:
 
 ```bash
-PGHOST=/tmp PGUSER=postgres python3 tools/gen_openapi.py leanerp openapi/
+PGHOST=/tmp PGUSER=postgres python3 tools/gen_openapi.py sorlean openapi/
 ```
 
-It writes `openapi/leanerp.yaml`, one spec per domain in `openapi/domains/`, and `openapi/ACTIONS.md`, and stops if two operations would share an id. Commit the generated files with the SQL that produced them.
+It writes `openapi/sorlean.yaml`, one spec per domain in `openapi/domains/`, and `openapi/ACTIONS.md`, and stops if two operations would share an id. Commit the generated files with the SQL that produced them.
 
 ## Add tests
 
@@ -151,7 +151,7 @@ Run both before you call a change done.
 
 ## Naming and documentation
 
-Follow the house grammar so the new parts read like the old ones: singular table names, plural resource paths, `_id` for references and `_ids` for arrays of ids, `_at` for timestamps and `_on` for dates, `is_` for booleans, and actions named `<entity>_<verb>` inside their schema (`sales.order_confirm`, `accounting.journal_entry_post`). Use LeanERP's words: party, journal entry, stock movement, transfer, tax regime. The full grammar is in [Vocabulary and naming conventions](/docs/vocabulary).
+Follow the house grammar so the new parts read like the old ones: singular table names, plural resource paths, `_id` for references and `_ids` for arrays of ids, `_at` for timestamps and `_on` for dates, `is_` for booleans, and actions named `<entity>_<verb>` inside their schema (`sales.order_confirm`, `accounting.journal_entry_post`). Use Sorlean's words: party, journal entry, stock movement, transfer, tax regime. The full grammar is in [Vocabulary and naming conventions](/docs/vocabulary).
 
 > [!NOTE]
 > Every new feature is documented in these Help Docs when it ships: add a section to the page it belongs to, or a new page, and add a line to [What's new](/docs/whats-new).

@@ -1,6 +1,6 @@
 # Accounting
 
-LeanERP keeps a complete double-entry ledger in PostgreSQL: invoices and bills derive their own tax, receivable and payable lines, payments reconcile against them, and every statement, VAT return and file for the bank or the tax authority is computed from those same journal lines.
+Sorlean keeps a complete double-entry ledger in PostgreSQL: invoices and bills derive their own tax, receivable and payable lines, payments reconcile against them, and every statement, VAT return and file for the bank or the tax authority is computed from those same journal lines.
 
 ## What the ledger does
 
@@ -36,4 +36,4 @@ Depreciation and deferral recognition post monthly, dunning runs daily and the O
 Sign in as **Alex Dubois**, the accountant. Northwind Trading has its previous fiscal year closed, fixed assets depreciating, a prepaid subscription being recognised, an approved budget, customers at different reminder levels, an exported SEPA batch, a queued Peppol invoice and a prepared VAT return for the last quarter. Every one of these is a resource or an action in the [API playground](/app/api).
 
 > [!NOTE]
-> Files for banks and tax authorities are generated and stored, not transmitted: uploading a VAT return, sending a SEPA file to the bank or an e-invoice to a Peppol access point is done outside LeanERP or by a connector. Have an accountant review a localisation pack before keeping statutory books on it.
+> Files for banks and tax authorities are generated and stored, not transmitted: uploading a VAT return, sending a SEPA file to the bank or an e-invoice to a Peppol access point is done outside Sorlean or by a connector. Have an accountant review a localisation pack before keeping statutory books on it.

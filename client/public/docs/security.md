@@ -1,6 +1,6 @@
 # Users, roles and permissions
 
-Who sees what in LeanERP is decided by PostgreSQL: row-level security on every table, column privileges for restricted fields, and actions that check the caller before they act. The client, the assistant and the API all get the same answer.
+Who sees what in Sorlean is decided by PostgreSQL: row-level security on every table, column privileges for restricted fields, and actions that check the caller before they act. The client, the assistant and the API all get the same answer.
 
 ## Users
 
@@ -26,7 +26,7 @@ A role (`core.role`) is a named bundle of rights; a user holds roles through `co
 
 A role can combine grants, such as `read/all` plus `write/own` in the same domain: an employee reads every project but edits only their own. When several roles apply, the widest scope wins.
 
-LeanERP seeds these roles: `admin`, `employee`, `sales_user`, `sales_manager`, `accountant`, `billing`, `inventory_user`, `purchase_user`, `mfg_user`, `hr_officer`, `project_user`, `pos_user`, `marketing_user`, `portal`, `public` and `agent_readonly`. In the demo, Sam (`sales_user`) sees only their own and unassigned orders, while Maria (`sales_manager`) sees all of them, through the same table and the same query.
+Sorlean seeds these roles: `admin`, `employee`, `sales_user`, `sales_manager`, `accountant`, `billing`, `inventory_user`, `purchase_user`, `mfg_user`, `hr_officer`, `project_user`, `pos_user`, `marketing_user`, `portal`, `public` and `agent_readonly`. In the demo, Sam (`sales_user`) sees only their own and unassigned orders, while Maria (`sales_manager`) sees all of them, through the same table and the same query.
 
 ## Row-level security on every table
 
@@ -71,7 +71,7 @@ When an action calls another action, it brackets the call with `core.trust_begin
 
 ## API keys
 
-Every API call authenticates with a key in `Authorization: Bearer lerp_xxxxxxxx`. Keys belong to one user and act exactly as that user.
+Every API call authenticates with a key in `Authorization: Bearer sor_xxxxxxxx`. Keys belong to one user and act exactly as that user.
 
 - `core.api_key_create` (`POST /core/actions/api_key_create`) creates a key for yourself, or for anyone if you are an administrator. The key is shown once; only its SHA-256 hash is stored, with an optional name and expiry.
 - An unknown, expired or disabled key, or a key of an inactive user, gets 401.

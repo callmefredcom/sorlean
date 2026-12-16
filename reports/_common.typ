@@ -1,4 +1,4 @@
-// Shared pieces of the LeanERP printable documents (reports/*.typ).
+// Shared pieces of the Sorlean printable documents (reports/*.typ).
 // Each template reads its data as JSON from sys.inputs.data — passed by server/pdf.py,
 // produced by the document_data functions of sql/15_reports.sql — and renders an A4 page.
 

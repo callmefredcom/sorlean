@@ -47,7 +47,7 @@ When a customer reaches a level with `block_sales`, confirming a new sales order
 
 ## SEPA payment files
 
-LeanERP writes the XML files that banks accept for SEPA payments. A credit transfer (`pain.001.001.09`) pays vendors. A direct debit (`pain.008.001.08`) collects from customers under a signed mandate. Both follow the EPC customer-to-bank implementation guidelines.
+Sorlean writes the XML files that banks accept for SEPA payments. A credit transfer (`pain.001.001.09`) pays vendors. A direct debit (`pain.008.001.08`) collects from customers under a signed mandate. Both follow the EPC customer-to-bank implementation guidelines.
 
 First, give the bank journal its account: set `bank_account_id` on the journal to a company `core.party_bank_account` with a valid IBAN. Vendors need an active bank account. IBANs are checked with mod 97 and the SEPA country lengths. BICs, taken from `core.bank`, are checked by format and are optional. You can check either yourself with the read-only actions `accounting.iban_check` and `accounting.bic_check`.
 
@@ -74,7 +74,7 @@ The file is also stored as an attachment of the batch. Its message id stays the 
 For direct debits, set `company.settings.sepa_creditor_id` to your creditor identifier. It is checked with mod 97. Record each mandate in `accounting.sepa_mandate` with the customer's bank account, the unique mandate `reference`, `signed_on`, the `scheme` (`CORE` or `B2B`) and the `sequence_type`. After the first collection, a `FRST` mandate becomes `RCUR`. One-off (`OOFF`) and final (`FNAL`) mandates are used up after their collection. `accounting.sepa_mandate_revoke` withdraws a mandate.
 
 > [!NOTE]
-> LeanERP produces the file. You upload it to your bank yourself. Only EUR payments are accepted. Postal addresses are not included, so check with your bank if a counterparty's bank is outside the EEA.
+> Sorlean produces the file. You upload it to your bank yourself. Only EUR payments are accepted. Postal addresses are not included, so check with your bank if a counterparty's bank is outside the EEA.
 
 ## E-invoicing: Peppol and Factur-X
 
@@ -109,7 +109,7 @@ POST /accounting/actions/einvoice_queue
 This stores the XML as an attachment of the invoice and creates an `accounting.edi_document` in state `to_send` for the format `peppol_bis3` or `factur_x`. It returns the document id and emits `accounting.edi_document.queued`. If the document is still waiting or has failed, queueing again regenerates it. A transmitted document is refused with `einvoice_already_sent`.
 
 > [!WARNING]
-> Transmission is not part of LeanERP. A connector to a Peppol access point must pick up `to_send` documents and update their state. Several things are refused:
+> Transmission is not part of Sorlean. A connector to a Peppol access point must pick up `to_send` documents and update their state. Several things are refused:
 > - lines with more than one tax, or with fixed-amount taxes (`einvoice_unsupported_tax`)
 > - documents without the countries (`einvoice_country_missing`) or Peppol addresses (`einvoice_endpoint_missing`) of both parties
 >

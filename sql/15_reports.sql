@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 15_reports — data behind the printable PDF documents
+-- Sorlean · 15_reports — data behind the printable PDF documents
 -- (GET /{domain}/{resource}/{id}/pdf, rendered by reports/*.typ).
 -- One STABLE jsonb function per document. They run AS CALLER — no
 -- security definer — so row-level security and the caller's column

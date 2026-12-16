@@ -2,10 +2,14 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — LeanERP is now Sorlean
+
+- **A new name.** The product is now **Sorlean**: a lean system of record (SoR + lean), under the line *Schema first. Interface optional.* — the headless foundation for your business operations. Everything follows the new name: the screens, the docs, the API contract, the environment variables (`SORLEAN_*` instead of `LEANERP_*`), new API keys (`sor_...`) and session tokens (`sorsess_...`). Keys created before the change keep working.
+
 ## 16 December 2026 — deploy on Railway
 
 - **One apply on Railway.** `.railway/railway.ts` declares the gateway, PostgreSQL and Redis. It wires them together and generates the gateway password, the session secret and the first administrator's key. `railway config apply` brings the whole thing up. See [Deploy on Railway](/docs/deploy).
-- **A first start that sets itself up.** `server/bootstrap.py` loads the schema into an empty database and sets the gateway's password. It then creates your company with its localisation pack and an administrator, and starts gunicorn. Set `LEANERP_SEED_DEMO=1` for the Northwind demo instead, and add `LEANERP_PUBLIC_DEMO=1` for a public showcase with the setup wizard.
+- **A first start that sets itself up.** `server/bootstrap.py` loads the schema into an empty database and sets the gateway's password. It then creates your company with its localisation pack and an administrator, and starts gunicorn. Set `SORLEAN_SEED_DEMO=1` for the Northwind demo instead, and add `SORLEAN_PUBLIC_DEMO=1` for a public showcase with the setup wizard.
 
 ## 16 December 2026 — Redis, sessions and rate limits
 
@@ -20,7 +24,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
   - **Explained suggestions** for each line, automatic reconciliation of the certain ones (also daily), matching rules for fees and interest, and undo.
   - **Structured payment references** (Belgian OGM or ISO 11649 RF) put on customer invoices when they are posted.
   - **Bank feeds** over PSD2 through Enable Banking: choose the bank, give consent once, sync on demand.
-  - **Setup guide for bank feeds:** registering LeanERP with Enable Banking step by step, linked from the Bank screen and the connect dialog (which shows this server's redirect URL with a copy button). See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
+  - **Setup guide for bank feeds:** registering Sorlean with Enable Banking step by step, linked from the Bank screen and the connect dialog (which shows this server's redirect URL with a copy button). See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
 - **Copy buttons.** Code blocks in the Help Docs always show **Copy**; web addresses, API paths, environment variables, file names and commands get a small copy button.
 
 ## 16 December 2026
@@ -32,7 +36,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
   - **Collections and files.** Payment reminders with fees and letters, SEPA credit transfers and direct debits, Peppol BIS 3 and Factur-X e-invoices. See [Reminders, SEPA files and e-invoicing](/docs/accounting-collections).
   - **The Finance page.** Statements, VAT return, aged balances, asset register, budget against actuals and consolidation in one screen of the workspace.
   - **Advanced taxes.** Cash-basis VAT, early-payment discounts, global rounding, exact cascading taxes, settlement across currencies, the EU One-Stop Shop and group consolidation. See [Advanced taxes and consolidation](/docs/accounting-taxes).
-- **Only the actions that apply.** A record page offers an action only in the states where it can succeed: no Confirm on a running asset, no Post on a posted entry, Register payment only while an invoice is unpaid. Actions declare their states with a `[when ...]` marker (see [Extending LeanERP](/docs/extending)).
+- **Only the actions that apply.** A record page offers an action only in the states where it can succeed: no Confirm on a running asset, no Post on a posted entry, Register payment only while an invoice is unpaid. Actions declare their states with a `[when ...]` marker (see [Extending Sorlean](/docs/extending)).
 - **Post depreciation now.** Finance → Asset register posts every depreciation line due up to the chosen date, on top of the monthly job. See [Fixed assets, deferrals and budgets](/docs/accounting-assets).
 - **Clearer actions.** The actions menu of a record shows a short name and the full description of each action, wrapped instead of cut off. Parameters with a fixed set of values (export formats, report kinds, target states) are offered as a dropdown. Structured values on record pages (amounts per box, check lists) are laid out as chips and tables instead of one long line. Actions that produce a file (VAT returns, SEPA batches, e-invoices) open a file card with **Download**, **Copy content** and a readable preview.
 - **Fixes.** Reverse-charge VAT now debits deductible VAT and credits VAT due in every pack; the generic financial report keeps balance-sheet lines cumulative.
@@ -43,7 +47,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **Help Docs.** These pages: the product approach, a guided onboarding checklist, guides for every area, the API and the demo set-up, with instant search. They are public at `/docs` (linked from the landing page footer) and inside the workspace under **Help**. See [Get started](/docs/start).
 - **A new logo.** Three stacked layers: the database, the API generated from it, and the clients on top.
 - **Who is assigned, at a glance.** The workflows list shows who each workflow's steps are for, and a **By assignee** view lists every role, person and relation with the steps they own and their open and overdue tasks. See [Workflows](/docs/workflows).
-- **LeanERP's own vocabulary.** Tables, columns, actions and values now follow one naming grammar: party, journal entry, stock movement, stock level, tax regime, price list. See [Vocabulary and naming conventions](/docs/vocabulary).
+- **Sorlean's own vocabulary.** Tables, columns, actions and values now follow one naming grammar: party, journal entry, stock movement, stock level, tax regime, price list. See [Vocabulary and naming conventions](/docs/vocabulary).
 - **Reference data from official sources.** Charts of accounts for Belgium, France and Luxembourg come from the national legal texts; countries, currencies and languages from Unicode CLDR. See [Countries, taxes and currencies](/docs/localisation).
 - **Plain-language trigger events.** Workflow triggers read like "A quote is confirmed as a sales order" instead of technical topic names.
 

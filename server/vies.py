@@ -15,7 +15,7 @@ member-state or service outage is 503 vies_unavailable (retry later), a malforme
 import json, os, urllib.error, urllib.request
 from datetime import datetime, timezone
 
-Problem = None   # injected by leanerp_api, like assistant.Problem
+Problem = None   # injected by sorlean_api, like assistant.Problem
 
 VIES_URL = "https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number"
 TIMEOUT = 8   # seconds; VIES answers in well under a second when the member state is up
@@ -27,7 +27,7 @@ RETRY_LATER = {"SERVICE_UNAVAILABLE", "MS_UNAVAILABLE", "TIMEOUT", "GLOBAL_MAX_C
 def query(country_code, number, opener=None, url=None, timeout=TIMEOUT):
     """One VIES request. Returns the decoded answer (a dict with at least `valid`), or raises Problem."""
     opener = opener or urllib.request.urlopen
-    req = urllib.request.Request(url or os.environ.get("LEANERP_VIES_URL", VIES_URL),
+    req = urllib.request.Request(url or os.environ.get("SORLEAN_VIES_URL", VIES_URL),
                                  data=json.dumps({"countryCode": country_code, "vatNumber": number}).encode(),
                                  headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
     try:

@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 04_crm — campaigns (attribution), sales teams, leads and
+-- Sorlean · 04_crm — campaigns (attribution), sales teams, leads and
 -- opportunities.
 -- =====================================================================
 

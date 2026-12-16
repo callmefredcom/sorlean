@@ -136,7 +136,7 @@ export function copyButton(text, opts = {}) {
 }
 
 export function logo(size = 28) {
-  return h("img", { src: "/app/assets/logo.svg", alt: "LeanERP", width: size, height: size, class: "shrink-0" });
+  return h("img", { src: "/app/assets/logo.svg", alt: "Sorlean", width: size, height: size, class: "shrink-0" });
 }
 
 // ------------------------------------------------------------------ toasts

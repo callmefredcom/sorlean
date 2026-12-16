@@ -1,18 +1,18 @@
 # Countries, taxes and currencies
 
-LeanERP is multi-company, multi-currency and multi-country from the first table: each company keeps its own books in its own currency, with a chart of accounts, VAT rates and tax regimes installed from a localisation pack.
+Sorlean is multi-company, multi-currency and multi-country from the first table: each company keeps its own books in its own currency, with a chart of accounts, VAT rates and tax regimes installed from a localisation pack.
 
 ## Localisation packs
 
-A pack is a JSON file (`packs/<country>.json`) holding a country's chart of accounts, taxes, tax regimes and default settings. Five ship with LeanERP:
+A pack is a JSON file (`packs/<country>.json`) holding a country's chart of accounts, taxes, tax regimes and default settings. Five ship with Sorlean:
 
 | Pack | Chart of accounts | VAT return | Accounts | Taxes | Tax regimes |
 |---|---|---|---|---|---|
 | `be` Belgium | Minimum standard chart, annex 1 to the Royal Decree of 21 October 2018 | SPF Finances grids 00–88 | 301 | 39 | 5 |
 | `fr` France | Plan comptable général, règlement ANC n° 2014-03 | Form 3310-CA3 | 341 | 42 | 4 |
 | `lu` Luxembourg | Plan comptable normalisé, Grand-ducal regulation of 12 September 2019 | eCDF TVA_DECM | 414 | 39 | 4 |
-| `nl` Netherlands | Authored by LeanERP (no statutory chart exists) | Belastingdienst rubrieken 1a–5g | 110 | 26 | 4 |
-| `gb` United Kingdom | Authored by LeanERP (no statutory chart exists) | HMRC VAT100 boxes 1–9 | 103 | 15 | 3 |
+| `nl` Netherlands | Authored by Sorlean (no statutory chart exists) | Belastingdienst rubrieken 1a–5g | 110 | 26 | 4 |
+| `gb` United Kingdom | Authored by Sorlean (no statutory chart exists) | HMRC VAT100 boxes 1–9 | 103 | 15 | 3 |
 
 The EU packs carry the regimes *Domestic*, *Intra-Community*, *EU B2C* and *Extra-Community*; Belgium adds *Domestic reverse charge (contractor)*. The UK pack carries *Domestic*, *Overseas* and *Overseas business*.
 
@@ -20,7 +20,7 @@ The EU packs carry the regimes *Domestic*, *Intra-Community*, *EU B2C* and *Extr
 
 Packs and reference data are generated, not typed in. `tools/build_reference_data.py` (standard library only) reads snapshots kept in `tools/refdata/` and writes the packs and `sql/90_reference_data.sql`:
 
-- **Charts of accounts** for Belgium, France and Luxembourg are transcribed from the official legal texts, with their French, Dutch or German names and LeanERP's English names.
+- **Charts of accounts** for Belgium, France and Luxembourg are transcribed from the official legal texts, with their French, Dutch or German names and Sorlean's English names.
 - **Tax rates and VAT-return boxes** come from each tax authority's return form; the tax definitions and regimes are authored in the builder.
 - **Countries, currencies and languages** come from Unicode CLDR 49.0.0 (names, currency symbols and decimals, number separators, writing direction), with calling codes from Google libphonenumber and postal address layouts from Google libaddressinput. That gives 251 countries, 152 currencies and 126 languages.
 - **Country groups** come from the treaties and lists that define them: EU, EEA and SEPA.
@@ -39,7 +39,7 @@ Two actions set up a legal entity:
 
 ```http
 POST /accounting/actions/load_pack
-Authorization: Bearer lerp_xxxxxxxx
+Authorization: Bearer sor_xxxxxxxx
 Idempotency-Key: 5f0c2b1e-8a4d-4c55-9a59-2a7d0f3e6b11
 Content-Type: application/json
 
@@ -73,7 +73,7 @@ VAT numbers are normalised when saved and checked: check digits for Belgium and 
 
 ```bash
 curl -X POST http://127.0.0.1:8080/accounting/actions/financial_report \
-  -H "Authorization: Bearer lerp_xxxxxxxx" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer sor_xxxxxxxx" -H "Content-Type: application/json" \
   -d '{"report": "tax_grids_be", "company_id": 1, "from": "2026-10-01", "to": "2026-12-31"}'
 ```
 

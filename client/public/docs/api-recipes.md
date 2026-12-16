@@ -8,7 +8,7 @@ Start the demo (see [Run and configure the demo](/docs/demo)), then set two shel
 
 ```bash
 BASE=http://127.0.0.1:8090        # the port you gave ./demo.sh (default 8080)
-KEY=lerp_xxxxxxxx                 # the admin key of your demo
+KEY=sor_xxxxxxxx                 # the admin key of your demo
 api() { curl -sS -H "Authorization: Bearer $KEY" -H "X-Company-Ids: 1" \
              -H "Content-Type: application/json" "$@"; }
 ```

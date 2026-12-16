@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 23_collections_payments_einvoicing — getting paid and paying:
+-- Sorlean · 23_collections_payments_einvoicing — getting paid and paying:
 --   1. dunning: reminder levels, a daily run that moves overdue customer
 --      invoices up the levels, posts reminder fees and messages the party;
 --   2. SEPA payment files: credit transfers (pain.001.001.09) and direct
@@ -1215,7 +1215,7 @@ begin
                     jsonb_build_object('edi_document_id', e.id, 'format', p_format, 'attachment_id', v_att, 'receiver', v_doc -> 'endpoint'), m.company_id);
   return e.id;
 end $$;
-comment on function accounting.einvoice_queue(bigint, accounting.einvoice_format) is '@action Queue a posted customer invoice or credit note for electronic delivery: builds the Peppol BIS 3.0 UBL (p_format peppol_bis3) or CII / Factur-X XML (factur_x), stores it as an attachment of the invoice and puts an accounting.edi_document in state to_send (regenerated if it is still waiting or failed; refused once sent). The connector to a Peppol access point that sends it is not part of LeanERP. Returns the edi_document id. [when state in (posted); type in (customer_invoice, customer_credit_note)]';
+comment on function accounting.einvoice_queue(bigint, accounting.einvoice_format) is '@action Queue a posted customer invoice or credit note for electronic delivery: builds the Peppol BIS 3.0 UBL (p_format peppol_bis3) or CII / Factur-X XML (factur_x), stores it as an attachment of the invoice and puts an accounting.edi_document in state to_send (regenerated if it is still waiting or failed; refused once sent). The connector to a Peppol access point that sends it is not part of Sorlean. Returns the edi_document id. [when state in (posted); type in (customer_invoice, customer_credit_note)]';
 
 -- =====================================================================
 -- Search, demo data
@@ -1238,7 +1238,7 @@ begin
     return '{}';
   end if;
   select currency_id into v_ccy from core.company where id = p_company;
-  insert into core.bank (name, bic, country_id) values ('LeanERP Demo Bank (fictitious)', 'LERP' || coalesce(v_cc, 'BE') || 'B0', (select country_id from core.company where id = p_company))
+  insert into core.bank (name, bic, country_id) values ('Sorlean Demo Bank (fictitious)', 'LERP' || coalesce(v_cc, 'BE') || 'B0', (select country_id from core.company where id = p_company))
   returning id into v_bank;
 
   -- 1. dunning ladder: reminder, second reminder with a fee, formal notice with a higher fee

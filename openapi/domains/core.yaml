@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: LeanERP API — core
+  title: Sorlean API — core
   version: 0.1.0
-  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+  description: "REST API over the Sorlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
     \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
@@ -31,9 +31,9 @@ info:
     \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
     \ name an action.\n12. **Mind the rate limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`\n\
     \   and `RateLimit-Reset`; past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.\n\
-    13. **Browsers use sessions, not keys.** `POST /auth/sessions {\"key\": ...}` returns a `lsess_...` token that works as\
-    \ a\n   Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send the\
-    \ API\n   key itself.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    13. **Browsers use sessions, not keys.** `POST /auth/sessions {\"key\": ...}` returns a `sorsess_...` token that works\
+    \ as a\n   Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send\
+    \ the API\n   key itself.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
     \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
     \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
     \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
@@ -189,9 +189,9 @@ paths:
       tags:
       - core
       summary: 'Sign in: exchange an API key for a session token'
-      description: 'Validates the key and returns an opaque `lsess_...` token to send as `Authorization: Bearer <token>`.
-        The key itself is kept on the server, encrypted, so a browser never stores it. A session ends after LEANERP_SESSION_IDLE
-        seconds without use (default 12 h) and at the latest LEANERP_SESSION_MAX after creation (default 7 days); revoking
+      description: 'Validates the key and returns an opaque `sorsess_...` token to send as `Authorization: Bearer <token>`.
+        The key itself is kept on the server, encrypted, so a browser never stores it. A session ends after SORLEAN_SESSION_IDLE
+        seconds without use (default 12 h) and at the latest SORLEAN_SESSION_MAX after creation (default 7 days); revoking
         the API key ends its sessions. Rate-limited per address. No authorization header.'
       security: []
       requestBody:
@@ -236,10 +236,10 @@ paths:
                         description: Unix time of the last use (to the minute).
                       expires_at:
                         type: integer
-                        description: Unix time of the absolute end (LEANERP_SESSION_MAX after creation).
+                        description: Unix time of the absolute end (SORLEAN_SESSION_MAX after creation).
                       idle_seconds:
                         type: integer
-                        description: The session ends after this long without use (LEANERP_SESSION_IDLE).
+                        description: The session ends after this long without use (SORLEAN_SESSION_IDLE).
                       ip:
                         type: string
                       user_agent:
@@ -297,10 +297,10 @@ paths:
                       description: Unix time of the last use (to the minute).
                     expires_at:
                       type: integer
-                      description: Unix time of the absolute end (LEANERP_SESSION_MAX after creation).
+                      description: Unix time of the absolute end (SORLEAN_SESSION_MAX after creation).
                     idle_seconds:
                       type: integer
-                      description: The session ends after this long without use (LEANERP_SESSION_IDLE).
+                      description: The session ends after this long without use (SORLEAN_SESSION_IDLE).
                     ip:
                       type: string
                     user_agent:

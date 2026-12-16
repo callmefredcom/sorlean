@@ -83,10 +83,10 @@ export function readonlyFields(entity) {
 // ---------------------------------------------------------------- preferences (per browser)
 export const prefs = {
   get(key, fallback) {
-    try { const v = localStorage.getItem("leanerp." + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+    try { const v = localStorage.getItem("sorlean." + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
   },
   set(key, value) {
-    try { value === undefined ? localStorage.removeItem("leanerp." + key) : localStorage.setItem("leanerp." + key, JSON.stringify(value)); } catch { /* storage blocked */ }
+    try { value === undefined ? localStorage.removeItem("sorlean." + key) : localStorage.setItem("sorlean." + key, JSON.stringify(value)); } catch { /* storage blocked */ }
   },
 };
 
@@ -94,6 +94,6 @@ export function applyTheme(mode) {
   // mode: "light" | "dark" | null (follow the system)
   const dark = mode ? mode === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
   document.documentElement.classList.toggle("dark", dark);
-  try { mode ? localStorage.setItem("leanerp.theme", mode) : localStorage.removeItem("leanerp.theme"); } catch { /* ignore */ }
+  try { mode ? localStorage.setItem("sorlean.theme", mode) : localStorage.removeItem("sorlean.theme"); } catch { /* ignore */ }
 }
 export const currentTheme = () => (document.documentElement.classList.contains("dark") ? "dark" : "light");

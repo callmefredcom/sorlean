@@ -10,7 +10,7 @@ import { workspaceTitle } from "../shell.js";
 import { fetchRows, countText, viewPage, errorBlock, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
 
-const EXP_KEY = "leanerp.outline.projects";   // sessionStorage: survives navigating away and back, not the tab
+const EXP_KEY = "sorlean.outline.projects";   // sessionStorage: survives navigating away and back, not the tab
 const loadExpanded = () => { try { const raw = sessionStorage.getItem(EXP_KEY); return raw === null ? null : new Set(JSON.parse(raw)); } catch { return null; } };
 const saveExpanded = (set) => { try { sessionStorage.setItem(EXP_KEY, JSON.stringify([...set])); } catch { /* storage blocked */ } };
 

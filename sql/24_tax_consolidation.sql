@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 24_tax_consolidation — destination VAT for EU distance sales
+-- Sorlean · 24_tax_consolidation — destination VAT for EU distance sales
 -- to consumers (One-Stop Shop), and group consolidation across companies
 -- that keep their books in different currencies.
 --   * accounting.oss_rate: standard and reduced VAT rates of the 27 member states

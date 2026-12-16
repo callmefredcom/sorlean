@@ -22,7 +22,7 @@ const money = (v) => (v === null || v === undefined || v === "" ? "" : Number(v)
 const neg = (v) => Number(v) < 0 ? " text-rose-600 dark:text-rose-400" : "";
 
 export async function renderFinance(main, query = {}) {
-  document.title = "Finance — LeanERP";
+  document.title = "Finance — Sorlean";
   if (!canRead("accounting")) { clear(main).append(forbiddenState("the finance reports (read access to accounting is needed)")); return; }
   let tab = TABS.some((t) => t.key === query.tab) ? query.tab : "statements";
   const companies = state.companies || [];

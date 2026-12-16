@@ -53,7 +53,7 @@ async function fetchCalls(from, opts = {}) {
 
 // ------------------------------------------------------------------ page
 export async function renderAssistantUsage(main, query) {
-  document.title = "AI usage — LeanERP";
+  document.title = "AI usage — Sorlean";
   let period = PERIODS.some(([k]) => k === query.p) ? query.p : "7d";
   const isAdmin = permission("core")?.level === "admin";
 

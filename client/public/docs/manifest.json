@@ -2,7 +2,7 @@
   "sections": [
     "Getting started",
     "The product",
-    "Using LeanERP",
+    "Using Sorlean",
     "Accounting",
     "Developers",
     "Reference"
@@ -44,7 +44,7 @@
       "slug": "manifesto",
       "section": "The product",
       "title": "The approach: the ERP is the schema",
-      "summary": "Why LeanERP puts every business rule in one PostgreSQL schema and treats every client as a replaceable head.",
+      "summary": "Why Sorlean puts every business rule in one PostgreSQL schema and treats every client as a replaceable head.",
       "keywords": [
         "manifesto",
         "philosophy",
@@ -83,7 +83,7 @@
       "slug": "vocabulary",
       "section": "The product",
       "title": "Vocabulary and naming conventions",
-      "summary": "The words LeanERP uses (party, journal entry, stock movement, tax regime...) and the naming grammar of tables, columns and actions.",
+      "summary": "The words Sorlean uses (party, journal entry, stock movement, tax regime...) and the naming grammar of tables, columns and actions.",
       "keywords": [
         "glossary",
         "naming",
@@ -96,7 +96,7 @@
     },
     {
       "slug": "modules",
-      "section": "Using LeanERP",
+      "section": "Using Sorlean",
       "title": "The business domains",
       "summary": "What each domain covers: contacts, CRM, sales, purchasing, inventory, manufacturing, accounting, HR, projects, POS, marketing, website.",
       "keywords": [
@@ -114,7 +114,7 @@
     },
     {
       "slug": "workflows",
-      "section": "Using LeanERP",
+      "section": "Using Sorlean",
       "title": "Workflows",
       "summary": "Sequential steps on a record, manual or automated: designing them, starting them, completing tasks, approvals, waits and versions.",
       "keywords": [
@@ -131,7 +131,7 @@
     },
     {
       "slug": "assistant",
-      "section": "Using LeanERP",
+      "section": "Using Sorlean",
       "title": "The AI assistant",
       "summary": "Ask questions in plain language, extract bills and purchase orders from documents, draft workflows, and see what it costs.",
       "keywords": [
@@ -149,7 +149,7 @@
     },
     {
       "slug": "localisation",
-      "section": "Using LeanERP",
+      "section": "Using Sorlean",
       "title": "Countries, taxes and currencies",
       "summary": "Localisation packs, charts of accounts, VAT returns, tax regimes, multi-company and multi-currency.",
       "keywords": [
@@ -167,7 +167,7 @@
     },
     {
       "slug": "security",
-      "section": "Using LeanERP",
+      "section": "Using Sorlean",
       "title": "Users, roles and permissions",
       "summary": "Who sees what: roles and grants, own/party/all scopes, field rules, portal users, API keys and AI agents.",
       "keywords": [
@@ -386,8 +386,8 @@
     {
       "slug": "extending",
       "section": "Developers",
-      "title": "Extending LeanERP",
-      "summary": "Add a table, an action or a custom field the LeanERP way, regenerate the contract and test it.",
+      "title": "Extending Sorlean",
+      "summary": "Add a table, an action or a custom field the Sorlean way, regenerate the contract and test it.",
       "keywords": [
         "extend",
         "customise",

@@ -14,12 +14,12 @@ caches miss, and the problem is logged once per minute.
 
 Environment:
     REDIS_URL                  redis://[:password@]host:port[/db]  (Railway: the Redis service's REDIS_URL)
-    LEANERP_SECRET_KEY         encrypts the API key stored with each session (Fernet, key derived with SHA-256).
+    SORLEAN_SECRET_KEY         encrypts the API key stored with each session (Fernet, key derived with SHA-256).
                                Without it a random key is drawn per process: sessions then end on restart and are not
                                shared between processes.
-    LEANERP_SESSION_IDLE       seconds of inactivity before a session ends (default 43200 = 12 h)
-    LEANERP_SESSION_MAX        absolute lifetime in seconds (default 604800 = 7 days)
-    LEANERP_RATE_<NAME>        "<count>/<seconds>" overrides a rate limit, e.g. LEANERP_RATE_API=1200/60
+    SORLEAN_SESSION_IDLE       seconds of inactivity before a session ends (default 43200 = 12 h)
+    SORLEAN_SESSION_MAX        absolute lifetime in seconds (default 604800 = 7 days)
+    SORLEAN_RATE_<NAME>        "<count>/<seconds>" overrides a rate limit, e.g. SORLEAN_RATE_API=1200/60
 """
 import base64, hashlib, json, os, secrets, sys, threading, time
 
@@ -41,7 +41,7 @@ DEFAULT_LIMITS = {
 
 
 def limit_of(name):
-    raw = os.environ.get(f"LEANERP_RATE_{name.upper()}")
+    raw = os.environ.get(f"SORLEAN_RATE_{name.upper()}")
     if raw and "/" in raw:
         n, w = raw.split("/", 1)
         try:
@@ -149,7 +149,7 @@ class RedisStore:
 class KV:
     """The gateway's shared state. Every method swallows backend errors (logged at most once a minute)."""
 
-    PREFIX = "leanerp:"
+    PREFIX = "sorlean:"
 
     def __init__(self, url=None):
         url = url if url is not None else os.environ.get("REDIS_URL", "")
@@ -160,7 +160,7 @@ class KV:
                 self._log("REDIS_URL is set but the redis package is missing (pip install redis): using the in-process store")
             else:
                 self.store = RedisStore(url)
-        secret = os.environ.get("LEANERP_SECRET_KEY", "")
+        secret = os.environ.get("SORLEAN_SECRET_KEY", "")
         self.ephemeral_secret = not secret
         raw = hashlib.sha256((secret or secrets.token_hex(32)).encode()).digest()
         try:
@@ -220,7 +220,7 @@ class KV:
         self._safe(lambda: self.store.delete(self._k("cache", key)))
 
     # --- sessions
-    TOKEN_PREFIX = "lsess_"
+    TOKEN_PREFIX = "sorsess_"
 
     @staticmethod
     def _hash(token):
@@ -234,8 +234,8 @@ class KV:
 
     def session_create(self, api_key, ident, ip, user_agent):
         """New session for an authenticated key. Returns (token, record without the key)."""
-        idle = int(os.environ.get("LEANERP_SESSION_IDLE", 43200))
-        maxlife = int(os.environ.get("LEANERP_SESSION_MAX", 604800))
+        idle = int(os.environ.get("SORLEAN_SESSION_IDLE", 43200))
+        maxlife = int(os.environ.get("SORLEAN_SESSION_MAX", 604800))
         token = self.TOKEN_PREFIX + secrets.token_urlsafe(32)
         h, now = self._hash(token), int(time.time())
         rec = {"id": h[:16], "user_id": ident.get("user_id"), "login": ident.get("login"), "created_at": now, "last_seen_at": now,

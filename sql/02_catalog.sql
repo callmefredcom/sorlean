@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 02_catalog — products, variants, attributes, price lists.
+-- Sorlean · 02_catalog — products, variants, attributes, price lists.
 -- =====================================================================
 
 create table catalog.category (

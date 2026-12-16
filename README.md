@@ -1,8 +1,13 @@
-# LeanERP
+# Sorlean
 
-**A schema-first, headless ERP.** The PostgreSQL schema *is* the product: every business rule, permission and state
+**Schema first. Interface optional.**
+The headless foundation for your business operations.
+
+Sorlean is a schema-first, headless ERP. The PostgreSQL schema *is* the product: every business rule, permission and state
 machine lives in the database. Everything else, the API, the web client, the AI assistant and your own agents, is a
 replaceable head over a contract generated from that schema.
+
+The name says what it is: a lean **system of record** (SoR + lean).
 
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
@@ -20,7 +25,7 @@ classes, company filters in an ORM's default scopes, and the database is a stora
 caller goes through that one application. It breaks as soon as a second program arrives: an integration, a report, a
 script, an AI agent. Each one either re-implements the rules or goes around them.
 
-LeanERP gives every rule one home, and that home is the database:
+Sorlean gives every rule one home, and that home is the database:
 
 | Rule | Where it lives |
 |---|---|
@@ -59,7 +64,7 @@ head can forget one.
    └─────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The gateway** (`server/leanerp_api.py`) has no code per resource. It reads the catalog at start-up and, per
+- **The gateway** (`server/sorlean_api.py`) has no code per resource. It reads the catalog at start-up and, per
   request, authenticates, switches to the caller's database role, runs one query or one action, and commits. It
   signs in as `erp_gateway`, a role with no privileges of its own, so a bug in the gateway cannot exceed what the
   caller is allowed.
@@ -127,7 +132,7 @@ optional. There is no Node: the client's CSS is built by a pinned, checksum-veri
 with the gateway password, the session secret and the first administrator's key generated for you.
 
 ```bash
-railway init --name leanerp
+railway init --name sorlean
 railway config plan            # review: three services, their variables
 railway config apply --yes     # create and deploy
 ```
@@ -136,11 +141,11 @@ On its first start, `server/bootstrap.py` does the setup:
 
 1. loads the schema into the empty database;
 2. sets the gateway's password;
-3. creates your company (`LEANERP_COMPANY_NAME`, `LEANERP_COUNTRY`) with its localisation pack;
-4. creates an administrator whose key is the `LEANERP_ADMIN_KEY` variable;
+3. creates your company (`SORLEAN_COMPANY_NAME`, `SORLEAN_COUNTRY`) with its localisation pack;
+4. creates an administrator whose key is the `SORLEAN_ADMIN_KEY` variable;
 5. starts gunicorn.
 
-`LEANERP_SEED_DEMO=1` loads the Northwind demo instead. Add `LEANERP_PUBLIC_DEMO=1` for a public showcase with
+`SORLEAN_SEED_DEMO=1` loads the Northwind demo instead. Add `SORLEAN_PUBLIC_DEMO=1` for a public showcase with
 demo sign-in and the setup wizard. The full walkthrough is at `/docs/deploy` on any running instance, and in
 [client/public/docs/deploy.md](client/public/docs/deploy.md).
 
@@ -161,11 +166,11 @@ sql/25 … 27_*.sql                  bank reconciliation: statement import, matc
 sql/90_reference_data.sql          251 countries, 152 currencies, 126 languages (from Unicode CLDR)
 sql/99_finalize.sql                conventions applied to every table: RLS, audit, guards, indexes, grants, roles
 packs/be|fr|gb|lu|nl.json          charts of accounts, taxes and tax regimes, built from official national sources
-server/leanerp_api.py              the generic gateway (WSGI)
+server/sorlean_api.py              the generic gateway (WSGI)
 server/kv.py                       rate limits, browser sessions and caches: Redis, or in-process without it
 server/bootstrap.py                first start on a hosted platform: schema, gateway password, company, gunicorn
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/leanerp.yaml               the whole API (684 paths, 1,382 operations), generated
+openapi/sorlean.yaml               the whole API (684 paths, 1,382 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
 openapi/ACTIONS.md                 one-line index of the 162 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
@@ -218,7 +223,7 @@ tools/build_reference_data.py      rebuilds the packs and reference data from of
 ## Functional coverage
 
 Every functional area gets a home and its main flow: contacts, accounting, sales, purchasing, inventory,
-manufacturing, HR, projects, point of sale, website and marketing. The vocabulary is LeanERP's own: party, journal
+manufacturing, HR, projects, point of sale, website and marketing. The vocabulary is Sorlean's own: party, journal
 entry, stock movement, tax regime, price list ([vocabulary](client/public/docs/vocabulary.md)).
 
 **Accounting.** Double-entry books per company, with:
@@ -294,7 +299,7 @@ Errors map as follows:
   references, `count`.
 - **Retries:** an `Idempotency-Key` is claimed in the database before the work runs, so concurrent retries replay
   the first response.
-- **Sessions:** `POST /auth/sessions` exchanges a key for an `lsess_` token. The key stays on the server,
+- **Sessions:** `POST /auth/sessions` exchanges a key for an `sorsess_` token. The key stays on the server,
   encrypted, and the session slides with use until it expires or is revoked.
 - **Rate limits:** per user for API calls, the assistant and bank feeds; per address for sign-ins, failed
   authentications and the demo. Responses carry `RateLimit-*` headers, and a 429 comes with `Retry-After`.
@@ -302,7 +307,7 @@ Errors map as follows:
   instance. Without it, each process keeps its own. If Redis goes down, limits fail open and the API keeps
   answering.
 
-Development: `python3 server/leanerp_api.py`. Production: `gunicorn 'server.leanerp_api:create_app()'`, or
+Development: `python3 server/sorlean_api.py`. Production: `gunicorn 'server.sorlean_api:create_app()'`, or
 `python server/bootstrap.py serve`, behind a TLS-terminating proxy.
 
 ---
@@ -312,7 +317,7 @@ Development: `python3 server/leanerp_api.py`. Production: `gunicorn 'server.lean
 The Help Docs are Markdown pages in [client/public/docs/](client/public/docs/), served publicly at `/docs` and inside
 the app at `/app/help`, with instant search. They cover:
 
-- the approach and how LeanERP is built;
+- the approach and how Sorlean is built;
 - a guided onboarding checklist;
 - every functional area;
 - the API, with recipes;
@@ -325,7 +330,7 @@ Every feature is documented there in the same change, with an entry in
 
 Add a table starting with `LIKE core._base INCLUDING ALL` and comment it. Then re-run `select core.apply_conventions()`
 and `tools/gen_openapi.py`: the table is secured, audited and in the API. Write a function whose comment starts with
-`@action`, and it becomes an operation. See [Extending LeanERP](client/public/docs/extending.md).
+`@action`, and it becomes an operation. See [Extending Sorlean](client/public/docs/extending.md).
 
 ---
 
@@ -371,4 +376,4 @@ Every area has its main flow; not every corner is covered yet. The known gaps, m
 
 ---
 
-Nothing is copied: the schema, its conventions, its vocabulary and its security model are LeanERP's own.
+Nothing is copied: the schema, its conventions, its vocabulary and its security model are Sorlean's own.

@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 22_assets_deferrals_budgets — fixed assets with depreciation
+-- Sorlean · 22_assets_deferrals_budgets — fixed assets with depreciation
 -- schedules, disposal and an asset register; deferrals (prepaid expenses
 -- and deferred revenue) recognised month by month; budgets compared with
 -- posted actuals and with purchase commitments.

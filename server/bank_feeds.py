@@ -45,7 +45,7 @@ so accounting.bank_statement_confirm can check the chain; without a booked balan
 import base64, hashlib, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 from decimal import Decimal, InvalidOperation
 
-Problem = None   # injected by leanerp_api, like vies.Problem
+Problem = None   # injected by sorlean_api, like vies.Problem
 
 API_URL = "https://api.enablebanking.com"
 TIMEOUT = 30          # seconds; transaction fetches go through to the bank and can be slow

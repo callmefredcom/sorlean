@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 14_localisation — companies in many countries.
+-- Sorlean · 14_localisation — companies in many countries.
 --   * localisation packs (chart of accounts, taxes, tax regimes,
 --     defaults) loaded per company: accounting.load_pack
 --   * tax regime detected from the party's country and VAT number
@@ -330,7 +330,7 @@ end $$;
 
 create function core.api_key_create(p_user_id bigint default core.uid(), p_name text default 'API key', p_expires_at timestamptz default null, p_scope text default null)
 returns text language plpgsql set app.action = 'on' as $$
-declare v_key text := 'lerp_' || encode(gen_random_bytes(24), 'hex');
+declare v_key text := 'sor_' || encode(gen_random_bytes(24), 'hex');
 begin
   if p_user_id is distinct from core.uid() then perform core.require('core', 'admin'); end if;
   if not exists (select 1 from core.app_user where id = p_user_id and active) then perform core.fail('not_found', 'user not found'); end if;

@@ -6,7 +6,7 @@ import { applyTheme, currentTheme } from "../state.js";
 const ROLE_TONE = { admin: "badge-violet", portal: "badge-amber", agent_readonly: "badge-blue", public: "badge-amber" };
 
 export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
-  document.title = "Sign in — LeanERP";
+  document.title = "Sign in — Sorlean";
   const cards = h("div", { class: "grid gap-2", role: "list" },
     [0, 1, 2].map(() => h("div", { class: "skeleton h-[68px] rounded-lg" })));
   const keyInput = h("input", { id: "api-key", type: "password", class: "input font-mono", placeholder: "Paste an API key", autocomplete: "off", spellcheck: "false" });
@@ -46,7 +46,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
   clear(root).append(
     h("div", { class: "min-h-screen flex flex-col" },
       h("header", { class: "flex items-center justify-between px-5 h-14" },
-        h("a", { href: "/", "aria-label": "About LeanERP (landing page)", class: "rounded-md" }, logo(28)), themeBtn),
+        h("a", { href: "/", "aria-label": "About Sorlean (landing page)", class: "rounded-md" }, logo(28)), themeBtn),
       h("main", { id: "main", class: "flex-1 flex items-start sm:items-center justify-center px-4 pb-16" },
         h("div", { class: "w-full max-w-[440px] animate-slide-in" },
           h("h1", { class: "text-xl font-semibold tracking-tight" }, "Sign in to your workspace"),

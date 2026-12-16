@@ -1,6 +1,6 @@
 # Bank reconciliation
 
-LeanERP brings your bank transactions in — from statement files or straight from the bank — proposes the invoice, payment or rule each one settles, with the reasons, and reconciles the certain ones by itself. Every step is a database action, so the same work can be done from the API, a script or an AI agent.
+Sorlean brings your bank transactions in — from statement files or straight from the bank — proposes the invoice, payment or rule each one settles, with the reasons, and reconciles the certain ones by itself. Every step is a database action, so the same work can be done from the API, a script or an AI agent.
 
 ## The reconciliation screen
 
@@ -29,7 +29,7 @@ Use the arrow keys to move through the lines. Sample files for every format are 
 | CSV | `csv` | Any spreadsheet export, with a column mapping. |
 | JSON | `json` | The neutral format bank feeds produce. |
 
-Leave `format` out and LeanERP recognises it from the content. Send the file as text:
+Leave `format` out and Sorlean recognises it from the content. Send the file as text:
 
 ```http
 POST /accounting/actions/bank_statement_import
@@ -68,7 +68,7 @@ The reference comes from the field the bank reserves for it (camt.053 `CdtrRefIn
 
 ## CSV files and the column mapping
 
-Most bank CSV exports import without any mapping: LeanERP finds the header row, the delimiter (`;`, `,`, tab or `|`), the decimal mark and day-first dates, and recognises the usual column names in English, French, Dutch and German ("Date d'exécution", "Montant", "Bedrag", "Buchungstag", "Soll"/"Haben" ...). When it cannot, it answers `csv_columns_unknown` with the header it read. Pass `csv_mapping` to say how to read the file:
+Most bank CSV exports import without any mapping: Sorlean finds the header row, the delimiter (`;`, `,`, tab or `|`), the decimal mark and day-first dates, and recognises the usual column names in English, French, Dutch and German ("Date d'exécution", "Montant", "Bedrag", "Buchungstag", "Soll"/"Haben" ...). When it cannot, it answers `csv_columns_unknown` with the header it read. Pass `csv_mapping` to say how to read the file:
 
 ```http
 POST /accounting/actions/bank_statement_import
@@ -118,11 +118,11 @@ POST /accounting/actions/bank_statement_confirm
 
 Confirming checks the balance chain: the lines must add up (`statement_balance_mismatch`, `statement_balance_missing`), earlier statements of the journal must be confirmed first (`previous_statement_draft`), and the statement must open at the previous one's closing balance (`statement_chain_break`). A confirmed statement keeps its balances, dates and line amounts (`statement_confirmed`); its lines can still be reconciled and their labels corrected. A draft statement can be deleted with its lines, as long as none is reconciled, which undoes a wrong import. Event: `accounting.bank_statement.confirmed`.
 
-LeanERP matches bank statement lines with what the books already know: posted payments, open invoices and bills, and matching rules. Every suggestion comes with a score and the reasons behind it, and the lines it is sure about are reconciled automatically.
+Sorlean matches bank statement lines with what the books already know: posted payments, open invoices and bills, and matching rules. Every suggestion comes with a score and the reasons behind it, and the lines it is sure about are reconciled automatically.
 
 ## Structured payment references
 
-When a customer invoice is posted without a `payment_reference`, LeanERP gives it a structured one, so the payment can be recognised on the bank statement. The company setting `payment_reference_scheme` decides which:
+When a customer invoice is posted without a `payment_reference`, Sorlean gives it a structured one, so the payment can be recognised on the bank statement. The company setting `payment_reference_scheme` decides which:
 
 | Value | Reference | Example |
 |---|---|---|
@@ -255,7 +255,7 @@ It emits `accounting.bank_statement_line.unreconciled`.
 > [!TIP]
 > First time? Follow [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds) step by step.
 
-A bank feed connects a bank journal to the bank itself, so statement lines arrive without a file. LeanERP goes through Enable Banking, a PSD2 account information service: the account owner gives consent once at the bank, then each sync fetches the booked transactions and imports them exactly like a statement file in the `json` format. Lines already imported are skipped, so a sync can run as often as you like.
+A bank feed connects a bank journal to the bank itself, so statement lines arrive without a file. Sorlean goes through Enable Banking, a PSD2 account information service: the account owner gives consent once at the bank, then each sync fetches the booked transactions and imports them exactly like a statement file in the `json` format. Lines already imported are skipped, so a sync can run as often as you like.
 
 A feed lives in `accounting.bank_feed` (`GET /accounting/bank_feeds`). Its `state` tells you where it stands:
 
@@ -305,7 +305,7 @@ POST /accounting/bank_feeds/42/connect
 {"code": "8f1c…", "state": "c2a7…"}
 ```
 
-The feed turns `active` and records the consent (`consent_reference`, `consent_expires_at`) and the accounts it covers (`accounts`). LeanERP picks the account with the journal's IBAN, or the only account of the consent. When it cannot choose, the answer has `"needs_account": true`; pick one with `accounting_bank_feed_select_account` and a `uid` from `accounts`. The `state` value is single-use and tied to the feed, so a link opened twice or a forged answer is refused with 422 `consent_state_mismatch`.
+The feed turns `active` and records the consent (`consent_reference`, `consent_expires_at`) and the accounts it covers (`accounts`). Sorlean picks the account with the journal's IBAN, or the only account of the consent. When it cannot choose, the answer has `"needs_account": true`; pick one with `accounting_bank_feed_select_account` and a `uid` from `accounts`. The `state` value is single-use and tied to the feed, so a link opened twice or a forged answer is refused with 422 `consent_state_mismatch`.
 
 Renew an expired consent the same way: call connect again on the same feed.
 
@@ -319,7 +319,7 @@ The body is empty: the feed decides what to fetch. The first sync asks for the l
 
 Each sync also reads the account's balances, so the statement can be confirmed with `accounting_bank_statement_confirm`, which checks the chain of balances:
 
-- LeanERP takes the **closing booked** balance (`CLBD`): the final booked balance at the end of a day. The statement then holds the lines booked up to that day and closes on that balance; later bookings come with the next sync.
+- Sorlean takes the **closing booked** balance (`CLBD`): the final booked balance at the end of a day. The statement then holds the lines booked up to that day and closes on that balance; later bookings come with the next sync.
 - When the bank gives no closing booked balance, it takes the **interim booked** balance (`ITBD`) and the statement runs to today.
 - Available and expected balances are never used: they include pending items or credit lines, so they never match booked transactions.
 - The statement opens at the closing balance less the lines it holds. Lines imported by an earlier sync therefore do not unbalance it.
@@ -353,7 +353,7 @@ The action `accounting_bank_feed_revoke` revokes the feed without contacting the
 
 ### Before the first feed
 
-An administrator registers LeanERP with Enable Banking once and gives the server its credentials: see [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds) below. Until then, **Connect a bank feed** says that credentials are needed.
+An administrator registers Sorlean with Enable Banking once and gives the server its credentials: see [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds) below. Until then, **Connect a bank feed** says that credentials are needed.
 
 ---
 
@@ -365,7 +365,7 @@ This is a one-time job for an administrator, then a one-time consent per bank ac
 
 Open https://enablebanking.com/sign-in/ and enter your email address. The account is created on the first sign-in; follow the one-time link Enable Banking emails you to reach its Control Panel.
 
-### 2. Register LeanERP as an application
+### 2. Register Sorlean as an application
 
 Open https://enablebanking.com/cp/applications (the **API applications** page of the Control Panel's top menu) and fill in the **Add a new application** form:
 
@@ -373,8 +373,8 @@ Open https://enablebanking.com/cp/applications (the **API applications** page of
 |---|---|
 | Environment | **Sandbox** for a first try (it has test banks); production later, see step 5 |
 | Private key | Keep the default: your browser creates the key |
-| Application name | For example "LeanERP Northwind". Account owners see it on their bank's consent screen |
-| Redirect URLs | Your LeanERP return page: `https://<your server>/app/bank/callback` (for the local demo: `http://127.0.0.1:8090/app/bank/callback`) |
+| Application name | For example "Sorlean Northwind". Account owners see it on their bank's consent screen |
+| Redirect URLs | Your Sorlean return page: `https://<your server>/app/bank/callback` (for the local demo: `http://127.0.0.1:8090/app/bank/callback`) |
 
 Press **Register**. Your browser saves the application's private key in your downloads folder; the file name is the application's ID, for example `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pem`.
 
@@ -386,7 +386,7 @@ Press **Register**. Your browser saves the application's private key in your dow
 
 ### 3. Give the server its credentials
 
-Set these environment variables where the LeanERP server runs, then restart it:
+Set these environment variables where the Sorlean server runs, then restart it:
 
 ```bash
 export ENABLEBANKING_APP_ID="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"   # the .pem file name, without .pem
@@ -408,7 +408,7 @@ The server signs its requests to Enable Banking with the private key, using the 
 1. In the workspace, open **Bank** and choose the bank journal at the top right.
 2. Click **Connect a bank feed**, choose the country, then the bank from the list.
 3. **Continue to the bank** opens your bank's own site. Log in there and approve read access to the account.
-4. The bank sends you back to LeanERP. The feed turns **active**; if the consent covers several accounts, LeanERP asks which one belongs to this journal.
+4. The bank sends you back to Sorlean. The feed turns **active**; if the consent covers several accounts, Sorlean asks which one belongs to this journal.
 5. Click **Sync now**. The first sync fetches the last 90 days; later syncs overlap the previous one by three days, and lines already imported are skipped.
 
 Then reconcile as usual: **Auto-reconcile** for the sure matches, the suggestions for the rest.

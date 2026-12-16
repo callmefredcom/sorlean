@@ -18,8 +18,8 @@ python3 -m venv .venv
 ## Start the demo
 
 ```bash
-./demo.sh                          # database leanerp_demo, port 8080
-./demo.sh leanerp_demo 8090        # choose the database and the port
+./demo.sh                          # database sorlean_demo, port 8080
+./demo.sh sorlean_demo 8090        # choose the database and the port
 ```
 
 `demo.sh` connects through `PGHOST` (default `/tmp`) as `PGUSER` (default `postgres`); set both if your installation differs, for example `PGHOST=/tmp PGUSER=$(whoami) ./demo.sh`. It then:
@@ -76,16 +76,16 @@ Set these in the environment, or in a `.env` file at the project root (`KEY=VALU
 | `HF_API_KEY` | Key for the vision model that reads receipts and bills |
 | `HF_VISION_MODEL` | Name of the vision model |
 | `HF_BASE_URL` | Optional; default: the Hugging Face router |
-| `LEANERP_DSN` | Connection of the API server (`demo.sh`: `host=$PGHOST dbname=<db> user=erp_gateway`) |
-| `LEANERP_PROVISION_DSN` | Privileged connection used only by the setup wizard (`demo.sh`: the database owner) |
-| `LEANERP_POOL_SIZE` | Connections in the server's pool (default 10) |
-| `LEANERP_SPEC`, `LEANERP_CLIENT` | Paths of the OpenAPI file and the client directory, for `create_app()` |
-| `LEANERP_LOG` | Set to anything to log each request in the development server |
+| `SORLEAN_DSN` | Connection of the API server (`demo.sh`: `host=$PGHOST dbname=<db> user=erp_gateway`) |
+| `SORLEAN_PROVISION_DSN` | Privileged connection used only by the setup wizard (`demo.sh`: the database owner) |
+| `SORLEAN_POOL_SIZE` | Connections in the server's pool (default 10) |
+| `SORLEAN_SPEC`, `SORLEAN_CLIENT` | Paths of the OpenAPI file and the client directory, for `create_app()` |
+| `SORLEAN_LOG` | Set to anything to log each request in the development server |
 | `REDIS_URL` | Redis for rate limits, sessions and caches, shared by every worker (`redis://...`). Without it, each server process keeps its own |
-| `LEANERP_SECRET_KEY` | Encrypts the API key stored with each browser session. Set a long random value in production; without it, sessions end when the server restarts |
-| `LEANERP_SESSION_IDLE`, `LEANERP_SESSION_MAX` | Session idle timeout and absolute lifetime in seconds (default 43200 and 604800) |
-| `LEANERP_RATE_<NAME>` | Overrides a rate limit, `<count>/<seconds>`; names in [Using the API](/docs/api#rate-limits) |
-| `LEANERP_TRUST_PROXY` | `1` behind a proxy that sets `X-Forwarded-For`, so limits count the real client address |
+| `SORLEAN_SECRET_KEY` | Encrypts the API key stored with each browser session. Set a long random value in production; without it, sessions end when the server restarts |
+| `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX` | Session idle timeout and absolute lifetime in seconds (default 43200 and 604800) |
+| `SORLEAN_RATE_<NAME>` | Overrides a rate limit, `<count>/<seconds>`; names in [Using the API](/docs/api#rate-limits) |
+| `SORLEAN_TRUST_PROXY` | `1` behind a proxy that sets `X-Forwarded-For`, so limits count the real client address |
 | `PGHOST`, `PGUSER` | Where and as whom `demo.sh`, `load.sh`, `test.sh` and the tests connect |
 
 Without the AI keys everything works except the assistant and the wizard's blueprint proposal, which return 503 `assistant_not_configured`. `GET /assistant/config` shows which models are configured, by name only. Every provider call is logged with its tokens and cost on [/app/ai-usage](/app/ai-usage); see [The AI assistant](/docs/assistant).
@@ -105,30 +105,30 @@ Visitor logins get a random prefix, so visitors never clash, and row-level secur
 
 Stop the server, then run `./demo.sh` again: it drops the database and loads everything from scratch, with new keys. The database cannot be dropped while the server still holds connections to it.
 
-A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired companies children-first through the foreign-key graph, or deactivates the company and its users when something cannot go. It is registered as a daily `core.job`; no timer process ships with LeanERP, so run `select demo.purge_expired();` from your scheduler.
+A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired companies children-first through the foreign-key graph, or deactivates the company and its users when something cannot go. It is registered as a daily `core.job`; no timer process ships with Sorlean, so run `select demo.purge_expired();` from your scheduler.
 
 ## Running the tests
 
 ```bash
-./test.sh leanerp_test                     # reload the schema, run tests/[0-9]*_*.sql
+./test.sh sorlean_test                     # reload the schema, run tests/[0-9]*_*.sql
 .venv/bin/python tests/e2e_api.py          # the API end to end, on a database it creates
 ```
 
-`test.sh` runs 861 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`leanerp_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/leanerp.yaml`. Both read `PGHOST` and `PGUSER`.
+`test.sh` runs 861 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
 
 ## In production
 
-To host LeanERP with PostgreSQL and Redis in one apply, see [Deploy on Railway](/docs/deploy). On any other platform:
+To host Sorlean with PostgreSQL and Redis in one apply, see [Deploy on Railway](/docs/deploy). On any other platform:
 
 - Run the WSGI app with gunicorn behind a proxy that terminates TLS:
 
 ```bash
-LEANERP_DSN="host=db.internal dbname=leanerp user=erp_gateway password=..." \
-  gunicorn -w 4 --threads 8 'server.leanerp_api:create_app()'
+SORLEAN_DSN="host=db.internal dbname=sorlean user=erp_gateway password=..." \
+  gunicorn -w 4 --threads 8 'server.sorlean_api:create_app()'
 ```
 
 - The server logs in as `erp_gateway`, a role with no privileges of its own that switches to `erp_api` and the caller's identity on each request. The schema creates it with a placeholder password: change it before anything else, `alter role erp_gateway password '...'`.
 - Never pass `--demo` in production, and do not load `demo/seed.sql`. The first company and administrator are created in SQL; after that, keys come from `api_key_create`.
-- Set `REDIS_URL` so rate limits and sessions are shared by every worker, `LEANERP_SECRET_KEY` to a long random value, and `LEANERP_TRUST_PROXY=1` behind a proxy. See [Rate limits](/docs/api#rate-limits).
+- Set `REDIS_URL` so rate limits and sessions are shared by every worker, `SORLEAN_SECRET_KEY` to a long random value, and `SORLEAN_TRUST_PROXY=1` behind a proxy. See [Rate limits](/docs/api#rate-limits).
 - Workers that send e-mail, deliver webhooks, fetch exchange rates and run scheduled `core.job` rows are not included; they are separate processes that read the queue tables.
-- `python3 server/leanerp_api.py --port 8080` runs the standard library's threaded server, for development only.
+- `python3 server/sorlean_api.py --port 8080` runs the standard library's threaded server, for development only.

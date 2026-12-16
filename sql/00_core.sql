@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 00_core — kernel: identity, tenancy, security, sequences,
+-- Sorlean · 00_core — kernel: identity, tenancy, security, sequences,
 -- attachments, audit, events, jobs, units, calendars, generic lookups.
 -- Target: PostgreSQL 16+.
 --

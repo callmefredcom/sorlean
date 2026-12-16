@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 05_inventory — warehouses, locations, stock movements (the ledger),
+-- Sorlean · 05_inventory — warehouses, locations, stock movements (the ledger),
 -- stock levels (the balance, maintained by the database), lots, packages,
 -- supply routes/rules, replenishment, delivery carriers, landed costs.
 -- =====================================================================

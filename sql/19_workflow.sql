@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · 19_workflow — workflows: a definable sequence of steps on a
+-- Sorlean · 19_workflow — workflows: a definable sequence of steps on a
 -- record (manual, action, automated, wait, approval), advanced by the
 -- database on events. A workflow is data (core.workflow + steps), a run
 -- pins one version to one record, a task is a comms.activity owned by

@@ -22,7 +22,7 @@ export async function renderHelp(main, slug = "start") {
     h("div", { class: "flex flex-col sm:flex-row sm:items-center gap-3 mb-7" },
       h("div", { class: "flex-1 min-w-0" },
         h("h1", { class: "text-xl font-semibold tracking-tight flex items-center gap-2" }, icon("info", "w-5 h-5 text-accent"), "Help"),
-        h("p", { class: "text-sm text-ink-3 mt-0.5" }, "Guides, the API, the thinking behind LeanERP. ",
+        h("p", { class: "text-sm text-ink-3 mt-0.5" }, "Guides, the API, the thinking behind Sorlean. ",
           h("a", { href: `/docs/${slug === "start" ? "" : slug}`, target: "_blank", rel: "noopener", class: "text-accent hover:underline" }, "Public version", icon("external", "inline w-3 h-3 ml-0.5 -mt-0.5")))),
       h("div", { class: "sm:w-[380px]" }, box.el)),
     body));

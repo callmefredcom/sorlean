@@ -1,5 +1,5 @@
 -- =====================================================================
--- LeanERP · demo/seed.sql — demo data for a fictional group:
+-- Sorlean · demo/seed.sql — demo data for a fictional group:
 --   Northwind Trading (Brussels, BE, EUR)  — parent company, every module
 --   Northwind France SAS (Lyon, FR, EUR)   — subsidiary: CRM, sales, purchasing, people, workflow definitions
 --   Northwind Trading UK Ltd (Birmingham, GB, GBP) — subsidiary: CRM, sales, purchasing, people, workflow definitions
@@ -7,7 +7,7 @@
 -- installation and workplace-consulting services.
 --
 -- Run from the project root on a freshly loaded schema, as the database owner:
---   ./load.sh leanerp_demo && psql -d leanerp_demo -v ON_ERROR_STOP=1 -f demo/seed.sql
+--   ./load.sh sorlean_demo && psql -d sorlean_demo -v ON_ERROR_STOP=1 -f demo/seed.sql
 --
 -- The content comes from sql/17_demo.sql: demo.seed_company(blueprint) creates
 -- a company, loads its localisation pack, its users and the requested modules
@@ -78,7 +78,7 @@ commit;
 \o
 \unset QUIET
 \echo
-\echo 'LeanERP demo data loaded: Northwind Trading (BE) + Northwind France SAS (FR) + Northwind Trading UK Ltd (GB)'
+\echo 'Sorlean demo data loaded: Northwind Trading (BE) + Northwind France SAS (FR) + Northwind Trading UK Ltd (GB)'
 select c.name as company, cur.code as currency, c.settings ->> 'localisation_pack' as pack,
        (select count(*) from sales.sales_order o where o.company_id = c.id) as sales_orders,
        (select count(*) from accounting.journal_entry m where m.company_id = c.id and m.type = 'customer_invoice' and m.state = 'posted') as invoices,

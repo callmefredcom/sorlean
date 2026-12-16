@@ -82,7 +82,7 @@ export async function renderList(main, res, query) {
   };
   if (!st.columns.length) st.columns = defaultColumns(res);
   const title = view ? view.title : workspaceTitle(res);
-  document.title = `${title} — LeanERP`;
+  document.title = `${title} — Sorlean`;
   const writable = res.canCreate && canWrite(res.schema);
   if (!canRead(res.schema)) {
     clear(main).append(h("div", { class: "px-4 sm:px-6 pt-5" }, h("h1", { class: "text-lg font-semibold tracking-tight" }, title)), forbiddenState(title.toLowerCase()));

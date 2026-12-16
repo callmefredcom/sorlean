@@ -3,7 +3,7 @@
  "name": "United Kingdom",
  "country": "GB",
  "code_digits": 6,
- "source": "LeanERP chart of accounts (no statutory chart in the UK); HMRC VAT Return (VAT100) boxes 1-9",
+ "source": "Sorlean chart of accounts (no statutory chart in the UK); HMRC VAT Return (VAT100) boxes 1-9",
  "country_groups": {
   "UK_VAT": [
    "GB",

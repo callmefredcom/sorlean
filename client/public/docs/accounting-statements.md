@@ -1,6 +1,6 @@
 # Statements and year-end closing
 
-LeanERP produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, and closes fiscal years with a single action.
+Sorlean produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, and closes fiscal years with a single action.
 
 ## Balance sheet and profit and loss
 

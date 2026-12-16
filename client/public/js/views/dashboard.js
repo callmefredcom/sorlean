@@ -18,7 +18,7 @@ const KPIS = [
 ];
 
 // "New here?" prompt until the onboarding checklist is done or dismissed (both remembered per browser)
-const DISMISSED = "leanerp.onboarding.dismissed";
+const DISMISSED = "sorlean.onboarding.dismissed";
 function onboardingBanner() {
   const slot = h("div", { hidden: true });
   try { if (localStorage.getItem(DISMISSED)) return slot; } catch { /* storage blocked: show it */ }
@@ -39,7 +39,7 @@ function onboardingBanner() {
 }
 
 export async function renderDashboard(main) {
-  document.title = "Dashboard — LeanERP";
+  document.title = "Dashboard — Sorlean";
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const tiles = h("div", { class: "grid grid-cols-2 lg:grid-cols-4 gap-3" });

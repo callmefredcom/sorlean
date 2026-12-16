@@ -1,12 +1,12 @@
 # The approach: the ERP is the schema
 
-LeanERP puts every business rule in one PostgreSQL schema and treats every program that talks to it, including its own browser client, as a replaceable head.
+Sorlean puts every business rule in one PostgreSQL schema and treats every program that talks to it, including its own browser client, as a replaceable head.
 
 ## The problem with the usual shape
 
 A classic business suite keeps its rules in application code: access checks in controllers, state machines in model classes, multi-company filters in an ORM's default scopes. The database underneath is a storage detail. That works as long as everyone goes through the one application. It breaks the moment a second program arrives: an integration, a reporting tool, a script, an AI agent. Each of them either re-implements the rules or bypasses them, and a forgotten `WHERE` clause becomes a data leak.
 
-The cost of writing software is falling fast; the cost of bending a large suite to a business is not. For a new company the better question is no longer "what should we buy?" but "what should we create?". LeanERP's answer is a permanent core with disposable edges: one schema that is the single source of truth, and small programs that dock to it.
+The cost of writing software is falling fast; the cost of bending a large suite to a business is not. For a new company the better question is no longer "what should we buy?" but "what should we create?". Sorlean's answer is a permanent core with disposable edges: one schema that is the single source of truth, and small programs that dock to it.
 
 ## Rules live once, in PostgreSQL
 
@@ -24,7 +24,7 @@ Because the rules are in the database, they apply to whoever connects. There is 
 
 The browser client, the AI assistant, the PDF renderer, an agent with `curl` and "your next app" are all heads. None of them contains a business rule:
 
-- The **API gateway** (`server/leanerp_api.py`, under 1,000 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
+- The **API gateway** (`server/sorlean_api.py`, under 1,000 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
 - The **browser client** knows nothing about invoices or deliveries. It reads `/openapi.json` and renders lists, forms, action buttons and locks from it. Rewrite it in another framework and not one rule moves.
 - **AI agents** are users with API keys and roles. A read-only agent can read everything its role allows and is refused every action, by the same functions that refuse a person.
 - The **assistant's SQL** runs on the asking user's own connection, read-only, under their row-level security. The same question returns fewer rows for a salesperson than for a sales manager.
@@ -33,9 +33,9 @@ The proof that the seam is real: a head can be thrown away and rewritten without
 
 ## No ORM, direct SQL
 
-LeanERP has no ORM and no query builder. The objection is familiar: an ORM gives you access rules, multi-company scoping, archiving and audit "for free". LeanERP gives you the same things, enforced lower down, where no caller can skip them:
+Sorlean has no ORM and no query builder. The objection is familiar: an ORM gives you access rules, multi-company scoping, archiving and audit "for free". Sorlean gives you the same things, enforced lower down, where no caller can skip them:
 
-| What an ORM layer usually provides | Where LeanERP puts it |
+| What an ORM layer usually provides | Where Sorlean puts it |
 |---|---|
 | Access rules per model | RLS policies generated from `core.role_grant` |
 | Multi-company scoping | A `company_id` column and the request's companies, checked by RLS |
@@ -63,4 +63,4 @@ Schema and contract cannot drift apart, and the end-to-end tests validate every 
 
 ## What this asks of you
 
-Putting the rules in the database means changing a rule is a schema change: a migration, a regenerated contract, a test. That is the point. Read [How it is built](/docs/architecture) for the mechanisms, [Vocabulary and naming conventions](/docs/vocabulary) for the words the schema uses, and [Extending LeanERP](/docs/extending) for adding your own table or action the same way.
+Putting the rules in the database means changing a rule is a schema change: a migration, a regenerated contract, a test. That is the point. Read [How it is built](/docs/architecture) for the mechanisms, [Vocabulary and naming conventions](/docs/vocabulary) for the words the schema uses, and [Extending Sorlean](/docs/extending) for adding your own table or action the same way.

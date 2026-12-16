@@ -227,7 +227,7 @@ export async function renderWorkflowRuns(main, id) {
     return;
   }
   if (!main.isConnected) return;
-  document.title = `${wf.name} · runs — LeanERP`;
+  document.title = `${wf.name} · runs — Sorlean`;
   main.querySelector("h1").textContent = `${wf.name} · runs`;
   main.querySelector("h1").parentElement.parentElement.append(h("nav", { class: "flex items-center gap-1 text-xs text-ink-3 mt-1", "aria-label": "Breadcrumb" },
     h("a", { href: "/app/workflows", class: "hover:text-ink hover:underline underline-offset-2" }, "Workflows"), icon("chevronRight", "w-3 h-3"),

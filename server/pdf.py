@@ -8,7 +8,7 @@ travels through --input and the PDF through stdout, so nothing touches a temp fi
 """
 import glob, json, os, re, subprocess, sys
 
-Problem = None   # injected by leanerp_api, like assistant.Problem
+Problem = None   # injected by sorlean_api, like assistant.Problem
 
 DOCUMENTS = {
     ("accounting", "journal_entries"): ("accounting.document_data", "invoice"),

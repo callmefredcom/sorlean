@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""LeanERP reference API gateway.
+"""Sorlean reference API gateway.
 
-A deliberately small, generic WSGI application that implements openapi/leanerp.yaml on top
+A deliberately small, generic WSGI application that implements openapi/sorlean.yaml on top
 of the PostgreSQL schema. There is no per-resource code: resources, columns, foreign keys
 and actions are read from the database catalog at start-up, exactly as the spec generator
 reads them.
 
     pip install -r requirements.txt
-    LEANERP_DSN="host=localhost dbname=leanerp user=erp_gateway password=..." \\
-        python3 server/leanerp_api.py --port 8080                       # development
-    LEANERP_DSN=... gunicorn -w 4 --threads 8 'server.leanerp_api:create_app()'   # production
+    SORLEAN_DSN="host=localhost dbname=sorlean user=erp_gateway password=..." \\
+        python3 server/sorlean_api.py --port 8080                       # development
+    SORLEAN_DSN=... gunicorn -w 4 --threads 8 'server.sorlean_api:create_app()'   # production
 
 Each request takes a pooled connection and runs in one transaction as the unprivileged role
 `erp_api` with the caller's identity (app.user_id, app.company_ids), so row-level security
@@ -29,14 +29,14 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 try:
-    from . import assistant as assistant_mod   # gunicorn: server.leanerp_api
+    from . import assistant as assistant_mod   # gunicorn: server.sorlean_api
     from . import pdf as pdf_mod
     from . import demo_wizard as wizard_mod
     from . import vies as vies_mod
     from . import bank_feeds as feeds_mod
     from . import kv as kv_mod
 except ImportError:
-    import assistant as assistant_mod          # development: python3 server/leanerp_api.py
+    import assistant as assistant_mod          # development: python3 server/sorlean_api.py
     import pdf as pdf_mod
     import demo_wizard as wizard_mod
     import vies as vies_mod
@@ -93,7 +93,7 @@ class Problem(Exception):
     def body(self):
         titles = {400: "Bad request", 401: "Unauthorized", 403: "Forbidden", 404: "Not found", 409: "Conflict", 413: "Payload too large",
                   422: "Unprocessable", 429: "Too many requests", 500: "Server error", 502: "Bad gateway", 503: "Service unavailable"}
-        b = {"type": f"https://leanerp.dev/problems/{self.code}", "title": titles.get(self.status, "Error"), "status": self.status,
+        b = {"type": f"https://sorlean.com/problems/{self.code}", "title": titles.get(self.status, "Error"), "status": self.status,
              "code": self.code, "detail": self.detail}
         if self.hint:
             b["hint"] = self.hint
@@ -394,7 +394,7 @@ class Request:
         self.environ = environ
         self._body = None
         self.extra_headers = []   # added to the response whatever its outcome (rate-limit headers)
-        self.session = None       # the browser session the request came with (lsess_ token), if any
+        self.session = None       # the browser session the request came with (sorsess_ token), if any
 
     @property
     def body(self):
@@ -429,7 +429,7 @@ class App:
         self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
         # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
         self.kv = kv_mod.KV()
-        self.trust_proxy = os.environ.get("LEANERP_TRUST_PROXY") == "1"
+        self.trust_proxy = os.environ.get("SORLEAN_TRUST_PROXY") == "1"
 
     # --- WSGI plumbing
     def __call__(self, environ, start_response):
@@ -452,7 +452,7 @@ class App:
     # --- shared state: client address, rate limits, sessions
     def client_ip(self, req):
         """The caller's address. Behind a proxy that sets X-Forwarded-For (Railway, a load balancer), set
-        LEANERP_TRUST_PROXY=1 to use the address the proxy saw: the last entry, the one the proxy appended (earlier
+        SORLEAN_TRUST_PROXY=1 to use the address the proxy saw: the last entry, the one the proxy appended (earlier
         entries come from the client and can be forged). Never trust the header when clients reach the gateway directly."""
         if self.trust_proxy:
             fwd = req.headers.get("x-forwarded-for", "")
@@ -927,15 +927,15 @@ def load_demo_keys(path):
 
 
 def create_app(dsn=None, spec=None, client=None, demo=None, loopback=False):
-    """WSGI entry point, e.g. gunicorn 'server.leanerp_api:create_app()'. Reads LEANERP_* environment variables."""
-    demo = demo or os.environ.get("LEANERP_DEMO_KEYS")
-    if demo and not loopback and os.environ.get("LEANERP_PUBLIC_DEMO") != "1":
-        sys.exit("LEANERP_DEMO_KEYS hands out API keys to anyone who asks: set LEANERP_PUBLIC_DEMO=1 to run a public demo on purpose")
-    return App(dsn or os.environ.get("LEANERP_DSN", "dbname=leanerp"),
-               spec or os.environ.get("LEANERP_SPEC", os.path.join(ROOT, "openapi", "leanerp.yaml")),
-               client or os.environ.get("LEANERP_CLIENT", os.path.join(ROOT, "client", "public")),
+    """WSGI entry point, e.g. gunicorn 'server.sorlean_api:create_app()'. Reads SORLEAN_* environment variables."""
+    demo = demo or os.environ.get("SORLEAN_DEMO_KEYS")
+    if demo and not loopback and os.environ.get("SORLEAN_PUBLIC_DEMO") != "1":
+        sys.exit("SORLEAN_DEMO_KEYS hands out API keys to anyone who asks: set SORLEAN_PUBLIC_DEMO=1 to run a public demo on purpose")
+    return App(dsn or os.environ.get("SORLEAN_DSN", "dbname=sorlean"),
+               spec or os.environ.get("SORLEAN_SPEC", os.path.join(ROOT, "openapi", "sorlean.yaml")),
+               client or os.environ.get("SORLEAN_CLIENT", os.path.join(ROOT, "client", "public")),
                load_demo_keys(demo),
-               int(os.environ.get("LEANERP_POOL_SIZE", 10)))
+               int(os.environ.get("SORLEAN_POOL_SIZE", 10)))
 
 
 class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
@@ -944,24 +944,24 @@ class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
 
 class QuietHandler(WSGIRequestHandler):
     def log_message(self, *a):
-        if os.environ.get("LEANERP_LOG"):
+        if os.environ.get("SORLEAN_LOG"):
             super().log_message(*a)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LeanERP reference API gateway (development server; use gunicorn in production)")
+    ap = argparse.ArgumentParser(description="Sorlean reference API gateway (development server; use gunicorn in production)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8080)))
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--dsn", default=os.environ.get("LEANERP_DSN", "dbname=leanerp"))
-    ap.add_argument("--spec", default=os.path.join(ROOT, "openapi", "leanerp.yaml"))
+    ap.add_argument("--dsn", default=os.environ.get("SORLEAN_DSN", "dbname=sorlean"))
+    ap.add_argument("--spec", default=os.path.join(ROOT, "openapi", "sorlean.yaml"))
     ap.add_argument("--client", default=os.path.join(ROOT, "client", "public"), help="directory of the browser client served at /app/")
     ap.add_argument("--demo", help="demo key file written by demo.sh: enables GET /demo/users and the setup wizard under /demo/ (local demos only; "
-                                   "provisioning uses LEANERP_PROVISION_DSN, default: the main DSN's host and database as the OS user)")
+                                   "provisioning uses SORLEAN_PROVISION_DSN, default: the main DSN's host and database as the OS user)")
     a = ap.parse_args()
     if a.demo and a.host not in ("127.0.0.1", "localhost", "::1"):
         sys.exit("--demo hands out API keys; it is only allowed on a loopback address")
     app = create_app(a.dsn, a.spec, a.client, a.demo, loopback=True)
-    print(f"LeanERP API on http://{a.host}:{a.port}  ({len(app.catalog.resources)} resources, {len(app.catalog.actions)} actions)"
+    print(f"Sorlean API on http://{a.host}:{a.port}  ({len(app.catalog.resources)} resources, {len(app.catalog.actions)} actions)"
           + (f"  client at http://{a.host}:{a.port}/app/" if app.client_dir else ""), flush=True)
     make_server(a.host, a.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler).serve_forever()
 

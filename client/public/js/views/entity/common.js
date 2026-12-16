@@ -26,7 +26,7 @@ export const countText = (d) => (d.total !== null ? d.total.toLocaleString() : d
 
 /** Header (title, count, description, switcher, create button) + toolbar + body, like the table page. */
 export function viewPage(main, { title, description, switcher, create }) {
-  document.title = `${title} — LeanERP`;
+  document.title = `${title} — Sorlean`;
   const countEl = h("span", { class: "text-sm text-ink-3 tabular-nums" });
   const toolbar = h("div", { class: "flex flex-wrap items-center gap-2 px-4 sm:px-6 pb-3 empty:pb-0" });
   const body = h("div", { class: "min-w-0" });

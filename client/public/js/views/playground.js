@@ -7,7 +7,7 @@ import { setQuery } from "../router.js";
 
 const METHODS = ["get", "post", "patch", "put", "delete"];
 const METHOD_BADGE = { GET: "badge-blue", POST: "badge-green", PATCH: "badge-amber", PUT: "badge-violet", DELETE: "badge-red" };
-const HISTORY = "leanerp.playground.history";
+const HISTORY = "sorlean.playground.history";
 const MAX_HISTORY = 20;
 const MAX_MATCHES = 150;
 // Shared parameters shown first; per-column equality parameters go in a collapsed group.
@@ -193,7 +193,7 @@ function jsonNode(key, value, depth, last, collapseAt) {
 
 // ------------------------------------------------------------------ the view
 export function renderPlayground(main, query) {
-  document.title = "API playground — LeanERP";
+  document.title = "API playground — Sorlean";
   const ops = operations();
   if (!ops.length) {
     clear(main).append(emptyState({ icon: "code", title: "No API description loaded", message: "The playground is built from /openapi.json, which could not be read." }));
@@ -483,7 +483,7 @@ export function renderPlayground(main, query) {
     const colSet = columns.filter((p) => st.query[p.name]);
     const comps = session.companies;
     const key = session.key || "";
-    const masked = key.startsWith("lerp_") ? "Bearer lerp_…" : key ? "Bearer …" : "(none)";
+    const masked = key.startsWith("sor_") ? "Bearer sor_…" : key ? "Bearer …" : "(none)";
     const bs = bodySchema(o);
 
     sendBtn = h("button", { type: "button", class: "btn btn-primary", onclick: () => send(), title: "Send (Ctrl/⌘+Enter)" }, icon("send", "w-3.5 h-3.5"), "Send",
@@ -558,7 +558,7 @@ export function renderPlayground(main, query) {
   async function copyCurl() {
     if (!st.o) return;
     const parts = [`curl${st.o.method === "GET" ? "" : " -X " + st.o.method} ${sq(location.origin + concretePath() + queryString())}`,
-      `-H "Authorization: Bearer $LEANERP_KEY"`];
+      `-H "Authorization: Bearer $SORLEAN_KEY"`];
     if (session.companies.length) parts.push(`-H ${sq("X-Company-Ids: " + session.companies.join(","))}`);
     if (WRITE_METHODS.includes(st.o.method)) parts.push(`-H ${sq("Idempotency-Key: " + st.idemKey)}`);
     const b = bodyText();
@@ -566,7 +566,7 @@ export function renderPlayground(main, query) {
     const text = parts.join(" \\\n  ");
     try {
       await navigator.clipboard.writeText(text);
-      toast("Copied curl command", { hint: "Set LEANERP_KEY to your API key before running it." });
+      toast("Copied curl command", { hint: "Set SORLEAN_KEY to your API key before running it." });
     } catch {
       const ta = h("textarea", { class: "input font-mono text-xs", rows: 8, readOnly: true, value: text, "aria-label": "curl command" });
       modal({ title: "Copy as curl", description: "The clipboard isn't available here. Select the command and copy it.", size: "lg", body: ta,
@@ -630,7 +630,7 @@ export function renderPlayground(main, query) {
     if (error || !res) {
       fill(response, h("div", { class: "p-4 space-y-2" },
         h("div", { class: "flex items-center gap-2" }, statusBadge(0), h("span", { class: "text-sm text-ink" }, "Could not reach the server")),
-        h("p", { class: "text-xs text-ink-3" }, "Check that the LeanERP API is running.")));
+        h("p", { class: "text-xs text-ink-3" }, "Check that the Sorlean API is running.")));
       return;
     }
     const ct = res.headers.get("content-type") || "";

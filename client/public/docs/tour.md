@@ -1,6 +1,6 @@
 # A tour of the workspace
 
-The browser client at `/app/` is one generic head on the LeanERP schema: every screen is drawn from the OpenAPI contract and filled through the same REST API you can call yourself.
+The browser client at `/app/` is one generic head on the Sorlean schema: every screen is drawn from the OpenAPI contract and filled through the same REST API you can call yourself.
 
 ## Signing in and the frame around every page
 

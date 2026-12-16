@@ -1,6 +1,6 @@
 # How it is built
 
-LeanERP is a PostgreSQL schema loaded from plain SQL files, a generic gateway that turns HTTP into queries and action calls, and a generated OpenAPI contract that every client renders from.
+Sorlean is a PostgreSQL schema loaded from plain SQL files, a generic gateway that turns HTTP into queries and action calls, and a generated OpenAPI contract that every client renders from.
 
 ## The shape of the system
 
@@ -13,7 +13,7 @@ LeanERP is a PostgreSQL schema loaded from plain SQL files, a generic gateway th
           └─────────────────┴───────┬───────┴──────────────┘
                      HTTP + API key │  /openapi.json (generated)
                   ┌─────────────────▼──────────────────┐
-                  │ gateway: server/leanerp_api.py     │
+                  │ gateway: server/sorlean_api.py     │
                   │ begin_request -> SET LOCAL ROLE    │
                   │ one query or one action -> COMMIT  │
                   └─────────────────┬──────────────────┘
@@ -97,19 +97,19 @@ When an action calls another action, it brackets the call with `core.trust_begin
 
 ## The gateway
 
-`server/leanerp_api.py` is a WSGI application with no per-resource code. At start-up it reads the catalog the same way the spec generator does. Per request, on a pooled connection:
+`server/sorlean_api.py` is a WSGI application with no per-resource code. At start-up it reads the catalog the same way the spec generator does. Per request, on a pooled connection:
 
 1. `select core.begin_request(key, companies)` authenticates the API key, checks the requested companies (`X-Company-Ids`), sets `app.user_id` and `app.company_ids`, and returns the user's field restrictions and database role. It is pipelined with `SET LOCAL ROLE erp_api` in one round trip.
 2. If the user may use restricted columns, the request switches to a **profile role** that holds exactly those column privileges.
 3. It runs the generic query or `select schema.action(...)`, maps errors to problem responses (`ERP01` business errors to 422 or 404, `42501` to 403, unique and foreign-key violations to 409), and commits.
 
-**Shared state, never business data.** `server/kv.py` holds what the gateway's processes must share and what must expire on its own: rate-limit counters, browser sessions (an `lsess_` token standing for an encrypted API key), and short caches of slow outside lookups (the bank feed provider's bank list for an hour, VIES answers for 15 minutes). It uses Redis when `REDIS_URL` is set, and an in-process store otherwise. Nothing in it is a record: flush Redis and users sign in again, but no data is lost. Rules, permissions and history stay in PostgreSQL.
+**Shared state, never business data.** `server/kv.py` holds what the gateway's processes must share and what must expire on its own: rate-limit counters, browser sessions (an `sorsess_` token standing for an encrypted API key), and short caches of slow outside lookups (the bank feed provider's bank list for an hour, VIES answers for 15 minutes). It uses Redis when `REDIS_URL` is set, and an in-process store otherwise. Nothing in it is a record: flush Redis and users sign in again, but no data is lost. Rules, permissions and history stay in PostgreSQL.
 
 The gateway logs in as `erp_gateway`, a role with no privileges of its own. Lists use **keyset cursors** (the last row's sort values plus its id), so pages stay stable while data changes. Filters use one JSON grammar (`eq ne gt gte lt lte in like ilike is_null contains overlaps`, nested with `and`, `or`, `not`), the same grammar workflow conditions compile in SQL. An `Idempotency-Key` is claimed in the database before the work runs, so a concurrent retry waits for the first call and replays its response. Details are in [Using the API](/docs/api).
 
 ## The generated contract and the generic client
 
-`tools/gen_openapi.py` reads the live catalog and writes `openapi/leanerp.yaml` (every domain), `openapi/domains/<domain>.yaml` (one self-contained spec per domain) and `openapi/ACTIONS.md` (a one-line index of the actions). Tables become resources, views become read-only resources, `CHECK` lists become enums, comments become descriptions, foreign keys become `x-references`, action-only columns are marked `x-changed-by: action`, and each `@action` becomes `POST /{domain}/actions/{name}` with `x-sql-function`.
+`tools/gen_openapi.py` reads the live catalog and writes `openapi/sorlean.yaml` (every domain), `openapi/domains/<domain>.yaml` (one self-contained spec per domain) and `openapi/ACTIONS.md` (a one-line index of the actions). Tables become resources, views become read-only resources, `CHECK` lists become enums, comments become descriptions, foreign keys become `x-references`, action-only columns are marked `x-changed-by: action`, and each `@action` becomes `POST /{domain}/actions/{name}` with `x-sql-function`.
 
 The browser client fetches `/openapi.json` once and builds its whole model from it: resources, labels, field kinds, references to expand, which columns are locked, which actions exist. It is vanilla JavaScript modules with no build step, styled with Tailwind compiled by a pinned standalone binary (`client/build.sh`).
 
@@ -120,4 +120,4 @@ Invoices and bills, quotations and orders, purchase orders and delivery slips do
 ## Tests
 
 - **SQL assertions.** `./test.sh mydb` reloads the schema and runs `tests/01…11_*.sql`: accounting, supply chain, manufacturing, HR and projects, retail and web, security, multi-currency, multi-country, platform conventions and workflows.
-- **End-to-end.** `tests/e2e_api.py` loads a fresh database, starts the gateway as `erp_gateway` and drives quote-to-cash over HTTP as AI agents with API keys. Every response is validated against `openapi/leanerp.yaml` with a JSON Schema validator, so the contract and the server cannot disagree unnoticed.
+- **End-to-end.** `tests/e2e_api.py` loads a fresh database, starts the gateway as `erp_gateway` and drives quote-to-cash over HTTP as AI agents with API keys. Every response is validated against `openapi/sorlean.yaml` with a JSON Schema validator, so the contract and the server cannot disagree unnoticed.

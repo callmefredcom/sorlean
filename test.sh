@@ -1,6 +1,6 @@
 #!/bin/sh
 # Usage: ./test.sh [dbname] — reloads the schema and runs every smoke test.
-DB=${1:-leanerp}; export PGHOST=${PGHOST:-/tmp} PGUSER=${PGUSER:-postgres}
+DB=${1:-sorlean}; export PGHOST=${PGHOST:-/tmp} PGUSER=${PGUSER:-postgres}
 cd "$(dirname "$0")" || exit 1   # tests/10_platform.sql reads packs/be.json
 ./load.sh "$DB" || exit 1
 for f in "$(dirname "$0")"/tests/[0-9]*.sql; do
