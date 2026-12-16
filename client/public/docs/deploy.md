@@ -120,4 +120,15 @@ Push to the branch and Railway redeploys. On an existing database, the bootstrap
 
 ## A Deploy on Railway button
 
-To offer the same setup to others in one click, deploy once, then open the project in the dashboard and choose **Settings → Generate Template from Project**. Railway turns the three services and their variable references into a template with its own **Deploy on Railway** button, which you can put in your README.
+To offer the same setup to others in one click, turn a deployed project into a template:
+
+1. **The repository must be public.** A template clones the GitHub source into the deployer's own account, which a private repository refuses.
+2. Deploy once (above), then run `railway templates create --json` against the project (or use **Settings → Generate Template from Project** in the dashboard). Railway turns the three services, their variable references and the generated secrets into an unpublished template and prints its code.
+3. Tidy the draft in the dashboard's template editor (names, the overview text), and only **publish** it if you want it listed on the marketplace — the button works with an unpublished template's code too.
+4. Put the button in the README, replacing `TEMPLATE_CODE`:
+
+```md
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
+```
+
+Whoever clicks it gets their own copy of the whole stack — gateway, PostgreSQL, Redis, secrets generated — billed to their account, not yours.

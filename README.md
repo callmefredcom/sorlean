@@ -128,6 +128,11 @@ optional. There is no Node: the client's CSS is built by a pinned, checksum-veri
 
 ### Deploy on Railway
 
+<!-- One-click deploys need a Railway template code: create it with `railway templates create --json`
+     on a deployed project (public repository required), then replace TEMPLATE_CODE and uncomment.
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
+-->
+
 `.railway/railway.ts` declares the whole thing: the gateway with the web client, PostgreSQL and Redis, wired together,
 with the gateway password, the session secret and the first administrator's key generated for you.
 
