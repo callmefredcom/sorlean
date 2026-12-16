@@ -894,9 +894,9 @@ class App:
         if not cur.execute(S.SQL("select 1 from {} where id = %s").format(table(r)), (rid,)).fetchone():
             raise Problem(404, "not_found", f"{r['full']} {rid} not found or not visible to you")
         if permanent:
-            cur.execute("select set_config('app.hard_delete', 'on', true)")
+            cur.execute("select core.hard_delete_mode(true)")   # set_config itself is the owner's (sql/99_finalize.sql)
             n = cur.execute(S.SQL("delete from {} where id = %s").format(table(r)), (rid,)).rowcount
-            cur.execute("select set_config('app.hard_delete', '', true)")
+            cur.execute("select core.hard_delete_mode(false)")
             if not n:
                 raise Problem(404, "not_found", f"{r['full']} {rid} not found or you may not delete it")
             return 204, None

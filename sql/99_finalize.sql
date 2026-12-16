@@ -549,6 +549,7 @@ end $b$ $f$, v_sel);
     end if;
   end loop;
   grant execute on function core.fail(text, text, text, text) to erp_api;
+  grant execute on function core.hard_delete_mode(boolean) to erp_api;   -- DELETE ?permanent=true (the deletes stay policy-checked)
   grant execute on function core.authenticate(text), core.begin_request(text, bigint[]),
                               core.idempotency_claim(text, text, text), core.idempotency_put(text, jsonb),
                               core.llm_log(text, text, text, int, int, int, text, text) to erp_api;
@@ -557,6 +558,12 @@ end $$;
 comment on function core.apply_conventions() is 'Applies the cross-cutting conventions (touch, audit, action-only guards, link cleanup, FK indexes, RLS policies, grants) to every table. Idempotent; run after each migration.';
 
 select core.apply_conventions();
+
+-- The request's identity lives in settings (app.user_id, app.company_ids, read by every policy). Only the schema
+-- owner's code may change them: every function that calls set_config runs as definer, so the API role never needs
+-- it, and a SELECT run on a caller's behalf (the assistant's read-only sandbox, a report) cannot switch identity.
+revoke execute on function pg_catalog.set_config(text, text, boolean) from public;
+grant execute on function pg_catalog.set_config(text, text, boolean) to current_user;
 
 -- ---------------------------------------------------------------------
 -- Reference data every installation needs

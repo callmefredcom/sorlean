@@ -628,9 +628,11 @@ begin
   n := core.custom_field_backfill(f.id, p_batch);
   v_left := exists (select 1 from core.custom_field where id = f.id);
   if v_left then
+    perform core.trust_begin();   -- schema code may schedule a command; API callers may not (core.job_command_guard)
     insert into core.job (name, command, schedule, next_run_at)
     values ('core.promote:' || p_entity || '.' || p_key, format('select core.custom_field_backfill(%s, %s)', f.id, p_batch), interval '1 minute', now())
     on conflict (name) do update set command = excluded.command, active = true, next_run_at = now();
+    perform core.trust_end();
   end if;
   perform core.emit('core.custom_field.promoted', 'core.custom_field', f.id, jsonb_build_object('entity', p_entity, 'column', p_key, 'type', v_type));
   return jsonb_build_object('entity', p_entity, 'column', p_key, 'type', v_type, 'rows_migrated', n, 'status', case when v_left then 'migrating' else 'done' end);
@@ -863,7 +865,21 @@ create table core.job (
   last_error  text,
   active      boolean not null default true
 );
-comment on table core.job is 'Scheduled SQL command (usually a function call), run by core.run_due_jobs() from pg_cron or any external ticker.';
+comment on table core.job is 'Scheduled SQL command (usually a function call), run by core.run_due_jobs() from pg_cron or any external ticker. The command is fixed: only the schema owner (the SQL files, definer functions such as core.custom_field_promote, an operator in psql) may set it; API callers can pause a job or move next_run_at, never change what it runs.';
+
+-- A job's command runs with the privileges of whoever calls run_due_jobs (an owner session on hosted installs), so it must
+-- never be writable through the API: an administrator could otherwise schedule any SQL. Commands come from the SQL files
+-- (a maintenance session: an owner with no app user set, psql included) or from schema code inside a trust bracket.
+create function core.job_command_guard() returns trigger language plpgsql as $$
+begin
+  if (tg_op = 'INSERT' or new.command is distinct from old.command)
+     and not core.is_maintenance() and not core.is_trusted() then
+    perform core.fail('job_command_fixed', 'a job''s command cannot be set through the API',
+                      'Pause the job (active) or move next_run_at instead; commands are defined in the schema.', 'command');
+  end if;
+  return new;
+end $$;
+create trigger job_command_guard before insert or update on core.job for each row execute function core.job_command_guard();
 
 create function core.run_due_jobs() returns int language plpgsql as $$
 declare j core.job; n int := 0;
@@ -946,6 +962,11 @@ begin
   perform set_config('app.hard_delete', '', true);
   return n;
 end $$;
+create function core.hard_delete_mode(p_on boolean) returns void language sql as $$
+  select set_config('app.hard_delete', case when p_on then 'on' else '' end, true)
+$$;
+comment on function core.hard_delete_mode(boolean) is 'Gateway use (DELETE ?permanent=true): lets the next deletes in this transaction remove trashed rows for good instead of being refused. The deletes themselves still run under the caller''s policies; the setting is transaction-local.';
+
 comment on function core.purge_trash() is 'Permanently deletes trashed rows older than the trash_retention_days setting (default 30). Rows still referenced elsewhere stay in the trash. Returns the number purged.';
 
 -- ---------------------------------------------------------------------

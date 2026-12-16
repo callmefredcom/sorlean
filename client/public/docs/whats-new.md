@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — security sweep
+
+- **Job commands are fixed.** `core.job.command` is no longer writable through the API (an administrator could schedule SQL that the job runner executes with the owner's privileges); pausing and rescheduling still are. See [Security](/docs/security#what-the-platform-enforces).
+- **No identity switch inside a query.** `set_config` is revoked from the API roles, so a SELECT run on your behalf, in the assistant's sandbox for instance, cannot make row-level security evaluate as someone else. The assistant also refuses queries naming session or server functions, and caps a result at 2 MB.
+
 ## 16 December 2026 — open source
 
 - **Sorlean is open source under the MIT License.** The code is on [GitHub](https://github.com/callmefredcom/sorlean): use it, change it and ship it, commercially too, keeping the copyright notice. Third-party parts (reference data, the Quill editor, the Inter typeface) keep their own licences, listed in the README.

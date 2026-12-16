@@ -32,6 +32,7 @@ Raw = None
 USER_AGENT = "Sorlean/0.2"   # Groq's CDN rejects urllib's default agent with a 403
 TIMEOUT = 60
 MAX_ROWS = 500
+MAX_RESULT_BYTES = 2 * 1024 * 1024   # of the JSON rows a question may return
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
 MAX_HISTORY = 6
 CHART_TYPES = {"bar", "line", "donut", "value", "table"}
@@ -359,6 +360,9 @@ class Assistant:
                 "If the question cannot be answered from this schema, do not invent SQL: reply "
                 '{"sql": null, "title": "Cannot answer", "clarify": "say so and ask one concise clarifying question"}.')
 
+    FORBIDDEN = re.compile(r"\b(set_config|set\s+(local\s+|session\s+)?role|reset\s+role|pg_sleep\w*|pg_terminate_backend|pg_cancel_backend|"
+                           r"pg_read_(binary_)?file|pg_ls_dir|pg_stat_file|lo_(import|export|get|put)|dblink\w*|copy)\b", re.I)
+
     def _check_sql(self, sql):
         if not isinstance(sql, str) or not sql.strip():
             raise Problem(502, "llm_bad_output", "the language model returned no SQL")
@@ -368,7 +372,18 @@ class Assistant:
                           "The assistant reads data; creating or changing records goes through the normal screens.")
         if ";" in sql:
             raise Problem(422, "query_rejected", "only a single SELECT statement is allowed")
+        # A read-only transaction stops writes, not settings: set_config('app.user_id', ...) inside a SELECT would make
+        # row-level security evaluate as someone else for the rest of the statement. Neither it nor the other
+        # session-changing or server-reaching functions have any place in a question about business data.
+        m = self.FORBIDDEN.search(sql)
+        if m:
+            raise Problem(422, "query_rejected", f"the query uses {m.group(0)}, which the assistant does not allow",
+                          "Ask about your data; session settings and server functions are off limits.")
         return sql
+
+    @staticmethod
+    def _identity(cur):
+        return cur.execute("select current_setting('app.user_id', true), current_setting('app.company_ids', true), current_user::text").fetchone()
 
     def _run_sql(self, cur, sql):
         """Execute confined: read-only + 5s timeout inside a savepoint (rolled back, so the settings and
@@ -383,7 +398,14 @@ class Assistant:
             rows_json = cur.execute(
                 "select coalesce(jsonb_agg(to_jsonb(q)), '[]')::text from (select * from (" + guarded + ") z limit "
                 + str(MAX_ROWS) + ") q").fetchone()[0]
+            if len(rows_json) > MAX_RESULT_BYTES:   # rows are capped, their width is not: one huge value must not reach json.loads
+                raise Problem(422, "query_rejected", "the result is too large to show",
+                              "Ask for fewer columns, or for a summary instead of the raw values.")
+            # belt and braces: the identity the rows were read under must still be the caller's
+            me = cur.execute("select current_setting('app.user_id', true), current_setting('app.company_ids', true), current_user::text").fetchone()
             cur.execute("rollback to savepoint llm_sql")   # drops the read-only/timeout settings again
+            if me != self._identity(cur):
+                raise Problem(422, "query_rejected", "the query changed the session's identity and its result was discarded")
             return columns, rows_json
         except psycopg.Error:
             cur.execute("rollback to savepoint llm_sql")

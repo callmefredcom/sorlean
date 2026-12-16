@@ -28338,7 +28338,8 @@ paths:
       - core
       summary: List jobs
       description: 'Scheduled SQL command (usually a function call), run by core.run_due_jobs() from pg_cron or any external
-        ticker.
+        ticker. The command is fixed: only the schema owner (the SQL files, definer functions such as core.custom_field_promote,
+        an operator in psql) may set it; API callers can pause a job or move next_run_at, never change what it runs.
 
 
         Returns a page of core.job rows (table), filtered by the query parameters, restricted to what the user may see.'
@@ -84405,8 +84406,9 @@ components:
           default: true
     CoreJob:
       type: object
-      description: Scheduled SQL command (usually a function call), run by core.run_due_jobs() from pg_cron or any external
-        ticker.
+      description: 'Scheduled SQL command (usually a function call), run by core.run_due_jobs() from pg_cron or any external
+        ticker. The command is fixed: only the schema owner (the SQL files, definer functions such as core.custom_field_promote,
+        an operator in psql) may set it; API callers can pause a job or move next_run_at, never change what it runs.'
       properties:
         id:
           type: integer

@@ -104,7 +104,9 @@ select core.request_role() as sam_role \gset
 grant :"sam_role" to erp_login;
 set session authorization erp_login;
 set role :"sam_role";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"sam_role";
 select pg_temp.eq((select core.field_restrictions() -> 'catalog.variant' -> 'hidden' ? 'cost'), true, 'product cost hidden from staff');
 select pg_temp.eq((select core.field_restrictions() -> 'hr.employee' -> 'hidden' ? 'hourly_cost'), true, 'colleagues'' hourly cost hidden');
 select pg_temp.eq((select core.field_restrictions() -> 'crm.lead' -> 'readonly' ? 'probability'), true, 'salesperson cannot set win probability');
@@ -150,7 +152,9 @@ select pg_temp.eq((select count(*) from pg_proc p join pg_namespace n on n.oid =
                   'no action returns a column some role may not read');
 set session authorization erp_login;
 set role erp_api;
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role erp_api;
 
 -- idempotency keys
 select pg_temp.eq((select core.idempotency_claim('k1', 'POST /sales/sales_orders', 'h1')), null::jsonb, 'new key claimed');
@@ -162,7 +166,9 @@ reset role; reset session authorization;
 -- language-model usage log: priced by the database, written for the authenticated user only, read own (admins: all)
 set session authorization erp_login;
 set role erp_api;
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role erp_api;
 select core.llm_log('assistant.sql', 'groq', 'openai/gpt-oss-120b', 1000000, 500000, 850, 'ok') as llm_sam \gset
 select pg_temp.eq((select cost from core.llm_call where id = :llm_sam), (select input_per_mtok + output_per_mtok / 2 from core.llm_price where model = 'openai/gpt-oss-120b'),
                   'llm call cost computed from the model price');
@@ -177,14 +183,22 @@ select pg_temp.denied($$insert into core.llm_price (model, provider, input_per_m
 update core.llm_price set input_per_mtok = 0;
 select pg_temp.eq((select count(*) from core.llm_price where input_per_mtok = 0), 0::bigint, 'nor change them (only administrators write prices)');
 select pg_temp.eq((select count(*) from core.llm_call), 3::bigint, 'a user sees their own calls');
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','502',false) \g /dev/null
+set role erp_api;
 select pg_temp.eq((select count(*) from core.llm_call), 0::bigint, 'another user does not see them');
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','504',false) \g /dev/null
+set role erp_api;
 select pg_temp.eq((select count(*) from core.llm_call), 0::bigint, 'nor does a portal user');
 select pg_temp.eq((select count(*) > 0 from core.llm_price), true, 'prices are readable by every signed-in user');
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','1',false) \g /dev/null
+set role erp_api;
 select pg_temp.eq((select count(*) from core.llm_call where user_id = 501), 3::bigint, 'an administrator sees everyone''s calls');
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','',false) \g /dev/null
+set role erp_api;
 select pg_temp.denied($$select core.llm_log('assistant.sql', 'groq', 'openai/gpt-oss-120b', 1, 1, 1, 'ok')$$, '{ERP01}', 'llm_log refuses a transaction without a user');
 reset role; reset session authorization;
 
@@ -201,11 +215,15 @@ select pg_temp.eq((select count(*) from core.app_user where login like 'lum\_%' 
 select pg_temp.denied($$select core.begin_request('$$ || :'lum_key' || $$', array[1]::bigint[])$$, '{42501}', 'a visitor key cannot open a request on Acme');
 set session authorization erp_login;
 set role erp_api;
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id', :'lum_sam', false), set_config('app.company_ids', :'lum_co'::text, false) \g /dev/null
+set role erp_api;
 select pg_temp.eq((select count(*) from sales.sales_order), 0::bigint, 'a visitor salesperson sees none of Acme''s orders');
 select pg_temp.eq((select count(*) from crm.lead where company_id <> :lum_co), 0::bigint, 'nor its leads');
 select pg_temp.eq((select count(*) from core.party where company_id = 1), 0::bigint, 'nor its own contacts');
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role erp_api;
 select pg_temp.eq((select count(*) from crm.lead where company_id = :lum_co), 0::bigint, 'Acme''s salesperson sees none of the visitor''s leads');
 reset role; reset session authorization;
 select set_config('app.user_id','',false), set_config('app.company_ids','',false) \g /dev/null
@@ -216,4 +234,17 @@ select pg_temp.eq((select count(*) from core.company where id = :lum_co), 0::big
 select pg_temp.eq((select count(*) from core.app_user where login like 'lum\_%'), 0::bigint, 'its users and keys gone');
 select pg_temp.eq((select count(*) from crm.lead where company_id = :lum_co), 0::bigint, 'and its data');
 select pg_temp.eq((select count(*) > 0 from crm.lead where company_id = 1), true, 'Acme''s rows untouched');
+select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
+
+-- scheduled jobs: the API may pause a job or move it, never change what it runs (it runs as the owner); identity settings are the owner's
+set role erp_api;
+select pg_temp.denied($$update core.job set command = 'select 1' where name = 'core.purge_trash'$$, '{ERP01}', 'an API role cannot change a job''s command');
+select pg_temp.denied($$insert into core.job (name, command) values ('evil', 'alter role erp_gateway superuser')$$, '{ERP01}', 'nor schedule a new command');
+update core.job set next_run_at = now() + interval '1 hour', active = false where name = 'core.purge_trash';
+select pg_temp.eq((select active from core.job where name = 'core.purge_trash'), false, 'but may pause a job and move it');
+select pg_temp.denied($$select set_config('app.user_id', '2', true)$$, '{42501}', 'an API role cannot call set_config (no identity switch inside a SELECT)');
+reset role;
+select set_config('app.user_id','',false), set_config('app.company_ids','',false) \g /dev/null
+update core.job set command = 'select core.purge_trash()', active = true, next_run_at = now() where name = 'core.purge_trash';
+select pg_temp.eq((select command from core.job where name = 'core.purge_trash'), 'select core.purge_trash()', 'a maintenance session (the SQL files, an operator in psql) sets commands');
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null

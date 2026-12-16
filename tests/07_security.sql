@@ -1,6 +1,8 @@
 \set ON_ERROR_STOP 1
 -- Row-level security and action permissions, exercised as the API role.
 do $$ begin if not exists (select from pg_roles where rolname = 'erp_login') then create role erp_login login; end if; end $$;
+-- the test session stands in for the gateway's owner-side code, which is what sets the identity settings
+grant execute on function pg_catalog.set_config(text, text, boolean) to erp_login;
 grant erp_api to erp_login;
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
 insert into core.party (id, name, kind) overriding system value values (501,'Sam Sales','person'),(502,'Sue Sales','person'),(503,'Robo Agent','person'),(504,'Other Co',  'company');
@@ -37,11 +39,15 @@ begin
 end $$;
 
 -- no user context: nothing is visible
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','',false), set_config('app.company_ids','',false) \g /dev/null
+set role erp_api;
 select pg_temp.eq((select count(*) from sales.sales_order), 0::bigint, 'no user => no rows');
 
 -- Sam: salesperson with "own" scope
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role erp_api;
 set role :"role_501";
 insert into sales.sales_order (party_id) values (10);
 insert into sales.sales_order_line (order_id, variant_id, quantity) select id, (select id from catalog.variant where product_id = 2), 2 from sales.sales_order where owner_id = 501;
@@ -61,14 +67,18 @@ update core.app_user set kind = 'system' where id = 501;  -- filtered by RLS: up
 select pg_temp.eq((select count(*) from core.app_user where id = 501 and kind = 'internal'), 1::bigint, 'cannot make oneself a system user');
 
 -- company isolation
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','503',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_501";
 set role :"role_503";
 select pg_temp.eq((select count(*) from sales.sales_order where id in (9001, 9002)), 1::bigint, 'read-only agent sees company 1 only');
 select pg_temp.denied($$select sales.order_confirm(9001)$$, '{42501,ERP01}', 'read-only agent cannot act');
 select pg_temp.denied($$insert into crm.lead (name) values ('x')$$, '{42501}', 'read-only agent cannot write');
 
 -- portal customer of Globex
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','504',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_503";
 set role :"role_504";
 select pg_temp.eq((select bool_and(core.account_holder(party_id) = 10) and count(*) > 0 from sales.sales_order), true, 'portal user sees only their company''s orders');
 select pg_temp.eq((select count(*) from sales.sales_order_line where order_id = 9001), 1::bigint, 'portal user sees lines of visible orders');

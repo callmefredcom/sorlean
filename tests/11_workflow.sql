@@ -76,11 +76,15 @@ set session authorization erp_login;
 -- definitions: who may design, and what the triggers validate
 -- ---------------------------------------------------------------------
 set role :"role_sam";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sam";
 select pg_temp.denied($$insert into core.workflow (entity, name) values ('sales.sales_order', 'Nope')$$, '{42501}', 'an employee cannot define workflows');
 
 set role :"role_maria";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','601',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_maria";
 insert into core.workflow (entity, name, description, trigger_topic, trigger_filter)
 values ('sales.sales_order', 'Large order approval', 'Orders above 10k need a manager', 'sales.sales_order.confirmed', '{"gross_total": {"gt": 10000}}') returning id as wf_a \gset
 select pg_temp.eq((select family_id = id and version = 1 from core.workflow where id = :wf_a), true, 'a sales administrator defines a sales workflow (family = itself, version 1)');
@@ -105,7 +109,9 @@ select pg_temp.code($$insert into core.workflow_step (workflow_id, sequence, lab
 
 -- the core administrator adds the SQL wait (the order has no "paid" column) and the closing automated step
 set role :"role_admin";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_admin";
 select pg_temp.code($$insert into core.workflow_step (workflow_id, sequence, label, mode, condition_sql) values ($$ || :wf_a || $$, 40, 'Paid', 'wait', 'r.nope = 1')$$, 'invalid_condition', 'raw SQL is dry-run: a bad predicate is refused');
 select pg_temp.code($$insert into core.workflow_step (workflow_id, sequence, label, mode, condition_sql) values ($$ || :wf_a || $$, 40, 'Paid', 'wait', 'true; delete from core.event')$$, 'invalid_condition', 'and so is anything but one expression');
 insert into core.workflow_step (workflow_id, sequence, label, mode, condition_sql, wait_topic, due_days, escalate)
@@ -134,7 +140,9 @@ select pg_temp.eq((select count(*) from core.workflow_step where workflow_id in 
 -- event start with a condition; the automated first step runs trusted in the salesperson's transaction
 -- ---------------------------------------------------------------------
 set role :"role_sam";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sam";
 insert into sales.sales_order (party_id) values (10) returning id as o_small \gset
 insert into sales.sales_order_line (order_id, variant_id, quantity) values (:o_small, (select id from catalog.variant where product_id = 1), 50);
 insert into sales.sales_order (party_id) values (10) returning id as o_big1 \gset
@@ -170,7 +178,9 @@ select pg_temp.eq((select core.workflow_args(s, r, 'sales.order_create_invoice',
 -- ---------------------------------------------------------------------
 set session authorization erp_login;
 set role :"role_maria";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','601',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_maria";
 select id as sr1_20 from core.workflow_step_run where run_id = :run1 and step_id = :a20 \gset
 select pg_temp.eq((select count(*) from core.workflow_task where owner_id = 601 and state = 'planned'), 1::bigint, 'My work: the manager has one workflow task');
 select pg_temp.eq((select snapshot ->> 'name' from core.workflow_task where step_run_id = :sr1_20), (select name from sales.sales_order where id = :o_big1), 'show_fields snapshot on the task');
@@ -184,7 +194,9 @@ select pg_temp.eq((select state from accounting.journal_entry where id = :inv1),
 select pg_temp.eq((select count(*) from core.workflow_step_run where run_id = :run1 and status = 'pending'), 3::bigint, 'the remaining steps stay pending');
 
 set role :"role_sam";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sam";
 select sales.order_confirm(:o_big2) \g /dev/null
 select id as run2 from core.workflow_run where entity = 'sales.sales_order' and entity_id = :o_big2 \gset
 select (sr.result ->> 'value')::bigint as inv2 from core.workflow_step_run sr where run_id = :run2 and step_id = :a10 \gset
@@ -192,7 +204,9 @@ select id as sr2_20 from core.workflow_step_run where run_id = :run2 and step_id
 select pg_temp.denied($$select core.workflow_step_complete($$ || :sr2_20 || $$, 'approved')$$, '{42501}', 'the salesperson cannot approve the manager''s step');
 select pg_temp.denied($$select accounting.journal_entry_post($$ || :inv2 || $$)$$, '{42501,ERP01}', 'nor post the invoice himself');
 set role :"role_maria";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','601',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_maria";
 select pg_temp.denied($$select accounting.journal_entry_post($$ || :inv2 || $$)$$, '{42501,ERP01}', 'the sales manager cannot post invoices either');
 select pg_temp.eq(core.workflow_step_complete(:sr2_20, 'approved', 'Fine'), :run2::bigint, 'manager approves');
 select pg_temp.eq((select state from accounting.journal_entry where id = :inv2), 'posted', 'the automated step posted the invoice, trusted, in the manager''s transaction');
@@ -214,7 +228,9 @@ set session authorization erp_login;
 
 -- the payment completes the wait (wait_topic accounting.journal_entry.paid, the invoice is not the record) and the thank-you step
 set role :"role_alex";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','602',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_alex";
 select accounting.register_payment(array[:inv2]::bigint[], 3) \g /dev/null
 select pg_temp.eq((select status || '/' || outcome from core.workflow_run where id = :run2), 'done/done', 'payment advanced the wait; the run is done');
 select pg_temp.eq((select count(*) from comms.message where entity = 'sales.sales_order' and entity_id = :o_big2 and body = 'Thank you for your order' and kind = 'comment'), 1::bigint, 'the closing automated step posted the thank-you note');
@@ -225,7 +241,9 @@ select pg_temp.eq((select count(*) from core.event where topic in ('core.workflo
 -- expense: capture, approval with goto, action step run by the accountant, wait on hr.expense.paid, and RLS
 -- ---------------------------------------------------------------------
 set role :"role_sam";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sam";
 insert into hr.expense (employee_id, name, total, currency_id) values ((select id from hr.employee where user_id = 501), 'Taxi', 60, 1) returning id as exp1 \gset
 select hr.expense_submit(:exp1) \g /dev/null
 select id as runb from core.workflow_run where entity = 'hr.expense' and entity_id = :exp1 \gset
@@ -246,14 +264,18 @@ select id as act_b10_first from comms.activity where id = (select activity_id fr
 
 -- the manager sees the run and the task (with the snapshot) but not the private expense; a third employee sees neither
 set role :"role_wfmgr";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','603',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_wfmgr";
 select pg_temp.eq((select count(*) from hr.expense where id = :exp1), 0::bigint, 'the manager cannot read the expense (private HR row)');
 select pg_temp.eq((select count(*) from core.workflow_run where id = :runb), 1::bigint, 'but sees the run he is involved in');
 select pg_temp.eq((select snapshot ->> 'name' || '/' || (snapshot ->> 'total')::numeric from core.workflow_task where step_run_id = :srb_20 and owner_id = 603), 'Taxi/60', 'and his task with the show_fields snapshot');
 select pg_temp.eq((select step_count || '/' || steps_done from core.workflow_task where step_run_id = :srb_20), '4/1', 'task shows progress (step 2 of 4)');
 select pg_temp.denied($$select core.workflow_step_complete($$ || :srb_10 || $$, 'done')$$, '{ERP01}', 'he cannot complete a step that is not active');
 set role :"role_sue";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','502',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sue";
 select pg_temp.eq((select count(*) from core.workflow_run where id in (:runb, :run2)), 0::bigint, 'a third employee sees neither run');
 select pg_temp.eq((select count(*) from core.workflow_task where run_id in (:runb, :run2)), 0::bigint, 'nor their tasks');
 select pg_temp.denied($$select core.workflow_step_complete($$ || :srb_20 || $$, 'approved')$$, '{42501}', 'nor approve');
@@ -261,18 +283,24 @@ select pg_temp.denied($$select core.workflow_run_cancel($$ || :runb || $$, 'x')$
 
 -- reject with goto: the run rewinds to the check step; then approve, which runs hr.expense_approve as the manager
 set role :"role_wfmgr";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','603',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_wfmgr";
 select core.workflow_step_complete(:srb_20, 'rejected', 'Receipt missing') \g /dev/null
 select pg_temp.eq((select status from core.workflow_run where id = :runb), 'running', 'on_reject goto: the run keeps running');
 select pg_temp.eq((select status from core.workflow_step_run where id = :srb_10), 'active', 'the check step is active again');
 select pg_temp.eq((select status || '/' || coalesce(activity_id::text, '-') from core.workflow_step_run where id = :srb_20), 'pending/-', 'the approval is pending again');
 select pg_temp.eq((select activity_id <> :act_b10_first from core.workflow_step_run where id = :srb_10), true, 'with a new task for the initiator');
 set role :"role_sam";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sam";
 select pg_temp.eq((select state from comms.activity where id = :act_b10_first), 'done', 'the first task stays closed');
 select core.workflow_step_complete(:srb_10, 'done', null, '{"ok": true}') \g /dev/null
 set role :"role_wfmgr";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','603',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_wfmgr";
 select core.workflow_step_complete(:srb_20, 'approved', 'OK') \g /dev/null
 reset role; reset session authorization;
 select pg_temp.eq((select state || '/' || approved_by from hr.expense where id = :exp1), 'approved/603', 'approving ran hr.expense_approve with the manager''s own rights');
@@ -280,7 +308,9 @@ set session authorization erp_login;
 
 -- the accountant runs the action step; the condition is what completes it
 set role :"role_alex";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','602',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_alex";
 select pg_temp.eq((select owner_id || '/' || mode from core.workflow_task where step_run_id = :srb_30), '602/action', 'posting assigned to the accountant (role) as an action step');
 select pg_temp.code($$select core.workflow_step_complete($$ || :srb_30 || $$, 'done')$$, 'action_not_done', 'an action step cannot be marked done before its condition holds');
 select core.workflow_run_action(:srb_30) as bill_b \gset
@@ -329,13 +359,17 @@ select pg_temp.eq((select count(*) from comms.activity where entity = 'sales.sal
 -- ---------------------------------------------------------------------
 set session authorization erp_login;
 set role :"role_sam";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sam";
 insert into sales.sales_order (party_id) values (10) returning id as o_big3 \gset
 insert into sales.sales_order_line (order_id, variant_id, quantity) values (:o_big3, (select id from catalog.variant where product_id = 1), 150);
 select sales.order_confirm(:o_big3) \g /dev/null
 select id as run3 from core.workflow_run where entity = 'sales.sales_order' and entity_id = :o_big3 \gset
 set role :"role_maria";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','601',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_maria";
 select pg_temp.code($$update core.workflow_step set due_days = 3 where id = $$ || :a20, 'workflow_in_use', 'steps are frozen while a run is active');
 select pg_temp.code($$delete from core.workflow_step where id = $$ || :a50, 'workflow_in_use', 'and cannot be deleted');
 select core.workflow_new_version(:wf_a) as wf_a2 \gset
@@ -349,7 +383,9 @@ select pg_temp.eq((select version from core.workflow_run where id = :run3), 1, '
 select core.workflow_step_complete((select id from core.workflow_step_run where run_id = :run3 and step_id = :a20), 'approved') \g /dev/null
 select pg_temp.eq((select s.label from core.workflow_run r join core.workflow_step_run sr on sr.id = r.current_step_run_id join core.workflow_step s on s.id = sr.step_id where r.id = :run3), 'Paid', 'and follows its version 1 steps');
 set role :"role_sam";
+reset role;   -- identity settings are the owner's: switch the way the gateway does
 select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role :"role_sam";
 insert into sales.sales_order (party_id) values (10) returning id as o_big4 \gset
 insert into sales.sales_order_line (order_id, variant_id, quantity) values (:o_big4, (select id from catalog.variant where product_id = 1), 150);
 select sales.order_confirm(:o_big4) \g /dev/null
