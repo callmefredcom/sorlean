@@ -41,6 +41,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 
 Variables the file leaves alone are yours to set in the dashboard:
 
+- **Sign-in mail:** `SORLEAN_EMAIL_PROVIDER` (`resend` or `brevo`), the matching `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM`, and `SORLEAN_BASE_URL` set to the service's public address — magic links refuse to guess it from request headers. Without these, people sign in with `SORLEAN_ADMIN_KEY`-style API keys only.
 - **AI providers:** `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `HF_API_KEY`, `HF_VISION_MODEL`. See [Run and configure the demo](/docs/demo#environment-variables).
 - **Bank feeds:** `ENABLEBANKING_*`. See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
 - **Tuning:** `SORLEAN_RATE_*`, `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `SORLEAN_THREADS` (default 8), `SORLEAN_POOL_SIZE`.

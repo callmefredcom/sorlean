@@ -34,7 +34,8 @@ export default defineRailway(() => {
     // provider keys and tuning are set in the dashboard and left alone by this file
     variables: {
       ignore: ["RAILWAY_*", "GROQ_*", "HF_*", "ENABLEBANKING_*", "SORLEAN_SEED_DEMO", "SORLEAN_PUBLIC_DEMO", "SORLEAN_RATE_*",
-               "SORLEAN_SESSION_*", "SORLEAN_POOL_SIZE", "SORLEAN_THREADS", "WEB_CONCURRENCY"],
+               "SORLEAN_SESSION_*", "SORLEAN_POOL_SIZE", "SORLEAN_THREADS", "WEB_CONCURRENCY",
+               "RESEND_API_KEY", "BREVO_API_KEY", "SORLEAN_EMAIL_PROVIDER", "SORLEAN_MAIL_FROM", "SORLEAN_BASE_URL"],
     },
     resources: [db, cache, web],
   });

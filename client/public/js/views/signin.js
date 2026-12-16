@@ -1,11 +1,11 @@
 // Sign-in: demo "sign in as" cards (GET /demo/users) and a manual API key form.
-import { get, session, signIn, ApiError } from "../api.js";
+import { get, post, session, signIn, ApiError } from "../api.js";
 import { h, icon, logo, wordmark, avatar, clear, toast } from "../ui.js";
 import { applyTheme, currentTheme } from "../state.js";
 
 const ROLE_TONE = { admin: "badge-violet", portal: "badge-amber", agent_readonly: "badge-blue", public: "badge-amber" };
 
-export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
+export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicToken }) {
   document.title = "Sign in — Sorlean";
   const cards = h("div", { class: "grid gap-2", role: "list" },
     [0, 1, 2].map(() => h("div", { class: "skeleton h-[68px] rounded-lg" })));
@@ -29,6 +29,53 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
     }
   }
 
+  // --- magic link: ask for one ...
+  const emailInput = h("input", { id: "signin-email", type: "email", class: "input", placeholder: "you@company.com", autocomplete: "email", required: true });
+  const emailErr = h("p", { class: "field-error", hidden: true, role: "alert" });
+  const emailBtn = h("button", { type: "submit", class: "btn btn-primary w-full" }, "Email me a sign-in link");
+  const emailForm = h("form", { class: "space-y-2", onsubmit: async (e) => {
+    e.preventDefault();
+    const em = emailInput.value.trim();
+    if (!em || !em.includes("@")) { emailErr.hidden = false; emailErr.replaceChildren(icon("alert", "w-3.5 h-3.5 mt-px"), "Enter your e-mail address."); emailInput.focus(); return; }
+    emailBtn.disabled = true; emailErr.hidden = true;
+    try {
+      await post("/auth/signin", { email: em }, { auth: false });
+      emailForm.replaceChildren(h("div", { class: "rounded-lg bg-accent-soft/60 border border-accent/30 p-3 text-sm text-ink-2", role: "status" },
+        h("p", { class: "font-medium text-ink mb-0.5" }, "Check your inbox"),
+        h("p", {}, `If ${em} has access, a sign-in link is on its way. It works once and expires in 15 minutes.`)));
+    } catch (err) {
+      emailBtn.disabled = false;
+      emailErr.hidden = false; emailErr.replaceChildren(icon("alert", "w-3.5 h-3.5 mt-px"), err.detail || err.message);
+    }
+  } },
+    h("label", { class: "label", for: "signin-email" }, "Work e-mail"),
+    emailInput, emailErr, emailBtn,
+    h("p", { class: "text-2xs text-ink-3" }, "No password: the link signs you in on this device."));
+
+  // ... and redeem one. The link lands here with ?token=; the person confirms with a click, so a
+  // mail scanner that merely fetches the page consumes nothing (the token is single-use).
+  const magicBox = !magicToken ? null : (() => {
+    const err = h("p", { class: "field-error", hidden: true, role: "alert" });
+    const go = h("button", { type: "button", class: "btn btn-primary w-full", onclick: async () => {
+      go.disabled = true; err.hidden = true;
+      try {
+        const r = await post("/auth/sessions", { token: magicToken }, { auth: false });
+        session.clear(); session.key = r.token;
+        history.replaceState({}, "", "/app/signin");   // the token never lingers in the address bar or history
+        await get("/me");
+        onSignedIn();
+      } catch (e2) {
+        session.clear(); go.disabled = false; err.hidden = false;
+        err.replaceChildren(icon("alert", "w-3.5 h-3.5 mt-px"),
+          e2.status === 401 ? "This link is invalid, already used or expired. Request a new one below." : e2.detail || e2.message);
+      }
+    } }, "Continue to your workspace");
+    return h("div", { class: "card p-4 mb-6 border-accent/40" },
+      h("h2", { class: "text-sm font-semibold mb-1" }, "You followed a sign-in link"),
+      h("p", { class: "text-xs text-ink-3 mb-3" }, "One more click confirms it's you and signs you in."),
+      go, err);
+  })();
+
   const form = h("form", { class: "space-y-2", onsubmit: (e) => {
     e.preventDefault();
     const k = keyInput.value.trim();
@@ -36,7 +83,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
     submit.disabled = true;
     tryKey(k, "manual").finally(() => (submit.disabled = false));
   } },
-    h("label", { class: "label", for: "api-key" }, "API key"),
+    h("label", { class: "label sr-only", for: "api-key" }, "API key"),
     keyInput, keyErr, submit,
     h("p", { class: "text-2xs text-ink-3" }, "Exchanged for a session: this tab keeps a session token, never the key. Create a key with the ", h("code", { class: "font-mono" }, "core_api_key_create"), " action."));
 
@@ -51,12 +98,16 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
         h("div", { class: "w-full max-w-[440px] animate-slide-in" },
           h("div", { class: "mb-6" }, wordmark(40, "text-3xl")),
           h("h1", { class: "text-xl font-semibold tracking-tight" }, "Sign in to your workspace"),
-          h("p", { class: "text-sm text-ink-3 mt-1 mb-5" }, reason || "Pick a demo user or paste an API key. ",
+          h("p", { class: "text-sm text-ink-3 mt-1 mb-5" }, reason || "Enter your e-mail for a one-time sign-in link, or pick a demo user. ",
             reason ? null : h("a", { href: "/", class: "text-accent hover:underline" }, "What can I test?")),
+          magicBox,
+          h("div", { class: "card p-4 mb-6" }, emailForm),
           h("section", { "aria-labelledby": "demo-h", class: "mb-6", id: "demo-section" },
             h("h2", { id: "demo-h", class: "text-2xs uppercase tracking-wide font-semibold text-ink-3 mb-2" }, "Sign in as"),
             cards),
-          h("div", { class: "card p-4" }, form)))));
+          h("details", { class: "card p-4" },
+            h("summary", { class: "text-sm font-medium cursor-pointer select-none" }, "Sign in with an API key instead"),
+            h("div", { class: "mt-3" }, form))))));
 
   try {
     const users = await get("/demo/users", null, { auth: false });

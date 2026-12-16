@@ -35,6 +35,7 @@ try:
     from . import vies as vies_mod
     from . import bank_feeds as feeds_mod
     from . import kv as kv_mod
+    from . import mailer as mailer_mod
 except ImportError:
     import assistant as assistant_mod          # development: python3 server/sorlean_api.py
     import pdf as pdf_mod
@@ -42,6 +43,7 @@ except ImportError:
     import vies as vies_mod
     import bank_feeds as feeds_mod
     import kv as kv_mod
+    import mailer as mailer_mod
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing",
@@ -446,6 +448,7 @@ class App:
         data = body if isinstance(body, bytes) else b"" if body is None else \
             body.encode() if isinstance(body, Raw) else json.dumps(body, ensure_ascii=False, default=str).encode()
         headers = [("Content-Length", str(len(data)))] + ([("Content-Type", ctype)] if data else []) + extra_headers + req.extra_headers
+        headers += SECURITY_HEADERS   # every response: the browser pages carry the policy, API answers are inert to it
         start_response(f"{status} {STATUS_TEXT.get(status, '')}", headers)
         return [data]
 
@@ -475,16 +478,63 @@ class App:
         self.limit(req, "auth_fail", self.client_ip(req))
         raise Problem(401, "unauthorized", detail)
 
+    def signin_base_url(self, req):
+        """Where magic links point. SORLEAN_BASE_URL in production; without it, only console
+        delivery may fall back to the request's own host — a Host header is attacker-controlled,
+        and a link built from it would hand the token to whoever set the header."""
+        base = os.environ.get("SORLEAN_BASE_URL", "").strip().rstrip("/")
+        if base:
+            return base
+        if mailer_mod.provider() == "console":
+            return f"http://{req.environ.get('HTTP_HOST', '127.0.0.1')}"
+        raise Problem(503, "signin_not_configured", "magic-link sign-in needs SORLEAN_BASE_URL",
+                      "Set SORLEAN_BASE_URL to this deployment's public address, e.g. https://erp.example.com.")
+
+    def signin_request(self, req):
+        """POST /auth/signin {email}: mail a single-use sign-in link. The answer is the same 200
+        whatever happens (unknown address, rate cap, provider down), so addresses cannot be probed."""
+        ip = self.client_ip(req)
+        self.limit(req, "signin", ip)
+        body = req.json()
+        email = body.get("email") if isinstance(body, dict) else None
+        if not isinstance(email, str) or "@" not in email or set(body) - {"email"}:
+            raise Problem(400, "missing_argument", "the body is {\"email\": \"<your e-mail address>\"}", field="email")
+        base = self.signin_base_url(req)   # fail loudly on missing config, before claiming "sent"
+        with self.pool.connection() as conn:
+            issued = conn.execute("select core.signin_start(%s, %s)", (email.strip(), ip)).fetchone()[0]
+            conn.commit()
+        if issued:
+            link = f"{base}/app/signin?token={issued['token']}"
+            try:
+                mailer_mod.send_signin_link(issued["email"], link, name=issued.get("name"), minutes=issued.get("minutes", 15))
+            except RuntimeError as e:   # logged server-side only: the 200 below must stay identical
+                print(f"[signin] mail delivery failed: {e}", file=sys.stderr, flush=True)
+        return 200, {"sent": True}, "application/json", [("Cache-Control", "no-store")]
+
     def session_create(self, req):
-        """POST /auth/sessions {key}: exchange an API key for a browser session token (the key stays on the server)."""
+        """POST /auth/sessions {key} or {token}: exchange an API key, or a magic sign-in link's
+        single-use token, for a browser session (the key stays on the server)."""
         ip = self.client_ip(req)
         self.limit(req, "session_create", ip)
         body = req.json()
-        key = body.get("key") if isinstance(body, dict) else None
-        if not isinstance(key, str) or not key.strip() or set(body) - {"key"}:
-            raise Problem(400, "missing_argument", "the body is {\"key\": \"<your API key>\"}", field="key")
-        if key.startswith(self.kv.TOKEN_PREFIX):
-            raise Problem(400, "bad_request", "send an API key, not a session token", field="key")
+        if not isinstance(body, dict) or len(set(body) & {"key", "token"}) != 1 or set(body) - {"key", "token"}:
+            raise Problem(400, "missing_argument", "the body is {\"key\": \"<your API key>\"} or {\"token\": \"<magic-link token>\"}", field="key")
+        if "token" in body:
+            tok = body["token"]
+            if not isinstance(tok, str) or not (8 <= len(tok.strip()) <= 128):
+                raise Problem(400, "bad_request", "that does not look like a sign-in token", field="token")
+            with self.pool.connection() as conn:
+                res = conn.execute("select core.signin_consume(%s)", (tok.strip(),)).fetchone()[0]
+                conn.commit()
+            if not res:
+                self.auth_failed(req, "this sign-in link is invalid, already used or expired; request a new one")
+            key = res["key"]
+        else:
+            key = body["key"]
+            if not isinstance(key, str) or not key.strip():
+                raise Problem(400, "missing_argument", "the body is {\"key\": \"<your API key>\"}", field="key")
+            if key.startswith(self.kv.TOKEN_PREFIX):
+                raise Problem(400, "bad_request", "send an API key, not a session token", field="key")
         with self.pool.connection() as conn:
             ident = conn.execute("select core.authenticate(%s)", (key.strip(),)).fetchone()[0]
             conn.commit()
@@ -552,6 +602,8 @@ class App:
                 return self.static(["docs.html"])   # the public Help Docs (pages are fetched from /app/docs/)
             if self.client_dir and (not parts or parts[0] == "app"):
                 return self.static(parts[1:] if parts else [])
+        if parts == ["auth", "signin"] and req.method == "POST":
+            return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":
             return self.session_create(req)
         auth = req.headers.get("authorization", "")
@@ -913,6 +965,19 @@ class App:
             return 204, None
         raise Problem(400, "bad_request", f"{req.method} is not supported here")
 
+
+# Sent on every response. The client is same-origin only (its own JS modules, CSS, fonts and
+# images), so the policy is strict: no outside scripts, no embedding, no MIME sniffing. Inline
+# style attributes stay allowed — the client sets widths and chart geometry through them.
+SECURITY_HEADERS = [
+    ("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
+                                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "strict-origin-when-cross-origin"),
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+]
 
 STATUS_TEXT = {200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 304: "Not Modified", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
                409: "Conflict", 413: "Payload Too Large", 422: "Unprocessable Content", 429: "Too Many Requests", 500: "Internal Server Error",

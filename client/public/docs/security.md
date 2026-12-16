@@ -77,6 +77,20 @@ Every API call authenticates with a key in `Authorization: Bearer sor_xxxxxxxx`.
 - An unknown, expired or disabled key, or a key of an inactive user, gets 401.
 - A key may carry a scope string, which is stored but not yet enforced by the gateway; narrow an integration through its user's roles instead.
 
+## Sign-in and sessions
+
+People sign in with a **magic link**: a single-use, 15-minute token mailed to their address, stored only as a SHA-256 hash, exchanged for a browser session on one extra click (see [Magic-link sign-in](/docs/api#magic-link-sign-in)). Agents and scripts use API keys. Browsers keep a session token, never a key.
+
+## What the platform enforces
+
+- **CSRF:** not applicable by construction. The API authenticates with a bearer header and sets no cookies, so a cross-site request carries no credential. The magic-link endpoints take JSON bodies and the link's token works once.
+- **SQL injection:** the gateway builds every statement from the catalog with psycopg's composition (identifiers validated against the schema, values always bound); unknown fields, filters and sort columns are refused by name. The assistant's generated SQL runs read-only under the asking user's own rights, inside a savepoint with a statement timeout.
+- **XSS:** the client renders through a DOM helper that never uses `innerHTML`, drops `javascript:`/`data:` script URLs from attributes, and sanitises the one place external HTML appears (e-mail message bodies) through an allowlist.
+- **Headers:** every response carries a strict `Content-Security-Policy` (same-origin scripts only, no embedding), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` and a restrictive `Permissions-Policy`.
+- **Secrets at rest:** API keys and sign-in tokens are stored as SHA-256 hashes; the key behind a browser session is encrypted with `SORLEAN_SECRET_KEY`. Nothing secret is ever logged or returned by the API.
+- **Rate limits** cover sign-ins, failed authentications, magic-link requests, the assistant and the demo (see [Rate limits](/docs/api#rate-limits)); the magic-link caps are also enforced in the database, so they survive restarts and are shared by replicas.
+- **Magic-link hygiene:** identical responses for known and unknown addresses; links built only from `SORLEAN_BASE_URL`, never from the request's Host header; the confirm click keeps mail scanners from consuming tokens; superseded and consumed links die immediately.
+
 The gateway itself logs in as `erp_gateway`, a role with no privileges of its own, and switches to the API role for each request, so a bug in the gateway cannot exceed what the caller's key allows. Set its password before you deploy, and run it behind a TLS-terminating proxy. The gateway rate-limits requests per user and sign-ins and failed authentications per address, and browsers sign in with sessions instead of keeping the key; see [Rate limits](/docs/api#rate-limits) and [Browser sessions](/docs/api#browser-sessions).
 
 **Demo keys.** `./demo.sh` creates one key per demo user and writes them to `demo/.keys.json` (readable by the owner only). The sign-in screen gets them from `GET /demo/users`, which exists only when the server runs with `--demo`, and `--demo` refuses to start on anything but a loopback address.

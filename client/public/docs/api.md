@@ -42,9 +42,19 @@ In SQL the same is `select core.api_key_create(<user_id>)`. Give each AI agent i
 > [!NOTE]
 > In the local demo, `GET /demo/users` hands out a key for each demo user so the sign-in page works. It exists only when the server runs with `--demo`, which refuses to start on anything but a loopback address.
 
+### Magic-link sign-in
+
+People sign in without a password or key. `POST /auth/signin {"email": ...}` mails a single-use link; following it lands on the sign-in page, where one click posts the link's token to `POST /auth/sessions {"token": ...}` and starts a session (the extra click means a mail scanner that follows links consumes nothing). The answer to `/auth/signin` is the same `{"sent": true}` whatever happens — unknown address, rate cap, provider outage — so addresses cannot be probed.
+
+- A link works **once** and expires after **15 minutes**; requesting a new one supersedes the old.
+- A link is only issued when the address belongs to **exactly one active internal or portal user** (agents authenticate with API keys).
+- Caps live in the database and survive restarts: one link per address per 60 seconds (the live link stays valid, so a stranger cannot invalidate it), 5 per address and 20 per requesting IP per hour; the gateway adds its own per-IP limit on top.
+- Only the SHA-256 of the token is stored, like API keys. Behind the session, consuming the link mints an ordinary 7-day API key that is kept encrypted on the server and never shown.
+- Delivery goes through Resend or Brevo (`SORLEAN_EMAIL_PROVIDER`); without a provider key the link is printed to the server log — the development flow. See [Run and configure the demo](/docs/demo#environment-variables).
+
 ### Browser sessions
 
-A browser should not keep an API key. `POST /auth/sessions` exchanges a key for a session token; the web client does this when you sign in, and keeps only the token, in that tab:
+A browser should not keep an API key. `POST /auth/sessions` exchanges an API key — or a magic link's token — for a session token; the web client does this when you sign in, and keeps only the token, in that tab:
 
 ```bash
 curl -X POST http://127.0.0.1:8090/auth/sessions -H "Content-Type: application/json" -d '{"key": "sor_xxxxxxxx"}'
@@ -223,6 +233,7 @@ The gateway counts requests in fixed windows. The counters live in Redis when `R
 | `assistant`: assistant and workflow drafting calls | 30 per minute | user |
 | `bank_feed`: connect, sync and revoke calls to the bank feed provider | 30 per 10 minutes | user |
 | `session_create`: sign-ins | 10 per minute | address |
+| `signin`: magic-link requests | 20 per hour | address |
 | `auth_fail`: unknown keys and ended sessions | 20 per 10 minutes | address |
 | `demo`: the demo's sign-in list and setup wizard | 60 per minute | address |
 | `provision`: provisioning a visitor company | 5 per hour | address |

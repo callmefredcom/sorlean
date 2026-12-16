@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — magic-link sign-in and hardened headers
+
+- **Sign in by magic link.** Enter your e-mail on the sign-in page and click the link that arrives: no password, no key to paste. Links work once, expire in 15 minutes, are stored only as hashes, and a confirmation click keeps mail scanners from eating them. Unknown addresses get the same answer as known ones. See [Magic-link sign-in](/docs/api#magic-link-sign-in).
+- **Resend or Brevo.** Pick the mail provider with `SORLEAN_EMAIL_PROVIDER`; with neither key set, the link goes to the server log, which is the local development flow. See [Run and configure the demo](/docs/demo#environment-variables).
+- **Security headers everywhere.** Every response now carries a strict Content-Security-Policy, `nosniff`, frame denial, a referrer policy and a permissions policy, and the security page documents what the platform enforces (CSRF stance, SQL injection, XSS). See [Users, roles and permissions](/docs/security).
+
 ## 16 December 2026 — prompts for coding agents
 
 - **Ready-made prompts for coding agents.** A base prompt to paste into `CLAUDE.md`, `AGENTS.md` or a Cursor rule, six task prompts (a new entity, a business rule, a screen, an outside service, a country, a bug fix) and a review prompt, each with a Copy button. They teach the agent to keep the logic in SQL, regenerate the contract, test and document. See [Prompts for coding agents](/docs/agent-prompts).

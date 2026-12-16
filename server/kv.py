@@ -33,6 +33,7 @@ DEFAULT_LIMITS = {
     "api": (600, 60),              # every authenticated request, per user
     "auth_fail": (20, 600),        # unknown keys / expired sessions, per client IP (brute force)
     "session_create": (10, 60),    # sign-ins, per client IP
+    "signin": (20, 3600),          # magic-link requests, per client IP (SQL holds the durable caps)
     "assistant": (30, 60),         # LLM-backed endpoints, per user (cost)
     "demo": (60, 60),              # public demo endpoints, per client IP
     "provision": (5, 3600),        # setup wizard provisioning, per client IP

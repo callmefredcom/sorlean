@@ -178,7 +178,7 @@ client/public/docs/                the Help Docs, served at /docs and inside the
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds
-tests/e2e_api.py                   92 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   98 checks over HTTP as AI agents; every response validated against the spec
 tools/gen_openapi.py               regenerates the contract from a loaded database
 tools/build_reference_data.py      rebuilds the packs and reference data from official sources
 .railway/railway.ts                one-apply deployment on Railway: gateway, PostgreSQL, Redis
@@ -266,9 +266,11 @@ by hand. **My work** lists every person's tasks, and the assistant drafts a work
 with a chart, the data and the SQL. A photographed receipt or bill becomes a draft record, created through the
 ordinary API with your key. Every provider call is logged with its tokens and cost.
 
-**Security.** Row-level security on every table and column privileges per permission profile. API keys for agents,
-and browser sessions so a browser never keeps a key. Rate limits per user and per address, an audit log, and a trash
-with restore. CSRF is not applicable: the API takes bearer tokens, never cookies.
+**Security.** Row-level security on every table and column privileges per permission profile. People sign in by
+magic link (single-use, 15-minute, hash-at-rest tokens mailed through Resend or Brevo); agents use API keys, and
+browsers keep a session token, never a key. Rate limits per user and per address, durable caps on sign-in mail in
+the database, a strict Content-Security-Policy on every response, an audit log, and a trash with restore. CSRF is
+not applicable: the API takes bearer tokens, never cookies.
 
 **And more.** PDF documents (invoices, quotations, purchase orders, delivery slips) rendered by Typst from SQL. A live
 schema map. An API playground. A setup wizard that provisions a real company for each demo visitor. Help Docs with

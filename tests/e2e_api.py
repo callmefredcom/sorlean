@@ -440,6 +440,24 @@ def main():
         call(T, "DELETE", "/auth/sessions/current", expect=204)
         st, err = call(T, "GET", "/me")
         ok(st == 401, "after sign-out the token is refused (401)")
+        # magic-link sign-in (sql/28_signin.sql + server/mailer.py in console mode)
+        st, r = call(None, "POST", "/auth/signin", {"email": "ghost@nowhere.example"}, expect=200)
+        ok(r == {"sent": True}, "an unknown address gets the same {sent: true} as a known one (no enumeration)")
+        psql("update core.party set email = 'hank.signin@e2e.example' where id = (select party_id from core.app_user where login = 'hank')")
+        st, r = call(None, "POST", "/auth/signin", {"email": "hank.signin@e2e.example"}, expect=200)
+        ok(r == {"sent": True}, "a known address gets a link (delivered to the server log in console mode)")
+        st, err = call(None, "POST", "/auth/sessions", {"key": "x", "token": "y"})
+        ok(st == 400, "sending both key and token is refused")
+        magic = psql("update core.signin_token set created_at = created_at - interval '2 minutes';"
+                     "select core.signin_start('hank.signin@e2e.example') ->> 'token'")
+        st, sess2 = call(None, "POST", "/auth/sessions", {"token": magic}, expect=201)
+        ok(sess2["token"].startswith("sorsess_") and sess2["user"]["login"] == "hank", "a magic-link token becomes a session")
+        st, me2 = call(sess2["token"], "GET", "/me", expect=200)
+        ok(me2["user"]["login"] == "hank", "the magic-link session works against the API")
+        st, err = call(None, "POST", "/auth/sessions", {"token": magic})
+        ok(st == 401, "a magic-link token works exactly once")
+
+        # sign-ins past the limit (the exhaustion below also counts the session_create window)
         statuses, retry = [], None
         for _ in range(8):   # SORLEAN_RATE_SESSION_CREATE=6/60 in this run
             try:

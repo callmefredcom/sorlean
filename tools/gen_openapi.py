@@ -865,16 +865,33 @@ def build(domains, title_suffix=""):
             "ip": {"type": "string"}, "user_agent": {"type": "string"},
             "current": {"type": "boolean", "description": "Listing only: the session this request was made with."}}}
         problem = {"content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        extra_paths["/auth/signin"] = {"post": {
+            "operationId": "auth_signin_request", "tags": ["core"], "summary": "Request a magic sign-in link by e-mail",
+            "description": "Mails a single-use sign-in link (valid 15 minutes) when the address belongs to exactly one active internal or "
+                           "portal user. The answer is the same `{\"sent\": true}` whatever happens — unknown address, rate cap, mail "
+                           "provider down — so addresses cannot be probed. The link lands on the sign-in page, where one click exchanges "
+                           "its token for a session (`POST /auth/sessions {token}`). Rate-limited per address and per e-mail; within 60 "
+                           "seconds of a request, the live link stays valid and nothing new is sent. No authorization header.",
+            "security": [],
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "required": ["email"], "additionalProperties": False,
+                "properties": {"email": {"type": "string", "format": "email", "description": "The address to mail the link to."}}}}}},
+            "responses": {"200": {"description": "Acknowledged (identical whether or not a mail went out).", "content": {"application/json": {"schema": {
+                "type": "object", "properties": {"sent": {"type": "boolean", "const": True}}}}}},
+                "400": {"$ref": "#/components/responses/BadRequest"}, "429": {"$ref": "#/components/responses/TooManyRequests"},
+                "503": {"description": "Magic-link sign-in is not configured on this server (signin_not_configured).", **problem}}}}
         extra_paths["/auth/sessions"] = {
-            "post": {"operationId": "auth_session_create", "tags": ["core"], "summary": "Sign in: exchange an API key for a session token",
-                     "description": "Validates the key and returns an opaque `sorsess_...` token to send as `Authorization: Bearer <token>`. The key "
-                                    "itself is kept on the server, encrypted, so a browser never stores it. A session ends after "
-                                    "SORLEAN_SESSION_IDLE seconds without use (default 12 h) and at the latest SORLEAN_SESSION_MAX after creation "
-                                    "(default 7 days); revoking the API key ends its sessions. Rate-limited per address. No authorization header.",
+            "post": {"operationId": "auth_session_create", "tags": ["core"], "summary": "Sign in: exchange an API key or a magic-link token for a session",
+                     "description": "Validates the credential and returns an opaque `sorsess_...` token to send as `Authorization: Bearer <token>`. "
+                                    "Send `key` (an API key) or `token` (from a magic sign-in link; single use). The key behind the session is kept "
+                                    "on the server, encrypted, so a browser never stores it. A session ends after SORLEAN_SESSION_IDLE seconds "
+                                    "without use (default 12 h) and at the latest SORLEAN_SESSION_MAX after creation (default 7 days); revoking the "
+                                    "API key ends its sessions. Rate-limited per address. No authorization header.",
                      "security": [],
                      "requestBody": {"required": True, "content": {"application/json": {"schema": {
-                         "type": "object", "required": ["key"], "additionalProperties": False,
-                         "properties": {"key": {"type": "string", "description": "An API key."}}}}}},
+                         "type": "object", "additionalProperties": False, "minProperties": 1, "maxProperties": 1,
+                         "properties": {"key": {"type": "string", "description": "An API key."},
+                                        "token": {"type": "string", "description": "The single-use token from a magic sign-in link."}}}}}},
                      "responses": {"201": {"description": "The session.", "content": {"application/json": {"schema": {"type": "object", "properties": {
                          "token": {"type": "string", "description": "The bearer token (shown once; only its hash is stored)."},
                          "session": session, "user": {"type": "object", "properties": {"id": {"type": "integer"}, "login": {"type": "string"}}}}}}}},

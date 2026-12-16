@@ -67,7 +67,7 @@ route("/app/signin", () => {
   if (as) { session.clear(); state.me = null; }
   else if (session.key && state.me) return navigate("/app/", { replace: true });
   main = null;
-  renderSignIn(root, { onSignedIn: afterSignIn, autoLogin: as });
+  renderSignIn(root, { onSignedIn: afterSignIn, autoLogin: as, magicToken: q.get("token") });
 });
 // the setup wizard needs no sign-in: it provisions a company and hands out its seats (demo servers only)
 route("/app/setup", () => { main = null; renderSetup(root, { onSignedIn: afterSignIn }); });

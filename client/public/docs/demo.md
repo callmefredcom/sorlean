@@ -85,6 +85,10 @@ Set these in the environment, or in a `.env` file at the project root (`KEY=VALU
 | `SORLEAN_SECRET_KEY` | Encrypts the API key stored with each browser session. Set a long random value in production; without it, sessions end when the server restarts |
 | `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX` | Session idle timeout and absolute lifetime in seconds (default 43200 and 604800) |
 | `SORLEAN_RATE_<NAME>` | Overrides a rate limit, `<count>/<seconds>`; names in [Using the API](/docs/api#rate-limits) |
+| `SORLEAN_EMAIL_PROVIDER` | `resend`, `brevo` or `console` for the magic sign-in mail. Default: whichever provider key is set, else `console` (the link goes to the server log) |
+| `RESEND_API_KEY`, `BREVO_API_KEY` | The chosen provider's API key |
+| `SORLEAN_MAIL_FROM` | The From header, e.g. `Sorlean <signin@your-domain.com>` (required with a provider) |
+| `SORLEAN_BASE_URL` | Public address magic links point at, e.g. `https://erp.example.com` (required with a provider; never derived from the request's Host header) |
 | `SORLEAN_TRUST_PROXY` | `1` behind a proxy that sets `X-Forwarded-For`, so limits count the real client address |
 | `PGHOST`, `PGUSER` | Where and as whom `demo.sh`, `load.sh`, `test.sh` and the tests connect |
 
@@ -114,7 +118,7 @@ A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired
 .venv/bin/python tests/e2e_api.py          # the API end to end, on a database it creates
 ```
 
-`test.sh` runs 861 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
+`test.sh` runs 882 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
 
 ## In production
 
