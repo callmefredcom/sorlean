@@ -24,7 +24,7 @@ Because the rules are in the database, they apply to whoever connects. There is 
 
 The browser client, the AI assistant, the PDF renderer, an agent with `curl` and "your next app" are all heads. None of them contains a business rule:
 
-- The **API gateway** (`server/leanerp_api.py`, about 860 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
+- The **API gateway** (`server/leanerp_api.py`, under 1,000 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
 - The **browser client** knows nothing about invoices or deliveries. It reads `/openapi.json` and renders lists, forms, action buttons and locks from it. Rewrite it in another framework and not one rule moves.
 - **AI agents** are users with API keys and roles. A read-only agent can read everything its role allows and is refused every action, by the same functions that refuse a person.
 - The **assistant's SQL** runs on the asking user's own connection, read-only, under their row-level security. The same question returns fewer rows for a salesperson than for a sales manager.
@@ -48,7 +48,7 @@ Direct SQL is also easier to read and to verify. A permission is a policy you ca
 
 ## The contract is generated
 
-The OpenAPI 3.1 specification is not written; `tools/gen_openapi.py` produces it from the live catalog. Tables become resources, `CHECK` lists become enums, foreign keys become references, comments become descriptions, `@action` functions become operations. The result is 1,379 operations over 257 tables, 22 views and 162 actions, plus one self-contained spec per domain so an agent can load only what it needs.
+The OpenAPI 3.1 specification is not written; `tools/gen_openapi.py` produces it from the live catalog. Tables become resources, `CHECK` lists become enums, foreign keys become references, comments become descriptions, `@action` functions become operations. The result is 1,382 operations over 258 tables, 22 views and 162 actions, plus one self-contained spec per domain so an agent can load only what it needs.
 
 Schema and contract cannot drift apart, and the end-to-end tests validate every HTTP response against the generated spec.
 
@@ -56,9 +56,9 @@ Schema and contract cannot drift apart, and the end-to-end tests validate every 
 
 "Lean" is not a feature count. It is the number of things that can break or disagree:
 
-- **One store of truth.** No cache of business state outside PostgreSQL, no second rules engine. Workflows are rows advanced by database events, not a separate service.
+- **One store of truth.** No cache of business state outside PostgreSQL, no second rules engine. Redis, when you add it, holds only rate-limit counters, browser sessions and short caches of outside lookups. Workflows are rows advanced by database events, not a separate service.
 - **No build-time framework.** The client is vanilla JavaScript modules served as files: no bundler, no node, no `node_modules`. Its CSS is compiled by a pinned, checksum-verified standalone Tailwind binary.
-- **Few dependencies.** The server needs psycopg with its connection pool and PyYAML (gunicorn in production); PDFs come from a pinned standalone Typst binary. The localisation builder uses the standard library only.
+- **Few dependencies.** The server needs psycopg with its connection pool and PyYAML (gunicorn in production, redis-py when Redis is used); PDFs come from a pinned standalone Typst binary. The localisation builder uses the standard library only.
 - **Conventions instead of repetition.** One function, `core.apply_conventions()`, reads table and column names and comments and attaches timestamps, audit, guards, indexes, policies and grants to every table. A new table is secured by running it once, and a table without a rule shows nothing.
 
 ## What this asks of you
