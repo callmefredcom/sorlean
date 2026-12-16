@@ -6,6 +6,8 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 
 - **Job commands are fixed.** `core.job.command` is no longer writable through the API (an administrator could schedule SQL that the job runner executes with the owner's privileges); pausing and rescheduling still are. See [Security](/docs/security#what-the-platform-enforces).
 - **No identity switch inside a query.** `set_config` is revoked from the API roles, so a SELECT run on your behalf, in the assistant's sandbox for instance, cannot make row-level security evaluate as someone else. The assistant also refuses queries naming session or server functions, and caps a result at 2 MB.
+- **Tighter tenancy.** A user lists only their own companies and their people; anonymous shop visitors no longer share a party, so a visitor token is the only key to a cart; closing someone else's mailing subscriptions needs marketing access; the demo library is the owner's only.
+- **Sturdier gateway.** Rate limits run before any database work, with a per-visitor allowance for the storefront and one for VAT checks; a rotated session secret signs people out instead of failing; a full connection pool answers 503 with `Retry-After`; a schema change rebuilds the catalog once; deeply nested filters, odd paths, oversized bodies and attachment content types are handled. Static files carry an ETag and come gzipped, so the app loads with far less traffic. HSTS on public addresses. Dependencies pinned. See [Security](/docs/security) and [Rate limits](/docs/api#rate-limits).
 
 ## 16 December 2026 — open source
 

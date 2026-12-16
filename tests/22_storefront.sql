@@ -52,6 +52,10 @@ begin
   v_tok := web.visit(v_site, '/shop');
   v_tok2 := web.visit(v_site, '/shop');
   perform pg_temp.eq(v_tok <> v_tok2, true, 'two browsers get two visitor tokens');
+  perform pg_temp.eq((select party_id from web.visitor where token = v_tok), null::bigint, 'anonymous visitors carry no party (the shared public one would make every cart everyone''s)');
+  insert into sales.sales_order (party_id, site_id, company_id) values (v_pubparty, v_site, 1) returning id into v_cart;
+  perform pg_temp.denied(format('select web.cart_checkout(%s, ''x@y.example'', ''X'', null, ''S 1'', ''1000'', ''C'', ''BE'', %L)', v_cart, v_tok2),
+                         'not_found', 'a token-less cart on the public party is nobody''s to check out');
   v_cart := web.cart_add(v_site, v_variant, 2, null, v_tok);
   perform pg_temp.eq((web.cart_view(v_site, v_tok) ->> 'count')::numeric, 2::numeric, 'the cart shows its lines to its visitor');
   perform pg_temp.eq((web.cart_view(v_site, v_tok2) ->> 'count')::numeric, 0::numeric, 'another visitor sees an empty cart');

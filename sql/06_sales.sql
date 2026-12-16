@@ -58,6 +58,7 @@ create table sales.sales_order (
   delivery_status text not null default 'nothing' check (delivery_status in ('nothing','pending','partial','full')),
   access_token text default encode(gen_random_bytes(16), 'hex')
 );
+create unique index sales_order_access_token on sales.sales_order (access_token) where access_token is not null;   -- web.order_view
 comment on table sales.sales_order is 'Quotation (state draft/sent) that becomes a sales order when confirmed. Confirmation reserves and ships storable goods and creates tasks for services. | flags: audited';
 comment on column sales.sales_order.state is '[action-only] draft -> sent -> confirmed, or cancelled. Use sales.order_confirm / order_cancel / order_send.';
 comment on column sales.sales_order.name is 'Order number, assigned on creation.';

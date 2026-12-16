@@ -229,9 +229,11 @@ The gateway counts requests in fixed windows. The counters live in Redis when `R
 
 | Limit | Default | Counted per |
 |---|---|---|
-| `api`: every authenticated request | 600 per minute | user |
+| `api`: every authenticated request | 600 per minute | user (session), or key |
 | `assistant`: assistant and workflow drafting calls | 30 per minute | user |
 | `bank_feed`: connect, sync and revoke calls to the bank feed provider | 30 per 10 minutes | user |
+| `vies`: VAT number checks against the EU's VIES service | 30 per 10 minutes | user |
+| `storefront`: the storefront's own API calls, when it runs inside the gateway | 300 per minute | shop visitor's address |
 | `session_create`: sign-ins | 10 per minute | address |
 | `signin`: magic-link requests | 20 per hour | address |
 | `auth_fail`: unknown keys and ended sessions | 20 per 10 minutes | address |
@@ -239,6 +241,6 @@ The gateway counts requests in fixed windows. The counters live in Redis when `R
 | `provision`: provisioning a visitor company | 5 per hour | address |
 | `ai_daily`: assistant calls and setup-wizard proposals, all callers together | practically unlimited (1,000 per day in a public demo) | server |
 
-Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `SORLEAN_RATE_<NAME>=<count>/<seconds>`, for example `SORLEAN_RATE_API=1200/60`. Behind a proxy (Railway, a load balancer), set `SORLEAN_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`. Behind Cloudflare's proxy as well, add `SORLEAN_TRUST_CLOUDFLARE=1`: the address then comes from `CF-Connecting-IP`, trusted only on requests from Cloudflare's own address ranges.
+Limits are checked before any database work, so a limited client costs nothing. Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `SORLEAN_RATE_<NAME>=<count>/<seconds>`, for example `SORLEAN_RATE_API=1200/60`. Behind a proxy (Railway, a load balancer), set `SORLEAN_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`. Behind Cloudflare's proxy as well, add `SORLEAN_TRUST_CLOUDFLARE=1`: the address then comes from `CF-Connecting-IP`, trusted only on requests from Cloudflare's own address ranges.
 
 If Redis cannot be reached, requests still go through. Limits fail open and caches miss, and the server logs the problem once a minute. `GET /health` reports the backend: `{"status": "ok", "kv": {"backend": "redis", "ok": true}}`.

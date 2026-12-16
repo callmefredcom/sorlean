@@ -85,7 +85,7 @@ ok("<script>x</script>" not in body, "CMS content is sanitised on the way out")
 ok("T &lt;Shop&gt;" in body and "<Shop>" not in body, "site names are escaped in the chrome")
 ok(any(c.startswith("sv=tok123") and "HttpOnly" in c and "SameSite=Lax" in c for c in cookies), "the visitor cookie is HttpOnly and SameSite=Lax")
 ok("script-src 'none'" in h["content-security-policy"] and h["x-frame-options"] == "DENY", "pages carry a no-script CSP and frame denial")
-ok('name="csrf"' in body and 'name="website"' in body, "the contact form carries a CSRF token and a honeypot")
+ok('name="csrf"' in body and 'name="xf_9a"' in body and 'name="website"' not in body, "the contact form carries a CSRF token and a honeypot browsers will not autofill")
 
 st, _, _, body = call(app, "GET", "/nope")
 ok(st == 404 and "Page not found" in body, "unknown pages are a styled 404")
@@ -120,7 +120,7 @@ names = [c[0] for c in api.calls[-3:]]
 ok(names[-2:] == ["cart_checkout", "cart_pay"], "checkout identifies the customer, then pays")
 
 # --- contact
-st, h, _, _ = call(app, "POST", "/contact", {"csrf": app.csrf("tok123"), "website": "spam.example", "name": "Bot", "email": "b@b.example", "message": "x"}, cookie="sv=tok123")
+st, h, _, _ = call(app, "POST", "/contact", {"csrf": app.csrf("tok123"), "xf_9a": "spam.example", "name": "Bot", "email": "b@b.example", "message": "x"}, cookie="sv=tok123")
 ok(st == 303 and api.calls[-1][0] != "contact_submit", "the honeypot silently drops bots")
 st, _, _, body = call(app, "POST", "/contact", {"csrf": app.csrf("tok123"), "name": "Ann", "email": "nope", "message": "Hi"}, cookie="sv=tok123")
 ok(st == 400 and "not a valid e-mail address" in body and 'aria-invalid' in body, "an API refusal comes back as an inline field error")

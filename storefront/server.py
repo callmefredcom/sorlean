@@ -150,8 +150,12 @@ class App:
         except NotFound:
             status, body, headers = 404, self.page(req, "Page not found", '<section class="narrow"><h1>Page not found</h1><p>That page does not exist (any more). <a href="/">Go to the home page</a>.</p></section>'), []
         except ApiError as e:
-            status = 503 if e.status >= 500 else 400
-            body, headers = self.page(req, "Something went wrong", f'<section class="narrow"><h1>Sorry</h1><p>{E(e.detail)}</p><p><a href="/">Back to the home page</a></p></section>', bare=e.status >= 500), []
+            if e.status == 429:   # the shop's own limit, per visitor: say so instead of "something went wrong"
+                status, headers = 503, [("Retry-After", "30")]
+                body = self.page(req, "One moment", '<section class="narrow"><h1>One moment</h1><p>You are going a little fast for us. Please try again in a few seconds.</p><p><a href="/">Back to the home page</a></p></section>', bare=True)
+            else:
+                status = 503 if e.status >= 500 else 400
+                body, headers = self.page(req, "Something went wrong", f'<section class="narrow"><h1>Sorry</h1><p>{E(e.detail)}</p><p><a href="/">Back to the home page</a></p></section>', bare=e.status >= 500), []
         except Exception as e:   # never leak internals
             print(f"[site] {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             status, body, headers = 500, b"Server error", [("Content-Type", "text/plain; charset=utf-8")]
@@ -162,6 +166,8 @@ class App:
                     ("Referrer-Policy", "strict-origin-when-cross-origin"),
                     ("Content-Security-Policy", "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; "
                                                 "frame-src https://www.openstreetmap.org; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")]
+        if self.secure:
+            headers.append(("Strict-Transport-Security", "max-age=31536000"))
         headers += req.set_cookies
         start_response(f"{status} {STATUS.get(status, 'OK')}", headers)
         return [body]
@@ -552,7 +558,7 @@ class App:
         msg_err = f'<span class="err" role="alert">{E(err["message"])}</span>' if "message" in err else ""
         return f'''<form method="post" action="/contact" class="stack" novalidate>{general}
             <input type="hidden" name="csrf" value="{self.csrf(token)}">
-            <div class="hp" aria-hidden="true"><label for="c_website">Leave empty</label><input id="c_website" name="website" tabindex="-1" autocomplete="off"></div>
+            <div class="hp" aria-hidden="true"><label for="c_website">Leave empty</label><input id="c_xf9a" name="xf_9a" tabindex="-1" autocomplete="off"></div>
             <div class="row2"><div>{field("name", "Your name", auto="name")}</div><div>{field("email", "E-mail", "email", auto="email")}</div></div>
             <div class="row2"><div>{field("phone", "Phone", "tel", False, "tel")}</div><div>{field("company", "Company", required=False, auto="organization")}</div></div>
             <label for="c_message">How can we help?</label><textarea id="c_message" name="message" rows="6" required placeholder="A few words about your project, quantities, timing…">{E(v.get("message", ""))}</textarea>{msg_err}
@@ -561,7 +567,7 @@ class App:
 
     def contact_submit(self, req, token):
         f = req.form
-        if f.get("website"):   # honeypot: bots fill every field; pretend it worked
+        if f.get("xf_9a"):   # honeypot (a name browsers never autofill): bots fill every field; pretend it worked
             return redirect("/contact?sent=1")
         v = {k: (f.get(k) or "").strip() for k in ("name", "email", "phone", "company", "message")}
         utm = dict(urllib.parse.parse_qsl(req.cookies.get(UTM_COOKIE, "")))

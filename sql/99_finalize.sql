@@ -312,7 +312,7 @@ declare
   c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential'];
   -- tables every signed-in user may read whatever their roles (reference data needed to use anything)
   c_public_read constant text[] := array['core.currency','core.country','core.region','core.language','core.unit','core.lookup','core.stage','core.tag',
-        'core.company','core.setting_definition','core.custom_field','core.translation','core.currency_rate','core.llm_price'];
+        'core.setting_definition','core.custom_field','core.translation','core.currency_rate','core.llm_price'];
   r record; v_tbl text; v_cols text[]; v_flags text; v_dom text; v_parent record; v_own text; v_party text; v_company text;
   v_read text; v_write text; v_n int := 0; v_idx int := 0; v_sel text; v_lr text; v_lw text; v_default text; col record; v_missing text;
   v_skip text; v_search text; v_internal text[] := '{}'; v_visible text;
@@ -442,7 +442,7 @@ begin
     v_party := case when v_tbl = 'core.party' then '(id = any((select core.my_party_ids())::bigint[]))'
                       when v_tbl = 'comms.message' then '(kind <> ''note'' and exists (select 1 from comms.follower f where f.entity = message.entity and f.entity_id = message.entity_id and f.party_id = any((select core.my_party_ids())::bigint[])))'
                       when 'party_id' = any(v_cols) then '(party_id = any((select core.my_party_ids())::bigint[]))'
-                      when r.nspname in ('catalog','web') or v_tbl = any(c_public_read) then 'true'
+                      when (r.nspname in ('catalog','web') and v_tbl <> 'catalog.supplier_price') or v_tbl = any(c_public_read) then 'true'
                       else 'false' end;
     if v_parent.parent is not null then
       v_read  := format('(select core.perm_scope(%L, %L)) is not null and exists (select 1 from %s p where p.id = %I)', v_dom, v_lr, v_parent.parent, v_parent.col);
@@ -454,7 +454,9 @@ begin
                         v_company, v_dom, v_lw, v_own, v_party);
     end if;
     if v_tbl = any(c_public_read) then v_read := '(select core.uid()) is not null'; end if;
-    if v_tbl = 'core.app_user' then v_read := '(select core.perm_scope(''core'', ''read'')) = ''all'' or id = (select core.uid())'; end if;
+    -- one's own companies only: a signed-in user of one tenant never lists the others, nor their people
+    if v_tbl = 'core.company' then v_read := '(select core.uid()) is not null and id = any((select core.company_ids())::bigint[])'; end if;
+    if v_tbl = 'core.app_user' then v_read := '((select core.perm_scope(''core'', ''read'')) = ''all'' and (company_id is null or company_id = any((select core.company_ids())::bigint[]))) or id = (select core.uid())'; end if;
     -- language-model usage: everyone reads their own calls, administrators all calls of their companies
     if v_tbl = 'core.llm_call' then v_read := format('user_id = (select core.uid()) or ((select core.perm_scope(''core'', ''admin'')) is not null and %s)', v_company); end if;
     -- a row attached to another row (message, attachment, tag, activity, audit entry, event ...) is only visible through it
@@ -500,7 +502,7 @@ begin
              join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
             where k.contype = 'f' and n.nspname = any(c_schemas) and array_length(k.conkey, 1) = 1
               -- needed for fast cascades, plus the columns lists are commonly filtered on
-              and (k.confdeltype in ('c', 'n') or a.attname in ('party_id','variant_id','product_id','employee_id','owner_id','project_id','task_id','account_id','journal_id','location_id','lot_id','stage_id'))
+              and (k.confdeltype in ('c', 'n') or a.attname in ('company_id','party_id','variant_id','product_id','employee_id','owner_id','project_id','task_id','account_id','journal_id','location_id','lot_id','stage_id'))
               and not exists (select 1 from pg_index i where i.indrelid = k.conrelid and i.indkey[0] = k.conkey[1])
             group by 1, 2 loop
     execute format('create index if not exists %I on %s (%I)', 'fk_' || replace(replace(r.tbl, '.', '_'), '"', '') || '_' || r.attname, r.tbl, r.attname);
@@ -563,6 +565,8 @@ select core.apply_conventions();
 -- owner's code may change them: every function that calls set_config runs as definer, so the API role never needs
 -- it, and a SELECT run on a caller's behalf (the assistant's read-only sandbox, a report) cannot switch identity.
 revoke execute on function pg_catalog.set_config(text, text, boolean) from public;
+-- the demo library (seeding, purging visitor companies) is the owner's: the wizard and the jobs run it on the owner connection
+revoke execute on all functions in schema demo from public;
 grant execute on function pg_catalog.set_config(text, text, boolean) to current_user;
 
 -- ---------------------------------------------------------------------

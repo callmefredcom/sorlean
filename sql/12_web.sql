@@ -627,19 +627,24 @@ create view web.live_page with (security_invoker = true) as
 comment on view web.live_page is 'What the public site renders: only published pages, only their frozen content, only once their scheduled publish_at has passed.';
 
 -- visitor tracking ----------------------------------------------------------
+create function web.visitor_party() returns bigint language sql stable security definer set search_path = core, pg_temp as $$
+  select case when (select kind from core.app_user where id = core.uid()) = 'public' then null else core.my_party_id() end
+$$;
+comment on function web.visitor_party() is 'The party a visit belongs to: the signed-in person''s, or none for the anonymous shoppers that all share the public user (their carts are theirs by visitor token, never by party).';
+
 create function web.visit(p_site_id bigint, p_url text, p_visitor_token text default null, p_page_id bigint default null,
                           p_product_id bigint default null, p_referrer text default null, p_lang text default null)
 returns text language plpgsql security definer set search_path = web, core, pg_temp set app.action = 'on' as $$
-declare v web.visitor;
+declare v web.visitor; v_party bigint := web.visitor_party();
 begin
   if not exists (select 1 from web.site where id = p_site_id and active) then perform core.fail('not_found', 'site not found'); end if;
   if length(coalesce(p_url, '')) between 1 and 2000 is not true then perform core.fail('bad_url', 'url must be 1 to 2000 characters'); end if;
   select * into v from web.visitor where token = p_visitor_token and site_id = p_site_id;
   if not found then
-    insert into web.visitor (site_id, party_id, lang) values (p_site_id, core.my_party_id(), p_lang) returning * into v;
+    insert into web.visitor (site_id, party_id, lang) values (p_site_id, v_party, p_lang) returning * into v;
   else
     update web.visitor set last_seen_at = now(), lang = coalesce(p_lang, lang),
-           party_id = coalesce(party_id, core.my_party_id()),
+           party_id = coalesce(party_id, v_party),
            visit_count = visit_count + case when last_seen_at < now() - interval '30 minutes' then 1 else 0 end
      where id = v.id;
   end if;
@@ -658,6 +663,7 @@ begin
   select * into o from sales.sales_order where id = p_order_id for update;
   if not found or o.site_id is null then perform core.fail('not_found', 'cart not found'); end if;
   if o.state <> 'draft' then perform core.fail('cart_not_open', 'this cart was already checked out'); end if;
+  if o.visitor_id is null and web.visitor_party() is null then perform core.fail('not_found', 'cart not found'); end if;   -- anonymous: the token is the only proof
   -- the shopper proves the cart is theirs: its visitor token, or being its signed-in party
   if (o.visitor_id is null or o.visitor_id is distinct from (select id from web.visitor where token = p_visitor_token))
      and o.party_id is distinct from core.my_party_id() and core.perm_scope('sales', 'write') is null then

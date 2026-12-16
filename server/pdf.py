@@ -38,9 +38,13 @@ def render(cur, root, schema, plural, rid):
     typst = binary(root)
     if not typst:
         raise Problem(503, "pdf_unavailable", "the PDF engine is not installed on this server", "Run tools/get-typst.sh.")
-    r = subprocess.run([typst, "compile", "--format", "pdf", "--input", "data=" + data,
-                        os.path.join(root, "reports", template + ".typ"), "-"],
-                       capture_output=True, timeout=30)
+    try:
+        r = subprocess.run([typst, "compile", "--format", "pdf", "--input", "data=" + data,
+                            os.path.join(root, "reports", template + ".typ"), "-"],
+                           capture_output=True, timeout=30)
+    except (subprocess.TimeoutExpired, OSError) as e:   # a very large document (argument size) or a stuck engine
+        print(f"[pdf] typst could not run for {schema}.{plural} {rid}: {type(e).__name__}", file=sys.stderr, flush=True)
+        raise Problem(500, "pdf_render_failed", "the document could not be rendered", "The details are in the server log.")
     if r.returncode or not r.stdout.startswith(b"%PDF"):
         print(f"[pdf] typst failed for {schema}.{plural} {rid}:\n{r.stderr.decode(errors='replace')}",
               file=sys.stderr, flush=True)

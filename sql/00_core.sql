@@ -320,6 +320,7 @@ create table core.credential (
   expires_at timestamptz,
   last_used_at timestamptz
 );
+create unique index credential_api_key_hash on core.credential (secret_hash) where kind = 'api_key' and secret_hash is not null;   -- core.authenticate, every request
 comment on table core.credential is 'Extra sign-in factors and API keys. Agents authenticate with kind = api_key.';
 comment on column core.credential.secret_hash is 'Hash of the secret; never returned by the API.';
 comment on column core.credential.scope is 'Optional restriction of an API key to listed domains, e.g. "sales:read inventory:write".';
@@ -507,7 +508,7 @@ comment on function core.next_number(text, bigint, date, text, text) is 'Returns
 create table core.custom_field (
   like core._base including all,
   entity     text not null,
-  key        text not null,
+  key        text not null check (key ~ '^[a-z][a-z0-9_]{0,62}$'),   -- a column name once promoted; never a % or quote
   label      text not null,
   data_type  text not null check (data_type in ('text','number','boolean','date','datetime','select','multiselect','reference','json')),
   options    jsonb,

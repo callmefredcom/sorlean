@@ -437,6 +437,20 @@ def main():
         ok(st == 401 and err["code"] == "unauthorized", "a wrong key gets no session (401)")
         r = urllib.request.urlopen(urllib.request.Request(BASE + "/me", headers={"Authorization": f"Bearer {K}"}))
         ok(r.headers.get("RateLimit-Limit") and int(r.headers.get("RateLimit-Remaining")) >= 0, "authenticated responses carry RateLimit-* headers")
+        ok(r.headers.get("Cache-Control") == "no-store", "and are never cached")
+        r = urllib.request.urlopen(urllib.request.Request(BASE + "/app/js/app.js", headers={"Accept-Encoding": "gzip"}))
+        etag, enc = r.headers.get("ETag"), r.headers.get("Content-Encoding")
+        ok(etag and enc == "gzip" and r.read()[:2] == b"\x1f\x8b", "static files come gzipped with an ETag")
+        try:
+            urllib.request.urlopen(urllib.request.Request(BASE + "/app/js/app.js", headers={"If-None-Match": etag})); st = 200
+        except urllib.error.HTTPError as e:
+            st = e.code
+        ok(st == 304, "and are not sent again when the browser already has that version")
+        deep = {"state": {"eq": "draft"}}
+        for _ in range(700):
+            deep = {"not": deep}
+        st, err = call(K, "GET", "/sales/sales_orders", query={"filter": json.dumps(deep)})
+        ok(st == 400, "a filter nested hundreds deep is refused, not a crash")
         call(T, "DELETE", "/auth/sessions/current", expect=204)
         st, err = call(T, "GET", "/me")
         ok(st == 401, "after sign-out the token is refused (401)")
@@ -499,7 +513,9 @@ def public_demo(env, showroom_key, other_key):
     seats = os.path.join(ROOT, "tests", ".e2e_showroom.json")
     with open(seats, "w") as f:
         json.dump([{"login": "agent.sales", "key": showroom_key}], f)
-    env2 = dict(env, SORLEAN_PUBLIC_DEMO="1", SORLEAN_DEMO_KEYS=seats, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e",
+    env2 = {k: v for k, v in env.items() if k != "SORLEAN_EMAIL_PROVIDER"}
+    env2 = dict(env2, SORLEAN_PUBLIC_DEMO="1", SORLEAN_DEMO_KEYS=seats, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e",
+                SORLEAN_BASE_URL="https://e2e.test",   # a public address with no mail provider configured (see below)
                 SORLEAN_JOBS_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}", SORLEAN_JOBS_EVERY="1",
                 SORLEAN_STOREFRONT_HOST="shop.e2e.test", SORLEAN_SITE_KEY=site_key, SORLEAN_SITE_ID=site, SORLEAN_SITE_SECURE="0",
                 SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400")
@@ -530,6 +546,12 @@ def public_demo(env, showroom_key, other_key):
         ok("script-src 'none'" in hd.get("Content-Security-Policy", "") and "E2E Shop" in b, "public demo: the storefront host gets the storefront, from the same service")
         st, b, _ = raw(base, "GET", "/sales/sales_orders", key=showroom_key, host="shop.e2e.test")
         ok(st == 404, "public demo: the storefront host does not expose the API")
+        st, b, hd = raw(base, "GET", "/", host="shop.e2e.test")
+        ok(not hd.get("Strict-Transport-Security"), "public demo: no HSTS on the storefront while its cookies are not secure (SORLEAN_SITE_SECURE=0 here)")
+        st, b, hd = raw(base, "GET", "/health")
+        ok(hd.get("Strict-Transport-Security"), "public demo: HSTS on the gateway (https base address)")
+        st, b, _ = raw(base, "POST", "/auth/signin", {"email": "someone@example.com"})
+        ok(st == 503 and json.loads(b)["code"] == "signin_not_configured", "a public address with no mail provider refuses to pretend a link was sent")
         for _ in range(60):
             if psql("select last_run_at is not null from core.job where name = 'core.purge_trash'") == "t":
                 break

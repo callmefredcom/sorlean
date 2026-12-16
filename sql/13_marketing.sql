@@ -236,6 +236,8 @@ create function marketing.unsubscribe(p_email text, p_list_id bigint default nul
 language plpgsql security definer set search_path = marketing, comms, core, pg_temp as $$
 declare n int;
 begin
+  -- one's own address, or marketing staff: anyone else's subscriptions are not a caller's to close
+  if p_email is distinct from (select p.email from core.party p where p.id = core.my_party_id()) then perform core.require('marketing', 'write'); end if;
   update marketing.subscription s set opted_out_at = now(), opt_out_reason = p_reason
     from marketing.contact c where c.id = s.contact_id and c.email = p_email and s.opted_out_at is null and (p_list_id is null or s.list_id = p_list_id);
   get diagnostics n = row_count;

@@ -17,7 +17,7 @@ and the action functions' own checks decide what happens. Column restrictions of
 caller's roles (core.field_permission) are applied here, when rows are projected and written.
 The gateway holds no business logic and no privileges.
 """
-import argparse, base64, gzip, hashlib, hmac, importlib.util, io, ipaddress, json, mimetypes, os, re, sys, threading, time, traceback, uuid
+import argparse, base64, contextlib, gzip, hashlib, hmac, importlib.util, io, ipaddress, json, mimetypes, os, re, sys, threading, time, traceback, uuid
 mimetypes.add_type("text/markdown", ".md")   # the Help Docs pages
 from socketserver import ThreadingMixIn
 import urllib.parse
@@ -28,7 +28,7 @@ import psycopg
 import urllib.error
 from psycopg import sql as S
 from psycopg.types.json import Jsonb
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 try:
     from . import assistant as assistant_mod   # gunicorn: server.sorlean_api
@@ -61,7 +61,9 @@ INTERNAL_COLS = {"search_vector"}   # maintained by the database, never returned
 SERVER_SET = re.compile(r"server[ -](computed|maintained|set)|\(server |^Server (computed|set)", re.I)
 RANGES = {"tstzrange", "daterange", "numrange"}
 OPS = {"eq": "=", "ne": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "like": "like", "ilike": "ilike"}
-MAX_BODY = 20 * 1024 * 1024
+MAX_BODY = 20 * 1024 * 1024   # attachment uploads
+MAX_JSON = 10 * 1024 * 1024   # any JSON body (the assistant's receipt images are the largest)
+MIME_RE = re.compile(r"[\w.+-]+/[\w.+-]+")
 # Cloudflare's published edge ranges (cloudflare.com/ips-v4, /ips-v6): only requests that arrive from these may name the
 # visitor's address in CF-Connecting-IP (SORLEAN_TRUST_CLOUDFLARE=1). Refresh the list if Cloudflare announces new ranges.
 CLOUDFLARE_NETS = [ipaddress.ip_network(n) for n in (
@@ -430,6 +432,8 @@ class Request:
     def json(self):
         if not self.body:
             return {}
+        if len(self.body) > MAX_JSON:
+            raise Problem(413, "payload_too_large", f"JSON body larger than {MAX_JSON // (1024 * 1024)} MB")
         try:
             return json.loads(self.body)
         except json.JSONDecodeError as e:
@@ -446,6 +450,10 @@ class App:
             self.assistant = assistant_mod.Assistant(conn, self.catalog, self.spec_path)
         self.spec_json = None
         self.spec_lock = threading.Lock()
+        self.reload_lock = threading.Lock()
+        self._static = {}   # (path, etag) -> (bytes, gzipped bytes or None)
+        # HSTS only where TLS is certain: a public https address (Railway, any TLS proxy); never on a plain dev server
+        self.hsts = os.environ.get("SORLEAN_BASE_URL", "").startswith("https://") or os.environ.get("SORLEAN_HSTS") == "1"
         if self.spec_path:   # build /openapi.json now, so the first sign-in after a start does not wait for it
             threading.Thread(target=self.openapi_json, name="sorlean-spec", daemon=True).start()
         self.client_dir = client_dir if client_dir and os.path.isdir(client_dir) else None
@@ -468,6 +476,9 @@ class App:
             status, body, ctype, extra_headers = self.handle(req)
         except Problem as p:
             status, body, ctype, extra_headers = p.status, p.body(), "application/problem+json", list(p.headers)
+        except RecursionError:   # a filter nested hundreds deep
+            status, ctype, extra_headers = 400, "application/problem+json", []
+            body = Problem(400, "bad_request", "the request is nested too deeply").body()
         except Exception:
             ref = uuid.uuid4().hex[:12]
             print(f"[{ref}] {req.method} {req.path}\n{traceback.format_exc()}", file=sys.stderr, flush=True)
@@ -477,6 +488,8 @@ class App:
             body.encode() if isinstance(body, Raw) else json.dumps(body, ensure_ascii=False, default=str).encode()
         headers = [("Content-Length", str(len(data)))] + ([("Content-Type", ctype)] if data else []) + extra_headers + req.extra_headers
         headers += SECURITY_HEADERS   # every response: the browser pages carry the policy, API answers are inert to it
+        if self.hsts:
+            headers.append(("Strict-Transport-Security", "max-age=31536000"))
         start_response(f"{status} {STATUS_TEXT.get(status, '')}", headers)
         return [data]
 
@@ -542,9 +555,13 @@ class App:
         self.limit(req, "signin", ip)
         body = req.json()
         email = body.get("email") if isinstance(body, dict) else None
-        if not isinstance(email, str) or "@" not in email or set(body) - {"email"}:
+        if not isinstance(email, str) or "@" not in email or len(email) > 254 or set(body) - {"email"}:
             raise Problem(400, "missing_argument", "the body is {\"email\": \"<your e-mail address>\"}", field="email")
         base = self.signin_base_url(req)   # fail loudly on missing config, before claiming "sent"
+        if base.startswith("https://") and mailer_mod.provider() == "console" and not os.environ.get("SORLEAN_EMAIL_PROVIDER"):
+            # nothing configured on a public address: the links would land in the server log, so say so rather than "sent"
+            raise Problem(503, "signin_not_configured", "no e-mail provider is configured",
+                          "Set SORLEAN_EMAIL_PROVIDER to resend or brevo with its key; set it to console on purpose to log the links instead.")
         with self.pool.connection() as conn:
             issued = conn.execute("select core.signin_start(%s, %s)", (email.strip(), ip)).fetchone()[0]
             conn.commit()
@@ -576,7 +593,7 @@ class App:
             key = res["key"]
         else:
             key = body["key"]
-            if not isinstance(key, str) or not key.strip():
+            if not isinstance(key, str) or not key.strip() or len(key) > 256:
                 raise Problem(400, "missing_argument", "the body is {\"key\": \"<your API key>\"}", field="key")
             if key.startswith(self.kv.TOKEN_PREFIX):
                 raise Problem(400, "bad_request", "send an API key, not a session token", field="key")
@@ -641,11 +658,11 @@ class App:
                 self.limit(req, "demo", self.client_ip(req))
                 return 200, self.demo_keys, "application/json", [("Cache-Control", "no-store")]
             if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
-                return self.static(["landing.html"])   # what the demo is and what to try in it
+                return self.static(["landing.html"], req)   # what the demo is and what to try in it
             if self.client_dir and parts and parts[0] == "docs" and len(parts) <= 2:
-                return self.static(["docs.html"])   # the public Help Docs (pages are fetched from /app/docs/)
+                return self.static(["docs.html"], req)   # the public Help Docs (pages are fetched from /app/docs/)
             if self.client_dir and (not parts or parts[0] == "app"):
-                return self.static(parts[1:] if parts else [])
+                return self.static(parts[1:] if parts else [], req)
         if parts == ["auth", "signin"] and req.method == "POST":
             return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":
@@ -660,9 +677,19 @@ class App:
                 self.auth_failed(req, "your session has ended (signed out, expired or revoked)")
             key, rec = found
             req.session = (self.kv._hash(auth[7:].strip()), rec)
+        # rate limits before any database work, so a limited client costs nothing: per user for sessions, per key otherwise;
+        # the storefront's in-process calls count per shop visitor instead of all against the site's one public user
+        if req.environ.get("SERVER_NAME") == "storefront":
+            self.limit(req, "storefront", req.environ.get("sorlean.visitor") or "?")
+        else:
+            self.limit(req, "api", req.session[1].get("user_id") if req.session else "k:" + hashlib.sha256(key.encode()).hexdigest()[:24])
         req.llm_records = []   # LLM usage of this request, written only once its transaction is over
         try:
-            with self.pool.connection() as conn:
+            with contextlib.ExitStack() as stack:
+                try:
+                    conn = stack.enter_context(self.pool.connection())
+                except PoolTimeout:
+                    raise Problem(503, "busy", "every database connection is in use", "Retry in a moment.", headers=[("Retry-After", "2")])
                 try:
                     status, body = self.dispatch(conn, req, parts, key)
                     conn.commit()
@@ -682,7 +709,7 @@ class App:
                 self.llm_log(*req.llm_auth, rec)
         if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
             return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
-        return status, body, "application/json", []
+        return status, body, "application/json", [("Cache-Control", "no-store")]   # authenticated answers are nobody's to cache
 
     def openapi_json(self):
         """The spec as JSON, gzipped and tagged, built once per process (a few seconds for 3 MB of YAML: the start-up
@@ -696,14 +723,33 @@ class App:
                 self.spec_json = (raw, gzip.compress(raw), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
             return self.spec_json
 
-    def static(self, parts):
+    def static(self, parts, req=None):
         rel = "/".join(parts) or "index.html"
-        path = os.path.realpath(os.path.join(self.client_dir, rel))
+        try:
+            path = os.path.realpath(os.path.join(self.client_dir, rel))
+        except ValueError:   # a null byte in the path
+            path = ""
         if not path.startswith(os.path.realpath(self.client_dir) + os.sep) or not os.path.isfile(path):
             path = os.path.join(self.client_dir, "index.html")   # single-page app: unknown paths render the shell
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
-        return 200, open(path, "rb").read(), ctype + ("; charset=utf-8" if ctype.startswith("text/") or ctype.endswith("javascript") else ""), \
-            [("Cache-Control", "no-cache")]
+        text = ctype.startswith("text/") or ctype.endswith(("javascript", "json", "svg+xml"))
+        st = os.stat(path)
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'   # revalidation: the browser re-downloads only what changed
+        headers = [("Cache-Control", "no-cache"), ("ETag", etag), ("Vary", "Accept-Encoding")]
+        if req is not None and req.headers.get("if-none-match") == etag:
+            return 304, None, None, headers
+        cached = self._static.get((path, etag))
+        if cached is None:
+            raw = open(path, "rb").read()
+            cached = (raw, gzip.compress(raw, 6) if text and len(raw) > 1024 else None)
+            if len(self._static) > 512:
+                self._static.clear()
+            self._static[(path, etag)] = cached
+        raw, packed = cached
+        full = ctype + ("; charset=utf-8" if text and not ctype.endswith("svg+xml") else "")
+        if packed is not None and req is not None and "gzip" in req.headers.get("accept-encoding", ""):
+            return 200, packed, full, headers + [("Content-Encoding", "gzip")]
+        return 200, raw, full, headers
 
     # --- request
     def dispatch(self, conn, req, parts, key):
@@ -725,14 +771,13 @@ class App:
             if req.session:   # the key behind a live session was revoked: end the session too
                 self.kv.session_delete(req.session[0], req.session[1].get("user_id"))
             self.auth_failed(req, "unknown, expired or disabled API key")
-        self.limit(req, "api", ident["user_id"])
         if ident.get("db_role", "erp_api") != "erp_api":   # a profile role that also holds the restricted columns this user may use
             cur.execute(S.SQL("set local role {}").format(S.Identifier(ident["db_role"])))
         showroom = ident.get("login") in self.showroom
         if showroom and req.method != "GET":   # the database refuses every write of this request (25006 -> demo_showroom)
             cur.execute("set transaction read only")
         if ident.get("schema_version") != self.catalog.version:
-            self.reload()
+            self.reload(ident.get("schema_version"))
         acc = Access(ident.get("fields"))
         cat = self.catalog
 
@@ -743,7 +788,8 @@ class App:
                                "field_restrictions": ident.get("fields") or {}, "showroom": showroom})
             return 200, Raw('{"user": ' + user + ", " + rest[1:])
 
-        idem = req.headers.get("idempotency-key") if req.method in ("POST", "PATCH", "DELETE") and not showroom else None
+        read_only_action = len(parts) == 3 and parts[1] == "actions" and bool((cat.actions.get((parts[0], parts[2])) or {}).get("read_only"))
+        idem = req.headers.get("idempotency-key") if req.method in ("POST", "PATCH", "DELETE") and not showroom and not read_only_action else None
         op_name = req.method + " /" + "/".join(parts)
         if idem:
             fingerprint = hashlib.sha256(op_name.encode() + b"?" + json.dumps(sorted(req.query)).encode() + b"\n" + req.body).hexdigest()
@@ -764,6 +810,7 @@ class App:
             req.llm_auth = (key, wanted)   # set first: a failed call is still flushed and logged
             status, body = self.assistant.handle(cur, parts[1], req.json(), ident, log=req.llm_records.append)
         elif parts == ["accounting", "vat_check"] and req.method == "POST":   # VIES check of a party's VAT number (server/vies.py)
+            self.limit(req, "vies", ident["user_id"])   # an EU service with its own patience
             status, body = vies_mod.check(cur, req.json(), kv=self.kv)
         elif len(parts) == 4 and parts[:2] == ["accounting", "bank_feeds"] and parts[3] in ("connect", "sync", "revoke") and req.method == "POST":
             self.limit(req, "bank_feed", ident["user_id"])
@@ -819,9 +866,14 @@ class App:
             print(f"[assistant] usage log failed: {type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}",
                   file=sys.stderr, flush=True)
 
-    def reload(self):
-        with self.pool.connection() as c:
-            self.catalog = Catalog(c)
+    def reload(self, version=None):
+        """Rebuild the catalog after a schema change, once: concurrent requests that saw the new version wait for the
+        rebuild instead of each starting their own, and skip it when it is already done."""
+        with self.reload_lock:
+            if version is not None and self.catalog.version == version:
+                return
+            with self.pool.connection() as c:
+                self.catalog = Catalog(c)
 
     # --- resources
     def one(self, cur, r, acc, rid, fields=None, expand=None):
@@ -1009,14 +1061,16 @@ class App:
         if not rid.isdigit():
             raise Problem(400, "bad_request", "id must be an integer")
         if req.method == "GET":
-            row = cur.execute("select content, mime_type, storage_url from core.attachment where id = %s", (int(rid),)).fetchone()
+            row = cur.execute("select content, mime_type, storage_url, name from core.attachment where id = %s", (int(rid),)).fetchone()
             if not row:
                 raise Problem(404, "not_found", "attachment not found or not visible to you")
             if row[0] is None and row[2] is None:
                 raise Problem(409, "not_uploaded", "this attachment has no content yet", f"Upload it with PUT /core/attachments/{rid}/content.")
             if row[0] is None:
                 raise Problem(409, "stored_externally", "this file lives in object storage", f"Fetch it from {row[2]}.")
-            return 200, (bytes(row[0]), row[1])
+            ctype = row[1] if row[1] and MIME_RE.fullmatch(row[1]) else "application/octet-stream"   # the row's text is not a header
+            filename = re.sub(r"[^A-Za-z0-9._-]+", "-", row[3] or "").strip("-") or f"attachment-{rid}"
+            return 200, (bytes(row[0]), ctype, [("Content-Disposition", f'attachment; filename="{filename}"'), ("X-Content-Type-Options", "nosniff")])
         if req.method == "PUT":
             data = req.body
             n = cur.execute("update core.attachment set content = %s, size_bytes = %s, sha256 = %s where id = %s",
@@ -1052,6 +1106,9 @@ def load_demo_keys(path):
     return json.load(open(path))
 
 
+_storefront_visitor = threading.local()   # the shop visitor behind the storefront's in-process API call
+
+
 def inprocess_opener(app):
     """A urllib-style opener that hands the request straight to the gateway's WSGI callable. The storefront, served by
     the same process, calls the API this way: no network round trip, and no worker left waiting on itself."""
@@ -1060,7 +1117,7 @@ def inprocess_opener(app):
         body = req.data or b""
         env = {"REQUEST_METHOD": req.get_method(), "PATH_INFO": url.path, "QUERY_STRING": url.query, "wsgi.input": io.BytesIO(body),
                "CONTENT_LENGTH": str(len(body)), "REMOTE_ADDR": "127.0.0.1", "SERVER_NAME": "storefront", "SERVER_PORT": "0",
-               "wsgi.url_scheme": "http"}
+               "wsgi.url_scheme": "http", "sorlean.visitor": getattr(_storefront_visitor, "ip", None)}
         for k, v in req.header_items():
             name = k.upper().replace("-", "_")
             env[name if name in ("CONTENT_TYPE", "CONTENT_LENGTH") else "HTTP_" + name] = v
@@ -1097,7 +1154,13 @@ class HostSwitch:
 
     def __call__(self, environ, start_response):
         host = (environ.get("HTTP_HOST") or "").rsplit(":", 1)[0].lower()
-        return (self.storefront if host == self.host else self.gateway)(environ, start_response)
+        if host != self.host:
+            return self.gateway(environ, start_response)
+        _storefront_visitor.ip = self.gateway.client_ip(Request(environ))   # rate limits count per shop visitor
+        try:
+            return self.storefront(environ, start_response)
+        finally:
+            _storefront_visitor.ip = None
 
     def __getattr__(self, name):
         return getattr(self.gateway, name)

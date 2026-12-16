@@ -38,6 +38,8 @@ DEFAULT_LIMITS = {
     "demo": (60, 60),              # public demo endpoints, per client IP
     "provision": (5, 3600),        # setup wizard provisioning, per client IP
     "bank_feed": (30, 600),        # calls to the bank feed provider, per user
+    "vies": (30, 600),             # VAT number checks against the EU's VIES service, per user
+    "storefront": (300, 60),       # the storefront's in-process API calls, per shop visitor (3-4 per page view)
     "ai_daily": (1_000_000, 86400),  # AI requests for the whole server per day (assistant + wizard); public demos set a real ceiling
 }
 
@@ -164,6 +166,10 @@ class KV:
                 self.store = RedisStore(url)
         secret = os.environ.get("SORLEAN_SECRET_KEY", "")
         self.ephemeral_secret = not secret
+        if self.ephemeral_secret and self.url_set:
+            self._log("SORLEAN_SECRET_KEY is not set: sessions are sealed with a key private to this process, so another "
+                      "worker or a restart cannot read them (set it to keep people signed in across workers and deploys)")
+        self._fallback = MemoryStore()   # counts requests while the shared store is unreachable, rather than not at all
         raw = hashlib.sha256((secret or secrets.token_hex(32)).encode()).digest()
         try:
             from cryptography.fernet import Fernet
@@ -198,9 +204,10 @@ class KV:
     def hit(self, name, principal):
         """Count one request against limit `name` for `principal`. Returns (allowed, limit, remaining, reset_seconds)."""
         limit, window = limit_of(name)
-        res = self._safe(lambda: self.store.incr_window(self._k("rl", name, principal, int(time.time() // window)), window))
-        if res is None:   # backend down: fail open
-            return True, limit, limit, window
+        k = self._k("rl", name, principal, int(time.time() // window))
+        res = self._safe(lambda: self.store.incr_window(k, window))
+        if res is None:   # backend down: this process keeps counting on its own, so sign-in guessing is still capped
+            res = self._fallback.incr_window(k, window)
         n, reset = res
         return n <= limit, limit, max(0, limit - n), reset
 
@@ -266,7 +273,11 @@ class KV:
             self._safe(lambda: self.store.set(self._k("sess", h), json.dumps(rec), ttl))
         else:
             self._safe(lambda: self.store.expire(self._k("sess", h), min(rec["idle_seconds"], rec["expires_at"] - now)))
-        key = self._open(rec.pop("key"))
+        try:
+            key = self._open(rec.pop("key"))
+        except Exception:   # sealed by another secret (rotated, or private to another worker): the session is simply over
+            self.session_delete(h, rec.get("user_id"))
+            return None
         return key, rec
 
     def session_delete(self, token_hash, user_id=None):

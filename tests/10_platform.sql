@@ -248,3 +248,18 @@ select set_config('app.user_id','',false), set_config('app.company_ids','',false
 update core.job set command = 'select core.purge_trash()', active = true, next_run_at = now() where name = 'core.purge_trash';
 select pg_temp.eq((select command from core.job where name = 'core.purge_trash'), 'select core.purge_trash()', 'a maintenance session (the SQL files, an operator in psql) sets commands');
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
+
+-- one's own companies only, whatever the read level: a second company and its user are invisible to a user of the first
+begin;
+select set_config('app.user_id','',false), set_config('app.company_ids','',false) \g /dev/null
+insert into core.party (name, kind, company_id) values ('Other Tenant BV', 'person', 1) returning id as other_party \gset
+insert into core.company (name, party_id, currency_id, country_id) values ('Other Tenant BV', :other_party, 1, 1) returning id as other_co \gset
+insert into core.app_user (login, party_id, kind, company_id) values ('other.tenant', :other_party, 'internal', :other_co);
+select set_config('app.user_id','501',false), set_config('app.company_ids','1',false) \g /dev/null
+set role erp_api;
+select pg_temp.eq((select count(*) from core.company where id <> 1), 0::bigint, 'a user lists only their own companies');
+select pg_temp.eq((select count(*) from core.app_user where login = 'other.tenant'), 0::bigint, 'and only their own companies'' people');
+select pg_temp.denied($$select marketing.unsubscribe('someone.else@example.com')$$, '{42501}', 'closing someone else''s subscriptions needs marketing write access');
+reset role;
+rollback;
+select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
