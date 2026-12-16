@@ -1,9 +1,9 @@
 // Sign-in: demo "sign in as" cards (GET /demo/users) and a manual API key form.
 import { get, post, session, signIn, ApiError } from "../api.js";
-import { h, icon, logo, wordmark, avatar, clear, toast } from "../ui.js";
+import { h, icon, logo, wordmark, clear, toast } from "../ui.js";
 import { applyTheme, currentTheme } from "../state.js";
-
-const ROLE_TONE = { admin: "badge-violet", portal: "badge-amber", agent_readonly: "badge-blue", public: "badge-amber" };
+import { prefetchSpec } from "../spec.js";
+import { seatCard } from "./setup.js";
 
 export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicToken }) {
   document.title = "Sign in — Sorlean";
@@ -18,7 +18,8 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
     try {
       await signIn(key);
       await get("/me");
-      onSignedIn();
+      await onSignedIn();   // the app takes over this view; a seat card stays busy until it has
+      return true;
     } catch (e) {
       session.clear();
       const msg = e instanceof ApiError && e.status === 401 ? "That key is unknown, expired or disabled." : e.detail || e.message;
@@ -26,6 +27,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
         keyErr.hidden = false; keyErr.replaceChildren(icon("alert", "w-3.5 h-3.5 mt-px"), msg);
         keyInput.classList.add("input-error"); keyInput.setAttribute("aria-invalid", "true"); keyInput.focus();
       } else toast(msg, { kind: "error" });
+      return false;
     }
   }
 
@@ -122,26 +124,15 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
             h("div", { class: "mt-3" }, form))))));
 
   try {
-    const [users, info] = await Promise.all([get("/demo/users", null, { auth: false }), get("/demo/setup", null, { auth: false }).catch(() => null)]);
+    const users = await get("/demo/users", null, { auth: false });
     cards.replaceChildren();
     if (!users?.length) throw new Error("none");
-    if (info?.showroom) showroomMode();
-    for (const u of users) {
-      const card = h("button", { type: "button", role: "listitem", class: "group w-full min-w-0 max-w-full overflow-hidden text-left card px-3 py-2.5 flex items-center gap-3 hover:border-accent/50 hover:bg-accent-soft/40 transition-colors",
-        onclick: () => { card.disabled = true; tryKey(u.key, "demo").finally(() => (card.disabled = false)); } },
-      avatar(u.name || u.login, "w-9 h-9 text-xs"),
-      h("span", { class: "flex-1 min-w-0" },
-        h("span", { class: "flex items-center gap-1.5 flex-wrap" },
-          h("span", { class: "text-sm font-medium text-ink" }, u.name || u.login),
-          h("span", { class: "text-2xs text-ink-3 font-mono" }, "@" + u.login),
-          (u.roles || []).map((r) => h("span", { class: "badge " + (ROLE_TONE[r] || "badge-gray") }, r.replace(/_/g, " ")))),
-        h("span", { class: "block text-xs text-ink-3 truncate mt-0.5" }, u.description || u.kind)),
-      icon("chevronRight", "w-4 h-4 text-ink-3 group-hover:text-accent"));
-      cards.append(card);
-    }
+    prefetchSpec()?.catch(() => {});   // the app needs the spec right after sign-in: download it while a seat is chosen
+    get("/demo/setup", null, { auth: false }).then((info) => { if (info?.showroom) showroomMode(); }, () => {});
+    for (const u of users) cards.append(seatCard(u, (x) => tryKey(x.key, "demo")));
     if (autoLogin) {
-      const u = users.find((x) => x.login === autoLogin);
-      if (u) tryKey(u.key, "demo");
+      const i = users.findIndex((x) => x.login === autoLogin);
+      if (i >= 0) cards.children[i].click();   // same feedback as a click: the card shows it is signing in
       else toast(`There is no demo user “${autoLogin}”. Pick one below.`, { kind: "error" });
     }
   } catch {

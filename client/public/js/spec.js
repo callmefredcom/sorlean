@@ -92,9 +92,16 @@ function titleFromSummary(summary, plural) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+let pending = null;
+/** Start downloading the spec early (the sign-in page does, while the visitor picks a seat); loadSpec reuses the request. */
+export function prefetchSpec() {
+  if (!pending && !spec.loaded) pending = get("/openapi.json", null, { auth: false }).catch((e) => { pending = null; throw e; });
+  return pending;
+}
+
 export async function loadSpec() {
   if (spec.loaded) return spec;
-  const doc = await get("/openapi.json", null, { auth: false });
+  const doc = await (pending || prefetchSpec());
   spec.doc = doc;
   spec.version = doc.info?.version || "";
   spec.domains = (doc.tags || []).map((t) => ({ name: t.name, description: t.description || "" }));

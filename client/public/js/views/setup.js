@@ -14,7 +14,7 @@ const PRESETS = [
   ["The full suite", "Everything: wholesale, manufacturing, a shop and web store, projects, HR, marketing and the full books."],
 ];
 const CURRENCIES = ["EUR", "GBP", "USD", "CHF"];
-const ROLE_TONE = { admin: "badge-violet", portal: "badge-amber", agent_readonly: "badge-blue" };
+const ROLE_TONE = { admin: "badge-violet", portal: "badge-amber", agent_readonly: "badge-blue", public: "badge-amber" };
 
 /** The visitor's seats stored by the wizard, or null. */
 export function storedSeats() {
@@ -24,18 +24,40 @@ function storeSeats(seats) {
   try { seats ? sessionStorage.setItem(SEATS_KEY, JSON.stringify(seats)) : sessionStorage.removeItem(SEATS_KEY); } catch { /* storage blocked */ }
 }
 
-/** A sign-in card for one seat (same look as the /app/signin cards). */
+/** A sign-in card for one seat: the /app/signin cards, the wizard's seat step and "Switch seat". The whole card is the
+ * button. Signing in can take a moment (first request after a start), so the card answers at once: a spinner and
+ * "Signing in…" on the chosen card, the others dimmed, and further clicks ignored until it is done. */
 export function seatCard(u, onPick) {
-  const card = h("button", { type: "button", role: "listitem", class: "group w-full text-left card px-3 py-2.5 flex items-center gap-3 hover:border-accent/50 hover:bg-accent-soft/40 transition-colors",
-    onclick: () => { card.disabled = true; Promise.resolve(onPick(u)).finally(() => (card.disabled = false)); } },
+  const arrow = icon("chevronRight", "w-4 h-4 text-ink-3 group-hover:text-accent shrink-0");
+  const spinner = h("span", { class: "w-4 h-4 shrink-0 rounded-full border-2 border-accent/25 border-t-accent animate-spin", hidden: true, "aria-hidden": "true" });
+  const desc = h("span", { class: "block text-xs text-ink-3 truncate mt-0.5", title: u.description || u.kind }, u.description || u.kind);
+  const card = h("button", { type: "button", role: "listitem", "aria-busy": "false",
+    class: "group w-full min-w-0 max-w-full overflow-hidden text-left card px-3 py-2.5 flex items-center gap-3 cursor-pointer select-none hover:border-accent/50 hover:bg-accent-soft/40 active:scale-[0.99] transition disabled:cursor-default aria-busy:border-accent aria-busy:bg-accent-soft/60",
+    onclick: () => {
+      const list = card.parentElement;
+      if (list?.dataset.busy) return;   // one sign-in at a time
+      const cards = list ? [...list.querySelectorAll("[role=listitem]")] : [card];
+      if (list) list.dataset.busy = "1";
+      cards.forEach((c) => { c.disabled = true; if (c !== card) c.classList.add("opacity-50"); });
+      card.setAttribute("aria-busy", "true"); arrow.hidden = true; spinner.hidden = false;
+      desc.textContent = `Signing in as ${u.name || u.login}…`;
+      const reset = () => {
+        if (list) delete list.dataset.busy;
+        cards.forEach((c) => { c.disabled = false; c.classList.remove("opacity-50"); });
+        card.setAttribute("aria-busy", "false"); arrow.hidden = false; spinner.hidden = true;
+        desc.textContent = u.description || u.kind;
+      };
+      // Success replaces the view, so the card stays busy until then; a failed sign-in (false) gives the cards back.
+      Promise.resolve(onPick(u)).then((ok) => { if (ok === false || card.isConnected) reset(); }, reset);
+    } },
   avatar(u.name || u.login, "w-9 h-9 text-xs"),
   h("span", { class: "flex-1 min-w-0" },
     h("span", { class: "flex items-center gap-1.5 flex-wrap" },
       h("span", { class: "text-sm font-medium text-ink" }, u.name || u.login),
       h("span", { class: "text-2xs text-ink-3 font-mono" }, "@" + u.login),
       (u.roles || []).filter((r) => r !== "employee").map((r) => h("span", { class: "badge " + (ROLE_TONE[r] || "badge-gray") }, r.replace(/_/g, " ")))),
-    h("span", { class: "block text-xs text-ink-3 mt-0.5" }, u.description || u.kind)),
-  icon("chevronRight", "w-4 h-4 text-ink-3 group-hover:text-accent shrink-0"));
+    desc),
+  arrow, spinner);
   return card;
 }
 
@@ -53,9 +75,11 @@ async function signInAs(u, onSignedIn) {
     await signIn(u.key);
     await get("/me");
     await onSignedIn();
+    return true;
   } catch (e) {
     session.clear();
     toast(e instanceof ApiError && e.status === 401 ? "That seat's key no longer works (the company may have expired)." : e.detail || e.message, { kind: "error" });
+    return false;
   }
 }
 

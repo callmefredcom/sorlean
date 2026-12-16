@@ -445,6 +445,9 @@ class App:
             self.catalog = Catalog(conn)
             self.assistant = assistant_mod.Assistant(conn, self.catalog, self.spec_path)
         self.spec_json = None
+        self.spec_lock = threading.Lock()
+        if self.spec_path:   # build /openapi.json now, so the first sign-in after a start does not wait for it
+            threading.Thread(target=self.openapi_json, name="sorlean-spec", daemon=True).start()
         self.client_dir = client_dir if client_dir and os.path.isdir(client_dir) else None
         self.demo_keys = demo_keys
         # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
@@ -625,11 +628,7 @@ class App:
             if parts in (["openapi.yaml"], ["openapi"]) and self.spec_path:
                 return 200, open(self.spec_path, "rb").read(), "application/yaml", []
             if parts == ["openapi.json"] and self.spec_path:
-                if self.spec_json is None:
-                    import yaml
-                    raw = json.dumps(yaml.safe_load(open(self.spec_path))).encode()
-                    self.spec_json = (raw, gzip.compress(raw), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
-                raw, packed, etag = self.spec_json
+                raw, packed, etag = self.openapi_json()
                 cache = [("ETag", etag), ("Cache-Control", "no-cache"), ("Vary", "Accept-Encoding")]
                 if req.headers.get("if-none-match") == etag:
                     return 304, None, None, cache
@@ -684,6 +683,18 @@ class App:
         if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
             return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
         return status, body, "application/json", []
+
+    def openapi_json(self):
+        """The spec as JSON, gzipped and tagged, built once per process (a few seconds for 3 MB of YAML: the start-up
+        thread does it, and a request that arrives earlier waits for that build instead of starting its own)."""
+        with self.spec_lock:
+            if self.spec_json is None:
+                import yaml
+                loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # libyaml when available: about four times faster
+                with open(self.spec_path, encoding="utf-8") as f:
+                    raw = json.dumps(yaml.load(f, Loader=loader)).encode()
+                self.spec_json = (raw, gzip.compress(raw), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
+            return self.spec_json
 
     def static(self, parts):
         rel = "/".join(parts) or "index.html"
