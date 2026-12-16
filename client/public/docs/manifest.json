@@ -148,6 +148,33 @@
       ]
     },
     {
+      "slug": "website-marketing",
+      "section": "Using Sorlean",
+      "title": "Website and marketing",
+      "summary": "Publish pages the headless-CMS way, run the shop from visit to checkout and reminder, enforce forum karma, A/B-test mailings and let event reminders run themselves.",
+      "keywords": [
+        "website",
+        "cms",
+        "page",
+        "publish",
+        "draft",
+        "version",
+        "shop",
+        "cart",
+        "checkout",
+        "abandoned cart",
+        "forum",
+        "karma",
+        "mailing",
+        "newsletter",
+        "a/b test",
+        "ab test",
+        "event",
+        "reminder",
+        "campaign"
+      ]
+    },
+    {
       "slug": "localisation",
       "section": "Using Sorlean",
       "title": "Countries, taxes and currencies",
