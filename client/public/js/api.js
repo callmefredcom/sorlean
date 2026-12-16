@@ -85,6 +85,28 @@ export async function api(method, path, opts = {}) {
   return text ? JSON.parse(text) : null;
 }
 
+/** Exchange an API key for a session token (POST /auth/sessions): the browser keeps the token, never the key. */
+export async function signIn(key) {
+  session.clear();
+  try {
+    const r = await api("POST", "/auth/sessions", { body: { key }, auth: false });
+    session.key = r.token;
+  } catch (e) {
+    if (e.code !== "session_store_unavailable") throw e;
+    session.key = key;   // the gateway cannot store sessions right now: fall back to the key for this tab
+  }
+}
+
+/** End the server-side session (best effort), then forget it in this tab. */
+export async function signOutSession() {
+  const token = session.key;
+  session.clear();
+  if (!token?.startsWith("lsess_")) return;
+  try {
+    await fetch("/auth/sessions/current", { method: "DELETE", headers: { Accept: "application/json", Authorization: "Bearer " + token } });
+  } catch { /* offline: the session expires on its own */ }
+}
+
 export const get = (path, query, opts) => api("GET", path, { ...opts, query });
 export const post = (path, body, opts) => api("POST", path, { ...opts, body });
 export const patch = (path, body, opts) => api("PATCH", path, { ...opts, body });

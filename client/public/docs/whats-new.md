@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — Redis, sessions and rate limits
+
+- **Browser sessions.** Signing in now exchanges your API key for a session token. The browser keeps only the token, and the key stays on the server, encrypted. Sessions slide with use, end after 12 idle hours or 7 days, and can be listed and ended over `/auth/sessions`. Signing out ends the session on the server too. See [Browser sessions](/docs/api#browser-sessions).
+- **Rate limits.** Every authenticated response carries `RateLimit-*` headers. Past a limit you get 429 `rate_limited` with `Retry-After`. There are separate limits for sign-ins, failed authentications, the assistant, bank feeds and the demo. See [Rate limits](/docs/api#rate-limits).
+- **Redis.** Set `REDIS_URL` and the counters, sessions and caches (the bank list, VIES answers) are shared by every worker. Without it, each process keeps its own. If Redis goes down, the API keeps answering. See [How it is built](/docs/architecture#the-gateway).
+
 ## 16 December 2026 — bank reconciliation
 
 - **Bank reconciliation.** A new [Bank reconciliation](/docs/accounting-bank) page and screen (**Bank** in the workspace):

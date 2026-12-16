@@ -1,5 +1,5 @@
 // Entry point: session check, spec load, routes.
-import { session } from "./api.js";
+import { session, signIn, signOutSession } from "./api.js";
 import { loadSpec, resourceOf } from "./spec.js";
 import { state, loadMe } from "./state.js";
 import { h, clear, emptyState, forbiddenState, toast, logo, closePopovers } from "./ui.js";
@@ -114,16 +114,21 @@ async function afterSignIn() {
 
 /** "Switch seat": another of the visitor's users, on the same company. */
 async function switchSeat(u) {
-  session.clear();
+  await signOutSession();
   state.me = null;
   main = null;
-  session.key = u.key;
+  try {
+    await signIn(u.key);
+  } catch (e) {
+    toast(e.detail || e.message, { kind: "error" });
+    return navigate("/app/signin");
+  }
   toast(`Now signed in as ${u.name || u.login}`, { kind: "info" });
   await afterSignIn();
 }
 
 function signOut() {
-  session.clear();
+  signOutSession();
   state.me = null;
   main = null;
   toast("Signed out", { kind: "info" });

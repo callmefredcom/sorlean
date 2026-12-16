@@ -77,7 +77,7 @@ Every API call authenticates with a key in `Authorization: Bearer lerp_xxxxxxxx`
 - An unknown, expired or disabled key, or a key of an inactive user, gets 401.
 - A key may carry a scope string, which is stored but not yet enforced by the gateway; narrow an integration through its user's roles instead.
 
-The gateway itself logs in as `erp_gateway`, a role with no privileges of its own, and switches to the API role for each request, so a bug in the gateway cannot exceed what the caller's key allows. Set its password before you deploy, and run it behind a TLS-terminating proxy; the gateway has no rate limiting of its own.
+The gateway itself logs in as `erp_gateway`, a role with no privileges of its own, and switches to the API role for each request, so a bug in the gateway cannot exceed what the caller's key allows. Set its password before you deploy, and run it behind a TLS-terminating proxy. The gateway rate-limits requests per user and sign-ins and failed authentications per address, and browsers sign in with sessions instead of keeping the key; see [Rate limits](/docs/api#rate-limits) and [Browser sessions](/docs/api#browser-sessions).
 
 **Demo keys.** `./demo.sh` creates one key per demo user and writes them to `demo/.keys.json` (readable by the owner only). The sign-in screen gets them from `GET /demo/users`, which exists only when the server runs with `--demo`, and `--demo` refuses to start on anything but a loopback address.
 

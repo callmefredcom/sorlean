@@ -99,6 +99,7 @@ def main():
     with open(demo_keys, "w") as f:
         f.write("[]")
     env["LEANERP_PROVISION_DSN"] = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}"
+    env["LEANERP_RATE_SESSION_CREATE"] = "6/60"   # low, so the e2e run reaches the sign-in limit
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "leanerp_api.py"), "--port", str(PORT),
                             "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e", "--demo", demo_keys],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
@@ -421,6 +422,32 @@ def main():
         ok(st == 400 and err["code"] == "bad_request" and err["field"] == "text", "/assistant/workflow_draft without text -> 400 naming the field")
         st, err = raw_call(K, "POST", "/assistant/workflow_draft", {"text": "x", "entity": "sales.nonsense"})
         ok(st == 400 and err["field"] == "entity", "...and an unknown entity hint -> 400 naming the field")
+
+        # browser sessions and rate limits (server/kv.py: Redis when REDIS_URL is set, else the gateway process)
+        health = json.loads(urllib.request.urlopen(BASE + "/health").read())
+        ok(health["kv"]["ok"] and health["kv"]["backend"] == ("redis" if env.get("REDIS_URL") else "memory"), f"/health reports the shared-state backend ({health['kv']['backend']})")
+        st, sess = call(None, "POST", "/auth/sessions", {"key": K}, expect=201)
+        T = sess["token"]
+        ok(T.startswith("lsess_") and K not in json.dumps(sess) and sess["user"]["id"] == 701, "POST /auth/sessions exchanges a key for a session token (the key is not echoed)")
+        st, sme = call(T, "GET", "/me", expect=200)
+        ok(sme["user"]["id"] == 701, "the session token works as a Bearer credential")
+        st, lst = call(T, "GET", "/auth/sessions", expect=200)
+        ok(any(x["current"] for x in lst) and all("key" not in x and "hash" not in x for x in lst), "GET /auth/sessions lists the current session, without key material")
+        st, err = call(None, "POST", "/auth/sessions", {"key": "not-a-key"})
+        ok(st == 401 and err["code"] == "unauthorized", "a wrong key gets no session (401)")
+        r = urllib.request.urlopen(urllib.request.Request(BASE + "/me", headers={"Authorization": f"Bearer {K}"}))
+        ok(r.headers.get("RateLimit-Limit") and int(r.headers.get("RateLimit-Remaining")) >= 0, "authenticated responses carry RateLimit-* headers")
+        call(T, "DELETE", "/auth/sessions/current", expect=204)
+        st, err = call(T, "GET", "/me")
+        ok(st == 401, "after sign-out the token is refused (401)")
+        statuses, retry = [], None
+        for _ in range(8):   # LEANERP_RATE_SESSION_CREATE=6/60 in this run
+            try:
+                urllib.request.urlopen(urllib.request.Request(BASE + "/auth/sessions", data=json.dumps({"key": K}).encode(), method="POST",
+                                                              headers={"Content-Type": "application/json"})); statuses.append(201)
+            except urllib.error.HTTPError as e:
+                statuses.append(e.code); retry = retry or e.headers.get("Retry-After"); body = json.loads(e.read())
+        ok(statuses[-1] == 429 and body["code"] == "rate_limited" and retry and int(retry) > 0, "sign-ins past the limit get 429 rate_limited with Retry-After")
 
         print(f"\n{passed} API checks passed; every response matched the OpenAPI spec.")
     finally:

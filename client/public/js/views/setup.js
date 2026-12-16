@@ -1,6 +1,6 @@
 // Setup wizard (/app/setup, no sign-in): describe a business → a proposed setup → a real company is provisioned
 // for the visitor (POST /demo/setup, /demo/provision; demo servers only) → pick a seat and sign in.
-import { get, post, session, ApiError } from "../api.js";
+import { get, post, session, signIn, ApiError } from "../api.js";
 import { h, icon, logo, avatar, clear, fill, toast, modal, stepper } from "../ui.js";
 import { applyTheme, currentTheme } from "../state.js";
 
@@ -49,9 +49,8 @@ export function switchSeatDialog(onPick) {
 }
 
 async function signInAs(u, onSignedIn) {
-  session.clear();
-  session.key = u.key;
   try {
+    await signIn(u.key);
     await get("/me");
     await onSignedIn();
   } catch (e) {

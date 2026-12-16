@@ -1,5 +1,5 @@
 // Sign-in: demo "sign in as" cards (GET /demo/users) and a manual API key form.
-import { get, session, ApiError } from "../api.js";
+import { get, session, signIn, ApiError } from "../api.js";
 import { h, icon, logo, avatar, clear, toast } from "../ui.js";
 import { applyTheme, currentTheme } from "../state.js";
 
@@ -15,8 +15,8 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
 
   async function tryKey(key, source) {
     keyErr.hidden = true; keyInput.classList.remove("input-error");
-    session.key = key;
     try {
+      await signIn(key);
       await get("/me");
       onSignedIn();
     } catch (e) {
@@ -38,7 +38,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
   } },
     h("label", { class: "label", for: "api-key" }, "API key"),
     keyInput, keyErr, submit,
-    h("p", { class: "text-2xs text-ink-3" }, "Kept for this browser tab only (sessionStorage). Create one with the ", h("code", { class: "font-mono" }, "core_api_key_create"), " action."));
+    h("p", { class: "text-2xs text-ink-3" }, "Exchanged for a session: this tab keeps a session token, never the key. Create a key with the ", h("code", { class: "font-mono" }, "core_api_key_create"), " action."));
 
   const themeBtn = h("button", { class: "btn btn-ghost btn-icon", "aria-label": "Toggle dark mode", onclick: () => { applyTheme(currentTheme() === "dark" ? "light" : "dark"); themeBtn.replaceChildren(icon(currentTheme() === "dark" ? "sun" : "moon")); } },
     icon(currentTheme() === "dark" ? "sun" : "moon"));

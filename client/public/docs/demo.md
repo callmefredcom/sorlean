@@ -81,6 +81,11 @@ Set these in the environment, or in a `.env` file at the project root (`KEY=VALU
 | `LEANERP_POOL_SIZE` | Connections in the server's pool (default 10) |
 | `LEANERP_SPEC`, `LEANERP_CLIENT` | Paths of the OpenAPI file and the client directory, for `create_app()` |
 | `LEANERP_LOG` | Set to anything to log each request in the development server |
+| `REDIS_URL` | Redis for rate limits, sessions and caches, shared by every worker (`redis://...`). Without it, each server process keeps its own |
+| `LEANERP_SECRET_KEY` | Encrypts the API key stored with each browser session. Set a long random value in production; without it, sessions end when the server restarts |
+| `LEANERP_SESSION_IDLE`, `LEANERP_SESSION_MAX` | Session idle timeout and absolute lifetime in seconds (default 43200 and 604800) |
+| `LEANERP_RATE_<NAME>` | Overrides a rate limit, `<count>/<seconds>`; names in [Using the API](/docs/api#rate-limits) |
+| `LEANERP_TRUST_PROXY` | `1` behind a proxy that sets `X-Forwarded-For`, so limits count the real client address |
 | `PGHOST`, `PGUSER` | Where and as whom `demo.sh`, `load.sh`, `test.sh` and the tests connect |
 
 Without the AI keys everything works except the assistant and the wizard's blueprint proposal, which return 503 `assistant_not_configured`. `GET /assistant/config` shows which models are configured, by name only. Every provider call is logged with its tokens and cost on [/app/ai-usage](/app/ai-usage); see [The AI assistant](/docs/assistant).
@@ -122,6 +127,6 @@ LEANERP_DSN="host=db.internal dbname=leanerp user=erp_gateway password=..." \
 
 - The server logs in as `erp_gateway`, a role with no privileges of its own that switches to `erp_api` and the caller's identity on each request. The schema creates it with a placeholder password: change it before anything else, `alter role erp_gateway password '...'`.
 - Never pass `--demo` in production, and do not load `demo/seed.sql`. The first company and administrator are created in SQL; after that, keys come from `api_key_create`.
-- There is no rate limiting in the server: add it in the proxy.
+- Set `REDIS_URL` so rate limits and sessions are shared by every worker, `LEANERP_SECRET_KEY` to a long random value, and `LEANERP_TRUST_PROXY=1` behind a proxy. See [Rate limits](/docs/api#rate-limits).
 - Workers that send e-mail, deliver webhooks, fetch exchange rates and run scheduled `core.job` rows are not included; they are separate processes that read the queue tables.
 - `python3 server/leanerp_api.py --port 8080` runs the standard library's threaded server, for development only.

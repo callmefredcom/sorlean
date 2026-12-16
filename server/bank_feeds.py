@@ -42,7 +42,7 @@ Also:
 Balances: a sync also reads GET /accounts/{uid}/balances and gives the statement a closing balance (see BOOKED_BALANCES)
 so accounting.bank_statement_confirm can check the chain; without a booked balance the statement has none.
 """
-import base64, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 from decimal import Decimal, InvalidOperation
 
 Problem = None   # injected by leanerp_api, like vies.Problem
@@ -362,8 +362,9 @@ def revoke(cur, feed_id, body, client):
 _cache, _cache_lock = {}, threading.Lock()
 
 
-def institutions(cur, query, env=None, opener=None, signer=rs256, now=None, clock=time.monotonic):
-    """GET /accounting/bank_feeds/institutions?country=BE: the banks Enable Banking connects in a country."""
+def institutions(cur, query, env=None, opener=None, signer=rs256, now=None, clock=time.monotonic, kv=None):
+    """GET /accounting/bank_feeds/institutions?country=BE: the banks Enable Banking connects in a country.
+    `kv` (server/kv.py) shares the list between workers through Redis; without it the list is kept in this process."""
     cfg = config(env)
     cur.execute("select core.require('accounting', 'read')", ())   # raises 403 for callers without accounting access
     params = dict(query)
@@ -372,11 +373,21 @@ def institutions(cur, query, env=None, opener=None, signer=rs256, now=None, cloc
     country = (params.get("country") or "").strip().upper()
     if not re.fullmatch(r"[A-Z]{2}", country):
         raise Problem(400, "missing_argument", "country (an ISO 3166 two-letter code, e.g. BE) is required", field="country")
+    if kv is not None:
+        ck = "bank_institutions:" + hashlib.sha256(f"{cfg['api_url']}|{cfg['app_id']}|{country}".encode()).hexdigest()[:24]
+        return 200, kv.cached(ck, CACHE_TTL, lambda: fetch_institutions(cfg, country, opener, signer, now))
     key = (cfg["api_url"], cfg["app_id"], country)
     with _cache_lock:
         hit = _cache.get(key)
     if hit and clock() - hit[0] < CACHE_TTL:
         return 200, hit[1]
+    banks = fetch_institutions(cfg, country, opener, signer, now)
+    with _cache_lock:
+        _cache[key] = (clock(), banks)
+    return 200, banks
+
+
+def fetch_institutions(cfg, country, opener, signer, now):
     try:
         data = Client(cfg, opener=opener, signer=signer, now=now).call("GET", "/aspsps", query={"country": country, "service": "AIS"})
     except ProviderError as e:
@@ -386,9 +397,7 @@ def institutions(cur, query, env=None, opener=None, signer=rs256, now=None, cloc
                      "maximum_consent_days": (a["maximum_consent_validity"] // 86400) if isinstance(a.get("maximum_consent_validity"), int) else None}
                     for a in data.get("aspsps") or [] if isinstance(a, dict) and a.get("name") and a.get("country")),
                    key=lambda b: b["name"].lower())
-    with _cache_lock:
-        _cache[key] = (clock(), banks)
-    return 200, banks
+    return banks
 
 
 def handle(cur, feed_id, verb, body, env=None, opener=None, signer=rs256, now=None):

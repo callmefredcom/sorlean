@@ -21,7 +21,7 @@ The contract covers 682 paths and 1,379 operations across 14 domains: `core`, `c
 
 ## Authentication
 
-Send an API key as a bearer token on every call except `/openapi.json`, `/openapi.yaml` and `/health`:
+Send an API key (or a session token, below) as a bearer token on every call except `/openapi.json`, `/openapi.yaml`, `/health` and `POST /auth/sessions`:
 
 ```bash
 curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8090/me
@@ -41,6 +41,23 @@ In SQL the same is `select core.api_key_create(<user_id>)`. Give each AI agent i
 
 > [!NOTE]
 > In the local demo, `GET /demo/users` hands out a key for each demo user so the sign-in page works. It exists only when the server runs with `--demo`, which refuses to start on anything but a loopback address.
+
+### Browser sessions
+
+A browser should not keep an API key. `POST /auth/sessions` exchanges a key for a session token; the web client does this when you sign in, and keeps only the token, in that tab:
+
+```bash
+curl -X POST http://127.0.0.1:8090/auth/sessions -H "Content-Type: application/json" -d '{"key": "lerp_xxxxxxxx"}'
+# {"token": "lsess_...", "session": {"id": "3f9c...", "expires_at": 1797465600, "idle_seconds": 43200, ...}, "user": {"id": 3, "login": "sam"}}
+```
+
+- The token works wherever a key does: `Authorization: Bearer lsess_...`. Your rights are exactly the key's.
+- The key stays on the server, encrypted with `LEANERP_SECRET_KEY`. Only a hash of the token is stored.
+- A session ends after 12 hours without use (`LEANERP_SESSION_IDLE`) and at the latest 7 days after sign-in (`LEANERP_SESSION_MAX`). Revoking the API key ends its sessions.
+- `GET /auth/sessions` lists your live sessions (address, browser, last use; `current` marks this one). `DELETE /auth/sessions/{id}` ends one, and `DELETE /auth/sessions/current` signs out.
+- Sign-ins are rate-limited per address, and so are failed authentications: repeated wrong keys or dead tokens get 429.
+
+Agents and scripts keep sending the API key itself.
 
 ### Who am I
 
@@ -188,9 +205,28 @@ Every error is `application/problem+json` with a stable `code`, a human `detail`
 | 404 | `not_found`, `no_such_route`, `no_such_action` | Missing, or not visible to you (the same answer on purpose) |
 | 409 | `conflict`, `busy` | Duplicate key, row still referenced, or a table briefly locked |
 | 413 | `payload_too_large` | Body over 20 MB |
+| 429 | `rate_limited` | Too many requests; wait the seconds in `Retry-After` |
 | 422 | `action_only`, `read_only_field`, `validation_failed`, `invalid_format`, `idempotency_key_reused`, and business codes such as `order_not_quotation`, `order_empty`, `credit_limit`, `vat_invalid`, `invalid_custom_value` | A rule refused the request; fix the data or call the hinted action |
 | 500 | `server_error` | Unexpected; the detail carries a reference that matches the server log |
 
 Listing a domain you have no read grant on returns 403 rather than an empty list, with the domains you can read in the hint.
 
-There is no rate limiting in the API server; put it in the proxy in front of it if you need it. For complete walkthroughs, see [API recipes](/docs/api-recipes).
+For complete walkthroughs, see [API recipes](/docs/api-recipes).
+
+## Rate limits
+
+The gateway counts requests in fixed windows. The counters live in Redis when `REDIS_URL` is set, so every worker and every instance shares them. Without Redis they are kept in each server process.
+
+| Limit | Default | Counted per |
+|---|---|---|
+| `api`: every authenticated request | 600 per minute | user |
+| `assistant`: assistant and workflow drafting calls | 30 per minute | user |
+| `bank_feed`: connect, sync and revoke calls to the bank feed provider | 30 per 10 minutes | user |
+| `session_create`: sign-ins | 10 per minute | address |
+| `auth_fail`: unknown keys and ended sessions | 20 per 10 minutes | address |
+| `demo`: the demo's sign-in list and setup wizard | 60 per minute | address |
+| `provision`: provisioning a visitor company | 5 per hour | address |
+
+Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `LEANERP_RATE_<NAME>=<count>/<seconds>`, for example `LEANERP_RATE_API=1200/60`. Behind a proxy (Railway, a load balancer), set `LEANERP_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`.
+
+If Redis cannot be reached, requests still go through. Limits fail open and caches miss, and the server logs the problem once a minute. `GET /health` reports the backend: `{"status": "ok", "kv": {"backend": "redis", "ok": true}}`.

@@ -375,12 +375,14 @@ def shared_components():
             "NotFound": resp("No such row, or it is not visible to this user (code not_found)."),
             "Conflict": resp("Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict)."),
             "Unprocessable": resp("A business rule or validation refused the request. `code` names the rule and `hint` the remedy."),
+            "TooManyRequests": {**resp("Rate limit exceeded (code rate_limited). Wait the number of seconds in `Retry-After`, then retry."),
+                                "headers": {"Retry-After": {"schema": {"type": "integer"}, "description": "Seconds until the limit resets."}}},
         },
     }
 
 
 ERRORS_READ = {"400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthorized"},
-               "403": {"$ref": "#/components/responses/Forbidden"}}
+               "403": {"$ref": "#/components/responses/Forbidden"}, "429": {"$ref": "#/components/responses/TooManyRequests"}}
 ERRORS_ONE = {**ERRORS_READ, "404": {"$ref": "#/components/responses/NotFound"}}
 ERRORS_WRITE = {**ERRORS_ONE, "409": {"$ref": "#/components/responses/Conflict"}, "422": {"$ref": "#/components/responses/Unprocessable"}}
 
@@ -654,6 +656,11 @@ REST API over the LeanERP PostgreSQL schema, generated from the database catalog
    `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`, `state=planned`)
    is "my work", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run. Runs and step runs are
    read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name` name an action.
+12. **Mind the rate limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`
+   and `RateLimit-Reset`; past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.
+13. **Browsers use sessions, not keys.** `POST /auth/sessions {"key": ...}` returns a `lsess_...` token that works as a
+   Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send the API
+   key itself.
 
 ## Typical flows
 
@@ -715,7 +722,7 @@ def build(domains, title_suffix=""):
                 "field_restrictions": {"type": "object", "description": "Per entity, the fields hidden from you and the fields you may not change.",
                                        "additionalProperties": {"type": "object", "properties": {"hidden": {"type": "array", "items": {"type": "string"}},
                                                                                                 "readonly": {"type": "array", "items": {"type": "string"}}}}}}}}}},
-                "401": {"$ref": "#/components/responses/Unauthorized"}}}}
+                "401": {"$ref": "#/components/responses/Unauthorized"}, "429": {"$ref": "#/components/responses/TooManyRequests"}}}}
         extra_paths["/core/attachments/{id}/content"] = {
             "parameters": [P("Id")],
             "get": {"operationId": "core_attachment_download", "tags": ["core"], "summary": "Download a file",
@@ -847,6 +854,42 @@ def build(domains, title_suffix=""):
                 "502": {"description": "The provider could not be reached or refused the request.", **feed_problem},
                 "503": {"description": "Bank feeds are not configured on this server (bank_feed_not_configured), or the provider cannot answer now.", **feed_problem}}}}
     # --- end bank feeds ---
+    # --- Browser sessions (server/kv.py: stored in Redis, or in the gateway process without REDIS_URL) ---
+    if "core" in domains:
+        session = {"type": "object", "properties": {
+            "id": {"type": "string", "description": "Session id, for DELETE /auth/sessions/{id}."},
+            "user_id": {"type": "integer"}, "login": {"type": "string"},
+            "created_at": {"type": "integer", "description": "Unix time."}, "last_seen_at": {"type": "integer", "description": "Unix time of the last use (to the minute)."},
+            "expires_at": {"type": "integer", "description": "Unix time of the absolute end (LEANERP_SESSION_MAX after creation)."},
+            "idle_seconds": {"type": "integer", "description": "The session ends after this long without use (LEANERP_SESSION_IDLE)."},
+            "ip": {"type": "string"}, "user_agent": {"type": "string"},
+            "current": {"type": "boolean", "description": "Listing only: the session this request was made with."}}}
+        problem = {"content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        extra_paths["/auth/sessions"] = {
+            "post": {"operationId": "auth_session_create", "tags": ["core"], "summary": "Sign in: exchange an API key for a session token",
+                     "description": "Validates the key and returns an opaque `lsess_...` token to send as `Authorization: Bearer <token>`. The key "
+                                    "itself is kept on the server, encrypted, so a browser never stores it. A session ends after "
+                                    "LEANERP_SESSION_IDLE seconds without use (default 12 h) and at the latest LEANERP_SESSION_MAX after creation "
+                                    "(default 7 days); revoking the API key ends its sessions. Rate-limited per address. No authorization header.",
+                     "security": [],
+                     "requestBody": {"required": True, "content": {"application/json": {"schema": {
+                         "type": "object", "required": ["key"], "additionalProperties": False,
+                         "properties": {"key": {"type": "string", "description": "An API key."}}}}}},
+                     "responses": {"201": {"description": "The session.", "content": {"application/json": {"schema": {"type": "object", "properties": {
+                         "token": {"type": "string", "description": "The bearer token (shown once; only its hash is stored)."},
+                         "session": session, "user": {"type": "object", "properties": {"id": {"type": "integer"}, "login": {"type": "string"}}}}}}}},
+                         "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthorized"},
+                         "429": {"$ref": "#/components/responses/TooManyRequests"},
+                         "503": {"description": "The session store is unreachable (session_store_unavailable).", **problem}}},
+            "get": {"operationId": "auth_session_list", "tags": ["core"], "summary": "List your sessions",
+                    "description": "Your live browser sessions, most recently used first.",
+                    "responses": {"200": {"description": "Sessions.", "content": {"application/json": {"schema": {"type": "array", "items": session}}}}, **ERRORS_READ}}}
+        extra_paths["/auth/sessions/{session_id}"] = {
+            "parameters": [{"name": "session_id", "in": "path", "required": True, "schema": {"type": "string"},
+                            "description": "A session id from the listing, or `current` for the session making the request (sign out)."}],
+            "delete": {"operationId": "auth_session_delete", "tags": ["core"], "summary": "End a session (sign out)",
+                       "responses": {"204": {"description": "Ended."}, **ERRORS_ONE}}}
+    # --- end browser sessions ---
     comps["schemas"].update(dict(sorted(schemas.items())))
     spec = {
         "openapi": "3.1.0",

@@ -66,8 +66,12 @@ def disclosed(value):
     return None if value in ("", "---") else value
 
 
-def check(cur, body, opener=None):
-    """POST /accounting/vat_check: query VIES for the party and record the outcome. Returns (status, body)."""
+CACHE_TTL = 900   # seconds a VIES answer for one VAT number is reused when the gateway has a shared cache (server/kv.py)
+
+
+def check(cur, body, opener=None, kv=None):
+    """POST /accounting/vat_check: query VIES for the party and record the outcome. Returns (status, body).
+    With `kv`, repeated checks of the same number within CACHE_TTL reuse the last answer instead of calling VIES again."""
     if not isinstance(body, dict) or set(body) - {"party_id"}:
         raise Problem(400, "bad_request", "the body is {\"party_id\": <id>}", field="party_id")
     pid = body.get("party_id")
@@ -75,7 +79,10 @@ def check(cur, body, opener=None):
         raise Problem(400, "missing_argument", "party_id (an integer) is required", field="party_id")
     target = cur.execute("select core.party_vat_lookup(%s)::text", (pid,)).fetchone()[0]   # rights + VAT number, as the caller
     t = json.loads(target)
-    data = query(t["country_code"], t["number"], opener=opener)
+    if kv is not None:
+        data = kv.cached(f"vies:{t['country_code']}{t['number']}", CACHE_TTL, lambda: query(t["country_code"], t["number"], opener=opener))
+    else:
+        data = query(t["country_code"], t["number"], opener=opener)
     checked_at = datetime.now(timezone.utc)
     name, address = disclosed(data.get("name") or data.get("traderName")), disclosed(data.get("address") or data.get("traderAddress"))
     cur.execute("select core.party_vat_verify(%s, %s, %s, %s, %s)", (pid, data["valid"], name, address, checked_at))

@@ -34,12 +34,14 @@ try:
     from . import demo_wizard as wizard_mod
     from . import vies as vies_mod
     from . import bank_feeds as feeds_mod
+    from . import kv as kv_mod
 except ImportError:
     import assistant as assistant_mod          # development: python3 server/leanerp_api.py
     import pdf as pdf_mod
     import demo_wizard as wizard_mod
     import vies as vies_mod
     import bank_feeds as feeds_mod
+    import kv as kv_mod
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing",
@@ -84,8 +86,9 @@ class Raw(str):
 
 
 class Problem(Exception):
-    def __init__(self, status, code, detail, hint=None, field=None):
+    def __init__(self, status, code, detail, hint=None, field=None, headers=None):
         self.status, self.code, self.detail, self.hint, self.field = status, code, detail, hint, field
+        self.headers = headers or []
 
     def body(self):
         titles = {400: "Bad request", 401: "Unauthorized", 403: "Forbidden", 404: "Not found", 409: "Conflict", 413: "Payload too large",
@@ -390,6 +393,8 @@ class Request:
         self.headers = {k[5:].replace("_", "-").lower(): v for k, v in environ.items() if k.startswith("HTTP_")}
         self.environ = environ
         self._body = None
+        self.extra_headers = []   # added to the response whatever its outcome (rate-limit headers)
+        self.session = None       # the browser session the request came with (lsess_ token), if any
 
     @property
     def body(self):
@@ -422,6 +427,11 @@ class App:
         self.demo_keys = demo_keys
         # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
         self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
+        # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
+        self.kv = kv_mod.KV()
+        self.trust_proxy = os.environ.get("LEANERP_TRUST_PROXY") == "1"
+        # the sign-in-as list on a reachable server (hosted demo): opt-in, rate-limited per address
+        self.public_demo = os.environ.get("LEANERP_PUBLIC_DEMO") == "1"
 
     # --- WSGI plumbing
     def __call__(self, environ, start_response):
@@ -429,7 +439,7 @@ class App:
         try:
             status, body, ctype, extra_headers = self.handle(req)
         except Problem as p:
-            status, body, ctype, extra_headers = p.status, p.body(), "application/problem+json", []
+            status, body, ctype, extra_headers = p.status, p.body(), "application/problem+json", list(p.headers)
         except Exception:
             ref = uuid.uuid4().hex[:12]
             print(f"[{ref}] {req.method} {req.path}\n{traceback.format_exc()}", file=sys.stderr, flush=True)
@@ -437,15 +447,84 @@ class App:
             body = Problem(500, "server_error", f"internal error (reference {ref})", "The details are in the server log.").body()
         data = body if isinstance(body, bytes) else b"" if body is None else \
             body.encode() if isinstance(body, Raw) else json.dumps(body, ensure_ascii=False, default=str).encode()
-        headers = [("Content-Length", str(len(data)))] + ([("Content-Type", ctype)] if data else []) + extra_headers
+        headers = [("Content-Length", str(len(data)))] + ([("Content-Type", ctype)] if data else []) + extra_headers + req.extra_headers
         start_response(f"{status} {STATUS_TEXT.get(status, '')}", headers)
         return [data]
+
+    # --- shared state: client address, rate limits, sessions
+    def client_ip(self, req):
+        """The caller's address. Behind a proxy that sets X-Forwarded-For (Railway, a load balancer), set
+        LEANERP_TRUST_PROXY=1 to use the address the proxy saw; never trust the header when clients reach the gateway directly."""
+        if self.trust_proxy:
+            fwd = req.headers.get("x-forwarded-for", "")
+            if fwd:
+                return fwd.split(",")[0].strip()
+        return req.environ.get("REMOTE_ADDR", "?")
+
+    def limit(self, req, name, principal):
+        """Count the request against limit `name`; 429 with Retry-After when it is exceeded."""
+        allowed, limit, remaining, reset = self.kv.hit(name, principal)
+        headers = [("RateLimit-Limit", str(limit)), ("RateLimit-Remaining", str(remaining)), ("RateLimit-Reset", str(reset))]
+        if not allowed:
+            raise Problem(429, "rate_limited", f"too many requests: the limit is {limit} per {kv_mod.limit_of(name)[1]} seconds",
+                          f"Try again in {reset} seconds.", headers=headers + [("Retry-After", str(reset))])
+        if name == "api":
+            req.extra_headers += headers
+
+    def auth_failed(self, req, detail):
+        """401, counted per address: repeated failures (guessing keys or session tokens) turn into 429."""
+        self.limit(req, "auth_fail", self.client_ip(req))
+        raise Problem(401, "unauthorized", detail)
+
+    def session_create(self, req):
+        """POST /auth/sessions {key}: exchange an API key for a browser session token (the key stays on the server)."""
+        ip = self.client_ip(req)
+        self.limit(req, "session_create", ip)
+        body = req.json()
+        key = body.get("key") if isinstance(body, dict) else None
+        if not isinstance(key, str) or not key.strip() or set(body) - {"key"}:
+            raise Problem(400, "missing_argument", "the body is {\"key\": \"<your API key>\"}", field="key")
+        if key.startswith(self.kv.TOKEN_PREFIX):
+            raise Problem(400, "bad_request", "send an API key, not a session token", field="key")
+        with self.pool.connection() as conn:
+            ident = conn.execute("select core.authenticate(%s)", (key.strip(),)).fetchone()[0]
+            conn.commit()
+        if not ident:
+            self.auth_failed(req, "unknown, expired or disabled API key")
+        try:
+            token, rec = self.kv.session_create(key.strip(), ident, ip, req.headers.get("user-agent"))
+        except RuntimeError:
+            raise Problem(503, "session_store_unavailable", "sessions cannot be stored right now",
+                          "Try again shortly, or call the API with the key itself (Authorization: Bearer <key>).")
+        return 201, {"token": token, "session": rec, "user": {"id": ident.get("user_id"), "login": ident.get("login")}}, "application/json", \
+            [("Cache-Control", "no-store")]
+
+    def sessions_route(self, req, parts, ident):
+        """GET /auth/sessions: your live sessions. DELETE /auth/sessions/{id|current}: end one."""
+        uid = ident["user_id"]
+        if parts == ["auth", "sessions"] and req.method == "GET":
+            cur_hash = req.session[0] if req.session else None
+            return 200, [dict({k: v for k, v in r.items() if k != "hash"}, current=r["hash"] == cur_hash) for r in self.kv.sessions_of(uid)]
+        if len(parts) == 3 and req.method == "DELETE":
+            if parts[2] == "current":
+                if not req.session:
+                    raise Problem(400, "no_session", "this request was not made with a session token",
+                                  "API keys are revoked with core.api_key_revoke; sessions end with DELETE /auth/sessions/{id}.")
+                self.kv.session_delete(req.session[0], uid)
+                return 204, None
+            for r in self.kv.sessions_of(uid):
+                if r["id"] == parts[2]:
+                    self.kv.session_delete(r["hash"], uid)
+                    return 204, None
+            raise Problem(404, "not_found", "no such session (it may have expired)")
+        raise Problem(404, "no_such_route", f"no route {req.method} /{'/'.join(parts)}")
 
     def handle(self, req):
         parts = [p for p in req.path.split("/") if p]
         if parts[:2] == ["api", "v1"]:
             parts = parts[2:]
         if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"]:
+            self.limit(req, "provision" if parts == ["demo", "provision"] and req.method == "POST" else "demo", self.client_ip(req))
             status, body = self.wizard.handle(req, parts)
             return status, body, "application/json", [("Cache-Control", "no-store")]
         if req.method == "GET":
@@ -464,8 +543,9 @@ class App:
                     return 200, packed, "application/json", cache + [("Content-Encoding", "gzip")]
                 return 200, raw, "application/json", cache
             if parts == ["health"]:
-                return 200, {"status": "ok"}, "application/json", []
+                return 200, {"status": "ok", "kv": self.kv.health()}, "application/json", [("Cache-Control", "no-store")]
             if parts == ["demo", "users"] and self.demo_keys is not None:
+                self.limit(req, "demo", self.client_ip(req))
                 return 200, self.demo_keys, "application/json", [("Cache-Control", "no-store")]
             if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
                 return self.static(["landing.html"])   # what the demo is and what to try in it
@@ -473,14 +553,23 @@ class App:
                 return self.static(["docs.html"])   # the public Help Docs (pages are fetched from /app/docs/)
             if self.client_dir and (not parts or parts[0] == "app"):
                 return self.static(parts[1:] if parts else [])
+        if parts == ["auth", "sessions"] and req.method == "POST":
+            return self.session_create(req)
         auth = req.headers.get("authorization", "")
         if not auth.lower().startswith("bearer "):
-            raise Problem(401, "unauthorized", "send your API key as `Authorization: Bearer <key>`")
+            raise Problem(401, "unauthorized", "send your API key (or a session token) as `Authorization: Bearer <key>`")
+        key = auth[7:].strip()
+        if key.startswith(self.kv.TOKEN_PREFIX):   # a browser session: the key it stands for is kept server-side
+            found = self.kv.session_resolve(key)
+            if not found:
+                self.auth_failed(req, "your session has ended (signed out, expired or revoked)")
+            key, rec = found
+            req.session = (self.kv._hash(auth[7:].strip()), rec)
         req.llm_records = []   # LLM usage of this request, written only once its transaction is over
         try:
             with self.pool.connection() as conn:
                 try:
-                    status, body = self.dispatch(conn, req, parts, auth[7:].strip())
+                    status, body = self.dispatch(conn, req, parts, key)
                     conn.commit()
                 except psycopg.Error as e:
                     conn.rollback()
@@ -526,7 +615,10 @@ class App:
             role_cur.execute("set local role erp_api")
         ident = cur.fetchone()[0]
         if not ident:
-            raise Problem(401, "unauthorized", "unknown, expired or disabled API key")
+            if req.session:   # the key behind a live session was revoked: end the session too
+                self.kv.session_delete(req.session[0], req.session[1].get("user_id"))
+            self.auth_failed(req, "unknown, expired or disabled API key")
+        self.limit(req, "api", ident["user_id"])
         if ident.get("db_role", "erp_api") != "erp_api":   # a profile role that also holds the restricted columns this user may use
             cur.execute(S.SQL("set local role {}").format(S.Identifier(ident["db_role"])))
         if ident.get("schema_version") != self.catalog.version:
@@ -551,17 +643,21 @@ class App:
                 return status, (None if body in (None, "null") else Raw(body))
 
         reload_after = False
-        if parts == ["assistant", "config"] and req.method == "GET":
+        if parts[:2] == ["auth", "sessions"]:
+            status, body = self.sessions_route(req, parts, ident)
+        elif parts == ["assistant", "config"] and req.method == "GET":
             status, body = 200, self.assistant.config()
         elif len(parts) == 2 and parts[0] == "assistant" and req.method == "POST":
+            self.limit(req, "assistant", ident["user_id"])
             req.llm_auth = (key, wanted)   # set first: a failed call is still flushed and logged
             status, body = self.assistant.handle(cur, parts[1], req.json(), ident, log=req.llm_records.append)
         elif parts == ["accounting", "vat_check"] and req.method == "POST":   # VIES check of a party's VAT number (server/vies.py)
-            status, body = vies_mod.check(cur, req.json())
+            status, body = vies_mod.check(cur, req.json(), kv=self.kv)
         elif len(parts) == 4 and parts[:2] == ["accounting", "bank_feeds"] and parts[3] in ("connect", "sync", "revoke") and req.method == "POST":
+            self.limit(req, "bank_feed", ident["user_id"])
             status, body = feeds_mod.handle(cur, parts[2], parts[3], req.json())   # bank feeds over PSD2 (server/bank_feeds.py)
         elif parts == ["accounting", "bank_feeds", "institutions"] and req.method == "GET":
-            status, body = feeds_mod.institutions(cur, req.query)
+            status, body = feeds_mod.institutions(cur, req.query, kv=self.kv)
         elif len(parts) == 3 and parts[1] == "actions" and req.method == "POST":
             status, body = self.action(cur, req, parts[0], parts[2])
             reload_after = (parts[0], parts[2]) == ("core", "custom_field_promote")

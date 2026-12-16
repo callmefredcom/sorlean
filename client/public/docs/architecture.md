@@ -103,6 +103,8 @@ When an action calls another action, it brackets the call with `core.trust_begin
 2. If the user may use restricted columns, the request switches to a **profile role** that holds exactly those column privileges.
 3. It runs the generic query or `select schema.action(...)`, maps errors to problem responses (`ERP01` business errors to 422 or 404, `42501` to 403, unique and foreign-key violations to 409), and commits.
 
+**Shared state, never business data.** `server/kv.py` holds what the gateway's processes must share and what must expire on its own: rate-limit counters, browser sessions (an `lsess_` token standing for an encrypted API key), and short caches of slow outside lookups (the bank feed provider's bank list for an hour, VIES answers for 15 minutes). It uses Redis when `REDIS_URL` is set, and an in-process store otherwise. Nothing in it is a record: flush Redis and users sign in again, but no data is lost. Rules, permissions and history stay in PostgreSQL.
+
 The gateway logs in as `erp_gateway`, a role with no privileges of its own. Lists use **keyset cursors** (the last row's sort values plus its id), so pages stay stable while data changes. Filters use one JSON grammar (`eq ne gt gte lt lte in like ilike is_null contains overlaps`, nested with `and`, `or`, `not`), the same grammar workflow conditions compile in SQL. An `Idempotency-Key` is claimed in the database before the work runs, so a concurrent retry waits for the first call and replays its response. Details are in [Using the API](/docs/api).
 
 ## The generated contract and the generic client
