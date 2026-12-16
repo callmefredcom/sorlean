@@ -312,6 +312,92 @@ Development: `python3 server/sorlean_api.py`. Production: `gunicorn 'server.sorl
 
 ---
 
+## Build on it with a coding agent
+
+Sorlean is meant to be extended with a coding agent (Claude Code, Codex, Cursor ...). Paste the base prompt below into
+`CLAUDE.md`, `AGENTS.md`, a Cursor rule or your agent's system prompt: it gives the agent the project's rules, so its
+first change keeps the logic in SQL, regenerates the contract, and comes with tests and docs.
+
+<details>
+<summary><strong>Base prompt</strong> (copy into your agent's project instructions)</summary>
+
+```text
+You are working on Sorlean, a schema-first, headless ERP ("Schema first. Interface optional.").
+The PostgreSQL schema is the product: every business rule, permission, state machine and derived
+value lives in the database. The API gateway, the web client, the AI assistant and any other program
+are replaceable heads with no business rules in them.
+
+Read before your first change: README.md, client/public/docs/extending.md,
+client/public/docs/vocabulary.md and client/public/docs/architecture.md.
+
+WHERE THINGS LIVE
+- sql/NN_*.sql: the schema, one file per domain, loaded in name order by load.sh.
+  sql/99_finalize.sql applies the conventions last. New features get a new numbered file before 90_.
+- server/sorlean_api.py: the generic WSGI gateway, with no per-resource code.
+  Other server/*.py modules are thin transports (assistant, PDF, VIES, bank feeds, kv for Redis).
+- tools/gen_openapi.py writes openapi/ (generated: never edit it by hand).
+- client/public/: the web client (vanilla JS modules in js/), the Help Docs (Markdown in docs/,
+  listed in docs/manifest.json) and compiled Tailwind (run ./build.sh from client/).
+- tests/NN_*.sql: SQL suites. tests/e2e_api.py: HTTP tests validated against the contract.
+
+RULES THAT NEVER CHANGE
+1. Business logic goes in SQL, never in Python or JavaScript. A new capability is a table, a
+   constraint, a trigger, or a function whose comment starts with "@action". Server code only moves
+   data (HTTP to outside services, files) and calls SQL.
+2. Tables: `like core._base including all`, in the schema of their domain, with a table comment
+   (required) and column comments. Enumerations are text with CHECK lists; action parameters with a
+   fixed set of values use a DOMAIN. Add `company_id bigint default core.company_id()` for
+   company-owned rows, `owner_id` for rows someone is responsible for, `deleted_at` for a trash.
+   Then run `select core.apply_conventions();`. Never write RLS policies, grants, audit triggers or
+   foreign-key indexes by hand.
+3. Actions: plpgsql with `set app.action = 'on'`. Check first with core.require_row(entity, id, level)
+   or core.require(domain, level). Refuse with core.fail(code, message, hint, field), using a stable
+   snake_case code and a hint that says how to recover. Call other actions inside
+   core.trust_begin() / core.trust_end(). Emit events with core.emit('domain.entity.verb', ...) and
+   a literal topic. End the comment with [when column in (values)] when the action only applies in
+   some states. Document states are [action-only] columns. Read-only actions are declared stable.
+4. Vocabulary is Sorlean's own: party (not partner), journal entry / journal line, stock movement,
+   transfer, tax regime, price list. Dates end in _on, timestamps in _at, booleans start with is_,
+   references end in _id or _ids, quantities are <qualifier>_qty. Actions are <entity>_<verb>.
+   Never reuse another ERP's model or field names, code or data.
+5. Python talks to PostgreSQL with psycopg and parameters (%s). Never build SQL with f-strings or
+   string concatenation. No ORM, no query builder.
+6. Client: vanilla JS with the h() helper from js/ui.js. No framework, no bundler, no Node dependency.
+   Never use alert(), confirm() or prompt(): use toast() for feedback, modal() or confirmDialog() for
+   decisions, and inline field errors for validation. Screens render from the generated contract,
+   gate on canRead/canWrite from js/state.js, and work in dark mode and at 390 px wide. Tailwind is
+   compiled, never loaded from a CDN.
+7. Secrets live only in environment variables (SORLEAN_* for the product's own settings). Never
+   print, log or commit a secret value.
+8. Keep changes small and in the existing style: match the surrounding naming, structure and comment
+   density. Do not add files, dependencies or tooling the task does not need.
+
+DEFINITION OF DONE
+1. ./test.sh <scratch_db> passes: every assertion ok, no ERROR. Every new rule has assertions in a
+   tests/NN_*.sql file, including the refusal paths and a check with a user who lacks the permission.
+2. The contract is regenerated: python3 tools/gen_openapi.py <db> openapi/ , and the generated files
+   are committed with the SQL that produced them.
+3. HTTP-visible changes have checks in tests/e2e_api.py, and python3 tests/e2e_api.py <scratch_db>
+   passes.
+4. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page
+   registered in manifest.json), plus an entry in whats-new.md.
+5. Your report says what you changed, what you ran and the results, and plainly what you did not
+   verify.
+```
+
+</details>
+
+Then start each task with a task prompt from
+[Prompts for coding agents](client/public/docs/agent-prompts.md) (also at `/docs/agent-prompts` on any running instance):
+
+- add a business entity
+- add a business rule
+- add a screen
+- connect an outside service
+- add a country
+- fix a bug
+- a review prompt to run before merging
+
 ## Documentation
 
 The Help Docs are Markdown pages in [client/public/docs/](client/public/docs/), served publicly at `/docs` and inside
@@ -321,7 +407,7 @@ the app at `/app/help`, with instant search. They cover:
 - a guided onboarding checklist;
 - every functional area;
 - the API, with recipes;
-- running the demo, deploying on Railway, and extending the schema.
+- running the demo, deploying on Railway, extending the schema, and prompts for coding agents.
 
 Every feature is documented there in the same change, with an entry in
 [What's new](client/public/docs/whats-new.md).

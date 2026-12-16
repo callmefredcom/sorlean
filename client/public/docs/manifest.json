@@ -400,6 +400,26 @@
       ]
     },
     {
+      "slug": "agent-prompts",
+      "section": "Developers",
+      "title": "Prompts for coding agents",
+      "summary": "Ready-made prompts that teach Claude Code, Codex or Cursor the project's rules: a base prompt, one per kind of task, and a review prompt.",
+      "keywords": [
+        "ai",
+        "agent",
+        "coding agent",
+        "claude code",
+        "codex",
+        "cursor",
+        "system prompt",
+        "claude.md",
+        "agents.md",
+        "prompt",
+        "extend",
+        "review"
+      ]
+    },
+    {
       "slug": "whats-new",
       "section": "Reference",
       "title": "What's new",

@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — prompts for coding agents
+
+- **Ready-made prompts for coding agents.** A base prompt to paste into `CLAUDE.md`, `AGENTS.md` or a Cursor rule, six task prompts (a new entity, a business rule, a screen, an outside service, a country, a bug fix) and a review prompt, each with a Copy button. They teach the agent to keep the logic in SQL, regenerate the contract, test and document. See [Prompts for coding agents](/docs/agent-prompts).
+
 ## 16 December 2026 — LeanERP is now Sorlean
 
 - **A new name.** The product is now **Sorlean**: a lean system of record (SoR + lean), under the line *Schema first. Interface optional.* — the headless foundation for your business operations. Everything follows the new name: the screens, the docs, the API contract, the environment variables (`SORLEAN_*` instead of `LEANERP_*`), new API keys (`sor_...`) and session tokens (`sorsess_...`). Keys created before the change keep working.

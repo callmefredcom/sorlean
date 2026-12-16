@@ -153,5 +153,7 @@ Run both before you call a change done.
 
 Follow the house grammar so the new parts read like the old ones: singular table names, plural resource paths, `_id` for references and `_ids` for arrays of ids, `_at` for timestamps and `_on` for dates, `is_` for booleans, and actions named `<entity>_<verb>` inside their schema (`sales.order_confirm`, `accounting.journal_entry_post`). Use Sorlean's words: party, journal entry, stock movement, transfer, tax regime. The full grammar is in [Vocabulary and naming conventions](/docs/vocabulary).
 
+Working with a coding agent? [Prompts for coding agents](/docs/agent-prompts) gives it these rules in one paste.
+
 > [!NOTE]
 > Every new feature is documented in these Help Docs when it ships: add a section to the page it belongs to, or a new page, and add a line to [What's new](/docs/whats-new).
