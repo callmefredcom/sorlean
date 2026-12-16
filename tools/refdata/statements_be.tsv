@@ -1,0 +1,54 @@
+report	code	parent	sign	prefixes	types	en	fr	nl	de
+balance_sheet	20/28	20/58	+			Fixed assets	ACTIFS IMMOBILISÉS	VASTE ACTIVA	ANLAGEVERMÖGEN
+balance_sheet	20	20/28	+	20		Formation expenses	Frais d'établissement	Oprichtingskosten	Gründungskosten
+balance_sheet	21	20/28	+	21		Intangible fixed assets	Immobilisations incorporelles	Immateriële vaste activa	Immaterielle Anlagen
+balance_sheet	22/27	20/28	+	22,23,24,25,26,27		Tangible fixed assets	Immobilisations corporelles	Materiële vaste activa	Sachanlagen
+balance_sheet	28	20/28	+	28		Financial fixed assets	Immobilisations financières	Financiële vaste activa	Finanzanlagen
+balance_sheet	29/58	20/58	+			Current assets	ACTIFS CIRCULANTS	VLOTTENDE ACTIVA	UMLAUFVERMÖGEN
+balance_sheet	29	29/58	+	29		Amounts receivable after more than one year	Créances à plus d'un an	Vorderingen op meer dan één jaar	Forderungen mit einer Restlaufzeit von mehr als einem Jahr
+balance_sheet	3	29/58	+	3		Stocks and contracts in progress	Stocks et commandes en cours d'exécution	Voorraden en bestellingen in uitvoering	Vorräte und in Ausführung befindliche Bestellungen
+balance_sheet	40/41	29/58	+	40,41,499		Amounts receivable within one year	Créances à un an au plus	Vorderingen op ten hoogste één jaar	Forderungen mit einer Restlaufzeit von höchstens einem Jahr
+balance_sheet	50/53	29/58	+	50,51,52,53		Current investments	Placements de trésorerie	Geldbeleggingen	Geldanlagen
+balance_sheet	54/58	29/58	+	54,55,56,57,58		Cash at bank and in hand	Valeurs disponibles	Liquide middelen	Flüssige Mittel
+balance_sheet	490/1	29/58	+	490,491		Deferred charges and accrued income	Comptes de régularisation	Overlopende rekeningen	Rechnungsabgrenzungsposten
+balance_sheet	20/58		+			TOTAL ASSETS	TOTAL DE L'ACTIF	TOTAAL DER ACTIVA	SUMME DER AKTIVA
+balance_sheet	10/15	10/49	-			Equity	CAPITAUX PROPRES	EIGEN VERMOGEN	EIGENKAPITAL
+balance_sheet	10/11	10/15	-	10,11		Contribution	Apport	Inbreng	Einlage
+balance_sheet	12	10/15	-	12		Revaluation surpluses	Plus-values de réévaluation	Herwaarderingsmeerwaarden	Neubewertungsmehrwerte
+balance_sheet	13	10/15	-	13		Reserves	Réserves	Reserves	Rücklagen
+balance_sheet	14	10/15	-	14	current_year_result	Accumulated profits (losses)	Bénéfice (Perte) reporté(e)	Overgedragen winst (verlies)	Gewinnvortrag (Verlustvortrag)
+balance_sheet	15	10/15	-	15		Investment grants	Subsides en capital	Kapitaalsubsidies	Kapitalsubventionen
+balance_sheet	19	10/49	-	19		Advance to associates on the sharing out of the net assets	Avance aux associés sur la répartition de l'actif net	Voorschot aan de vennoten op de verdeling van het netto-actief	Vorschuss an die Gesellschafter auf die Verteilung des Nettoaktivvermögens
+balance_sheet	16	10/49	-	16		PROVISIONS AND DEFERRED TAXES	PROVISIONS ET IMPÔTS DIFFÉRÉS	VOORZIENINGEN EN UITGESTELDE BELASTINGEN	RÜCKSTELLUNGEN UND AUFGESCHOBENE STEUERN
+balance_sheet	17/49	10/49	-			AMOUNTS PAYABLE	DETTES	SCHULDEN	VERBINDLICHKEITEN
+balance_sheet	17	17/49	-	17		Amounts payable after more than one year	Dettes à plus d'un an	Schulden op meer dan één jaar	Verbindlichkeiten mit einer Restlaufzeit von mehr als einem Jahr
+balance_sheet	42/48	17/49	-	42,43,44,45,46,47,48		Amounts payable within one year	Dettes à un an au plus	Schulden op ten hoogste één jaar	Verbindlichkeiten mit einer Restlaufzeit von höchstens einem Jahr
+balance_sheet	492/3	17/49	-	492,493		Accrued charges and deferred income	Comptes de régularisation	Overlopende rekeningen	Rechnungsabgrenzungsposten
+balance_sheet	10/49		-			TOTAL LIABILITIES	TOTAL DU PASSIF	TOTAAL DER PASSIVA	SUMME DER PASSIVA
+profit_loss	70	9900	-	70		Turnover	Chiffre d'affaires	Omzet	Umsatz
+profit_loss	71/74	9900	-	71,72,73,74		Other operating income	Autres produits d'exploitation	Andere bedrijfsopbrengsten	Sonstige betriebliche Erträge
+profit_loss	76A	9900	-	760,7620,7630,764,765,766,767,768		Non-recurring operating income	Produits d'exploitation non récurrents	Niet-recurrente bedrijfsopbrengsten	Nicht wiederkehrende betriebliche Erträge
+profit_loss	60/61	9900	+	60,61		Raw materials, consumables, services and other goods	Approvisionnements, marchandises, services et biens divers	Handelsgoederen, grond- en hulpstoffen, diensten en diverse goederen	Waren, Roh- und Hilfsstoffe, Dienstleistungen und sonstige Güter
+profit_loss	9900	9901	-			Gross operating margin	Marge brute d'exploitation	Brutomarge	Bruttobetriebsmarge
+profit_loss	62	9901	+	62		Remuneration, social security costs and pensions	Rémunérations, charges sociales et pensions	Bezoldigingen, sociale lasten en pensioenen	Bezüge, Soziallasten und Pensionen
+profit_loss	630	9901	+	630		Depreciation of and amounts written down on formation expenses, intangible and tangible fixed assets	Amortissements et réductions de valeur sur frais d'établissement, sur immobilisations incorporelles et corporelles	Afschrijvingen en waardeverminderingen op oprichtingskosten, op immateriële en materiële vaste activa	Abschreibungen und Wertminderungen auf Gründungskosten, immaterielle Anlagen und Sachanlagen
+profit_loss	631/4	9901	+	631,632,633,634		Amounts written off stocks, contracts in progress and trade debtors: appropriations (write-backs)	Réductions de valeur sur stocks, sur commandes en cours d'exécution et sur créances commerciales : dotations (reprises)	Waardeverminderingen op voorraden, op bestellingen in uitvoering en op handelsvorderingen: toevoegingen (terugnemingen)	Wertminderungen auf Vorräte, in Ausführung befindliche Bestellungen und Handelsforderungen: Zuführungen (Rücknahmen)
+profit_loss	635/8	9901	+	635,636,637,638		Provisions for liabilities and charges: appropriations (uses and write-backs)	Provisions pour risques et charges : dotations (utilisations et reprises)	Voorzieningen voor risico's en kosten: toevoegingen (bestedingen en terugnemingen)	Rückstellungen für Risiken und Aufwendungen: Zuführungen (Verwendungen und Rücknahmen)
+profit_loss	640/8	9901	+	640,641,642,643,644,645,646,647,648		Other operating charges	Autres charges d'exploitation	Andere bedrijfskosten	Sonstige betriebliche Aufwendungen
+profit_loss	649	9901	+	649		Operating charges carried to assets as restructuring costs (-)	Charges d'exploitation portées à l'actif au titre de frais de restructuration (-)	Als herstructureringskosten geactiveerde bedrijfskosten (-)	Als Restrukturierungskosten aktivierte betriebliche Aufwendungen (-)
+profit_loss	66A	9901	+	660,6620,6630,664,665,666,667		Non-recurring operating charges	Charges d'exploitation non récurrentes	Niet-recurrente bedrijfskosten	Nicht wiederkehrende betriebliche Aufwendungen
+profit_loss	9901	9903	-			Operating profit (loss)	Bénéfice (Perte) d'exploitation	Bedrijfswinst (Bedrijfsverlies)	Betriebsgewinn (Betriebsverlust)
+profit_loss	75/76B	9903	-			Financial income	Produits financiers	Financiële opbrengsten	Finanzerträge
+profit_loss	75	75/76B	-	75		Recurring financial income	Produits financiers récurrents	Recurrente financiële opbrengsten	Wiederkehrende Finanzerträge
+profit_loss	76B	75/76B	-	761,7621,7631,769		Non-recurring financial income	Produits financiers non récurrents	Niet-recurrente financiële opbrengsten	Nicht wiederkehrende Finanzerträge
+profit_loss	65/66B	9903	+			Financial charges	Charges financières	Financiële kosten	Finanzaufwendungen
+profit_loss	65	65/66B	+	65		Recurring financial charges	Charges financières récurrentes	Recurrente financiële kosten	Wiederkehrende Finanzaufwendungen
+profit_loss	66B	65/66B	+	661,6621,6631,668,669		Non-recurring financial charges	Charges financières non récurrentes	Niet-recurrente financiële kosten	Nicht wiederkehrende Finanzaufwendungen
+profit_loss	9903	9904	-			Profit (loss) for the period before taxes	Bénéfice (Perte) de l'exercice avant impôts	Winst (Verlies) van het boekjaar vóór belasting	Gewinn (Verlust) des Geschäftsjahres vor Steuern
+profit_loss	780	9904	-	780		Transfer from deferred taxes	Prélèvements sur les impôts différés	Onttrekking aan de uitgestelde belastingen	Entnahmen aus den aufgeschobenen Steuern
+profit_loss	680	9904	+	680		Transfer to deferred taxes	Transfert aux impôts différés	Overboeking naar de uitgestelde belastingen	Übertragung auf die aufgeschobenen Steuern
+profit_loss	67/77	9904	+	67,77		Income taxes	Impôts sur le résultat	Belastingen op het resultaat	Steuern auf das Ergebnis
+profit_loss	9904	9905	-			Profit (loss) for the period	Bénéfice (Perte) de l'exercice	Winst (Verlies) van het boekjaar	Gewinn (Verlust) des Geschäftsjahres
+profit_loss	789	9905	-	789		Transfer from untaxed reserves	Prélèvements sur les réserves immunisées	Onttrekking aan de belastingvrije reserves	Entnahmen aus den steuerfreien Rücklagen
+profit_loss	689	9905	+	689		Transfer to untaxed reserves	Transfert aux réserves immunisées	Overboeking naar de belastingvrije reserves	Übertragung auf die steuerfreien Rücklagen
+profit_loss	9905		-			Profit (loss) for the period available for appropriation	Bénéfice (Perte) de l'exercice à affecter	Te bestemmen winst (verlies) van het boekjaar	Zu verwendender Gewinn (Verlust) des Geschäftsjahres

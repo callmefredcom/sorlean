@@ -1,0 +1,4281 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — pos
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: pos
+  description: 'Point of sale: registers, sessions, tickets, payments, restaurant floors.'
+paths:
+  /pos/actions/sale_pay:
+    post:
+      operationId: pos_sale_pay
+      tags:
+      - pos
+      summary: Pay a POS ticket
+      description: 'Pay a POS ticket. p_payments = [{payment_method_id, amount, transaction_ref?}]. Checks the total is covered,
+        returns change in cash, moves the goods out of stock at once and, if to_invoice, creates and settles the customer
+        invoice. Idempotent: an already-paid ticket returns its state.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: pos.sale_pay
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sale_id:
+                  type: integer
+                  format: int64
+                  description: Id of the sale.
+                  x-references: pos.sale
+                payments:
+                  description: Payments.
+              required:
+              - sale_id
+              - payments
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/actions/sale_refund:
+    post:
+      operationId: pos_sale_refund
+      tags:
+      - pos
+      summary: Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>"
+      description: 'Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>": qty}). Pay
+        it with pos.sale_pay using negative amounts to return the money and restock the goods. Returns the refund ticket id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: pos.sale_refund
+      x-when:
+        state:
+        - paid
+        - done
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sale_id:
+                  type: integer
+                  format: int64
+                  description: Id of the sale.
+                  x-references: pos.sale
+                quantities:
+                  description: Optional.
+              required:
+              - sale_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/actions/sale_sync:
+    post:
+      operationId: pos_sale_sync
+      tags:
+      - pos
+      summary: Push a complete ticket from an (offline) POS client in one call
+      description: 'Push a complete ticket from an (offline) POS client in one call: {uuid, party_id?, table_id?, service?,
+        to_invoice?, lines:[{variant_id, quantity, unit_price?, discount?, note?, lot_names?}], payments?:[{payment_method_id,
+        amount}]}. Idempotent on uuid. Returns the ticket id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: pos.sale_sync
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                session_id:
+                  type: integer
+                  format: int64
+                  description: Id of the session.
+                  x-references: pos.session
+                order:
+                  description: Order.
+              required:
+              - session_id
+              - order
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/actions/session_close:
+    post:
+      operationId: pos_session_close
+      tags:
+      - pos
+      summary: Close a POS session
+      description: 'Close a POS session: posts one journal entry summarising the non-invoiced tickets (revenue by account,
+        taxes, tips, money per payment method, pay-later on customer accounts) plus any cash difference versus p_cash_counted.
+        Returns the journal entry id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: pos.session_close
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                session_id:
+                  type: integer
+                  format: int64
+                  description: Id of the session.
+                  x-references: pos.session
+                cash_counted:
+                  type: number
+                  description: Optional.
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - session_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/actions/session_open:
+    post:
+      operationId: pos_session_open
+      tags:
+      - pos
+      summary: Open a session on a register with the counted opening cash (returns the already-open session if there is one)
+      description: 'Open a session on a register with the counted opening cash (returns the already-open session if there
+        is one). Returns the session id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: pos.session_open
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                register_id:
+                  type: integer
+                  format: int64
+                  description: Id of the register.
+                  x-references: pos.register
+                cash_opening:
+                  type: number
+                  default: 0
+                  description: Cash opening.
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - register_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/categories:
+    get:
+      operationId: pos_category_list
+      tags:
+      - pos
+      summary: List categories
+      description: 'Product category shown on the POS screen (catalog.product.pos_category_ids).
+
+
+        Returns a page of pos.category rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where parent_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosCategory'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_category_create
+      tags:
+      - pos
+      summary: Create a category
+      description: Creates a pos.category row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosCategoryInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/categories/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_category_get
+      tags:
+      - pos
+      summary: Get a category
+      description: Returns one pos.category row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_category_update
+      tags:
+      - pos
+      summary: Update a category
+      description: Changes the given fields of a pos.category row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosCategoryInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_category_delete
+      tags:
+      - pos
+      summary: Delete a category
+      description: Deletes a pos.category row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/dining_tables:
+    get:
+      operationId: pos_dining_table_list
+      tags:
+      - pos
+      summary: List dining tables
+      description: 'Table of a restaurant floor (layout = position and size on the plan).
+
+
+        Returns a page of pos.dining_table rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: floor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where floor_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: shape
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - square
+          - round
+        description: Only rows where shape equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosDiningTable'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_dining_table_create
+      tags:
+      - pos
+      summary: Create a dining table
+      description: Creates a pos.dining_table row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosDiningTableInput'
+              - type: object
+                required:
+                - floor_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosDiningTable'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/dining_tables/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_dining_table_get
+      tags:
+      - pos
+      summary: Get a dining table
+      description: Returns one pos.dining_table row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosDiningTable'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_dining_table_update
+      tags:
+      - pos
+      summary: Update a dining table
+      description: Changes the given fields of a pos.dining_table row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosDiningTableInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosDiningTable'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_dining_table_delete
+      tags:
+      - pos
+      summary: Delete a dining table
+      description: Deletes a pos.dining_table row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/floors:
+    get:
+      operationId: pos_floor_list
+      tags:
+      - pos
+      summary: List floors
+      description: 'Restaurant room layout.
+
+
+        Returns a page of pos.floor rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: register_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where register_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosFloor'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_floor_create
+      tags:
+      - pos
+      summary: Create a floor
+      description: Creates a pos.floor row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosFloorInput'
+              - type: object
+                required:
+                - register_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosFloor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/floors/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_floor_get
+      tags:
+      - pos
+      summary: Get a floor
+      description: Returns one pos.floor row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosFloor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_floor_update
+      tags:
+      - pos
+      summary: Update a floor
+      description: Changes the given fields of a pos.floor row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosFloorInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosFloor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_floor_delete
+      tags:
+      - pos
+      summary: Delete a floor
+      description: Deletes a pos.floor row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/payment_methods:
+    get:
+      operationId: pos_payment_method_list
+      tags:
+      - pos
+      summary: List payment methods
+      description: 'Way of paying at the register: cash, card terminal, customer account (pay_later), online. journal_id receives
+        the money.
+
+
+        Returns a page of pos.payment_method rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - cash
+          - bank
+          - pay_later
+          - online
+        description: Only rows where kind equals this value.
+      - name: journal_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_id equals this value.
+      - name: split_transactions
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where split_transactions equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosPaymentMethod'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_payment_method_create
+      tags:
+      - pos
+      summary: Create a payment method
+      description: Creates a pos.payment_method row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosPaymentMethodInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosPaymentMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/payment_methods/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_payment_method_get
+      tags:
+      - pos
+      summary: Get a payment method
+      description: Returns one pos.payment_method row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosPaymentMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_payment_method_update
+      tags:
+      - pos
+      summary: Update a payment method
+      description: Changes the given fields of a pos.payment_method row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosPaymentMethodInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosPaymentMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_payment_method_delete
+      tags:
+      - pos
+      summary: Delete a payment method
+      description: Deletes a pos.payment_method row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/payments:
+    get:
+      operationId: pos_payment_list
+      tags:
+      - pos
+      summary: List payments
+      description: 'A payment on a POS ticket (negative amount with is_change = cash returned).
+
+
+        Returns a page of pos.payment rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: sale_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sale_id equals this value.
+      - name: payment_method_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where payment_method_id equals this value.
+      - name: is_change
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_change equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosPayment'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_payment_create
+      tags:
+      - pos
+      summary: Create a payment
+      description: Creates a pos.payment row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosPaymentInput'
+              - type: object
+                required:
+                - sale_id
+                - payment_method_id
+                - amount
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosPayment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/payments/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_payment_get
+      tags:
+      - pos
+      summary: Get a payment
+      description: Returns one pos.payment row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosPayment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_payment_update
+      tags:
+      - pos
+      summary: Update a payment
+      description: Changes the given fields of a pos.payment row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosPaymentInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosPayment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_payment_delete
+      tags:
+      - pos
+      summary: Delete a payment
+      description: Deletes a pos.payment row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/registers:
+    get:
+      operationId: pos_register_list
+      tags:
+      - pos
+      summary: List registers
+      description: 'A register / shop: its warehouse, price list, payment methods and behaviour options (settings: tips, presets,
+        printers, cash rounding, bills & coins ...).
+
+
+        Returns a page of pos.register rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where warehouse_id equals this value.
+      - name: price_list_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where price_list_id equals this value.
+      - name: sale_journal_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sale_journal_id equals this value.
+      - name: team_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where team_id equals this value.
+      - name: default_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where default_party_id equals this value.
+      - name: tax_regime_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where tax_regime_id equals this value.
+      - name: is_restaurant
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_restaurant equals this value.
+      - name: self_order_mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - none
+          - qr_menu
+          - mobile
+          - kiosk
+        description: Only rows where self_order_mode equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosRegister'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_register_create
+      tags:
+      - pos
+      summary: Create a register
+      description: Creates a pos.register row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosRegisterInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosRegister'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/registers/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_register_get
+      tags:
+      - pos
+      summary: Get a register
+      description: Returns one pos.register row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosRegister'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_register_update
+      tags:
+      - pos
+      summary: Update a register
+      description: Changes the given fields of a pos.register row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosRegisterInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosRegister'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_register_delete
+      tags:
+      - pos
+      summary: Delete a register
+      description: Deletes a pos.register row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/sale_analysises:
+    get:
+      operationId: pos_sale_analysis_list
+      tags:
+      - pos
+      summary: List sale analysises
+      description: 'POS ticket lines flattened for sales analysis.
+
+
+        Returns a page of pos.sale_analysis rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosSaleAnalysis'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /pos/sale_lines:
+    get:
+      operationId: pos_sale_line_list
+      tags:
+      - pos
+      summary: List sale lines
+      description: 'Line of a POS ticket. unit_price and tax_ids default from the register''s price list and the product.
+        prep_state drives kitchen/bar displays.
+
+
+        Returns a page of pos.sale_line rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: sale_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sale_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: combo_parent_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where combo_parent_id equals this value.
+      - name: refund_of_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where refund_of_line_id equals this value.
+      - name: prep_state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - none
+          - to_prepare
+          - preparing
+          - ready
+          - served
+          - cancelled
+        description: Only rows where prep_state equals this value.
+      - name: is_reward
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_reward equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosSaleLine'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_sale_line_create
+      tags:
+      - pos
+      summary: Create a sale line
+      description: Creates a pos.sale_line row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosSaleLineInput'
+              - type: object
+                required:
+                - sale_id
+                - variant_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSaleLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/sale_lines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_sale_line_get
+      tags:
+      - pos
+      summary: Get a sale line
+      description: Returns one pos.sale_line row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSaleLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_sale_line_update
+      tags:
+      - pos
+      summary: Update a sale line
+      description: Changes the given fields of a pos.sale_line row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosSaleLineInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSaleLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_sale_line_delete
+      tags:
+      - pos
+      summary: Delete a sale line
+      description: Deletes a pos.sale_line row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/sales:
+    get:
+      operationId: pos_sale_list
+      tags:
+      - pos
+      summary: List sales
+      description: 'A POS ticket. uuid is generated by the client so that syncing the same sale twice is harmless.
+
+
+        Returns a page of pos.sale rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: session_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where session_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - paid
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where user_id equals this value.
+      - name: employee_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where employee_id equals this value.
+      - name: price_list_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where price_list_id equals this value.
+      - name: tax_regime_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where tax_regime_id equals this value.
+      - name: currency_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where currency_id equals this value.
+      - name: to_invoice
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where to_invoice equals this value.
+      - name: invoice_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where invoice_id equals this value.
+      - name: table_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where table_id equals this value.
+      - name: service
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - counter
+          - dine_in
+          - takeaway
+          - delivery
+        description: Only rows where service equals this value.
+      - name: source
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pos
+          - mobile
+          - kiosk
+          - web
+        description: Only rows where source equals this value.
+      - name: refund_of_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where refund_of_id equals this value.
+      - name: transfer_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where transfer_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosSale'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_sale_create
+      tags:
+      - pos
+      summary: Create a sale
+      description: 'Creates a pos.sale row. Omitted fields take their defaults; read-only fields are computed by the server.
+
+
+        `state` cannot be set here: draft -> paid (pos.sale_pay) -> done (session closed or invoiced), or cancelled.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosSaleInput'
+              - type: object
+                required:
+                - session_id
+                - currency_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSale'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/sales/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_sale_get
+      tags:
+      - pos
+      summary: Get a sale
+      description: Returns one pos.sale row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSale'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_sale_update
+      tags:
+      - pos
+      summary: Update a sale
+      description: Changes the given fields of a pos.sale row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosSaleInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSale'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_sale_delete
+      tags:
+      - pos
+      summary: Delete a sale
+      description: Deletes a pos.sale row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/sessions:
+    get:
+      operationId: pos_session_list
+      tags:
+      - pos
+      summary: List sessions
+      description: 'A cashier shift on a register, from opening count to closing; closing posts one summarised journal entry.
+
+
+        Returns a page of pos.session rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: register_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where register_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where user_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - closing
+          - closed
+        description: Only rows where state equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PosSession'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: pos_session_create
+      tags:
+      - pos
+      summary: Create a session
+      description: 'Creates a pos.session row. Omitted fields take their defaults; read-only fields are computed by the server.
+
+
+        `state` cannot be set here: open -> closed. Use pos.session_open / pos.session_close.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PosSessionInput'
+              - type: object
+                required:
+                - register_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/sessions/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: pos_session_get
+      tags:
+      - pos
+      summary: Get a session
+      description: Returns one pos.session row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: pos_session_update
+      tags:
+      - pos
+      summary: Update a session
+      description: Changes the given fields of a pos.session row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PosSessionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: pos_session_delete
+      tags:
+      - pos
+      summary: Delete a session
+      description: Deletes a pos.session row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    PosCategory:
+      type: object
+      description: Product category shown on the POS screen (catalog.product.pos_category_ids).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.category
+          description: Id of a pos.category row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        color:
+          type: integer
+          description: Colour index (0-11) for kanban cards and tags.
+          default: 0
+        available_hours:
+          type:
+          - object
+          - 'null'
+          description: Available hours.
+          properties:
+            from:
+              type:
+              - number
+              - 'null'
+            to:
+              type:
+              - number
+              - 'null'
+    PosCategoryInput:
+      type: object
+      description: Writable fields of pos.category.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.category
+          description: Id of a pos.category row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        color:
+          type: integer
+          description: Colour index (0-11) for kanban cards and tags.
+          default: 0
+        available_hours:
+          type:
+          - object
+          - 'null'
+          description: Available hours.
+          properties:
+            from:
+              type:
+              - number
+              - 'null'
+            to:
+              type:
+              - number
+              - 'null'
+    PosDiningTable:
+      type: object
+      description: Table of a restaurant floor (layout = position and size on the plan).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        floor_id:
+          type: integer
+          format: int64
+          x-references: pos.floor
+          description: Id of a pos.floor row.
+        name:
+          type: string
+          description: Display name / title.
+        seats:
+          type: integer
+          description: Seats.
+          default: 2
+        shape:
+          type: string
+          enum:
+          - square
+          - round
+          description: Shape.
+          default: square
+        layout:
+          description: Layout.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    PosDiningTableInput:
+      type: object
+      description: Writable fields of pos.dining_table.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        floor_id:
+          type: integer
+          format: int64
+          x-references: pos.floor
+          description: Id of a pos.floor row.
+        name:
+          type: string
+          description: Display name / title.
+        seats:
+          type: integer
+          description: Seats.
+          default: 2
+        shape:
+          type: string
+          enum:
+          - square
+          - round
+          description: Shape.
+          default: square
+        layout:
+          description: Layout.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    PosFloor:
+      type: object
+      description: Restaurant room layout.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        register_id:
+          type: integer
+          format: int64
+          x-references: pos.register
+          description: Id of a pos.register row.
+        name:
+          type: string
+          description: Display name / title.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        background:
+          type:
+          - string
+          - 'null'
+          description: Background.
+    PosFloorInput:
+      type: object
+      description: Writable fields of pos.floor.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        register_id:
+          type: integer
+          format: int64
+          x-references: pos.register
+          description: Id of a pos.register row.
+        name:
+          type: string
+          description: Display name / title.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        background:
+          type:
+          - string
+          - 'null'
+          description: Background.
+    PosPayment:
+      type: object
+      description: A payment on a POS ticket (negative amount with is_change = cash returned).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        sale_id:
+          type: integer
+          format: int64
+          x-references: pos.sale
+          description: Id of a pos.sale row.
+        payment_method_id:
+          type: integer
+          format: int64
+          x-references: pos.payment_method
+          description: Id of a pos.payment_method row.
+        amount:
+          type: number
+          description: Amount.
+        paid_at:
+          type: string
+          format: date-time
+          description: Paid timestamp.
+        is_change:
+          type: boolean
+          description: True when change.
+          default: false
+        transaction_ref:
+          type:
+          - string
+          - 'null'
+          description: Transaction ref.
+        card_info:
+          description: Card info.
+    PosPaymentInput:
+      type: object
+      description: Writable fields of pos.payment.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        sale_id:
+          type: integer
+          format: int64
+          x-references: pos.sale
+          description: Id of a pos.sale row.
+        payment_method_id:
+          type: integer
+          format: int64
+          x-references: pos.payment_method
+          description: Id of a pos.payment_method row.
+        amount:
+          type: number
+          description: Amount.
+        paid_at:
+          type: string
+          format: date-time
+          description: Paid timestamp.
+        is_change:
+          type: boolean
+          description: True when change.
+          default: false
+        transaction_ref:
+          type:
+          - string
+          - 'null'
+          description: Transaction ref.
+        card_info:
+          description: Card info.
+    PosPaymentMethod:
+      type: object
+      description: 'Way of paying at the register: cash, card terminal, customer account (pay_later), online. journal_id receives
+        the money.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - cash
+          - bank
+          - pay_later
+          - online
+          description: Variant of the record; see the allowed values.
+          default: bank
+        journal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal
+          description: Id of a accounting.journal row.
+        terminal:
+          type:
+          - string
+          - 'null'
+          description: Terminal.
+        terminal_config:
+          description: Terminal config.
+        split_transactions:
+          type: boolean
+          description: Split transactions.
+          default: false
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    PosPaymentMethodInput:
+      type: object
+      description: Writable fields of pos.payment_method.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - cash
+          - bank
+          - pay_later
+          - online
+          description: Variant of the record; see the allowed values.
+          default: bank
+        journal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal
+          description: Id of a accounting.journal row.
+        terminal:
+          type:
+          - string
+          - 'null'
+          description: Terminal.
+        terminal_config:
+          description: Terminal config.
+        split_transactions:
+          type: boolean
+          description: Split transactions.
+          default: false
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    PosRegister:
+      type: object
+      description: 'A register / shop: its warehouse, price list, payment methods and behaviour options (settings: tips, presets,
+        printers, cash rounding, bills & coins ...).'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: Id of a inventory.warehouse row.
+        price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        sale_journal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal
+          description: Id of a accounting.journal row.
+        payment_method_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Payment method ids.
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        default_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        is_restaurant:
+          type: boolean
+          description: True when restaurant.
+          default: false
+        self_order_mode:
+          type: string
+          enum:
+          - none
+          - qr_menu
+          - mobile
+          - kiosk
+          description: Self order mode.
+          default: none
+        receipt_header:
+          type:
+          - string
+          - 'null'
+          description: Receipt header.
+        receipt_footer:
+          type:
+          - string
+          - 'null'
+          description: Receipt footer.
+        settings:
+          description: Options (JSON object).
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    PosRegisterInput:
+      type: object
+      description: Writable fields of pos.register.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: Id of a inventory.warehouse row.
+        price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        sale_journal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal
+          description: Id of a accounting.journal row.
+        payment_method_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Payment method ids.
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        default_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        is_restaurant:
+          type: boolean
+          description: True when restaurant.
+          default: false
+        self_order_mode:
+          type: string
+          enum:
+          - none
+          - qr_menu
+          - mobile
+          - kiosk
+          description: Self order mode.
+          default: none
+        receipt_header:
+          type:
+          - string
+          - 'null'
+          description: Receipt header.
+        receipt_footer:
+          type:
+          - string
+          - 'null'
+          description: Receipt footer.
+        settings:
+          description: Options (JSON object).
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    PosSale:
+      type: object
+      description: A POS ticket. uuid is generated by the client so that syncing the same sale twice is harmless.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        session_id:
+          type: integer
+          format: int64
+          x-references: pos.session
+          description: Id of a pos.session row.
+        uuid:
+          type: string
+          format: uuid
+          description: Uuid.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        state:
+          type: string
+          enum:
+          - draft
+          - paid
+          - done
+          - cancelled
+          description: draft -> paid (pos.sale_pay) -> done (session closed or invoiced), or cancelled.
+          readOnly: true
+          x-changed-by: action
+        ordered_at:
+          type: string
+          format: date-time
+          description: Order date.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        employee_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: hr.employee
+          description: Id of a hr.employee row.
+        price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        net_total:
+          type: number
+          description: Net total.
+          default: 0
+        tax_total:
+          type: number
+          description: Tax total.
+          default: 0
+        gross_total:
+          type: number
+          description: Total including tax (server computed).
+          readOnly: true
+        paid_amount:
+          type: number
+          description: Sum of payments (server computed).
+          readOnly: true
+        tip_amount:
+          type: number
+          description: Tip amount.
+          default: 0
+        to_invoice:
+          type: boolean
+          description: To invoice.
+          default: false
+        invoice_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+        table_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.dining_table
+          description: Id of a pos.dining_table row.
+        guests:
+          type:
+          - integer
+          - 'null'
+          description: Guests.
+        service:
+          type: string
+          enum:
+          - counter
+          - dine_in
+          - takeaway
+          - delivery
+          description: Service.
+          default: counter
+        source:
+          type: string
+          enum:
+          - pos
+          - mobile
+          - kiosk
+          - web
+          description: Attribution source (core.lookup code, scope marketing.source).
+          default: pos
+        refund_of_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.sale
+          description: Id of a pos.sale row.
+        tracking_number:
+          type:
+          - string
+          - 'null'
+          description: Tracking number.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        transfer_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.transfer
+          description: Id of a inventory.transfer row.
+    PosSaleAnalysis:
+      type: object
+      description: POS ticket lines flattened for sales analysis.
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        sale_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Sale id.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        session_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Session id.
+          readOnly: true
+        register_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Register id.
+          readOnly: true
+        ordered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Order date.
+          readOnly: true
+        state:
+          type:
+          - string
+          - 'null'
+          description: Life-cycle state.
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: User concerned.
+          readOnly: true
+        service:
+          type:
+          - string
+          - 'null'
+          description: Service.
+          readOnly: true
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+          readOnly: true
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product variant.
+          readOnly: true
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product.
+          readOnly: true
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Category.
+          readOnly: true
+        quantity:
+          type:
+          - number
+          - 'null'
+          description: Quantity.
+          readOnly: true
+        net_amount:
+          type:
+          - number
+          - 'null'
+          description: Net amount.
+          readOnly: true
+        gross_amount:
+          type:
+          - number
+          - 'null'
+          description: Gross amount.
+          readOnly: true
+        discount:
+          type:
+          - number
+          - 'null'
+          description: Discount in percent (0-100).
+          readOnly: true
+        margin:
+          type:
+          - number
+          - 'null'
+          description: Margin.
+          readOnly: true
+    PosSaleInput:
+      type: object
+      description: Writable fields of pos.sale.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        session_id:
+          type: integer
+          format: int64
+          x-references: pos.session
+          description: Id of a pos.session row.
+        uuid:
+          type: string
+          format: uuid
+          description: Uuid.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        ordered_at:
+          type: string
+          format: date-time
+          description: Order date.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        employee_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: hr.employee
+          description: Id of a hr.employee row.
+        price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        net_total:
+          type: number
+          description: Net total.
+          default: 0
+        tax_total:
+          type: number
+          description: Tax total.
+          default: 0
+        tip_amount:
+          type: number
+          description: Tip amount.
+          default: 0
+        to_invoice:
+          type: boolean
+          description: To invoice.
+          default: false
+        invoice_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+        table_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.dining_table
+          description: Id of a pos.dining_table row.
+        guests:
+          type:
+          - integer
+          - 'null'
+          description: Guests.
+        service:
+          type: string
+          enum:
+          - counter
+          - dine_in
+          - takeaway
+          - delivery
+          description: Service.
+          default: counter
+        source:
+          type: string
+          enum:
+          - pos
+          - mobile
+          - kiosk
+          - web
+          description: Attribution source (core.lookup code, scope marketing.source).
+          default: pos
+        refund_of_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.sale
+          description: Id of a pos.sale row.
+        tracking_number:
+          type:
+          - string
+          - 'null'
+          description: Tracking number.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        transfer_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.transfer
+          description: Id of a inventory.transfer row.
+    PosSaleLine:
+      type: object
+      description: Line of a POS ticket. unit_price and tax_ids default from the register's price list and the product. prep_state
+        drives kitchen/bar displays.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        sale_id:
+          type: integer
+          format: int64
+          x-references: pos.sale
+          description: Id of a pos.sale row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_price:
+          type:
+          - number
+          - 'null'
+          description: Unit price before discount and tax.
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        tax_ids:
+          type:
+          - array
+          - 'null'
+          items:
+            type: integer
+            format: int64
+          description: Ids of accounting.tax rows applied.
+        net_amount:
+          type: number
+          description: Amount before tax (server computed).
+          readOnly: true
+        gross_amount:
+          type: number
+          description: Amount including tax (server computed).
+          readOnly: true
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        lot_names:
+          type: array
+          items:
+            type: string
+          description: Lot names.
+        combo_parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.sale_line
+          description: Id of a pos.sale_line row.
+        refund_of_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.sale_line
+          description: Id of a pos.sale_line row.
+        course:
+          type: integer
+          description: Course.
+          default: 1
+        prep_state:
+          type: string
+          enum:
+          - none
+          - to_prepare
+          - preparing
+          - ready
+          - served
+          - cancelled
+          description: Prep state.
+          default: none
+        is_reward:
+          type: boolean
+          description: True when reward.
+          default: false
+    PosSaleLineInput:
+      type: object
+      description: Writable fields of pos.sale_line.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        sale_id:
+          type: integer
+          format: int64
+          x-references: pos.sale
+          description: Id of a pos.sale row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_price:
+          type:
+          - number
+          - 'null'
+          description: Unit price before discount and tax.
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        tax_ids:
+          type:
+          - array
+          - 'null'
+          items:
+            type: integer
+            format: int64
+          description: Ids of accounting.tax rows applied.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        lot_names:
+          type: array
+          items:
+            type: string
+          description: Lot names.
+        combo_parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.sale_line
+          description: Id of a pos.sale_line row.
+        refund_of_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: pos.sale_line
+          description: Id of a pos.sale_line row.
+        course:
+          type: integer
+          description: Course.
+          default: 1
+        prep_state:
+          type: string
+          enum:
+          - none
+          - to_prepare
+          - preparing
+          - ready
+          - served
+          - cancelled
+          description: Prep state.
+          default: none
+        is_reward:
+          type: boolean
+          description: True when reward.
+          default: false
+    PosSession:
+      type: object
+      description: A cashier shift on a register, from opening count to closing; closing posts one summarised journal entry.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        register_id:
+          type: integer
+          format: int64
+          x-references: pos.register
+          description: Id of a pos.register row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        user_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        state:
+          type: string
+          enum:
+          - open
+          - closing
+          - closed
+          description: open -> closed. Use pos.session_open / pos.session_close.
+          readOnly: true
+          x-changed-by: action
+        opened_at:
+          type: string
+          format: date-time
+          description: When it was opened.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        cash_opening:
+          type: number
+          description: Cash opening.
+          default: 0
+        cash_closing_counted:
+          type:
+          - number
+          - 'null'
+          description: Cash closing counted.
+        cash_closing_expected:
+          type:
+          - number
+          - 'null'
+          description: Cash closing expected.
+        opening_note:
+          type:
+          - string
+          - 'null'
+          description: Opening note.
+        closing_note:
+          type:
+          - string
+          - 'null'
+          description: Closing note.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+    PosSessionInput:
+      type: object
+      description: Writable fields of pos.session.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        register_id:
+          type: integer
+          format: int64
+          x-references: pos.register
+          description: Id of a pos.register row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        user_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        opened_at:
+          type: string
+          format: date-time
+          description: When it was opened.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        cash_opening:
+          type: number
+          description: Cash opening.
+          default: 0
+        cash_closing_counted:
+          type:
+          - number
+          - 'null'
+          description: Cash closing counted.
+        cash_closing_expected:
+          type:
+          - number
+          - 'null'
+          description: Cash closing expected.
+        opening_note:
+          type:
+          - string
+          - 'null'
+          description: Opening note.
+        closing_note:
+          type:
+          - string
+          - 'null'
+          description: Closing note.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

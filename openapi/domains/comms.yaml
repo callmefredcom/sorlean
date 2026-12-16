@@ -1,0 +1,6048 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — comms
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: comms
+  description: Messages, followers, activities, templates, channels, calendar, ratings — for any record.
+paths:
+  /comms/actions/activity_cancel:
+    post:
+      operationId: comms_activity_cancel
+      tags:
+      - comms
+      summary: Cancel a planned activity (it will not be done), optionally with a reason
+      description: 'Cancel a planned activity (it will not be done), optionally with a reason.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: comms.activity_cancel
+      x-when:
+        state:
+        - planned
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                activity_id:
+                  type: integer
+                  format: int64
+                  description: Id of the activity.
+                  x-references: comms.activity
+                reason:
+                  type: string
+                  description: Optional.
+              required:
+              - activity_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/actions/activity_done:
+    post:
+      operationId: comms_activity_done
+      tags:
+      - comms
+      summary: Mark an activity as done, log it on the thread and schedule the chained next activity if the type defines one
+      description: 'Mark an activity as done, log it on the thread and schedule the chained next activity if the type defines
+        one. Returns the id of the next activity, if any.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: comms.activity_done
+      x-when:
+        state:
+        - planned
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                activity_id:
+                  type: integer
+                  format: int64
+                  description: Id of the activity.
+                  x-references: comms.activity
+                feedback:
+                  type: string
+                  description: Optional.
+              required:
+              - activity_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/actions/post_message:
+    post:
+      operationId: comms_post_message
+      tags:
+      - comms
+      summary: Post a message on the thread of any row and notify its followers
+      description: 'Post a message on the thread of any row and notify its followers. Returns the message id. p_kind note
+        = internal note (staff only).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: comms.post_message
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entity:
+                  type: string
+                  description: Entity.
+                entity_id:
+                  type: integer
+                  format: int64
+                  description: Id of the entity.
+                body:
+                  type: string
+                  description: Body.
+                kind:
+                  type: string
+                  default: comment
+                  description: Kind.
+                subject:
+                  type: string
+                  description: Optional.
+                party_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the partys.
+                  x-references: core.party
+                parent_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+              required:
+              - entity
+              - entity_id
+              - body
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/actions/schedule_activity:
+    post:
+      operationId: comms_schedule_activity
+      tags:
+      - comms
+      summary: Plan a follow-up (call, meeting, to-do ...) on any row for a user
+      description: 'Plan a follow-up (call, meeting, to-do ...) on any row for a user. Returns the activity id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: comms.schedule_activity
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entity:
+                  type: string
+                  description: Entity.
+                entity_id:
+                  type: integer
+                  format: int64
+                  description: Id of the entity.
+                type_code:
+                  type: string
+                  description: Type code.
+                summary:
+                  type: string
+                  description: Optional.
+                due_on:
+                  type: string
+                  format: date
+                  description: Optional.
+                owner_id:
+                  type: integer
+                  format: int64
+                  description: 'Default: the current user.'
+                  x-references: core.app_user
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - entity
+              - entity_id
+              - type_code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/actions/send_template:
+    post:
+      operationId: comms_send_template
+      tags:
+      - comms
+      summary: Render a message template for one row and queue it to the given parties (default
+      description: 'Render a message template for one row and queue it to the given parties (default: the row''s party_id).
+        Returns the message id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: comms.send_template
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                template_code:
+                  type: string
+                  description: Template code.
+                entity_id:
+                  type: integer
+                  format: int64
+                  description: Id of the entity.
+                party_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the partys.
+                  x-references: core.party
+              required:
+              - template_code
+              - entity_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/activities:
+    get:
+      operationId: comms_activity_list
+      tags:
+      - comms
+      summary: List activities
+      description: 'A scheduled next action on any row, assigned to a user.
+
+
+        Returns a page of comms.activity rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where entity_id equals this value.
+      - name: type_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where type_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - planned
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: calendar_event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where calendar_event_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsActivity'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_activity_create
+      tags:
+      - comms
+      summary: Create a activity
+      description: 'Creates a comms.activity row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+
+
+        `state` cannot be set here: planned -> done (comms.activity_done) or cancelled.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsActivityInput'
+              - type: object
+                required:
+                - entity
+                - entity_id
+                - type_id
+                - owner_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsActivity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/activities/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_activity_get
+      tags:
+      - comms
+      summary: Get a activity
+      description: Returns one comms.activity row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsActivity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_activity_update
+      tags:
+      - comms
+      summary: Update a activity
+      description: Changes the given fields of a comms.activity row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsActivityInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsActivity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_activity_delete
+      tags:
+      - comms
+      summary: Delete a activity
+      description: Deletes a comms.activity row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/activity_types:
+    get:
+      operationId: comms_activity_type_list
+      tags:
+      - comms
+      summary: List activity types
+      description: 'Kind of follow-up (call, meeting, to-do, approval ...).
+
+
+        Returns a page of comms.activity_type rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - todo
+          - call
+          - meeting
+          - email
+          - upload
+          - approval
+        description: Only rows where category equals this value.
+      - name: next_type_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where next_type_id equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsActivityType'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_activity_type_create
+      tags:
+      - comms
+      summary: Create a activity type
+      description: Creates a comms.activity_type row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsActivityTypeInput'
+              - type: object
+                required:
+                - code
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsActivityType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/activity_types/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_activity_type_get
+      tags:
+      - comms
+      summary: Get a activity type
+      description: Returns one comms.activity_type row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsActivityType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_activity_type_update
+      tags:
+      - comms
+      summary: Update a activity type
+      description: Changes the given fields of a comms.activity_type row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsActivityTypeInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsActivityType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_activity_type_delete
+      tags:
+      - comms
+      summary: Delete a activity type
+      description: Deletes a comms.activity_type row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/aliases:
+    get:
+      operationId: comms_alias_list
+      tags:
+      - comms
+      summary: List aliases
+      description: 'Inbound e-mail address that creates rows of an entity (e.g. sales@ -> crm.lead) with default values.
+
+
+        Returns a page of comms.alias rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: accept_from
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - everyone
+          - parties
+          - followers
+        description: Only rows where accept_from equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsAlias'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_alias_create
+      tags:
+      - comms
+      summary: Create a alias
+      description: Creates a comms.alias row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsAliasInput'
+              - type: object
+                required:
+                - local_part
+                - domain
+                - entity
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsAlias'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/aliases/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_alias_get
+      tags:
+      - comms
+      summary: Get a alias
+      description: Returns one comms.alias row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsAlias'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_alias_update
+      tags:
+      - comms
+      summary: Update a alias
+      description: Changes the given fields of a comms.alias row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsAliasInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsAlias'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_alias_delete
+      tags:
+      - comms
+      summary: Delete a alias
+      description: Deletes a comms.alias row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/blocklists:
+    get:
+      operationId: comms_blocklist_list
+      tags:
+      - comms
+      summary: List blocklists
+      description: 'Addresses that must never receive mass communication.
+
+
+        Returns a page of comms.blocklist rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - email
+          - sms
+        description: Only rows where channel equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsBlocklist'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_blocklist_create
+      tags:
+      - comms
+      summary: Create a blocklist
+      description: Creates a comms.blocklist row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsBlocklistInput'
+              - type: object
+                required:
+                - channel
+                - address
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsBlocklist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/blocklists/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_blocklist_get
+      tags:
+      - comms
+      summary: Get a blocklist
+      description: Returns one comms.blocklist row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsBlocklist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_blocklist_update
+      tags:
+      - comms
+      summary: Update a blocklist
+      description: Changes the given fields of a comms.blocklist row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsBlocklistInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsBlocklist'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_blocklist_delete
+      tags:
+      - comms
+      summary: Delete a blocklist
+      description: Deletes a comms.blocklist row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/calendar_attendees:
+    get:
+      operationId: comms_calendar_attendee_list
+      tags:
+      - comms
+      summary: List calendar attendees
+      description: 'Invitee of a calendar event and their answer.
+
+
+        Returns a page of comms.calendar_attendee rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - needs_action
+          - accepted
+          - tentative
+          - declined
+        description: Only rows where status equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsCalendarAttendee'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_calendar_attendee_create
+      tags:
+      - comms
+      summary: Create a calendar attendee
+      description: Creates a comms.calendar_attendee row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsCalendarAttendeeInput'
+              - type: object
+                required:
+                - event_id
+                - party_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsCalendarAttendee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/calendar_attendees/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_calendar_attendee_get
+      tags:
+      - comms
+      summary: Get a calendar attendee
+      description: Returns one comms.calendar_attendee row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsCalendarAttendee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_calendar_attendee_update
+      tags:
+      - comms
+      summary: Update a calendar attendee
+      description: Changes the given fields of a comms.calendar_attendee row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsCalendarAttendeeInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsCalendarAttendee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_calendar_attendee_delete
+      tags:
+      - comms
+      summary: Delete a calendar attendee
+      description: Deletes a comms.calendar_attendee row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/calendar_events:
+    get:
+      operationId: comms_calendar_event_list
+      tags:
+      - comms
+      summary: List calendar events
+      description: 'Meeting or time block. Recurrence as an RFC 5545 RRULE on the parent; exceptions are child rows.
+
+
+        Returns a page of comms.calendar_event rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: all_day
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where all_day equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: privacy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - public
+          - private
+          - confidential
+        description: Only rows where privacy equals this value.
+      - name: availability
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - busy
+          - free
+        description: Only rows where availability equals this value.
+      - name: recurrence_parent_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where recurrence_parent_id equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where entity_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsCalendarEvent'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_calendar_event_create
+      tags:
+      - comms
+      summary: Create a calendar event
+      description: Creates a comms.calendar_event row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsCalendarEventInput'
+              - type: object
+                required:
+                - name
+                - period
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsCalendarEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/calendar_events/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_calendar_event_get
+      tags:
+      - comms
+      summary: Get a calendar event
+      description: Returns one comms.calendar_event row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsCalendarEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_calendar_event_update
+      tags:
+      - comms
+      summary: Update a calendar event
+      description: Changes the given fields of a comms.calendar_event row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsCalendarEventInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsCalendarEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_calendar_event_delete
+      tags:
+      - comms
+      summary: Delete a calendar event
+      description: Deletes a comms.calendar_event row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/channel_members:
+    get:
+      operationId: comms_channel_member_list
+      tags:
+      - comms
+      summary: List channel members
+      description: 'Membership of a party in a channel with read marker.
+
+
+        Returns a page of comms.channel_member rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: channel_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where channel_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - guest
+          - operator
+          - visitor
+          - bot
+        description: Only rows where role equals this value.
+      - name: pinned
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where pinned equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsChannelMember'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_channel_member_create
+      tags:
+      - comms
+      summary: Create a channel member
+      description: Creates a comms.channel_member row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsChannelMemberInput'
+              - type: object
+                required:
+                - channel_id
+                - party_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChannelMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/channel_members/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_channel_member_get
+      tags:
+      - comms
+      summary: Get a channel member
+      description: Returns one comms.channel_member row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChannelMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_channel_member_update
+      tags:
+      - comms
+      summary: Update a channel member
+      description: Changes the given fields of a comms.channel_member row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsChannelMemberInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChannelMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_channel_member_delete
+      tags:
+      - comms
+      summary: Delete a channel member
+      description: Deletes a comms.channel_member row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/channels:
+    get:
+      operationId: comms_channel_list
+      tags:
+      - comms
+      summary: List channels
+      description: 'Conversation container: team channel, group chat, direct message, live-chat session or mailing group;
+        threads are child channels.
+
+
+        Returns a page of comms.channel rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - channel
+          - group
+          - direct
+          - livechat
+          - mailing_group
+        description: Only rows where kind equals this value.
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where parent_id equals this value.
+      - name: is_public
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_public equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: livechat_site_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where livechat_site_id equals this value.
+      - name: livechat_operator_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where livechat_operator_id equals this value.
+      - name: chat_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - waiting
+          - closed
+        description: Only rows where chat_status equals this value.
+      - name: visitor_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where visitor_party_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsChannel'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_channel_create
+      tags:
+      - comms
+      summary: Create a channel
+      description: Creates a comms.channel row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsChannelInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChannel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/channels/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_channel_get
+      tags:
+      - comms
+      summary: Get a channel
+      description: Returns one comms.channel row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChannel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_channel_update
+      tags:
+      - comms
+      summary: Update a channel
+      description: Changes the given fields of a comms.channel row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsChannelInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChannel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_channel_delete
+      tags:
+      - comms
+      summary: Delete a channel
+      description: Deletes a comms.channel row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/chatbot_steps:
+    get:
+      operationId: comms_chatbot_step_list
+      tags:
+      - comms
+      summary: List chatbot steps
+      description: 'One step of a scripted live-chat bot; steps sharing `script` form a script.
+
+
+        Returns a page of comms.chatbot_step rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - text
+          - question_selection
+          - question_email
+          - question_phone
+          - free_input
+          - forward_operator
+          - create_lead
+          - create_ticket
+        description: Only rows where kind equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsChatbotStep'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_chatbot_step_create
+      tags:
+      - comms
+      summary: Create a chatbot step
+      description: Creates a comms.chatbot_step row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsChatbotStepInput'
+              - type: object
+                required:
+                - script
+                - kind
+                - message
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChatbotStep'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/chatbot_steps/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_chatbot_step_get
+      tags:
+      - comms
+      summary: Get a chatbot step
+      description: Returns one comms.chatbot_step row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChatbotStep'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_chatbot_step_update
+      tags:
+      - comms
+      summary: Update a chatbot step
+      description: Changes the given fields of a comms.chatbot_step row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsChatbotStepInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsChatbotStep'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_chatbot_step_delete
+      tags:
+      - comms
+      summary: Delete a chatbot step
+      description: Deletes a comms.chatbot_step row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/deliveries:
+    get:
+      operationId: comms_delivery_list
+      tags:
+      - comms
+      summary: List deliveries
+      description: 'One recipient x transport of a message: the outbound queue and the per-recipient status / inbox. Workers
+        pick rows in state queued.
+
+
+        Returns a page of comms.delivery rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: message_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where message_id equals this value.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - inbox
+          - email
+          - sms
+          - push
+          - post
+          - whatsapp
+        description: Only rows where channel equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - queued
+          - sent
+          - delivered
+          - read
+          - bounced
+          - failed
+          - cancelled
+        description: Only rows where state equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsDelivery'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_delivery_create
+      tags:
+      - comms
+      summary: Create a delivery
+      description: Creates a comms.delivery row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsDeliveryInput'
+              - type: object
+                required:
+                - channel
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/deliveries/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_delivery_get
+      tags:
+      - comms
+      summary: Get a delivery
+      description: Returns one comms.delivery row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_delivery_update
+      tags:
+      - comms
+      summary: Update a delivery
+      description: Changes the given fields of a comms.delivery row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsDeliveryInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_delivery_delete
+      tags:
+      - comms
+      summary: Delete a delivery
+      description: Deletes a comms.delivery row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/followers:
+    get:
+      operationId: comms_follower_list
+      tags:
+      - comms
+      summary: List followers
+      description: 'A party subscribed to the messages of a row.
+
+
+        Returns a page of comms.follower rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where entity_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsFollower'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_follower_create
+      tags:
+      - comms
+      summary: Create a follower
+      description: Creates a comms.follower row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsFollowerInput'
+              - type: object
+                required:
+                - entity
+                - entity_id
+                - party_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsFollower'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_follower_delete
+      tags:
+      - comms
+      summary: Remove a follower
+      description: Deletes the comms.follower row identified by its key columns.
+      parameters:
+      - name: entity
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: entity_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: party_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/mail_servers:
+    get:
+      operationId: comms_mail_server_list
+      tags:
+      - comms
+      summary: List mail servers
+      description: 'SMTP / IMAP / SMS gateway account.
+
+
+        Returns a page of comms.mail_server rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - outgoing
+          - incoming
+        description: Only rows where direction equals this value.
+      - name: protocol
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - smtp
+          - imap
+          - pop3
+          - api
+          - sms_gateway
+        description: Only rows where protocol equals this value.
+      - name: encryption
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - none
+          - starttls
+          - ssl
+        description: Only rows where encryption equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsMailServer'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_mail_server_create
+      tags:
+      - comms
+      summary: Create a mail server
+      description: Creates a comms.mail_server row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsMailServerInput'
+              - type: object
+                required:
+                - name
+                - direction
+                - protocol
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsMailServer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/mail_servers/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_mail_server_get
+      tags:
+      - comms
+      summary: Get a mail server
+      description: Returns one comms.mail_server row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsMailServer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_mail_server_update
+      tags:
+      - comms
+      summary: Update a mail server
+      description: Changes the given fields of a comms.mail_server row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsMailServerInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsMailServer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_mail_server_delete
+      tags:
+      - comms
+      summary: Delete a mail server
+      description: Deletes a comms.mail_server row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/messages:
+    get:
+      operationId: comms_message_list
+      tags:
+      - comms
+      summary: List messages
+      description: 'One entry in the discussion thread of any row (entity/entity_id) or of a channel (entity = comms.channel).
+        kind note = internal only.
+
+
+        Returns a page of comms.message rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where entity_id equals this value.
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where parent_id equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - comment
+          - note
+          - email_in
+          - email_out
+          - sms
+          - notification
+          - system
+        description: Only rows where kind equals this value.
+      - name: author_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where author_id equals this value.
+      - name: body_format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - html
+          - markdown
+          - text
+        description: Only rows where body_format equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsMessage'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_message_create
+      tags:
+      - comms
+      summary: Create a message
+      description: Creates a comms.message row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsMessageInput'
+              - type: object
+                required:
+                - entity
+                - entity_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/messages/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_message_get
+      tags:
+      - comms
+      summary: Get a message
+      description: Returns one comms.message row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_message_update
+      tags:
+      - comms
+      summary: Update a message
+      description: Changes the given fields of a comms.message row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsMessageInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_message_delete
+      tags:
+      - comms
+      summary: Delete a message
+      description: Deletes a comms.message row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/ratings:
+    get:
+      operationId: comms_rating_list
+      tags:
+      - comms
+      summary: List ratings
+      description: 'Customer satisfaction score (0-5) on any row: task, ticket, live chat, product review, course.
+
+
+        Returns a page of comms.rating rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where entity_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: rated_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where rated_party_id equals this value.
+      - name: is_published
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_published equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsRating'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_rating_create
+      tags:
+      - comms
+      summary: Create a rating
+      description: Creates a comms.rating row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsRatingInput'
+              - type: object
+                required:
+                - entity
+                - entity_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsRating'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/ratings/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_rating_get
+      tags:
+      - comms
+      summary: Get a rating
+      description: Returns one comms.rating row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsRating'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_rating_update
+      tags:
+      - comms
+      summary: Update a rating
+      description: Changes the given fields of a comms.rating row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsRatingInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsRating'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_rating_delete
+      tags:
+      - comms
+      summary: Delete a rating
+      description: Deletes a comms.rating row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/templates:
+    get:
+      operationId: comms_template_list
+      tags:
+      - comms
+      summary: List templates
+      description: 'Message template with {{placeholders}} rendered against a row of entity. Translations in core.translation.
+
+
+        Returns a page of comms.template rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - email
+          - sms
+          - push
+          - post
+        description: Only rows where channel equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommsTemplate'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: comms_template_create
+      tags:
+      - comms
+      summary: Create a template
+      description: Creates a comms.template row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CommsTemplateInput'
+              - type: object
+                required:
+                - name
+                - entity
+                - body
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /comms/templates/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: comms_template_get
+      tags:
+      - comms
+      summary: Get a template
+      description: Returns one comms.template row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: comms_template_update
+      tags:
+      - comms
+      summary: Update a template
+      description: Changes the given fields of a comms.template row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommsTemplateInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommsTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: comms_template_delete
+      tags:
+      - comms
+      summary: Delete a template
+      description: Deletes a comms.template row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    CommsActivity:
+      type: object
+      description: A scheduled next action on any row, assigned to a user.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        type_id:
+          type: integer
+          format: int64
+          x-references: comms.activity_type
+          description: Id of a comms.activity_type row.
+        summary:
+          type:
+          - string
+          - 'null'
+          description: Summary.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        due_on:
+          type: string
+          format: date
+          description: Due date.
+        owner_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        state:
+          type: string
+          enum:
+          - planned
+          - done
+          - cancelled
+          description: planned -> done (comms.activity_done) or cancelled.
+          readOnly: true
+          x-changed-by: action
+        done_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was completed.
+        feedback:
+          type:
+          - string
+          - 'null'
+          description: Feedback.
+        calendar_event_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.calendar_event
+          description: Id of a comms.calendar_event row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+    CommsActivityInput:
+      type: object
+      description: Writable fields of comms.activity.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        type_id:
+          type: integer
+          format: int64
+          x-references: comms.activity_type
+          description: Id of a comms.activity_type row.
+        summary:
+          type:
+          - string
+          - 'null'
+          description: Summary.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        due_on:
+          type: string
+          format: date
+          description: Due date.
+        owner_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        done_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was completed.
+        feedback:
+          type:
+          - string
+          - 'null'
+          description: Feedback.
+        calendar_event_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.calendar_event
+          description: Id of a comms.calendar_event row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+    CommsActivityType:
+      type: object
+      description: Kind of follow-up (call, meeting, to-do, approval ...).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        code:
+          type: string
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type: string
+          enum:
+          - todo
+          - call
+          - meeting
+          - email
+          - upload
+          - approval
+          description: Category.
+          default: todo
+        default_delay:
+          type: string
+          format: duration
+          description: Default delay.
+          default: 00:00:00
+        default_note:
+          type:
+          - string
+          - 'null'
+          description: Default note.
+        next_type_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.activity_type
+          description: Id of a comms.activity_type row.
+        entity:
+          type:
+          - string
+          - 'null'
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    CommsActivityTypeInput:
+      type: object
+      description: Writable fields of comms.activity_type.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        code:
+          type: string
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type: string
+          enum:
+          - todo
+          - call
+          - meeting
+          - email
+          - upload
+          - approval
+          description: Category.
+          default: todo
+        default_delay:
+          type: string
+          format: duration
+          description: Default delay.
+          default: 00:00:00
+        default_note:
+          type:
+          - string
+          - 'null'
+          description: Default note.
+        next_type_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.activity_type
+          description: Id of a comms.activity_type row.
+        entity:
+          type:
+          - string
+          - 'null'
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    CommsAlias:
+      type: object
+      description: Inbound e-mail address that creates rows of an entity (e.g. sales@ -> crm.lead) with default values.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        local_part:
+          type: string
+          description: Local part.
+        domain:
+          type: string
+          description: Domain.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        defaults:
+          description: Defaults.
+        parent_entity:
+          type:
+          - string
+          - 'null'
+          description: Parent entity.
+        parent_entity_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Parent entity id.
+        accept_from:
+          type: string
+          enum:
+          - everyone
+          - parties
+          - followers
+          description: Accept from.
+          default: everyone
+    CommsAliasInput:
+      type: object
+      description: Writable fields of comms.alias.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        local_part:
+          type: string
+          description: Local part.
+        domain:
+          type: string
+          description: Domain.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        defaults:
+          description: Defaults.
+        parent_entity:
+          type:
+          - string
+          - 'null'
+          description: Parent entity.
+        parent_entity_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Parent entity id.
+        accept_from:
+          type: string
+          enum:
+          - everyone
+          - parties
+          - followers
+          description: Accept from.
+          default: everyone
+    CommsBlocklist:
+      type: object
+      description: Addresses that must never receive mass communication.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        channel:
+          type: string
+          enum:
+          - email
+          - sms
+          description: Channel.
+        address:
+          type: string
+          description: Address.
+        reason:
+          type:
+          - string
+          - 'null'
+          description: Reason.
+    CommsBlocklistInput:
+      type: object
+      description: Writable fields of comms.blocklist.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        channel:
+          type: string
+          enum:
+          - email
+          - sms
+          description: Channel.
+        address:
+          type: string
+          description: Address.
+        reason:
+          type:
+          - string
+          - 'null'
+          description: Reason.
+    CommsCalendarAttendee:
+      type: object
+      description: Invitee of a calendar event and their answer.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: comms.calendar_event
+          description: Id of a comms.calendar_event row.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        status:
+          type: string
+          enum:
+          - needs_action
+          - accepted
+          - tentative
+          - declined
+          description: Status.
+          default: needs_action
+        access_token:
+          type:
+          - string
+          - 'null'
+          description: Secret token giving link-based access to this row.
+    CommsCalendarAttendeeInput:
+      type: object
+      description: Writable fields of comms.calendar_attendee.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: comms.calendar_event
+          description: Id of a comms.calendar_event row.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        status:
+          type: string
+          enum:
+          - needs_action
+          - accepted
+          - tentative
+          - declined
+          description: Status.
+          default: needs_action
+        access_token:
+          type:
+          - string
+          - 'null'
+          description: Secret token giving link-based access to this row.
+    CommsCalendarEvent:
+      type: object
+      description: Meeting or time block. Recurrence as an RFC 5545 RRULE on the parent; exceptions are child rows.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        period:
+          type: object
+          description: Time period covered.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        all_day:
+          type: boolean
+          description: All day.
+          default: false
+        location:
+          type:
+          - string
+          - 'null'
+          description: Location.
+        video_url:
+          type:
+          - string
+          - 'null'
+          description: Video url.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        privacy:
+          type: string
+          enum:
+          - public
+          - private
+          - confidential
+          description: Privacy.
+          default: public
+        availability:
+          type: string
+          enum:
+          - busy
+          - free
+          description: Availability.
+          default: busy
+        rrule:
+          type:
+          - string
+          - 'null'
+          description: Recurrence as an RFC 5545 RRULE.
+        recurrence_parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.calendar_event
+          description: Id of a comms.calendar_event row.
+        entity:
+          type:
+          - string
+          - 'null'
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Id of the row this is attached to.
+        reminders:
+          type: array
+          items:
+            type: string
+            format: duration
+            description: ISO 8601 duration, e.g. P2D or PT30M.
+          description: Reminders.
+        external_ids:
+          description: External ids.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CommsCalendarEventInput:
+      type: object
+      description: Writable fields of comms.calendar_event.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        period:
+          type: object
+          description: Time period covered.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        all_day:
+          type: boolean
+          description: All day.
+          default: false
+        location:
+          type:
+          - string
+          - 'null'
+          description: Location.
+        video_url:
+          type:
+          - string
+          - 'null'
+          description: Video url.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        privacy:
+          type: string
+          enum:
+          - public
+          - private
+          - confidential
+          description: Privacy.
+          default: public
+        availability:
+          type: string
+          enum:
+          - busy
+          - free
+          description: Availability.
+          default: busy
+        rrule:
+          type:
+          - string
+          - 'null'
+          description: Recurrence as an RFC 5545 RRULE.
+        recurrence_parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.calendar_event
+          description: Id of a comms.calendar_event row.
+        entity:
+          type:
+          - string
+          - 'null'
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Id of the row this is attached to.
+        reminders:
+          type: array
+          items:
+            type: string
+            format: duration
+            description: ISO 8601 duration, e.g. P2D or PT30M.
+          description: Reminders.
+        external_ids:
+          description: External ids.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CommsChannel:
+      type: object
+      description: 'Conversation container: team channel, group chat, direct message, live-chat session or mailing group;
+        threads are child channels.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - channel
+          - group
+          - direct
+          - livechat
+          - mailing_group
+          description: Variant of the record; see the allowed values.
+          default: channel
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.channel
+          description: Id of a comms.channel row.
+        is_public:
+          type: boolean
+          description: True when public.
+          default: false
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        livechat_site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Id of a web.site row.
+        livechat_operator_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        chat_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - open
+          - waiting
+          - closed
+          - null
+          description: Chat status.
+        visitor_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        visitor_name:
+          type:
+          - string
+          - 'null'
+          description: Visitor name.
+        last_message_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Last message timestamp.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CommsChannelInput:
+      type: object
+      description: Writable fields of comms.channel.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - channel
+          - group
+          - direct
+          - livechat
+          - mailing_group
+          description: Variant of the record; see the allowed values.
+          default: channel
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.channel
+          description: Id of a comms.channel row.
+        is_public:
+          type: boolean
+          description: True when public.
+          default: false
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        livechat_site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Id of a web.site row.
+        livechat_operator_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        chat_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - open
+          - waiting
+          - closed
+          - null
+          description: Chat status.
+        visitor_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        visitor_name:
+          type:
+          - string
+          - 'null'
+          description: Visitor name.
+        last_message_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Last message timestamp.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CommsChannelMember:
+      type: object
+      description: Membership of a party in a channel with read marker.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        channel_id:
+          type: integer
+          format: int64
+          x-references: comms.channel
+          description: Id of a comms.channel row.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - guest
+          - operator
+          - visitor
+          - bot
+          description: Role.
+          default: member
+        last_seen_message_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Last seen message id.
+        muted_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Muted until.
+        pinned:
+          type: boolean
+          description: Pinned.
+          default: true
+    CommsChannelMemberInput:
+      type: object
+      description: Writable fields of comms.channel_member.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        channel_id:
+          type: integer
+          format: int64
+          x-references: comms.channel
+          description: Id of a comms.channel row.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - member
+          - guest
+          - operator
+          - visitor
+          - bot
+          description: Role.
+          default: member
+        last_seen_message_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Last seen message id.
+        muted_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Muted until.
+        pinned:
+          type: boolean
+          description: Pinned.
+          default: true
+    CommsChatbotStep:
+      type: object
+      description: One step of a scripted live-chat bot; steps sharing `script` form a script.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        script:
+          type: string
+          description: Script.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        kind:
+          type: string
+          enum:
+          - text
+          - question_selection
+          - question_email
+          - question_phone
+          - free_input
+          - forward_operator
+          - create_lead
+          - create_ticket
+          description: Variant of the record; see the allowed values.
+        message:
+          type: string
+          description: Message.
+        answers:
+          description: Answers.
+        only_if_answers:
+          description: Only if answers.
+    CommsChatbotStepInput:
+      type: object
+      description: Writable fields of comms.chatbot_step.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        script:
+          type: string
+          description: Script.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        kind:
+          type: string
+          enum:
+          - text
+          - question_selection
+          - question_email
+          - question_phone
+          - free_input
+          - forward_operator
+          - create_lead
+          - create_ticket
+          description: Variant of the record; see the allowed values.
+        message:
+          type: string
+          description: Message.
+        answers:
+          description: Answers.
+        only_if_answers:
+          description: Only if answers.
+    CommsDelivery:
+      type: object
+      description: 'One recipient x transport of a message: the outbound queue and the per-recipient status / inbox. Workers
+        pick rows in state queued.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        message_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.message
+          description: Id of a comms.message row.
+        channel:
+          type: string
+          enum:
+          - inbox
+          - email
+          - sms
+          - push
+          - post
+          - whatsapp
+          description: Channel.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        address:
+          type:
+          - string
+          - 'null'
+          description: Address.
+        state:
+          type: string
+          enum:
+          - queued
+          - sent
+          - delivered
+          - read
+          - bounced
+          - failed
+          - cancelled
+          description: queued -> sent -> delivered -> read, or bounced / failed / cancelled.
+          default: queued
+        failure_reason:
+          type:
+          - string
+          - 'null'
+          description: Failure reason.
+        provider_ref:
+          type:
+          - string
+          - 'null'
+          description: Provider ref.
+        server_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Server id.
+        scheduled_at:
+          type: string
+          format: date-time
+          description: When it is planned to happen.
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent.
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Read timestamp.
+        cost:
+          type:
+          - number
+          - 'null'
+          description: Cost.
+    CommsDeliveryInput:
+      type: object
+      description: Writable fields of comms.delivery.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        message_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.message
+          description: Id of a comms.message row.
+        channel:
+          type: string
+          enum:
+          - inbox
+          - email
+          - sms
+          - push
+          - post
+          - whatsapp
+          description: Channel.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        address:
+          type:
+          - string
+          - 'null'
+          description: Address.
+        state:
+          type: string
+          enum:
+          - queued
+          - sent
+          - delivered
+          - read
+          - bounced
+          - failed
+          - cancelled
+          description: queued -> sent -> delivered -> read, or bounced / failed / cancelled.
+          default: queued
+        failure_reason:
+          type:
+          - string
+          - 'null'
+          description: Failure reason.
+        provider_ref:
+          type:
+          - string
+          - 'null'
+          description: Provider ref.
+        server_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Server id.
+        scheduled_at:
+          type: string
+          format: date-time
+          description: When it is planned to happen.
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent.
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Read timestamp.
+        cost:
+          type:
+          - number
+          - 'null'
+          description: Cost.
+    CommsFollower:
+      type: object
+      description: A party subscribed to the messages of a row.
+      properties:
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        topics:
+          type: array
+          items:
+            type: string
+          description: Topics.
+    CommsFollowerInput:
+      type: object
+      description: Writable fields of comms.follower.
+      properties:
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        topics:
+          type: array
+          items:
+            type: string
+          description: Topics.
+    CommsMailServer:
+      type: object
+      description: SMTP / IMAP / SMS gateway account.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        direction:
+          type: string
+          enum:
+          - outgoing
+          - incoming
+          description: Direction.
+        protocol:
+          type: string
+          enum:
+          - smtp
+          - imap
+          - pop3
+          - api
+          - sms_gateway
+          description: Protocol.
+        host:
+          type:
+          - string
+          - 'null'
+          description: Host.
+        port:
+          type:
+          - integer
+          - 'null'
+          description: Port.
+        username:
+          type:
+          - string
+          - 'null'
+          description: Username.
+        secret:
+          type:
+          - string
+          - 'null'
+          description: Password or token; never returned by the API.
+          writeOnly: true
+        encryption:
+          type: string
+          enum:
+          - none
+          - starttls
+          - ssl
+          description: Encryption.
+          default: starttls
+        sender_filter:
+          type:
+          - string
+          - 'null'
+          description: Sender filter.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CommsMailServerInput:
+      type: object
+      description: Writable fields of comms.mail_server.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        direction:
+          type: string
+          enum:
+          - outgoing
+          - incoming
+          description: Direction.
+        protocol:
+          type: string
+          enum:
+          - smtp
+          - imap
+          - pop3
+          - api
+          - sms_gateway
+          description: Protocol.
+        host:
+          type:
+          - string
+          - 'null'
+          description: Host.
+        port:
+          type:
+          - integer
+          - 'null'
+          description: Port.
+        username:
+          type:
+          - string
+          - 'null'
+          description: Username.
+        secret:
+          type:
+          - string
+          - 'null'
+          description: Password or token; never returned by the API.
+          writeOnly: true
+        encryption:
+          type: string
+          enum:
+          - none
+          - starttls
+          - ssl
+          description: Encryption.
+          default: starttls
+        sender_filter:
+          type:
+          - string
+          - 'null'
+          description: Sender filter.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CommsMessage:
+      type: object
+      description: One entry in the discussion thread of any row (entity/entity_id) or of a channel (entity = comms.channel).
+        kind note = internal only.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.message
+          description: Id of a comms.message row.
+        kind:
+          type: string
+          enum:
+          - comment
+          - note
+          - email_in
+          - email_out
+          - sms
+          - notification
+          - system
+          description: comment = visible to followers incl. customers; note = internal; email_in/out, sms = transported messages;
+            system = automatic log line.
+          default: comment
+        author_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        author_email:
+          type:
+          - string
+          - 'null'
+          description: Author email.
+        subject:
+          type:
+          - string
+          - 'null'
+          description: Subject.
+        body:
+          type: string
+          description: Content.
+          default: ''
+        body_format:
+          type: string
+          enum:
+          - html
+          - markdown
+          - text
+          description: Body format.
+          default: html
+        sent_at:
+          type: string
+          format: date-time
+          description: When it was sent.
+        external_id:
+          type:
+          - string
+          - 'null'
+          description: Transport identifier (RFC 5322 Message-ID, SMS provider id) used for threading replies.
+        reply_to:
+          type:
+          - string
+          - 'null'
+          description: Reply to.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        reactions:
+          description: Reactions.
+        pinned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Pinned timestamp.
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        poll:
+          description: Poll.
+    CommsMessageInput:
+      type: object
+      description: Writable fields of comms.message.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.message
+          description: Id of a comms.message row.
+        kind:
+          type: string
+          enum:
+          - comment
+          - note
+          - email_in
+          - email_out
+          - sms
+          - notification
+          - system
+          description: comment = visible to followers incl. customers; note = internal; email_in/out, sms = transported messages;
+            system = automatic log line.
+          default: comment
+        author_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        author_email:
+          type:
+          - string
+          - 'null'
+          description: Author email.
+        subject:
+          type:
+          - string
+          - 'null'
+          description: Subject.
+        body:
+          type: string
+          description: Content.
+          default: ''
+        body_format:
+          type: string
+          enum:
+          - html
+          - markdown
+          - text
+          description: Body format.
+          default: html
+        sent_at:
+          type: string
+          format: date-time
+          description: When it was sent.
+        external_id:
+          type:
+          - string
+          - 'null'
+          description: Transport identifier (RFC 5322 Message-ID, SMS provider id) used for threading replies.
+        reply_to:
+          type:
+          - string
+          - 'null'
+          description: Reply to.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        reactions:
+          description: Reactions.
+        pinned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Pinned timestamp.
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        poll:
+          description: Poll.
+    CommsRating:
+      type: object
+      description: 'Customer satisfaction score (0-5) on any row: task, ticket, live chat, product review, course.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        rated_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        score:
+          type:
+          - number
+          - 'null'
+          description: Score.
+        feedback:
+          type:
+          - string
+          - 'null'
+          description: Feedback.
+        access_token:
+          type:
+          - string
+          - 'null'
+          description: Secret token giving link-based access to this row.
+        answered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Answered timestamp.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: true
+    CommsRatingInput:
+      type: object
+      description: Writable fields of comms.rating.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type: integer
+          format: int64
+          description: Id of the row this is attached to.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        rated_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        score:
+          type:
+          - number
+          - 'null'
+          description: Score.
+        feedback:
+          type:
+          - string
+          - 'null'
+          description: Feedback.
+        access_token:
+          type:
+          - string
+          - 'null'
+          description: Secret token giving link-based access to this row.
+        answered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Answered timestamp.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: true
+    CommsTemplate:
+      type: object
+      description: Message template with {{placeholders}} rendered against a row of entity. Translations in core.translation.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        channel:
+          type: string
+          enum:
+          - email
+          - sms
+          - push
+          - post
+          description: Channel.
+          default: email
+        subject:
+          type:
+          - string
+          - 'null'
+          description: Subject.
+        body:
+          type: string
+          description: Content.
+        email_from:
+          type:
+          - string
+          - 'null'
+          description: Email from.
+        reply_to:
+          type:
+          - string
+          - 'null'
+          description: Reply to.
+        recipients:
+          type:
+          - string
+          - 'null'
+          description: Recipients.
+        report_template_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Report template ids.
+        lang_expr:
+          type:
+          - string
+          - 'null'
+          description: Lang expr.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+    CommsTemplateInput:
+      type: object
+      description: Writable fields of comms.template.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        entity:
+          type: string
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        channel:
+          type: string
+          enum:
+          - email
+          - sms
+          - push
+          - post
+          description: Channel.
+          default: email
+        subject:
+          type:
+          - string
+          - 'null'
+          description: Subject.
+        body:
+          type: string
+          description: Content.
+        email_from:
+          type:
+          - string
+          - 'null'
+          description: Email from.
+        reply_to:
+          type:
+          - string
+          - 'null'
+          description: Reply to.
+        recipients:
+          type:
+          - string
+          - 'null'
+          description: Recipients.
+        report_template_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Report template ids.
+        lang_expr:
+          type:
+          - string
+          - 'null'
+          description: Lang expr.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

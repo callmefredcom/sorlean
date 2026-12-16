@@ -1,0 +1,972 @@
+-- =====================================================================
+-- LeanERP · 05_inventory — warehouses, locations, stock movements (the ledger),
+-- stock levels (the balance, maintained by the database), lots, packages,
+-- supply routes/rules, replenishment, delivery carriers, landed costs.
+-- =====================================================================
+
+create table inventory.warehouse (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text not null,
+  code       text not null,
+  party_id bigint references core.party,
+  receipt_steps smallint not null default 1 check (receipt_steps between 1 and 3),
+  delivery_steps  smallint not null default 1 check (delivery_steps between 1 and 3),
+  root_location_id  bigint,
+  stock_location_id bigint,
+  input_location_id bigint,
+  output_location_id bigint,
+  resupplies_by_purchase boolean not null default true,
+  resupplies_by_manufacturing boolean not null default true,
+  sequence   int not null default 10,
+  active     boolean not null default true,
+  unique (company_id, code)
+);
+comment on table inventory.warehouse is 'A physical site holding stock. Creating one also creates its locations, transfer types and default supply route (inventory.warehouse_setup).';
+
+create table inventory.location (
+  like core._base including all,
+  name       text not null,
+  parent_id  bigint references inventory.location,
+  path       text not null default '',
+  kind       text not null default 'internal' check (kind in ('group','internal','supplier','customer','inventory_loss','production','transit')),
+  company_id bigint references core.company,
+  warehouse_id bigint references inventory.warehouse on delete cascade,
+  barcode    text unique,
+  is_scrap   boolean not null default false,
+  removal_strategy text check (removal_strategy in ('fifo','lifo','fefo','closest','least_packages')),
+  storage_category_id bigint,
+  count_frequency_days int,
+  last_counted_on date,
+  active     boolean not null default true
+);
+comment on table inventory.location is 'A place stock can be: shelf (internal), or a virtual counterpart — supplier, customer, inventory loss, production, transit. Moving stock between locations is the only way quantities change.';
+comment on column inventory.location.path is 'Full name from the root, e.g. WH/Stock/Shelf A (server maintained).';
+comment on column inventory.location.kind is 'internal = owned stock counted in on-hand; view = grouping node; others are virtual.';
+create index on inventory.location (parent_id);
+alter table inventory.warehouse
+  add foreign key (root_location_id) references inventory.location,
+  add foreign key (stock_location_id) references inventory.location,
+  add foreign key (input_location_id) references inventory.location,
+  add foreign key (output_location_id) references inventory.location;
+
+create function inventory.location_path() returns trigger language plpgsql as $$
+begin
+  new.path := coalesce((select path || '/' from inventory.location where id = new.parent_id), '') || new.name;
+  return new;
+end $$;
+create trigger location_path before insert or update of name, parent_id on inventory.location
+  for each row execute function inventory.location_path();
+
+create function inventory.location_tree(p_location_id bigint) returns setof bigint language sql stable as $$
+  with recursive t as (select id from inventory.location where id = p_location_id
+                       union all select l.id from inventory.location l join t on l.parent_id = t.id)
+  select id from t
+$$;
+comment on function inventory.location_tree(bigint) is 'A location and all its descendants.';
+
+create function inventory.virtual_location(p_kind text, p_company_id bigint default core.company_id()) returns bigint
+language plpgsql as $$
+declare v_id bigint;
+begin
+  select id into v_id from inventory.location where kind = p_kind and company_id is not distinct from p_company_id and parent_id is null and not is_scrap order by id limit 1;
+  if v_id is null then
+    insert into inventory.location (name, kind, company_id)
+    values (case p_kind when 'supplier' then 'Vendors' when 'customer' then 'Customers' when 'inventory_loss' then 'Inventory adjustment'
+                        when 'production' then 'Production' when 'transit' then 'Transit' else initcap(p_kind) end, p_kind, p_company_id)
+    returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+comment on function inventory.virtual_location(text, bigint) is 'Get or create the company''s virtual location of a kind (supplier, customer, inventory_loss, production, transit).';
+
+create table inventory.transfer_type (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  warehouse_id bigint references inventory.warehouse on delete cascade,
+  name       text not null,
+  code       text not null check (code in ('incoming','outgoing','internal','manufacturing','repair','dropship')),
+  sequence_prefix text not null,
+  default_source_location_id bigint references inventory.location,
+  default_dest_location_id   bigint references inventory.location,
+  reservation_timing text not null default 'at_confirm' check (reservation_timing in ('at_confirm','manual','by_date')),
+  backorder_policy   text not null default 'ask' check (backorder_policy in ('ask','always','never')),
+  creates_lots    boolean not null default false,
+  uses_existing_lots  boolean not null default true,
+  return_type_id bigint references inventory.transfer_type,
+  active     boolean not null default true
+);
+comment on table inventory.transfer_type is 'Kind of stock operation of a warehouse (Receipts, Delivery Orders, Internal Transfers, Manufacturing ...) with default locations and numbering.';
+
+create table inventory.lot (
+  like core._base including all,
+  company_id bigint references core.company,
+  variant_id bigint not null references catalog.variant,
+  name       text not null,
+  ref        text,
+  expires_on date,
+  best_before date,
+  note       text,
+  unique nulls not distinct (variant_id, name, company_id)
+);
+comment on table inventory.lot is 'Lot or serial number of a tracked variant.';
+
+create table inventory.package_type (
+  like core._base including all,
+  name text not null,
+  length numeric, width numeric, height numeric,
+  base_weight numeric, max_weight numeric,
+  barcode text,
+  carrier_code text
+);
+comment on table inventory.package_type is 'Kind of container (pallet, box) with dimensions and capacity.';
+
+create table inventory.package (
+  like core._base including all,
+  name       text not null unique,
+  package_type_id bigint references inventory.package_type,
+  parent_id  bigint references inventory.package,
+  location_id bigint references inventory.location,
+  company_id bigint references core.company,
+  shipping_weight numeric,
+  tracking_ref text
+);
+comment on table inventory.package is 'A physical container holding stock (may be nested).';
+
+create table inventory.stock_level (
+  like core._base including all,
+  company_id  bigint not null references core.company,
+  variant_id  bigint not null references catalog.variant,
+  location_id bigint not null references inventory.location,
+  lot_id      bigint references inventory.lot,
+  package_id  bigint references inventory.package,
+  owner_id    bigint references core.party,
+  quantity    numeric not null default 0,
+  reserved_qty numeric not null default 0 check (reserved_qty >= 0),
+  received_at     timestamptz not null default now(),
+  counted_qty numeric,
+  count_due_on date,
+  count_user_id bigint references core.app_user,
+  unique nulls not distinct (variant_id, location_id, lot_id, package_id, owner_id)
+);
+comment on table inventory.stock_level is 'Current stock balance: quantity of a variant at a location (per lot/package/owner), in the product''s unit. Maintained by stock movements — never write quantity directly; use inventory.adjust to correct a count.';
+comment on column inventory.stock_level.quantity is 'On-hand quantity (server maintained).';
+comment on column inventory.stock_level.reserved_qty is 'Part of quantity reserved for confirmed stock movements (server maintained).';
+comment on column inventory.stock_level.owner_id is 'Party owning the goods when held in consignment; NULL = the company.';
+comment on column inventory.stock_level.counted_qty is 'Quantity entered during a stock count, applied by inventory.apply_count.';
+create index on inventory.stock_level (location_id);
+
+create table inventory.supply_route (
+  like core._base including all,
+  name       text not null,
+  company_id bigint references core.company,
+  selectable_on text[] not null default '{product}',
+  sequence   int not null default 10,
+  active     boolean not null default true
+);
+comment on table inventory.supply_route is 'A named chain of rules describing how goods flow (deliver in 2 steps, buy, manufacture, dropship, to-order ...).';
+
+create table inventory.supply_rule (
+  like core._base including all,
+  route_id   bigint not null references inventory.supply_route on delete cascade,
+  name       text not null,
+  action     text not null check (action in ('pull','push','buy','manufacture')),
+  source_location_id bigint references inventory.location,
+  dest_location_id   bigint not null references inventory.location,
+  transfer_type_id  bigint references inventory.transfer_type,
+  supply_method text not null default 'from_stock' check (supply_method in ('from_stock','to_order','stock_then_order')),
+  delay_days int not null default 0,
+  auto_validate boolean not null default false,
+  warehouse_id bigint references inventory.warehouse on delete cascade,
+  company_id bigint references core.company,
+  sequence   int not null default 20,
+  active     boolean not null default true
+);
+comment on table inventory.supply_rule is 'One step of a supply route. pull: a need at dest_location is served by a stock movement from source_location (from_stock = take from stock, to_order = trigger a further need at the source). buy / manufacture: the need creates a purchase order / production order. push: goods arriving at source_location are forwarded to dest_location.';
+
+create table inventory.product_supply_route (
+  product_id bigint not null references catalog.product on delete cascade,
+  route_id   bigint not null references inventory.supply_route on delete cascade,
+  primary key (product_id, route_id)
+);
+comment on table inventory.product_supply_route is 'Supply routes enabled on a product (in addition to its warehouse''s default supply routes).';
+
+create table inventory.warehouse_supply_route (
+  warehouse_id bigint not null references inventory.warehouse on delete cascade,
+  route_id     bigint not null references inventory.supply_route on delete cascade,
+  primary key (warehouse_id, route_id)
+);
+comment on table inventory.warehouse_supply_route is 'Default supply routes of a warehouse.';
+
+create table inventory.carrier (
+  like core._base including all,
+  name       text not null,
+  company_id bigint references core.company,
+  pricing    text not null default 'fixed' check (pricing in ('fixed','rules','provider')),
+  provider   text,
+  provider_config jsonb not null default '{}',
+  variant_id bigint references catalog.variant,
+  fixed_price numeric not null default 0,
+  margin_percent numeric not null default 0,
+  free_above  numeric,
+  country_ids bigint[] not null default '{}',
+  zip_prefixes text[] not null default '{}',
+  max_weight numeric,
+  tracking_url text,
+  is_pickup  boolean not null default false,
+  is_published boolean not null default false,
+  sequence   int not null default 10,
+  active     boolean not null default true
+);
+comment on table inventory.carrier is 'Shipping method and how its price is computed: fixed, by rules (carrier_rate) or by an external provider (DHL, UPS, FedEx, Sendcloud ...). variant_id is the service product invoiced.';
+
+create table inventory.carrier_rate (
+  like core._base including all,
+  carrier_id bigint not null references inventory.carrier on delete cascade,
+  sequence   int not null default 10,
+  variable   text not null default 'weight' check (variable in ('weight','volume','price','quantity')),
+  max_value  numeric not null,
+  base_price numeric not null default 0,
+  factor     numeric not null default 0,
+  factor_variable text not null default 'weight' check (factor_variable in ('weight','volume','price','quantity'))
+);
+comment on table inventory.carrier_rate is 'Rate rule: when variable <= max_value, price = base_price + factor x factor_variable. First matching rule by sequence applies.';
+
+create table inventory.batch (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text not null,
+  kind       text not null default 'batch' check (kind in ('batch','wave')),
+  owner_id   bigint references core.app_user,
+  transfer_type_id bigint references inventory.transfer_type,
+  scheduled_at timestamptz,
+  state      text not null default 'draft' check (state in ('draft','in_progress','done','cancelled')),
+  vehicle_id bigint,
+  dock       text
+);
+comment on table inventory.batch is 'Group of transfers processed together by one operator (batch or wave processing).';
+
+create table inventory.transfer (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text,
+  transfer_type_id bigint not null references inventory.transfer_type,
+  state      text not null default 'draft' check (state in ('draft','waiting','ready','done','cancelled')),
+  party_id bigint references core.party,
+  source_location_id bigint not null references inventory.location,
+  dest_location_id   bigint not null references inventory.location,
+  scheduled_at timestamptz not null default now(),
+  deadline_at  timestamptz,
+  done_at      timestamptz,
+  origin     text,
+  group_key  text,
+  priority   smallint not null default 0 check (priority in (0,1)),
+  ship_policy text not null default 'partial' check (ship_policy in ('partial','complete')),
+  backorder_of_id bigint references inventory.transfer,
+  return_of_id    bigint references inventory.transfer,
+  owner_id   bigint references core.app_user,
+  batch_id   bigint references inventory.batch on delete set null,
+  carrier_id bigint references inventory.carrier,
+  tracking_ref text,
+  shipping_weight numeric,
+  carrier_price numeric,
+  note       text,
+  signed_by  text
+);
+comment on table inventory.transfer is 'A stock operation document: receipt, delivery order, internal transfer. Holds stock movements; validated as a whole. | flags: audited';
+comment on column inventory.transfer.state is '[action-only] draft -> waiting (stock missing) / ready (reserved) -> done, or cancelled. Use inventory.transfer_confirm / transfer_validate / transfer_cancel.';
+comment on column inventory.transfer.group_key is 'Replenishment group: stock movements created for the same source document share it.';
+comment on column inventory.transfer.owner_id is 'Responsible operator.';
+create index on inventory.transfer (company_id, state, scheduled_at);
+create index on inventory.transfer (group_key);
+
+create table inventory.movement (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  transfer_id bigint references inventory.transfer on delete cascade,
+  variant_id bigint not null references catalog.variant,
+  unit_id     bigint not null references core.unit,
+  demand_qty numeric not null default 0 check (demand_qty >= 0),
+  done_qty   numeric not null default 0,
+  state      text not null default 'draft' check (state in ('draft','waiting','confirmed','partially_reserved','reserved','done','cancelled')),
+  source_location_id bigint not null references inventory.location,
+  dest_location_id   bigint not null references inventory.location,
+  scheduled_at timestamptz not null default now(),
+  done_at    timestamptz,
+  description text,
+  origin     text,
+  group_key  text,
+  party_id bigint references core.party,
+  supply_method text not null default 'from_stock' check (supply_method in ('from_stock','to_order')),
+  rule_id    bigint references inventory.supply_rule,
+  unit_cost  numeric,
+  value      numeric,
+  is_scrap   boolean not null default false,
+  is_inventory boolean not null default false,
+  returned_movement_id bigint references inventory.movement,
+  reason     text,
+  journal_entry_id bigint references accounting.journal_entry
+);
+comment on table inventory.movement is 'Planned or executed movement of one variant between two locations — the stock ledger. state done rows are immutable history; stock levels are derived from them.';
+comment on column inventory.movement.state is '[action-only] draft -> confirmed/waiting -> partially_reserved/reserved -> done, or cancelled.';
+comment on column inventory.movement.demand_qty is 'Quantity to move, in unit_id.';
+comment on column inventory.movement.done_qty is 'Quantity actually moved, in unit_id (server computed from movement lines when done).';
+comment on column inventory.movement.unit_cost is 'Unit cost in company currency for valuation (incoming: purchase price; outgoing: variant cost at that time).';
+comment on column inventory.movement.value is 'Stock value moved in company currency (server computed).';
+create index on inventory.movement (transfer_id);
+create index on inventory.movement (variant_id, state);
+create index on inventory.movement (group_key);
+
+create table inventory.movement_link (
+  from_movement_id bigint not null references inventory.movement on delete cascade,
+  to_movement_id   bigint not null references inventory.movement on delete cascade,
+  primary key (from_movement_id, to_movement_id)
+);
+comment on table inventory.movement_link is 'Chains stock movements of a multi-step flow: to_movement waits for from_movement to be done.';
+
+create table inventory.movement_line (
+  like core._base including all,
+  movement_id    bigint not null references inventory.movement on delete cascade,
+  company_id bigint not null references core.company,
+  variant_id bigint not null references catalog.variant,
+  quantity   numeric not null check (quantity >= 0),
+  lot_id     bigint references inventory.lot,
+  lot_name   text,
+  package_id bigint references inventory.package,
+  result_package_id bigint references inventory.package,
+  owner_id   bigint references core.party,
+  source_location_id bigint not null references inventory.location,
+  dest_location_id   bigint not null references inventory.location,
+  picked     boolean not null default false,
+  is_reserved boolean not null default false,
+  done_at    timestamptz
+);
+comment on table inventory.movement_line is 'Detail of a stock movement: which lot/package from which exact location to which exact location, in the product''s unit. Created by reservation; operators set picked or add lines. lot_name creates the lot on validation.';
+comment on column inventory.movement_line.quantity is 'Quantity in the product unit.';
+comment on column inventory.movement_line.is_reserved is 'Server set: this line holds a reservation on the source stock level.';
+create index on inventory.movement_line (movement_id);
+create index on inventory.movement_line (lot_id);
+
+create table inventory.reorder_rule (
+  like core._base including all,
+  company_id  bigint not null default core.company_id() references core.company,
+  variant_id  bigint not null references catalog.variant,
+  warehouse_id bigint not null references inventory.warehouse,
+  location_id bigint not null references inventory.location,
+  min_qty     numeric not null default 0,
+  max_qty     numeric not null default 0,
+  multiple    numeric not null default 1 check (multiple > 0),
+  trigger     text not null default 'auto' check (trigger in ('auto','manual')),
+  route_id    bigint references inventory.supply_route,
+  supplier_price_id bigint references catalog.supplier_price,
+  snoozed_until date,
+  active      boolean not null default true,
+  unique (variant_id, location_id)
+);
+comment on table inventory.reorder_rule is 'Min/max replenishment rule: when the forecast at location drops below min_qty, replenish up to max_qty (inventory.replenish).';
+
+create table inventory.putaway_rule (
+  like core._base including all,
+  company_id  bigint not null default core.company_id() references core.company,
+  in_location_id  bigint not null references inventory.location,
+  out_location_id bigint not null references inventory.location,
+  variant_id  bigint references catalog.variant,
+  category_id bigint references catalog.category,
+  package_type_id bigint references inventory.package_type,
+  storage_category_id bigint,
+  sequence    int not null default 10
+);
+comment on table inventory.putaway_rule is 'Where to store incoming goods: products of a variant/category arriving at in_location go to out_location.';
+
+create table inventory.storage_category (
+  like core._base including all,
+  name text not null,
+  max_weight numeric,
+  mixing text not null default 'mixed' check (mixing in ('empty','same','mixed')),
+  capacities jsonb not null default '[]'
+);
+comment on table inventory.storage_category is 'Capacity class of locations: maximum weight, mixing policy and per-product or per-package-type capacities.';
+alter table inventory.location add foreign key (storage_category_id) references inventory.storage_category;
+alter table inventory.putaway_rule add foreign key (storage_category_id) references inventory.storage_category;
+
+create table inventory.landed_cost (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text,
+  date       date not null default current_date,
+  state      text not null default 'draft' check (state in ('draft','done','cancelled')),
+  transfer_ids bigint[] not null default '{}',
+  vendor_bill_id bigint references accounting.journal_entry,
+  journal_entry_id bigint references accounting.journal_entry
+);
+comment on table inventory.landed_cost is 'Extra costs (freight, duties, insurance) spread over received goods to raise their stock value.';
+comment on column inventory.landed_cost.state is '[action-only] draft -> done (inventory.landed_cost_validate).';
+
+create table inventory.landed_cost_line (
+  like core._base including all,
+  landed_cost_id bigint not null references inventory.landed_cost on delete cascade,
+  name       text not null,
+  variant_id bigint references catalog.variant,
+  amount     numeric not null,
+  allocation_basis text not null default 'by_value' check (allocation_basis in ('equal','by_quantity','by_value','by_weight','by_volume')),
+  account_id bigint references accounting.account
+);
+comment on table inventory.landed_cost_line is 'One cost to allocate and the key used to split it across the received stock movements.';
+
+create table inventory.barcode_rule (
+  like core._base including all,
+  name     text not null,
+  pattern  text not null,
+  type     text not null check (type in ('product','lot','package','location','weight','price','quantity','gs1','coupon','cashier','client','discount')),
+  encoding text not null default 'any',
+  alias    text,
+  sequence int not null default 10
+);
+comment on table inventory.barcode_rule is 'How to interpret scanned barcodes (regex pattern -> meaning), incl. GS1 application identifiers and weight/price-embedded codes.';
+
+-- =====================================================================
+-- Warehouse bootstrap
+-- =====================================================================
+create function inventory.warehouse_setup() returns trigger language plpgsql as $$
+declare v_view bigint; v_stock bigint; v_route bigint; v_in bigint; v_out bigint; v_int bigint;
+begin
+  insert into inventory.location (name, kind, company_id, warehouse_id) values (new.code, 'group', new.company_id, new.id) returning id into v_view;
+  insert into inventory.location (name, kind, parent_id, company_id, warehouse_id) values ('Stock', 'internal', v_view, new.company_id, new.id) returning id into v_stock;
+  update inventory.warehouse set root_location_id = v_view, stock_location_id = v_stock where id = new.id;
+  insert into inventory.transfer_type (company_id, warehouse_id, name, code, sequence_prefix, default_source_location_id, default_dest_location_id, creates_lots)
+  values (new.company_id, new.id, 'Receipts', 'incoming', new.code || '/IN/', inventory.virtual_location('supplier', new.company_id), v_stock, true) returning id into v_in;
+  insert into inventory.transfer_type (company_id, warehouse_id, name, code, sequence_prefix, default_source_location_id, default_dest_location_id)
+  values (new.company_id, new.id, 'Delivery Orders', 'outgoing', new.code || '/OUT/', v_stock, inventory.virtual_location('customer', new.company_id)) returning id into v_out;
+  insert into inventory.transfer_type (company_id, warehouse_id, name, code, sequence_prefix, default_source_location_id, default_dest_location_id)
+  values (new.company_id, new.id, 'Internal Transfers', 'internal', new.code || '/INT/', v_stock, v_stock) returning id into v_int;
+  insert into inventory.transfer_type (company_id, warehouse_id, name, code, sequence_prefix, default_source_location_id, default_dest_location_id, creates_lots)
+  values (new.company_id, new.id, 'Manufacturing', 'manufacturing', new.code || '/MO/', v_stock, v_stock, true);
+  update inventory.transfer_type set return_type_id = v_in where id = v_out;
+  update inventory.transfer_type set return_type_id = v_out where id = v_in;
+  insert into inventory.supply_route (name, company_id, selectable_on) values (new.name || ': default', new.company_id, '{warehouse}') returning id into v_route;
+  insert into inventory.warehouse_supply_route values (new.id, v_route);
+  insert into inventory.supply_rule (route_id, name, action, source_location_id, dest_location_id, transfer_type_id, warehouse_id, company_id, sequence)
+  values (v_route, new.code || ': Stock → Customers', 'pull', v_stock, inventory.virtual_location('customer', new.company_id), v_out, new.id, new.company_id, 10);
+  if new.resupplies_by_purchase then
+    insert into inventory.supply_rule (route_id, name, action, dest_location_id, transfer_type_id, warehouse_id, company_id, sequence)
+    values (v_route, new.code || ': Buy', 'buy', v_stock, v_in, new.id, new.company_id, 30);
+  end if;
+  return null;
+end $$;
+create trigger warehouse_setup after insert on inventory.warehouse for each row execute function inventory.warehouse_setup();
+
+-- =====================================================================
+-- Stock level maintenance and availability
+-- =====================================================================
+create function inventory.stock_level_add(p_company_id bigint, p_variant_id bigint, p_location_id bigint, p_qty numeric,
+                                    p_lot_id bigint default null, p_package_id bigint default null, p_owner_id bigint default null,
+                                    p_reserved_delta numeric default 0)
+returns void language plpgsql as $$
+begin
+  if not exists (select 1 from inventory.location where id = p_location_id and kind in ('internal','transit')) then return; end if;
+  insert into inventory.stock_level as q (company_id, variant_id, location_id, lot_id, package_id, owner_id, quantity, reserved_qty)
+  values (p_company_id, p_variant_id, p_location_id, p_lot_id, p_package_id, p_owner_id, p_qty, greatest(p_reserved_delta, 0))
+  on conflict (variant_id, location_id, lot_id, package_id, owner_id)
+  do update set quantity = q.quantity + p_qty, reserved_qty = greatest(q.reserved_qty + p_reserved_delta, 0);
+end $$;
+
+create function inventory.available(p_variant_id bigint, p_location_id bigint default null, p_lot_id bigint default null)
+returns table (on_hand numeric, reserved numeric, available numeric, incoming numeric, outgoing numeric, forecast numeric)
+language sql stable as $$
+  with loc as (select id from inventory.location l
+                where l.kind = 'internal' and (p_location_id is null or l.id in (select inventory.location_tree(p_location_id)))),
+  q as (select coalesce(sum(quantity), 0) as on_hand, coalesce(sum(reserved_qty), 0) as reserved
+          from inventory.stock_level where variant_id = p_variant_id and location_id in (select id from loc)
+           and (p_lot_id is null or lot_id = p_lot_id)),
+  m as (select coalesce(sum(core.unit_convert(mv.demand_qty, mv.unit_id, p.unit_id)) filter (where mv.dest_location_id in (select id from loc) and mv.source_location_id not in (select id from loc)), 0) as incoming,
+               coalesce(sum(core.unit_convert(mv.demand_qty, mv.unit_id, p.unit_id)) filter (where mv.source_location_id in (select id from loc) and mv.dest_location_id not in (select id from loc)), 0) as outgoing
+          from inventory.movement mv join catalog.variant v on v.id = mv.variant_id join catalog.product p on p.id = v.product_id
+         where mv.variant_id = p_variant_id and mv.state in ('waiting','confirmed','partially_reserved','reserved'))
+  select q.on_hand, q.reserved, q.on_hand - q.reserved, m.incoming, m.outgoing, q.on_hand + m.incoming - m.outgoing from q, m
+$$;
+comment on function inventory.available(bigint, bigint, bigint) is '@action Stock position of a variant (optionally within a location subtree or for one lot): on hand, reserved, available to promise, incoming, outgoing and forecast, in the product unit. Read-only.';
+
+create view inventory.stock_on_hand with (security_invoker = true) as
+  select q.company_id, q.variant_id, v.product_id, l.warehouse_id, q.location_id, l.path as location, q.lot_id, q.package_id, q.owner_id,
+         q.quantity, q.reserved_qty, q.quantity - q.reserved_qty as available_quantity,
+         round(q.quantity * v.cost, 2) as value, q.received_at
+    from inventory.stock_level q
+    join inventory.location l on l.id = q.location_id and l.kind = 'internal'
+    join catalog.variant v on v.id = q.variant_id
+   where q.quantity <> 0;
+comment on view inventory.stock_on_hand is 'On-hand stock per variant, location, lot and package with its value at current cost.';
+
+create view inventory.movement_history with (security_invoker = true) as
+  select ml.id, m.company_id, m.done_at, m.variant_id, ml.lot_id, ml.package_id, ml.quantity,
+         ml.source_location_id, ls.path as source, ml.dest_location_id, ld.path as dest,
+         m.transfer_id, t.name as transfer, m.origin, m.party_id, m.unit_cost, m.is_scrap, m.is_inventory
+    from inventory.movement_line ml
+    join inventory.movement m on m.id = ml.movement_id and m.state = 'done'
+    join inventory.location ls on ls.id = ml.source_location_id
+    join inventory.location ld on ld.id = ml.dest_location_id
+    left join inventory.transfer t on t.id = m.transfer_id;
+comment on view inventory.movement_history is 'Completed stock movements, one row per lot/package detail — traceability upstream and downstream.';
+
+-- =====================================================================
+-- Stock movement life cycle
+-- =====================================================================
+create function inventory.movement_reserve(p_movement_id bigint) returns numeric language plpgsql set app.action = 'on' as $$
+declare m inventory.movement; p record; v_need numeric; v_have numeric; q record; v_take numeric; v_strategy text;
+begin
+  select * into m from inventory.movement where id = p_movement_id for update;
+  if m.state not in ('confirmed','waiting','partially_reserved') then return 0; end if;
+  select pr.unit_id, pr.is_stocked, pr.tracking, c.removal_strategy into p
+    from catalog.variant v join catalog.product pr on pr.id = v.product_id left join catalog.category c on c.id = pr.category_id where v.id = m.variant_id;
+  -- upstream stock movements not finished yet: wait
+  if exists (select 1 from inventory.movement_link k join inventory.movement u on u.id = k.from_movement_id where k.to_movement_id = m.id and u.state not in ('done','cancelled')) then
+    update inventory.movement set state = 'waiting' where id = m.id; return 0;
+  end if;
+  v_need := core.unit_convert(m.demand_qty, m.unit_id, p.unit_id)
+            - coalesce((select sum(quantity) from inventory.movement_line where movement_id = m.id), 0);
+  if v_need <= 0 then update inventory.movement set state = 'reserved' where id = m.id; return 0; end if;
+  if not p.is_stocked or not exists (select 1 from inventory.location where id = m.source_location_id and kind in ('internal','transit')) then
+    -- nothing to reserve against a virtual source or for non-stored products
+    insert into inventory.movement_line (movement_id, company_id, variant_id, quantity, source_location_id, dest_location_id)
+    values (m.id, m.company_id, m.variant_id, v_need, m.source_location_id, inventory.putaway(m.variant_id, m.dest_location_id));
+    update inventory.movement set state = 'reserved' where id = m.id;
+    return v_need;
+  end if;
+  v_strategy := coalesce((select removal_strategy from inventory.location where id = m.source_location_id), p.removal_strategy, 'fifo');
+  v_have := 0;
+  for q in select qu.* from inventory.stock_level qu left join inventory.lot lo on lo.id = qu.lot_id
+            where qu.variant_id = m.variant_id and qu.location_id in (select inventory.location_tree(m.source_location_id))
+              and qu.quantity - qu.reserved_qty > 0
+            order by case v_strategy when 'fefo' then lo.expires_on end nulls last,
+                     case when v_strategy = 'lifo' then qu.received_at end desc nulls last, qu.received_at, qu.id
+            for update of qu loop
+    exit when v_need <= 0;
+    v_take := least(q.quantity - q.reserved_qty, v_need);
+    update inventory.stock_level set reserved_qty = reserved_qty + v_take where id = q.id;
+    insert into inventory.movement_line (movement_id, company_id, variant_id, quantity, lot_id, package_id, owner_id, source_location_id, dest_location_id, is_reserved)
+    values (m.id, m.company_id, m.variant_id, v_take, q.lot_id, q.package_id, q.owner_id, q.location_id, inventory.putaway(m.variant_id, m.dest_location_id), true);
+    v_need := v_need - v_take; v_have := v_have + v_take;
+  end loop;
+  update inventory.movement set state = case when v_need <= 0 then 'reserved'
+                                         when exists (select 1 from inventory.movement_line where movement_id = m.id) then 'partially_reserved'
+                                         else 'confirmed' end where id = m.id;
+  return v_have;
+end $$;
+comment on function inventory.movement_reserve(bigint) is 'Reserve available stock for a confirmed stock movement following the removal strategy (FIFO/LIFO/FEFO). Returns the quantity newly reserved.';
+
+create function inventory.putaway(p_variant_id bigint, p_location_id bigint) returns bigint language sql stable as $$
+  select coalesce((select r.out_location_id from inventory.putaway_rule r
+                    where r.in_location_id = p_location_id
+                      and (r.variant_id = p_variant_id
+                           or r.category_id = (select p.category_id from catalog.variant v join catalog.product p on p.id = v.product_id where v.id = p_variant_id)
+                           or (r.variant_id is null and r.category_id is null))
+                    order by (r.variant_id is not null) desc, (r.category_id is not null) desc, r.sequence limit 1), p_location_id)
+$$;
+
+create function inventory.movement_copy(p_movement_id bigint, p_overrides jsonb) returns bigint language plpgsql as $$
+declare v_id bigint := nextval(pg_get_serial_sequence('inventory.movement', 'id'));
+begin
+  -- copies every column (including link columns added by other domains), then applies overrides
+  insert into inventory.movement
+  select (jsonb_populate_record(null::inventory.movement,
+            to_jsonb(m) - '{created_at,updated_at,done_at,journal_entry_id,value}'::text[]
+            || jsonb_build_object('id', v_id, 'done_qty', 0, 'created_at', now(), 'updated_at', now()) || p_overrides)).*
+    from inventory.movement m where m.id = p_movement_id;
+  return v_id;
+end $$;
+comment on function inventory.movement_copy(bigint, jsonb) is 'Duplicate a stock movement with column overrides (used for backorders and returns).';
+
+create function inventory.transfer_refresh_state(p_transfer_id bigint) returns text language plpgsql set app.action = 'on' as $$
+declare v_state text; t inventory.transfer;
+begin
+  select * into t from inventory.transfer where id = p_transfer_id;
+  if t.state in ('done','cancelled') then return t.state; end if;
+  select case when count(*) = 0 then 'draft'
+              when bool_and(state = 'cancelled') then 'cancelled'
+              when bool_and(state in ('done','cancelled')) then 'done'
+              when bool_or(state = 'draft') then 'draft'
+              when (t.ship_policy = 'complete' and bool_and(state in ('reserved','done','cancelled')))
+                or (t.ship_policy = 'partial' and bool_or(state in ('reserved','partially_reserved'))) then 'ready'
+              else 'waiting' end
+    into v_state from inventory.movement where transfer_id = p_transfer_id;
+  update inventory.transfer set state = v_state where id = p_transfer_id and state <> v_state;
+  return v_state;
+end $$;
+
+create function inventory.transfer_confirm(p_transfer_id bigint) returns text language plpgsql set app.action = 'on' as $$
+declare t inventory.transfer; ot inventory.transfer_type; v_movement bigint;
+begin
+  perform core.require_row('inventory.transfer', p_transfer_id, 'write');
+  select * into t from inventory.transfer where id = p_transfer_id for update;
+  if not found then perform core.fail('not_found', format('transfer %s not found', p_transfer_id)); end if;
+  if t.state in ('done','cancelled') then perform core.fail('transfer_closed', format('transfer is %s', t.state)); end if;
+  if not exists (select 1 from inventory.movement where transfer_id = t.id) then perform core.fail('transfer_empty', 'add at least one stock movement'); end if;
+  select * into ot from inventory.transfer_type where id = t.transfer_type_id;
+  if t.name is null then
+    update inventory.transfer set name = core.next_number('inventory.' || ot.sequence_prefix, t.company_id, current_date, ot.sequence_prefix) where id = t.id;
+  end if;
+  update inventory.movement set state = 'confirmed' where transfer_id = t.id and state = 'draft';
+  if ot.reservation_timing <> 'manual' then
+    for v_movement in select id from inventory.movement where transfer_id = t.id and state in ('confirmed','waiting','partially_reserved') order by id loop
+      perform inventory.movement_reserve(v_movement);
+    end loop;
+  end if;
+  return inventory.transfer_refresh_state(t.id);
+end $$;
+comment on function inventory.transfer_confirm(bigint) is '@action Confirm a transfer and try to reserve stock for it ("check availability"; safe to call again). Returns the new state: ready when stock is reserved, waiting otherwise. [when state in (draft, waiting, ready)]';
+
+create function inventory.movement_done(p_movement_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare m inventory.movement; p record; l record; v_qty numeric := 0; v_lot bigint; v_src_int boolean; v_dst_int boolean; v_onhand numeric; v_cost numeric; v_ccy bigint;
+        v_val bigint; v_var bigint; v_entry bigint; v_journal bigint;
+begin
+  select * into m from inventory.movement where id = p_movement_id for update;
+  if m.state in ('done','cancelled') then return; end if;
+  select pr.id as product_id, pr.unit_id, pr.is_stocked, pr.tracking, pr.name, v.cost, c.costing_method, c.valuation, pr.category_id
+    into p from catalog.variant v join catalog.product pr on pr.id = v.product_id left join catalog.category c on c.id = pr.category_id where v.id = m.variant_id;
+  -- if the operator picked specific lines only those count; otherwise everything prepared is moved
+  if exists (select 1 from inventory.movement_line where movement_id = m.id and picked) then
+    for l in select * from inventory.movement_line where movement_id = m.id and not picked loop
+      if l.is_reserved then
+        update inventory.stock_level set reserved_qty = greatest(reserved_qty - l.quantity, 0)
+         where variant_id = l.variant_id and location_id = l.source_location_id and lot_id is not distinct from l.lot_id
+           and package_id is not distinct from l.package_id and owner_id is not distinct from l.owner_id;
+      end if;
+      delete from inventory.movement_line where id = l.id;
+    end loop;
+  end if;
+  if not exists (select 1 from inventory.movement_line where movement_id = m.id) then
+    insert into inventory.movement_line (movement_id, company_id, variant_id, quantity, source_location_id, dest_location_id)
+    values (m.id, m.company_id, m.variant_id, core.unit_convert(m.demand_qty, m.unit_id, p.unit_id), m.source_location_id, inventory.putaway(m.variant_id, m.dest_location_id));
+  end if;
+  select kind in ('internal','transit') into v_src_int from inventory.location where id = m.source_location_id;
+  select kind in ('internal','transit') into v_dst_int from inventory.location where id = m.dest_location_id;
+  select coalesce(sum(quantity), 0) into v_onhand from inventory.stock_level qu join inventory.location lo on lo.id = qu.location_id and lo.kind = 'internal'
+   where qu.variant_id = m.variant_id and qu.company_id = m.company_id;
+
+  for l in select * from inventory.movement_line where movement_id = m.id and quantity > 0 loop
+    v_lot := l.lot_id;
+    if v_lot is null and l.lot_name is not null then
+      insert into inventory.lot (company_id, variant_id, name) values (m.company_id, m.variant_id, l.lot_name)
+      on conflict (variant_id, name, company_id) do update set name = excluded.name returning id into v_lot;
+      update inventory.movement_line set lot_id = v_lot where id = l.id;
+    end if;
+    if p.is_stocked and p.tracking <> 'none' and v_lot is null and (v_src_int or v_dst_int) then
+      perform core.fail('lot_required', format('%s is tracked by %s: give a lot_id or lot_name on each movement line', p.name, p.tracking));
+    end if;
+    if p.tracking = 'serial' and l.quantity <> 1 then
+      perform core.fail('serial_quantity', format('%s is tracked by serial number: one unit per movement line', p.name));
+    end if;
+    if p.is_stocked then
+      perform inventory.stock_level_add(m.company_id, m.variant_id, l.source_location_id, -l.quantity, v_lot, l.package_id, l.owner_id,
+                                  case when l.is_reserved then -l.quantity else 0 end);
+      perform inventory.stock_level_add(m.company_id, m.variant_id, l.dest_location_id, l.quantity, v_lot, coalesce(l.result_package_id, l.package_id), l.owner_id);
+    end if;
+    v_qty := v_qty + l.quantity;
+  end loop;
+  update inventory.movement_line set done_at = now(), is_reserved = false where movement_id = m.id;
+
+  -- valuation: entering company stock = at movement cost (updates average cost); leaving = at current cost
+  v_cost := case when not v_src_int and v_dst_int then coalesce(m.unit_cost, p.cost) else p.cost end;
+  if p.is_stocked and not v_src_int and v_dst_int and p.costing_method in ('average','fifo') and v_onhand + v_qty > 0 then
+    update catalog.variant set cost = round((greatest(v_onhand, 0) * cost + v_qty * v_cost) / (greatest(v_onhand, 0) + v_qty), 6) where id = m.variant_id;
+  end if;
+  update inventory.movement set state = 'done', done_at = now(), done_qty = core.unit_convert(v_qty, p.unit_id, m.unit_id),
+         unit_cost = v_cost, value = round(v_qty * v_cost, 2) where id = m.id;
+
+  -- perpetual valuation: mirror the value change in the ledger
+  if p.is_stocked and p.valuation = 'perpetual' and v_src_int <> v_dst_int and round(v_qty * v_cost, 2) <> 0 then
+    select coalesce(ca.stock_valuation_account_id, accounting.setting_id(m.company_id, 'stock_valuation_account_id')),
+           coalesce(ca.stock_variation_account_id, accounting.setting_id(m.company_id, 'stock_variation_account_id'))
+      into v_val, v_var from (select 1) o left join accounting.category_account ca on ca.category_id = p.category_id and ca.company_id = m.company_id;
+    v_journal := accounting.setting_id(m.company_id, 'misc_journal_id');
+    if v_val is not null and v_var is not null and v_journal is not null then
+      select currency_id into v_ccy from core.company where id = m.company_id;
+      insert into accounting.journal_entry (company_id, journal_id, type, currency_id, ref) values (m.company_id, v_journal, 'entry', v_ccy, 'Stock: ' || p.name) returning id into v_entry;
+      insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, variant_id, quantity, debit, credit)
+      values (v_entry, m.company_id, v_val, p.name, m.variant_id, v_qty, case when v_dst_int then round(v_qty * v_cost, 2) else 0 end, case when v_dst_int then 0 else round(v_qty * v_cost, 2) end),
+             (v_entry, m.company_id, v_var, p.name, m.variant_id, v_qty, case when v_dst_int then 0 else round(v_qty * v_cost, 2) end, case when v_dst_int then round(v_qty * v_cost, 2) else 0 end);
+      perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+      update inventory.movement set journal_entry_id = v_entry where id = m.id;
+    end if;
+  end if;
+
+  -- release the next step of the chain, or push onward
+  perform inventory.movement_reserve(k.to_movement_id) from inventory.movement_link k where k.from_movement_id = m.id;
+  perform inventory.transfer_refresh_state(x.transfer_id)
+     from (select distinct d.transfer_id from inventory.movement_link k join inventory.movement d on d.id = k.to_movement_id where k.from_movement_id = m.id and d.transfer_id is not null) x;
+  perform core.emit('inventory.movement.done', 'inventory.movement', m.id,
+          jsonb_build_object('variant_id', m.variant_id, 'quantity', v_qty, 'source_location_id', m.source_location_id, 'dest_location_id', m.dest_location_id), m.company_id);
+end $$;
+comment on function inventory.movement_done(bigint) is 'Execute one stock movement: updates stock levels, creates lots, values the movement, updates average cost, books perpetual valuation and releases chained movements.';
+
+create function inventory.transfer_validate(p_transfer_id bigint, p_create_backorder boolean default true) returns bigint
+language plpgsql set app.action = 'on' as $$
+declare t inventory.transfer; m record; v_done numeric; v_back bigint; v_rest numeric; v_unit bigint;
+begin
+  perform core.require_row('inventory.transfer', p_transfer_id, 'write');
+  select * into t from inventory.transfer where id = p_transfer_id for update;
+  if not found then perform core.fail('not_found', format('transfer %s not found', p_transfer_id)); end if;
+  if t.state in ('done','cancelled') then perform core.fail('transfer_closed', format('transfer is already %s', t.state)); end if;
+  if t.state = 'draft' then perform core.trust_begin(); perform inventory.transfer_confirm(t.id); perform core.trust_end(); end if;
+  for m in select mv.*, p.unit_id as product_unit_id from inventory.movement mv join catalog.variant v on v.id = mv.variant_id join catalog.product p on p.id = v.product_id
+            where mv.transfer_id = t.id and mv.state not in ('done','cancelled') order by mv.id loop
+    -- quantity that will be processed, in the movement's unit
+    select core.unit_convert(coalesce(sum(quantity) filter (where picked), sum(quantity)), m.product_unit_id, m.unit_id) into v_done
+      from inventory.movement_line where movement_id = m.id;
+    if v_done is null then  -- nothing prepared: outgoing from real stock needs a reservation, others are moved in full
+      if exists (select 1 from inventory.location where id = m.source_location_id and kind = 'internal')
+         and exists (select 1 from catalog.variant v join catalog.product p on p.id = v.product_id where v.id = m.variant_id and p.is_stocked) then
+        v_done := 0;
+      else
+        v_done := m.demand_qty;
+      end if;
+    end if;
+    v_rest := m.demand_qty - v_done;
+    if v_rest > 0 then
+      if v_done = 0 then
+        -- carry entirely to the backorder (or cancel it)
+        if p_create_backorder then
+          if v_back is null then
+            insert into inventory.transfer (company_id, transfer_type_id, party_id, source_location_id, dest_location_id, scheduled_at, origin, group_key, backorder_of_id, carrier_id, ship_policy)
+            values (t.company_id, t.transfer_type_id, t.party_id, t.source_location_id, t.dest_location_id, t.scheduled_at, t.origin, t.group_key, t.id, t.carrier_id, t.ship_policy)
+            returning id into v_back;
+          end if;
+          update inventory.movement set transfer_id = v_back where id = m.id;
+        else
+          update inventory.movement set state = 'cancelled' where id = m.id;
+        end if;
+        continue;
+      end if;
+      if p_create_backorder then
+        if v_back is null then
+          insert into inventory.transfer (company_id, transfer_type_id, party_id, source_location_id, dest_location_id, scheduled_at, origin, group_key, backorder_of_id, carrier_id, ship_policy)
+          values (t.company_id, t.transfer_type_id, t.party_id, t.source_location_id, t.dest_location_id, t.scheduled_at, t.origin, t.group_key, t.id, t.carrier_id, t.ship_policy)
+          returning id into v_back;
+        end if;
+        perform inventory.movement_copy(m.id, jsonb_build_object('transfer_id', v_back, 'demand_qty', v_rest, 'state', 'confirmed'));
+      end if;
+      update inventory.movement set demand_qty = v_done where id = m.id;
+    end if;
+    perform inventory.movement_done(m.id);
+  end loop;
+  if not exists (select 1 from inventory.movement where transfer_id = t.id and state = 'done') then
+    perform core.fail('nothing_to_move', 'no quantity is available or picked on this transfer',
+                      'Reserve stock with inventory.transfer_confirm, or set quantities on movement lines.');
+  end if;
+  update inventory.transfer set state = 'done', done_at = now() where id = t.id;
+  if v_back is not null then perform core.trust_begin(); perform inventory.transfer_confirm(v_back); perform core.trust_end(); end if;
+  perform core.emit('inventory.transfer.done', 'inventory.transfer', t.id, jsonb_build_object('backorder_id', v_back, 'origin', t.origin), t.company_id);
+  return v_back;
+end $$;
+comment on function inventory.transfer_validate(bigint, boolean) is '@action Execute a transfer: moves the picked (or, if nothing is marked picked, all reserved/prepared) quantities, updating stock. Remaining quantities go to a backorder transfer (returned id) unless p_create_backorder is false, in which case they are cancelled. [when state in (draft, waiting, ready)]';
+
+create function inventory.transfer_cancel(p_transfer_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare l record;
+begin
+  perform core.require_row('inventory.transfer', p_transfer_id, 'write');
+  if exists (select 1 from inventory.transfer where id = p_transfer_id and state = 'done') then
+    perform core.fail('transfer_done', 'a done transfer cannot be cancelled', 'Create a return with inventory.transfer_return.');
+  end if;
+  for l in select ml.* from inventory.movement_line ml join inventory.movement m on m.id = ml.movement_id
+            where m.transfer_id = p_transfer_id and ml.is_reserved and m.state <> 'done' loop
+    update inventory.stock_level set reserved_qty = greatest(reserved_qty - l.quantity, 0)
+     where variant_id = l.variant_id and location_id = l.source_location_id and lot_id is not distinct from l.lot_id
+       and package_id is not distinct from l.package_id and owner_id is not distinct from l.owner_id;
+  end loop;
+  delete from inventory.movement_line where movement_id in (select id from inventory.movement where transfer_id = p_transfer_id and state <> 'done');
+  update inventory.movement set state = 'cancelled' where transfer_id = p_transfer_id and state <> 'done';
+  update inventory.transfer set state = 'cancelled' where id = p_transfer_id;
+end $$;
+comment on function inventory.transfer_cancel(bigint) is '@action Cancel a transfer that is not done and release its reservations. [when state in (draft, waiting, ready)]';
+
+create function inventory.transfer_return(p_transfer_id bigint, p_quantities jsonb default null) returns bigint
+language plpgsql set app.action = 'on' as $$
+declare t inventory.transfer; ot inventory.transfer_type; v_new bigint; m record; v_qty numeric;
+begin
+  perform core.require_row('inventory.transfer', p_transfer_id, 'write');
+  select * into t from inventory.transfer where id = p_transfer_id;
+  if t.state is distinct from 'done' then perform core.fail('transfer_not_done', 'only done transfers can be returned'); end if;
+  select * into ot from inventory.transfer_type where id = t.transfer_type_id;
+  insert into inventory.transfer (company_id, transfer_type_id, party_id, source_location_id, dest_location_id, origin, group_key, return_of_id)
+  values (t.company_id, coalesce(ot.return_type_id, ot.id), t.party_id, t.dest_location_id, t.source_location_id, 'Return of ' || t.name, t.group_key, t.id)
+  returning id into v_new;
+  for m in select * from inventory.movement where transfer_id = t.id and state = 'done' loop
+    v_qty := coalesce((p_quantities ->> m.id::text)::numeric, case when p_quantities is null then m.done_qty else 0 end);
+    continue when v_qty <= 0;
+    if v_qty > m.done_qty - coalesce((select sum(demand_qty) from inventory.movement where returned_movement_id = m.id and state <> 'cancelled'), 0) then
+      perform core.fail('return_too_much', format('cannot return more than was moved for stock movement %s', m.id));
+    end if;
+    perform inventory.movement_copy(m.id, jsonb_build_object('transfer_id', v_new, 'demand_qty', v_qty, 'state', 'draft', 'returned_movement_id', m.id,
+              'source_location_id', m.dest_location_id, 'dest_location_id', m.source_location_id, 'rule_id', null, 'supply_method', 'from_stock'));
+  end loop;
+  perform core.trust_begin(); perform inventory.transfer_confirm(v_new); perform core.trust_end();
+  return v_new;
+end $$;
+comment on function inventory.transfer_return(bigint, jsonb) is '@action Create the reverse transfer of a done transfer (customer return or return to vendor). p_quantities = {"<movement_id>": qty} to return part; omit to return everything. Returns the new transfer id (confirmed, to be validated on reception). [when state in (done)]';
+
+create function inventory.adjust(p_variant_id bigint, p_location_id bigint, p_counted_qty numeric, p_lot_id bigint default null, p_reason text default 'Inventory adjustment')
+returns bigint language plpgsql set app.action = 'on' as $$
+declare v_cur numeric; v_diff numeric; v_company bigint; v_loss bigint; v_movement bigint; v_unit bigint;
+begin
+  perform core.require('inventory', 'write');
+  select company_id into v_company from inventory.location where id = p_location_id and kind = 'internal';
+  if not found then perform core.fail('location_invalid', 'adjustments are only possible on internal locations'); end if;
+  v_company := coalesce(v_company, core.company_id());
+  select coalesce(sum(quantity), 0) into v_cur from inventory.stock_level
+   where variant_id = p_variant_id and location_id = p_location_id and lot_id is not distinct from p_lot_id;
+  v_diff := p_counted_qty - v_cur;
+  update inventory.stock_level set counted_qty = null, count_due_on = null
+   where variant_id = p_variant_id and location_id = p_location_id and lot_id is not distinct from p_lot_id;
+  if v_diff = 0 then return null; end if;
+  v_loss := inventory.virtual_location('inventory_loss', v_company);
+  select p.unit_id into v_unit from catalog.variant v join catalog.product p on p.id = v.product_id where v.id = p_variant_id;
+  insert into inventory.movement (company_id, variant_id, unit_id, demand_qty, state, source_location_id, dest_location_id, is_inventory, reason)
+  values (v_company, p_variant_id, v_unit, abs(v_diff), 'confirmed',
+          case when v_diff > 0 then v_loss else p_location_id end, case when v_diff > 0 then p_location_id else v_loss end, true, p_reason)
+  returning id into v_movement;
+  insert into inventory.movement_line (movement_id, company_id, variant_id, quantity, lot_id, source_location_id, dest_location_id)
+  values (v_movement, v_company, p_variant_id, abs(v_diff), p_lot_id,
+          case when v_diff > 0 then v_loss else p_location_id end, case when v_diff > 0 then p_location_id else v_loss end);
+  perform inventory.movement_done(v_movement);
+  return v_movement;
+end $$;
+comment on function inventory.adjust(bigint, bigint, numeric, bigint, text) is '@action Set the counted on-hand quantity of a variant at an internal location (optionally one lot). Books the difference as a stock movement from/to the inventory-loss location. Returns the adjustment movement id, or null when the count matches.';
+
+create function inventory.scrap(p_variant_id bigint, p_quantity numeric, p_location_id bigint, p_lot_id bigint default null, p_reason text default null)
+returns bigint language plpgsql set app.action = 'on' as $$
+declare v_company bigint; v_scrap bigint; v_movement bigint; v_unit bigint;
+begin
+  perform core.require('inventory', 'write');
+  select coalesce(company_id, core.company_id()) into v_company from inventory.location where id = p_location_id;
+  select id into v_scrap from inventory.location where is_scrap and company_id is not distinct from v_company limit 1;
+  if v_scrap is null then
+    insert into inventory.location (name, kind, company_id, is_scrap) values ('Scrap', 'inventory_loss', v_company, true) returning id into v_scrap;
+  end if;
+  select p.unit_id into v_unit from catalog.variant v join catalog.product p on p.id = v.product_id where v.id = p_variant_id;
+  insert into inventory.movement (company_id, variant_id, unit_id, demand_qty, state, source_location_id, dest_location_id, is_scrap, reason)
+  values (v_company, p_variant_id, v_unit, p_quantity, 'confirmed', p_location_id, v_scrap, true, p_reason) returning id into v_movement;
+  insert into inventory.movement_line (movement_id, company_id, variant_id, quantity, lot_id, source_location_id, dest_location_id)
+  values (v_movement, v_company, p_variant_id, p_quantity, p_lot_id, p_location_id, v_scrap);
+  perform inventory.movement_done(v_movement);
+  return v_movement;
+end $$;
+comment on function inventory.scrap(bigint, numeric, bigint, bigint, text) is '@action Scrap a quantity of a variant from a location (damaged, expired). Returns the scrap movement id.';
+
+-- =====================================================================
+-- Replenishment: turn a need at a location into stock movements / purchases / production
+-- =====================================================================
+create function inventory.find_rule(p_variant_id bigint, p_location_id bigint, p_warehouse_id bigint default null, p_route_ids bigint[] default '{}')
+returns inventory.supply_rule language sql stable as $$
+  select r.* from inventory.supply_rule r
+    join inventory.supply_route rt on rt.id = r.route_id and rt.active
+   where r.active and r.action <> 'push'
+     and r.dest_location_id in (with recursive up as (select id, parent_id from inventory.location where id = p_location_id
+                                                      union all select l.id, l.parent_id from inventory.location l join up on l.id = up.parent_id) select id from up)
+     and (r.route_id = any(p_route_ids)
+          or r.route_id in (select route_id from inventory.product_supply_route pr join catalog.variant v on v.product_id = pr.product_id where v.id = p_variant_id)
+          or r.route_id in (select route_id from inventory.warehouse_supply_route where p_warehouse_id is null or warehouse_id = p_warehouse_id))
+   order by (r.route_id = any(p_route_ids)) desc,
+            (r.route_id in (select route_id from inventory.product_supply_route pr join catalog.variant v on v.product_id = pr.product_id where v.id = p_variant_id)) desc,
+            r.sequence, r.id
+   limit 1
+$$;
+
+create function inventory.replenish(
+  p_variant_id bigint, p_qty numeric, p_unit_id bigint, p_location_id bigint, p_origin text, p_group_key text,
+  p_company_id bigint default core.company_id(), p_party_id bigint default null, p_date timestamptz default now(),
+  p_warehouse_id bigint default null, p_route_ids bigint[] default '{}', p_values jsonb default '{}', p_depth int default 0)
+returns bigint language plpgsql set app.action = 'on' as $$
+declare r inventory.supply_rule; v_transfer bigint; v_movement bigint; ot inventory.transfer_type; v_up bigint; v_method text; v_avail numeric;
+begin
+  if p_depth > 8 then perform core.fail('route_loop', 'supply rules form a loop'); end if;
+  r := inventory.find_rule(p_variant_id, p_location_id, p_warehouse_id, p_route_ids);
+  if r.id is null then
+    perform core.fail('no_rule', format('no replenishment rule brings variant %s to location %s', p_variant_id, p_location_id),
+                      'Add a supply route with a pull, buy or manufacture rule for this location.');
+  end if;
+  if r.action = 'buy' then
+    return purchasing.replenish(p_variant_id, p_qty, p_unit_id, p_company_id, p_origin, p_group_key, p_date, r.transfer_type_id, p_location_id);
+  elsif r.action = 'manufacture' then
+    return mfg.replenish(p_variant_id, p_qty, p_unit_id, p_company_id, p_origin, p_group_key, p_date, p_location_id);
+  end if;
+  select * into ot from inventory.transfer_type where id = r.transfer_type_id;
+  select id into v_transfer from inventory.transfer
+   where group_key = p_group_key and transfer_type_id = r.transfer_type_id and state in ('draft','waiting','ready')
+     and source_location_id = r.source_location_id and dest_location_id = p_location_id limit 1;
+  if v_transfer is null then
+    insert into inventory.transfer (company_id, transfer_type_id, party_id, source_location_id, dest_location_id, scheduled_at, origin, group_key, carrier_id, ship_policy)
+    values (p_company_id, r.transfer_type_id, p_party_id, r.source_location_id, p_location_id, p_date - make_interval(days => r.delay_days), p_origin, p_group_key,
+            (p_values ->> 'carrier_id')::bigint, coalesce(p_values ->> 'ship_policy', 'partial'))
+    returning id into v_transfer;
+  end if;
+  v_method := r.supply_method;
+  if v_method = 'stock_then_order' then
+    select available into v_avail from inventory.available(p_variant_id, r.source_location_id);
+    v_method := case when v_avail >= core.unit_convert(p_qty, p_unit_id, (select p.unit_id from catalog.variant v join catalog.product p on p.id = v.product_id where v.id = p_variant_id))
+                     then 'from_stock' else 'to_order' end;
+  end if;
+  insert into inventory.movement (company_id, transfer_id, variant_id, unit_id, demand_qty, source_location_id, dest_location_id, scheduled_at,
+                              origin, group_key, party_id, supply_method, rule_id, description, extra)
+  values (p_company_id, v_transfer, p_variant_id, p_unit_id, p_qty, r.source_location_id, p_location_id, p_date - make_interval(days => r.delay_days),
+          p_origin, p_group_key, p_party_id, v_method, r.id, p_values ->> 'description', coalesce(p_values -> 'links', '{}'))
+  returning id into v_movement;
+  if v_method = 'to_order' then
+    v_up := inventory.replenish(p_variant_id, p_qty, p_unit_id, r.source_location_id, p_origin, p_group_key, p_company_id, p_party_id,
+                              p_date - make_interval(days => r.delay_days), p_warehouse_id, p_route_ids, p_values, p_depth + 1);
+    insert into inventory.movement_link (from_movement_id, to_movement_id)
+    select u.id, v_movement from inventory.movement u where u.group_key = p_group_key and u.variant_id = p_variant_id
+       and u.dest_location_id = r.source_location_id and u.state not in ('done','cancelled') and u.id <> v_movement
+    on conflict do nothing;
+  end if;
+  return v_movement;
+end $$;
+comment on function inventory.replenish(bigint, numeric, bigint, bigint, text, text, bigint, bigint, timestamptz, bigint, bigint[], jsonb, int) is 'Satisfy a need for a variant at a location by applying the first matching supply rule: creates a stock movement (grouped into a transfer per group_key), and chains further needs for to-order supply, or creates purchase / production orders. Returns the id of the movement (or of the purchase line / production order) created. Used by sales, production and replenishment; p_values.links is copied to movement.extra (e.g. {"sales_order_line_id": 1}).';
+
+create function inventory.landed_cost_validate(p_landed_cost_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare lc inventory.landed_cost; l record; v_total numeric; m record; v_share numeric;
+begin
+  perform core.require_row('inventory.landed_cost', p_landed_cost_id, 'write');
+  select * into lc from inventory.landed_cost where id = p_landed_cost_id for update;
+  if lc.state <> 'draft' then perform core.fail('landed_cost_done', 'landed cost is already validated'); end if;
+  for l in select * from inventory.landed_cost_line where landed_cost_id = lc.id loop
+    select sum(case l.allocation_basis when 'equal' then 1 when 'by_quantity' then mv.done_qty when 'by_weight' then mv.done_qty * coalesce(v.weight, p.weight, 0)
+                                   when 'by_volume' then mv.done_qty * coalesce(v.volume, p.volume, 0) else coalesce(mv.value, 0) end)
+      into v_total from inventory.movement mv join catalog.variant v on v.id = mv.variant_id join catalog.product p on p.id = v.product_id
+     where mv.transfer_id = any(lc.transfer_ids) and mv.state = 'done';
+    if coalesce(v_total, 0) = 0 then perform core.fail('landed_cost_base', format('cannot split "%s": allocation base is zero', l.name)); end if;
+    for m in select mv.id, mv.variant_id, mv.done_qty, mv.value, coalesce(v.weight, p.weight, 0) as w, coalesce(v.volume, p.volume, 0) as vol, p.unit_id, mv.unit_id as munit
+               from inventory.movement mv join catalog.variant v on v.id = mv.variant_id join catalog.product p on p.id = v.product_id
+              where mv.transfer_id = any(lc.transfer_ids) and mv.state = 'done' loop
+      v_share := round(l.amount * (case l.allocation_basis when 'equal' then 1 when 'by_quantity' then m.done_qty when 'by_weight' then m.done_qty * m.w
+                                     when 'by_volume' then m.done_qty * m.vol else coalesce(m.value, 0) end) / v_total, 2);
+      update inventory.movement set value = coalesce(value, 0) + v_share,
+             unit_cost = (coalesce(value, 0) + v_share) / nullif(core.unit_convert(done_qty, m.munit, m.unit_id), 0),
+             extra = extra || jsonb_build_object('landed_cost', coalesce((extra ->> 'landed_cost')::numeric, 0) + v_share)
+       where id = m.id;
+      -- spread the extra value over what is still on hand
+      update catalog.variant va set cost = cost + v_share / nullif((select sum(quantity) from inventory.stock_level q join inventory.location lo on lo.id = q.location_id and lo.kind = 'internal' where q.variant_id = va.id), 0)
+       where va.id = m.variant_id
+         and (select sum(quantity) from inventory.stock_level q join inventory.location lo on lo.id = q.location_id and lo.kind = 'internal' where q.variant_id = va.id) > 0;
+    end loop;
+  end loop;
+  update inventory.landed_cost set state = 'done', name = coalesce(name, core.next_number('inventory.landed_cost', lc.company_id, lc.date, 'LC/')) where id = lc.id;
+end $$;
+comment on function inventory.landed_cost_validate(bigint) is '@action Allocate the landed-cost lines over the done stock movements of the listed transfers (by value, quantity, weight, volume or equally), raising movement values and the unit cost of stock still on hand. [when state in (draft)]';
+
+create function inventory.carrier_price(p_carrier_id bigint, p_weight numeric, p_volume numeric, p_order_total numeric, p_quantity numeric)
+returns numeric language plpgsql stable as $$
+declare c inventory.carrier; r inventory.carrier_rate; v numeric;
+begin
+  select * into c from inventory.carrier where id = p_carrier_id;
+  if c.free_above is not null and p_order_total >= c.free_above then return 0; end if;
+  if c.pricing = 'fixed' then return round(c.fixed_price * (1 + c.margin_percent / 100.0), 2); end if;
+  if c.pricing = 'provider' then return null; end if;
+  for r in select * from inventory.carrier_rate where carrier_id = c.id order by sequence, id loop
+    v := case r.variable when 'weight' then p_weight when 'volume' then p_volume when 'price' then p_order_total else p_quantity end;
+    if v <= r.max_value then
+      return round((r.base_price + r.factor * case r.factor_variable when 'weight' then p_weight when 'volume' then p_volume when 'price' then p_order_total else p_quantity end)
+                   * (1 + c.margin_percent / 100.0), 2);
+    end if;
+  end loop;
+  perform core.fail('carrier_no_rate', 'no rate rule of this carrier matches the shipment');
+end $$;
+comment on function inventory.carrier_price(bigint, numeric, numeric, numeric, numeric) is '@action Shipping price of a carrier for a shipment (weight, volume, order total, quantity). Returns null for provider-priced carriers (ask the provider API). Read-only.';

@@ -1,0 +1,106 @@
+// Products catalog: card grid with kind chips, category, list price, and live stock-on-hand chips.
+import { get } from "../../api.js";
+import { canRead, canWrite } from "../../state.js";
+import { h, icon, clear, fill, badge, emptyState, debounce, fmtMoney, fmtNumber } from "../../ui.js";
+import { setQuery } from "../../router.js";
+import { openCreateModal } from "../../forms.js";
+import { workspaceTitle } from "../shell.js";
+import { fetchRows, countText, viewPage, chipRow, gridSkeleton, errorBlock, recordCard, reloadOnCompanyChange } from "./common.js";
+import { viewSwitcher } from "./index.js";
+
+const KINDS = [
+  { key: "all", label: "All" },
+  { key: "goods", label: "Goods" },
+  { key: "service", label: "Services" },
+  { key: "combo", label: "Combos" },
+];
+const KIND_TONE = { goods: "badge-blue", service: "badge-violet", combo: "badge-amber" };
+
+export async function renderProductsCatalog(main, res, query) {
+  const title = workspaceTitle(res);
+  const { countEl, toolbar, body } = viewPage(main, {
+    title, description: res.description,
+    switcher: viewSwitcher(res, query, "bespoke"),
+    create: res.canCreate && canWrite(res.schema) ? h("button", { class: "btn btn-primary", onclick: () => openCreateModal(res) }, icon("plus"), "New product") : null,
+  });
+  let kind = "all";
+  let q = query.q || "";
+
+  const searchInput = res.search ? h("input", { type: "search", class: "input pl-8 w-full sm:w-64", placeholder: `Search ${title.toLowerCase()}…`, value: q, "aria-label": "Search products" }) : null;
+  searchInput?.addEventListener("input", debounce(() => {
+    q = searchInput.value.trim();
+    setQuery({ q: q || undefined });
+    load();
+  }, 250));
+  function drawToolbar() {
+    fill(toolbar,
+      searchInput ? h("div", { class: "relative w-full sm:w-auto" }, h("span", { class: "absolute left-2.5 top-2 text-ink-3 pointer-events-none" }, icon("search", "w-4 h-4")), searchInput) : null,
+      chipRow(KINDS, kind, (k) => { kind = k; drawToolbar(); load(); }, "Product kind"));
+  }
+  drawToolbar();
+
+  // Stock on hand is a separate inventory view (variant/product + quantity columns); summed per product.
+  // Users without inventory access simply get no stock chips.
+  let stock;   // Map(product_id -> qty) | null when unreadable
+  async function loadStock() {
+    if (stock !== undefined) return;
+    if (!canRead("inventory")) { stock = null; return; }
+    try {
+      const page = await get("/inventory/stock_on_hands", { fields: "product_id,quantity", limit: 500 });
+      stock = new Map();
+      for (const s of page.data) if (s.product_id != null) stock.set(s.product_id, (stock.get(s.product_id) || 0) + Number(s.quantity || 0));
+    } catch { stock = null; }
+  }
+
+  let ctrl = null;
+  async function load() {
+    ctrl?.abort();
+    const mine = ctrl = new AbortController();
+    if (!body.firstChild) body.append(gridSkeleton());
+    body.firstChild.classList?.add("opacity-60");
+    try {
+      const [data] = await Promise.all([
+        fetchRows(res, {
+          fields: ["name", "kind", "is_stocked", "category_id", "sales_price"],
+          expand: ["category_id"],
+          filter: kind === "all" ? undefined : { kind: { eq: kind } },
+          q, order: "name", signal: mine.signal,
+        }),
+        loadStock(),
+      ]);
+      if (mine !== ctrl) return;
+      countEl.textContent = countText(data);
+      draw(data.rows);
+    } catch (e) {
+      if (e.name === "AbortError" || mine !== ctrl || e.status === 401) return;
+      countEl.textContent = "";
+      clear(body).append(errorBlock(e, "products"));
+    }
+  }
+
+  function draw(rows) {
+    if (!rows.length) {
+      clear(body).append(emptyState({ icon: "box", title: q ? "No matching products" : "No products here" }));
+      return;
+    }
+    clear(body).append(h("div", { class: "px-4 sm:px-6 pb-6" }, h("div", { class: "cardgrid" }, rows.map((r) => {
+      const qty = stock && r.is_stocked ? stock.get(r.id) || 0 : null;
+      const out = qty !== null && qty <= 0;
+      return recordCard(res, r, [
+        h("div", { class: "flex items-start gap-2" },
+          h("p", { class: "text-sm font-medium text-ink flex-1 min-w-0" }, r.name),
+          badge(r.kind, KIND_TONE[r.kind])),
+        h("p", { class: "text-xs text-ink-3 truncate" }, r.category?.name || "Uncategorised"),
+        h("div", { class: "flex items-center gap-2 pt-1" },
+          h("span", { class: "text-sm font-semibold tabular-nums" }, fmtMoney(r.sales_price)),
+          h("span", { class: "flex-1" }),
+          qty === null ? null : out
+            ? h("span", { class: "badge badge-red" }, "Out of stock")
+            : h("span", { class: "badge badge-green", title: "Stock on hand" }, `On hand: ${fmtNumber(qty)}`)),
+      ], { class: out ? "opacity-75" : "" });
+    }))));
+  }
+
+  await load();
+  reloadOnCompanyChange(main);
+}

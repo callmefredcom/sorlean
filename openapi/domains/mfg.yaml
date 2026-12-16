@@ -1,0 +1,5608 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — mfg
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: mfg
+  description: Bills of materials, production orders, work orders, repair, maintenance.
+paths:
+  /mfg/actions/bom_cost:
+    post:
+      operationId: mfg_bom_cost
+      tags:
+      - mfg
+      summary: Standard unit cost of a BoM
+      description: 'Standard unit cost of a BoM: components at current cost plus work-centre time. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: mfg.bom_cost
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bom_id:
+                  type: integer
+                  format: int64
+                  description: Id of the bom.
+                  x-references: mfg.bom
+              required:
+              - bom_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - number
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/explode:
+    post:
+      operationId: mfg_explode
+      tags:
+      - mfg
+      summary: Components needed to produce a quantity with a BoM, with kit sub-assemblies expanded
+      description: 'Components needed to produce a quantity with a BoM, with kit sub-assemblies expanded. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: mfg.explode
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bom_id:
+                  type: integer
+                  format: int64
+                  description: Id of the bom.
+                  x-references: mfg.bom
+                qty:
+                  type: number
+                  description: Qty.
+                variant_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: catalog.variant
+              required:
+              - bom_id
+              - qty
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        variant_id:
+                          type: integer
+                          format: int64
+                        quantity:
+                          type: number
+                        unit_id:
+                          type: integer
+                          format: int64
+                        bom_line_id:
+                          type: integer
+                          format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/production_availability:
+    post:
+      operationId: mfg_production_availability
+      tags:
+      - mfg
+      summary: Component availability of a production order
+      description: 'Component availability of a production order: needed, reserved and missing quantity per component (product
+        unit). Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: mfg.production_availability
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                production_id:
+                  type: integer
+                  format: int64
+                  description: Id of the production.
+                  x-references: mfg.production_order
+              required:
+              - production_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        variant_id:
+                          type: integer
+                          format: int64
+                        needed:
+                          type: number
+                        reserved:
+                          type: number
+                        missing:
+                          type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/production_cancel:
+    post:
+      operationId: mfg_production_cancel
+      tags:
+      - mfg
+      summary: Cancel a production order that is not done, releasing component reservations
+      description: 'Cancel a production order that is not done, releasing component reservations.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.production_cancel
+      x-when:
+        state:
+        - draft
+        - confirmed
+        - in_progress
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                production_id:
+                  type: integer
+                  format: int64
+                  description: Id of the production.
+                  x-references: mfg.production_order
+              required:
+              - production_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/production_confirm:
+    post:
+      operationId: mfg_production_confirm
+      tags:
+      - mfg
+      summary: Confirm a draft production order
+      description: 'Confirm a draft production order: picks the BoM, creates and reserves component stock movements, the finished-product
+        movement and the work orders. Returns the order number.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.production_confirm
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                production_id:
+                  type: integer
+                  format: int64
+                  description: Id of the production.
+                  x-references: mfg.production_order
+              required:
+              - production_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/production_done:
+    post:
+      operationId: mfg_production_done
+      tags:
+      - mfg
+      summary: Complete a production order
+      description: 'Complete a production order: consumes the components, receives the finished product (p_lot_name creates
+        its lot/serial) valued at actual cost (components + work-centre time + extra cost, minus by-product share). Producing
+        less than ordered creates a backorder order, whose id is returned.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.production_done
+      x-when:
+        state:
+        - confirmed
+        - in_progress
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                production_id:
+                  type: integer
+                  format: int64
+                  description: Id of the production.
+                  x-references: mfg.production_order
+                quantity:
+                  type: number
+                  description: Optional.
+                lot_name:
+                  type: string
+                  description: Optional.
+              required:
+              - production_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/repair_set_state:
+    post:
+      operationId: mfg_repair_set_state
+      tags:
+      - mfg
+      summary: Advance a repair order
+      description: 'Advance a repair order: confirmed (reserves parts), under_repair, done (consumes/returns parts), or cancelled.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.repair_set_state
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                repair_id:
+                  type: integer
+                  format: int64
+                  description: Id of the repair.
+                state:
+                  type: string
+                  enum:
+                  - confirmed
+                  - under_repair
+                  - done
+                  - cancelled
+                  description: The states a repair order can be moved to by mfg.repair_set_state.
+              required:
+              - repair_id
+              - state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/unbuild:
+    post:
+      operationId: mfg_unbuild
+      tags:
+      - mfg
+      summary: Disassemble a quantity of a manufactured product back into its components at a location
+      description: 'Disassemble a quantity of a manufactured product back into its components at a location. Lot-tracked components
+        are left as confirmed stock movements awaiting lot numbers. Returns the unbuild order id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.unbuild
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                variant_id:
+                  type: integer
+                  format: int64
+                  description: Id of the variant.
+                  x-references: catalog.variant
+                quantity:
+                  type: number
+                  description: Quantity.
+                location_id:
+                  type: integer
+                  format: int64
+                  description: Id of the location.
+                  x-references: inventory.location
+                bom_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: mfg.bom
+                lot_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: inventory.lot
+              required:
+              - variant_id
+              - quantity
+              - location_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/work_order_start:
+    post:
+      operationId: mfg_work_order_start
+      tags:
+      - mfg
+      summary: Start (or resume) working on a work order
+      description: 'Start (or resume) working on a work order: opens a time log for the current user.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.work_order_start
+      x-when:
+        state:
+        - pending
+        - ready
+        - in_progress
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                work_order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the work order.
+                  x-references: mfg.work_order
+              required:
+              - work_order_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/work_order_stop:
+    post:
+      operationId: mfg_work_order_stop
+      tags:
+      - mfg
+      summary: Pause the current user's work on a work order, or finish the work order (p_finish) which makes the next…
+      description: 'Pause the current user''s work on a work order, or finish the work order (p_finish) which makes the next
+        operation ready. Returns total productive minutes logged.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.work_order_stop
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                work_order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the work order.
+                  x-references: mfg.work_order
+                finish:
+                  type: boolean
+                  default: false
+                  description: Finish.
+              required:
+              - work_order_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - number
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/bom_byproducts:
+    get:
+      operationId: mfg_bom_byproduct_list
+      tags:
+      - mfg
+      summary: List bom byproducts
+      description: 'Secondary output of a BoM and the share of production cost it absorbs.
+
+
+        Returns a page of mfg.bom_byproduct rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: bom_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where bom_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgBomByproduct'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_bom_byproduct_create
+      tags:
+      - mfg
+      summary: Create a bom byproduct
+      description: Creates a mfg.bom_byproduct row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgBomByproductInput'
+              - type: object
+                required:
+                - bom_id
+                - variant_id
+                - unit_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomByproduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/bom_byproducts/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_bom_byproduct_get
+      tags:
+      - mfg
+      summary: Get a bom byproduct
+      description: Returns one mfg.bom_byproduct row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomByproduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_bom_byproduct_update
+      tags:
+      - mfg
+      summary: Update a bom byproduct
+      description: Changes the given fields of a mfg.bom_byproduct row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgBomByproductInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomByproduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_bom_byproduct_delete
+      tags:
+      - mfg
+      summary: Delete a bom byproduct
+      description: Deletes a mfg.bom_byproduct row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/bom_lines:
+    get:
+      operationId: mfg_bom_line_list
+      tags:
+      - mfg
+      summary: List bom lines
+      description: 'Component of a BoM. only_for_attribute_value_ids restricts the line to finished variants having those
+        attribute values.
+
+
+        Returns a page of mfg.bom_line rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: bom_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where bom_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - name: operation_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where operation_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgBomLine'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_bom_line_create
+      tags:
+      - mfg
+      summary: Create a bom line
+      description: Creates a mfg.bom_line row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgBomLineInput'
+              - type: object
+                required:
+                - bom_id
+                - variant_id
+                - unit_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/bom_lines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_bom_line_get
+      tags:
+      - mfg
+      summary: Get a bom line
+      description: Returns one mfg.bom_line row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_bom_line_update
+      tags:
+      - mfg
+      summary: Update a bom line
+      description: Changes the given fields of a mfg.bom_line row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgBomLineInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_bom_line_delete
+      tags:
+      - mfg
+      summary: Delete a bom line
+      description: Deletes a mfg.bom_line row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/bom_operations:
+    get:
+      operationId: mfg_bom_operation_list
+      tags:
+      - mfg
+      summary: List bom operations
+      description: 'Routing step of a BoM: an operation at a work centre with its standard duration for one BoM batch.
+
+
+        Returns a page of mfg.bom_operation rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: bom_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where bom_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: work_center_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_center_id equals this value.
+      - name: duration_mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - manual
+          - from_history
+        description: Only rows where duration_mode equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgBomOperation'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_bom_operation_create
+      tags:
+      - mfg
+      summary: Create a bom operation
+      description: Creates a mfg.bom_operation row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgBomOperationInput'
+              - type: object
+                required:
+                - bom_id
+                - name
+                - work_center_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomOperation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/bom_operations/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_bom_operation_get
+      tags:
+      - mfg
+      summary: Get a bom operation
+      description: Returns one mfg.bom_operation row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomOperation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_bom_operation_update
+      tags:
+      - mfg
+      summary: Update a bom operation
+      description: Changes the given fields of a mfg.bom_operation row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgBomOperationInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBomOperation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_bom_operation_delete
+      tags:
+      - mfg
+      summary: Delete a bom operation
+      description: Deletes a mfg.bom_operation row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/boms:
+    get:
+      operationId: mfg_bom_list
+      tags:
+      - mfg
+      summary: List boms
+      description: 'Bill of materials: recipe to make `quantity` of a product (or one variant). kit = sold as its components;
+        subcontract = made by a vendor from supplied components.
+
+
+        Returns a page of mfg.bom rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where product_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - manufacture
+          - kit
+          - subcontract
+        description: Only rows where type equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - name: consumption
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - strict
+          - warning
+          - flexible
+        description: Only rows where consumption equals this value.
+      - name: ready_when
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all_available
+          - first_operation
+        description: Only rows where ready_when equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgBom'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_bom_create
+      tags:
+      - mfg
+      summary: Create a bom
+      description: Creates a mfg.bom row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgBomInput'
+              - type: object
+                required:
+                - product_id
+                - unit_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/boms/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_bom_get
+      tags:
+      - mfg
+      summary: Get a bom
+      description: Returns one mfg.bom row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_bom_update
+      tags:
+      - mfg
+      summary: Update a bom
+      description: Changes the given fields of a mfg.bom row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgBomInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgBom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_bom_delete
+      tags:
+      - mfg
+      summary: Delete a bom
+      description: Deletes a mfg.bom row. Refused with 409 while other rows reference it; documents with history (posted entries,
+        done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/equipment:
+    get:
+      operationId: mfg_equipment_list
+      tags:
+      - mfg
+      summary: List equipment
+      description: 'Maintainable asset: machine, tool, vehicle, IT device.
+
+
+        Returns a page of mfg.equipment rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: work_center_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_center_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: technician_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where technician_id equals this value.
+      - name: vendor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where vendor_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgEquipment'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_equipment_create
+      tags:
+      - mfg
+      summary: Create a equipment
+      description: Creates a mfg.equipment row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgEquipmentInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgEquipment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/equipment/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_equipment_get
+      tags:
+      - mfg
+      summary: Get a equipment
+      description: Returns one mfg.equipment row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgEquipment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_equipment_update
+      tags:
+      - mfg
+      summary: Update a equipment
+      description: Changes the given fields of a mfg.equipment row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgEquipmentInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgEquipment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_equipment_delete
+      tags:
+      - mfg
+      summary: Delete a equipment
+      description: Deletes a mfg.equipment row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/maintenance_requests:
+    get:
+      operationId: mfg_maintenance_request_list
+      tags:
+      - mfg
+      summary: List maintenance requests
+      description: 'Request to fix (corrective) or service (preventive, optionally recurring via RRULE) a piece of equipment.
+        Stages are core.stage rows with scope mfg.maintenance_request.
+
+
+        Returns a page of mfg.maintenance_request rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: equipment_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where equipment_id equals this value.
+      - name: work_center_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_center_id equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - corrective
+          - preventive
+        description: Only rows where kind equals this value.
+      - name: stage_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stage_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: requested_by
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where requested_by equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgMaintenanceRequest'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_maintenance_request_create
+      tags:
+      - mfg
+      summary: Create a maintenance request
+      description: Creates a mfg.maintenance_request row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgMaintenanceRequestInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgMaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/maintenance_requests/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_maintenance_request_get
+      tags:
+      - mfg
+      summary: Get a maintenance request
+      description: Returns one mfg.maintenance_request row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgMaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_maintenance_request_update
+      tags:
+      - mfg
+      summary: Update a maintenance request
+      description: Changes the given fields of a mfg.maintenance_request row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgMaintenanceRequestInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgMaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_maintenance_request_delete
+      tags:
+      - mfg
+      summary: Delete a maintenance request
+      description: Deletes a mfg.maintenance_request row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/production_orders:
+    get:
+      operationId: mfg_production_order_list
+      tags:
+      - mfg
+      summary: List production orders
+      description: 'Manufacturing order: produce a quantity of a variant from a BoM. Confirmation creates component stock
+        movements and work orders; completion consumes components and receives the finished product at its real cost.
+
+
+        Returns a page of mfg.production_order rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - manufacture
+          - unbuild
+          - subcontract
+        description: Only rows where kind equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - in_progress
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - name: bom_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where bom_id equals this value.
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where warehouse_id equals this value.
+      - name: source_location_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where source_location_id equals this value.
+      - name: dest_location_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where dest_location_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: lot_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where lot_id equals this value.
+      - name: priority
+        in: query
+        required: false
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 1
+        description: Only rows where priority equals this value.
+      - name: subcontractor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where subcontractor_id equals this value.
+      - name: backorder_of_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where backorder_of_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgProductionOrder'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_production_order_create
+      tags:
+      - mfg
+      summary: Create a production order
+      description: 'Creates a mfg.production_order row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `state` cannot be set here: draft -> confirmed -> in_progress -> done, or cancelled. Use mfg.production_confirm /
+        production_done / production_cancel.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgProductionOrderInput'
+              - type: object
+                required:
+                - variant_id
+                - quantity
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgProductionOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/production_orders/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_production_order_get
+      tags:
+      - mfg
+      summary: Get a production order
+      description: Returns one mfg.production_order row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgProductionOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_production_order_update
+      tags:
+      - mfg
+      summary: Update a production order
+      description: Changes the given fields of a mfg.production_order row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgProductionOrderInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgProductionOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_production_order_delete
+      tags:
+      - mfg
+      summary: Delete a production order
+      description: Deletes a mfg.production_order row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/repair_orders:
+    get:
+      operationId: mfg_repair_order_list
+      tags:
+      - mfg
+      summary: List repair orders
+      description: 'Repair of a customer''s or own product. Parts are stock movements with repair_order_id (add = consumed,
+        remove = taken out, recycle = returned to stock); labour is invoiced through the linked sales order.
+
+
+        Returns a page of mfg.repair_order rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - under_repair
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: lot_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where lot_id equals this value.
+      - name: location_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where location_id equals this value.
+      - name: under_warranty
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where under_warranty equals this value.
+      - name: sales_order_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sales_order_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgRepairOrder'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_repair_order_create
+      tags:
+      - mfg
+      summary: Create a repair order
+      description: 'Creates a mfg.repair_order row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+
+
+        `state` cannot be set here: draft -> confirmed -> under_repair -> done, or cancelled. Use mfg.repair_set_state.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgRepairOrderInput'
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgRepairOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/repair_orders/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_repair_order_get
+      tags:
+      - mfg
+      summary: Get a repair order
+      description: Returns one mfg.repair_order row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgRepairOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_repair_order_update
+      tags:
+      - mfg
+      summary: Update a repair order
+      description: Changes the given fields of a mfg.repair_order row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgRepairOrderInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgRepairOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_repair_order_delete
+      tags:
+      - mfg
+      summary: Delete a repair order
+      description: Deletes a mfg.repair_order row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/time_logs:
+    get:
+      operationId: mfg_time_log_list
+      tags:
+      - mfg
+      summary: List time logs
+      description: 'Time spent (or lost) at a work centre, the basis for work-order duration, labour cost and OEE.
+
+
+        Returns a page of mfg.time_log rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: work_order_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_order_id equals this value.
+      - name: work_center_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_center_id equals this value.
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where user_id equals this value.
+      - name: loss_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - productive
+          - performance
+          - quality
+          - availability
+        description: Only rows where loss_type equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgTimeLog'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_time_log_create
+      tags:
+      - mfg
+      summary: Create a time log
+      description: Creates a mfg.time_log row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgTimeLogInput'
+              - type: object
+                required:
+                - work_center_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgTimeLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/time_logs/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_time_log_get
+      tags:
+      - mfg
+      summary: Get a time log
+      description: Returns one mfg.time_log row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgTimeLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_time_log_update
+      tags:
+      - mfg
+      summary: Update a time log
+      description: Changes the given fields of a mfg.time_log row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgTimeLogInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgTimeLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_time_log_delete
+      tags:
+      - mfg
+      summary: Delete a time log
+      description: Deletes a mfg.time_log row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/work_center_loads:
+    get:
+      operationId: mfg_work_center_load_list
+      tags:
+      - mfg
+      summary: List work center loads
+      description: 'Open workload and 30-day overall equipment effectiveness per work centre.
+
+
+        Returns a page of mfg.work_center_load rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgWorkCenterLoad'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /mfg/work_centers:
+    get:
+      operationId: mfg_work_center_list
+      tags:
+      - mfg
+      summary: List work centers
+      description: 'Machine or work station where operations are performed, with capacity and hourly cost.
+
+
+        Returns a page of mfg.work_center rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where resource_id equals this value.
+      - name: calendar_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where calendar_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgWorkCenter'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_work_center_create
+      tags:
+      - mfg
+      summary: Create a work center
+      description: Creates a mfg.work_center row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgWorkCenterInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgWorkCenter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/work_centers/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_work_center_get
+      tags:
+      - mfg
+      summary: Get a work center
+      description: Returns one mfg.work_center row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgWorkCenter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_work_center_update
+      tags:
+      - mfg
+      summary: Update a work center
+      description: Changes the given fields of a mfg.work_center row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgWorkCenterInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgWorkCenter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_work_center_delete
+      tags:
+      - mfg
+      summary: Delete a work center
+      description: Deletes a mfg.work_center row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/work_orders:
+    get:
+      operationId: mfg_work_order_list
+      tags:
+      - mfg
+      summary: List work orders
+      description: 'One operation of a production order to perform at a work centre.
+
+
+        Returns a page of mfg.work_order rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: production_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where production_id equals this value.
+      - name: operation_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where operation_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: work_center_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_center_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - ready
+          - in_progress
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgWorkOrder'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: mfg_work_order_create
+      tags:
+      - mfg
+      summary: Create a work order
+      description: 'Creates a mfg.work_order row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+
+
+        `state` cannot be set here: pending -> ready -> in_progress -> done. Use mfg.work_order_start / work_order_stop /
+        work_order_finish.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgWorkOrderInput'
+              - type: object
+                required:
+                - production_id
+                - name
+                - work_center_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgWorkOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/work_orders/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_work_order_get
+      tags:
+      - mfg
+      summary: Get a work order
+      description: Returns one mfg.work_order row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgWorkOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_work_order_update
+      tags:
+      - mfg
+      summary: Update a work order
+      description: Changes the given fields of a mfg.work_order row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgWorkOrderInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgWorkOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_work_order_delete
+      tags:
+      - mfg
+      summary: Delete a work order
+      description: Deletes a mfg.work_order row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    MfgBom:
+      type: object
+      description: 'Bill of materials: recipe to make `quantity` of a product (or one variant). kit = sold as its components;
+        subcontract = made by a vendor from supplied components.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        type:
+          type: string
+          enum:
+          - manufacture
+          - kit
+          - subcontract
+          description: Type; see the allowed values.
+          default: manufacture
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        consumption:
+          type: string
+          enum:
+          - strict
+          - warning
+          - flexible
+          description: Consumption.
+          default: warning
+        ready_when:
+          type: string
+          enum:
+          - all_available
+          - first_operation
+          description: Ready when.
+          default: all_available
+        lead_days:
+          type: number
+          description: Lead days.
+          default: 0
+        subcontractor_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Subcontractor ids.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgBomByproduct:
+      type: object
+      description: Secondary output of a BoM and the share of production cost it absorbs.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        bom_id:
+          type: integer
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        cost_share_percent:
+          type: number
+          description: Cost share percent.
+          default: 0
+    MfgBomByproductInput:
+      type: object
+      description: Writable fields of mfg.bom_byproduct.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        bom_id:
+          type: integer
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        cost_share_percent:
+          type: number
+          description: Cost share percent.
+          default: 0
+    MfgBomInput:
+      type: object
+      description: Writable fields of mfg.bom.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        type:
+          type: string
+          enum:
+          - manufacture
+          - kit
+          - subcontract
+          description: Type; see the allowed values.
+          default: manufacture
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        consumption:
+          type: string
+          enum:
+          - strict
+          - warning
+          - flexible
+          description: Consumption.
+          default: warning
+        ready_when:
+          type: string
+          enum:
+          - all_available
+          - first_operation
+          description: Ready when.
+          default: all_available
+        lead_days:
+          type: number
+          description: Lead days.
+          default: 0
+        subcontractor_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Subcontractor ids.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgBomLine:
+      type: object
+      description: Component of a BoM. only_for_attribute_value_ids restricts the line to finished variants having those attribute
+        values.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        bom_id:
+          type: integer
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        operation_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.bom_operation
+          description: Id of a mfg.bom_operation row.
+        only_for_attribute_value_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Only for attribute value ids.
+        cost_share:
+          type:
+          - number
+          - 'null'
+          description: Cost share.
+    MfgBomLineInput:
+      type: object
+      description: Writable fields of mfg.bom_line.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        bom_id:
+          type: integer
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        operation_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.bom_operation
+          description: Id of a mfg.bom_operation row.
+        only_for_attribute_value_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Only for attribute value ids.
+        cost_share:
+          type:
+          - number
+          - 'null'
+          description: Cost share.
+    MfgBomOperation:
+      type: object
+      description: 'Routing step of a BoM: an operation at a work centre with its standard duration for one BoM batch.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        bom_id:
+          type: integer
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        name:
+          type: string
+          description: Display name / title.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        duration_minutes:
+          type: number
+          description: Duration minutes.
+          default: 60
+        duration_mode:
+          type: string
+          enum:
+          - manual
+          - from_history
+          description: Duration mode.
+          default: manual
+        instructions:
+          type:
+          - string
+          - 'null'
+          description: Instructions.
+        blocked_by_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Blocked by ids.
+    MfgBomOperationInput:
+      type: object
+      description: Writable fields of mfg.bom_operation.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        bom_id:
+          type: integer
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        name:
+          type: string
+          description: Display name / title.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        duration_minutes:
+          type: number
+          description: Duration minutes.
+          default: 60
+        duration_mode:
+          type: string
+          enum:
+          - manual
+          - from_history
+          description: Duration mode.
+          default: manual
+        instructions:
+          type:
+          - string
+          - 'null'
+          description: Instructions.
+        blocked_by_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Blocked by ids.
+    MfgEquipment:
+      type: object
+      description: 'Maintainable asset: machine, tool, vehicle, IT device.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type:
+          - string
+          - 'null'
+          description: Category.
+        serial_no:
+          type:
+          - string
+          - 'null'
+          description: Serial no.
+        model:
+          type:
+          - string
+          - 'null'
+          description: Model.
+        work_center_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        technician_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        team:
+          type:
+          - string
+          - 'null'
+          description: Team.
+        vendor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        vendor_ref:
+          type:
+          - string
+          - 'null'
+          description: Vendor ref.
+        location:
+          type:
+          - string
+          - 'null'
+          description: Location.
+        cost:
+          type:
+          - number
+          - 'null'
+          description: Cost.
+        effective_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Effective date.
+        warranty_until:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Warranty until.
+        scrapped_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Scrapped date.
+        expected_mtbf_days:
+          type:
+          - integer
+          - 'null'
+          description: Expected mtbf days.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgEquipmentInput:
+      type: object
+      description: Writable fields of mfg.equipment.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type:
+          - string
+          - 'null'
+          description: Category.
+        serial_no:
+          type:
+          - string
+          - 'null'
+          description: Serial no.
+        model:
+          type:
+          - string
+          - 'null'
+          description: Model.
+        work_center_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        technician_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        team:
+          type:
+          - string
+          - 'null'
+          description: Team.
+        vendor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        vendor_ref:
+          type:
+          - string
+          - 'null'
+          description: Vendor ref.
+        location:
+          type:
+          - string
+          - 'null'
+          description: Location.
+        cost:
+          type:
+          - number
+          - 'null'
+          description: Cost.
+        effective_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Effective date.
+        warranty_until:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Warranty until.
+        scrapped_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Scrapped date.
+        expected_mtbf_days:
+          type:
+          - integer
+          - 'null'
+          description: Expected mtbf days.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgMaintenanceRequest:
+      type: object
+      description: Request to fix (corrective) or service (preventive, optionally recurring via RRULE) a piece of equipment.
+        Stages are core.stage rows with scope mfg.maintenance_request.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        equipment_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.equipment
+          description: Id of a mfg.equipment row.
+        work_center_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        kind:
+          type: string
+          enum:
+          - corrective
+          - preventive
+          description: Variant of the record; see the allowed values.
+          default: corrective
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        priority:
+          type: integer
+          description: Priority (higher = more urgent).
+          default: 0
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        requested_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        team:
+          type:
+          - string
+          - 'null'
+          description: Team.
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        duration_hours:
+          type:
+          - number
+          - 'null'
+          description: Duration hours.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        rrule:
+          type:
+          - string
+          - 'null'
+          description: Recurrence as an RFC 5545 RRULE.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgMaintenanceRequestInput:
+      type: object
+      description: Writable fields of mfg.maintenance_request.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        equipment_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.equipment
+          description: Id of a mfg.equipment row.
+        work_center_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        kind:
+          type: string
+          enum:
+          - corrective
+          - preventive
+          description: Variant of the record; see the allowed values.
+          default: corrective
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        priority:
+          type: integer
+          description: Priority (higher = more urgent).
+          default: 0
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        requested_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        team:
+          type:
+          - string
+          - 'null'
+          description: Team.
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        duration_hours:
+          type:
+          - number
+          - 'null'
+          description: Duration hours.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        rrule:
+          type:
+          - string
+          - 'null'
+          description: Recurrence as an RFC 5545 RRULE.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgProductionOrder:
+      type: object
+      description: 'Manufacturing order: produce a quantity of a variant from a BoM. Confirmation creates component stock
+        movements and work orders; completion consumes components and receives the finished product at its real cost.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - manufacture
+          - unbuild
+          - subcontract
+          description: Variant of the record; see the allowed values.
+          default: manufacture
+        state:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - in_progress
+          - done
+          - cancelled
+          description: draft -> confirmed -> in_progress -> done, or cancelled. Use mfg.production_confirm / production_done
+            / production_cancel.
+          readOnly: true
+          x-changed-by: action
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        quantity:
+          type: number
+          description: Quantity.
+        unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        produced_qty:
+          type: number
+          description: Produced qty.
+          default: 0
+        bom_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: Id of a inventory.warehouse row.
+        source_location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        dest_location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        planned_start:
+          type: string
+          format: date-time
+          description: Planned start.
+        planned_end:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Planned end.
+        deadline_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Deadline.
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it started.
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Finished timestamp.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        origin:
+          type:
+          - string
+          - 'null'
+          description: Reference of the document that caused this one.
+        group_key:
+          type:
+          - string
+          - 'null'
+          description: Group key.
+        lot_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.lot
+          description: Id of a inventory.lot row.
+        priority:
+          type: integer
+          enum:
+          - 0
+          - 1
+          description: Priority (higher = more urgent).
+          default: 0
+        subcontractor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        backorder_of_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.production_order
+          description: Id of a mfg.production_order row.
+        extra_cost:
+          type: number
+          description: Extra cost.
+          default: 0
+        unit_cost:
+          type:
+          - number
+          - 'null'
+          description: Actual cost per unit produced (components + work centre time + extra), set on completion.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    MfgProductionOrderInput:
+      type: object
+      description: Writable fields of mfg.production_order.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - manufacture
+          - unbuild
+          - subcontract
+          description: Variant of the record; see the allowed values.
+          default: manufacture
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        quantity:
+          type: number
+          description: Quantity.
+        unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        produced_qty:
+          type: number
+          description: Produced qty.
+          default: 0
+        bom_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.bom
+          description: Id of a mfg.bom row.
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: Id of a inventory.warehouse row.
+        source_location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        dest_location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        planned_start:
+          type: string
+          format: date-time
+          description: Planned start.
+        planned_end:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Planned end.
+        deadline_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Deadline.
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it started.
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Finished timestamp.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        origin:
+          type:
+          - string
+          - 'null'
+          description: Reference of the document that caused this one.
+        group_key:
+          type:
+          - string
+          - 'null'
+          description: Group key.
+        lot_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.lot
+          description: Id of a inventory.lot row.
+        priority:
+          type: integer
+          enum:
+          - 0
+          - 1
+          description: Priority (higher = more urgent).
+          default: 0
+        subcontractor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        backorder_of_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.production_order
+          description: Id of a mfg.production_order row.
+        extra_cost:
+          type: number
+          description: Extra cost.
+          default: 0
+        unit_cost:
+          type:
+          - number
+          - 'null'
+          description: Actual cost per unit produced (components + work centre time + extra), set on completion.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    MfgRepairOrder:
+      type: object
+      description: Repair of a customer's or own product. Parts are stock movements with repair_order_id (add = consumed,
+        remove = taken out, recycle = returned to stock); labour is invoiced through the linked sales order.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        state:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - under_repair
+          - done
+          - cancelled
+          description: draft -> confirmed -> under_repair -> done, or cancelled. Use mfg.repair_set_state.
+          readOnly: true
+          x-changed-by: action
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        lot_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.lot
+          description: Id of a inventory.lot row.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        under_warranty:
+          type: boolean
+          description: Under warranty.
+          default: false
+        sales_order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order
+          description: Id of a sales.sales_order row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    MfgRepairOrderInput:
+      type: object
+      description: Writable fields of mfg.repair_order.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        lot_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.lot
+          description: Id of a inventory.lot row.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        under_warranty:
+          type: boolean
+          description: Under warranty.
+          default: false
+        sales_order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order
+          description: Id of a sales.sales_order row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    MfgTimeLog:
+      type: object
+      description: Time spent (or lost) at a work centre, the basis for work-order duration, labour cost and OEE.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        work_order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.work_order
+          description: Id of a mfg.work_order row.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        started_at:
+          type: string
+          format: date-time
+          description: When it started.
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ended timestamp.
+        loss_type:
+          type: string
+          enum:
+          - productive
+          - performance
+          - quality
+          - availability
+          description: Loss type.
+          default: productive
+        reason:
+          type:
+          - string
+          - 'null'
+          description: Reason.
+    MfgTimeLogInput:
+      type: object
+      description: Writable fields of mfg.time_log.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        work_order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.work_order
+          description: Id of a mfg.work_order row.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        started_at:
+          type: string
+          format: date-time
+          description: When it started.
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ended timestamp.
+        loss_type:
+          type: string
+          enum:
+          - productive
+          - performance
+          - quality
+          - availability
+          description: Loss type.
+          default: productive
+        reason:
+          type:
+          - string
+          - 'null'
+          description: Reason.
+    MfgWorkCenter:
+      type: object
+      description: Machine or work station where operations are performed, with capacity and hourly cost.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        resource_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.resource
+          description: Id of a core.resource row.
+        calendar_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.work_calendar
+          description: Id of a core.work_calendar row.
+        capacity:
+          type: number
+          description: Capacity.
+          default: 1
+        efficiency_percent:
+          type: number
+          description: Efficiency percent.
+          default: 100
+        cost_per_hour:
+          type: number
+          description: Cost per hour.
+          default: 0
+        setup_minutes:
+          type: number
+          description: Setup minutes.
+          default: 0
+        cleanup_minutes:
+          type: number
+          description: Cleanup minutes.
+          default: 0
+        oee_target:
+          type: number
+          description: Oee target.
+          default: 90
+        alternative_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Alternative ids.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgWorkCenterInput:
+      type: object
+      description: Writable fields of mfg.work_center.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        resource_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.resource
+          description: Id of a core.resource row.
+        calendar_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.work_calendar
+          description: Id of a core.work_calendar row.
+        capacity:
+          type: number
+          description: Capacity.
+          default: 1
+        efficiency_percent:
+          type: number
+          description: Efficiency percent.
+          default: 100
+        cost_per_hour:
+          type: number
+          description: Cost per hour.
+          default: 0
+        setup_minutes:
+          type: number
+          description: Setup minutes.
+          default: 0
+        cleanup_minutes:
+          type: number
+          description: Cleanup minutes.
+          default: 0
+        oee_target:
+          type: number
+          description: Oee target.
+          default: 90
+        alternative_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Alternative ids.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgWorkCenterLoad:
+      type: object
+      description: Open workload and 30-day overall equipment effectiveness per work centre.
+      properties:
+        work_center_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Work center id.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        open_work_orders:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Open work orders.
+          readOnly: true
+        open_minutes:
+          type:
+          - number
+          - 'null'
+          description: Open minutes.
+          readOnly: true
+        oee_30d:
+          type:
+          - number
+          - 'null'
+          description: Oee 30d.
+          readOnly: true
+    MfgWorkOrder:
+      type: object
+      description: One operation of a production order to perform at a work centre.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        production_id:
+          type: integer
+          format: int64
+          x-references: mfg.production_order
+          description: Id of a mfg.production_order row.
+        operation_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.bom_operation
+          description: Id of a mfg.bom_operation row.
+        name:
+          type: string
+          description: Display name / title.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        state:
+          type: string
+          enum:
+          - pending
+          - ready
+          - in_progress
+          - done
+          - cancelled
+          description: pending -> ready -> in_progress -> done. Use mfg.work_order_start / work_order_stop / work_order_finish.
+          readOnly: true
+          x-changed-by: action
+        expected_minutes:
+          type: number
+          description: Expected minutes.
+          default: 0
+        actual_minutes:
+          type: number
+          description: Sum of logged time (server computed).
+          readOnly: true
+        planned:
+          type:
+          - object
+          - 'null'
+          description: Planned.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it started.
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Finished timestamp.
+        produced_qty:
+          type: number
+          description: Produced qty.
+          default: 0
+    MfgWorkOrderInput:
+      type: object
+      description: Writable fields of mfg.work_order.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        production_id:
+          type: integer
+          format: int64
+          x-references: mfg.production_order
+          description: Id of a mfg.production_order row.
+        operation_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.bom_operation
+          description: Id of a mfg.bom_operation row.
+        name:
+          type: string
+          description: Display name / title.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        expected_minutes:
+          type: number
+          description: Expected minutes.
+          default: 0
+        planned:
+          type:
+          - object
+          - 'null'
+          description: Planned.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it started.
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Finished timestamp.
+        produced_qty:
+          type: number
+          description: Produced qty.
+          default: 0
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

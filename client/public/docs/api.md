@@ -1,0 +1,196 @@
+# Using the API
+
+Everything LeanERP does is available over one REST API: rows are resources, business operations are actions, and every error tells you how to recover. The contract is generated from the database, so it never drifts from what the server actually does.
+
+## Base URL and the contract
+
+The server answers at the root of its address, for example `http://127.0.0.1:8090` for a local demo (`./demo.sh` uses port 8080 unless you pass another). Every path also works under the prefix `/api/v1`, which is what the published contract lists as its server URL, so `GET /core/parties` and `GET /api/v1/core/parties` are the same call.
+
+The whole API is described by an OpenAPI 3.1 document generated from the PostgreSQL catalog by `tools/gen_openapi.py`:
+
+| Where | What |
+|---|---|
+| `GET /openapi.json` | The contract as JSON (gzip and ETag supported). No key needed. |
+| `GET /openapi.yaml` | The same as YAML. |
+| `openapi/domains/<domain>.yaml` | One self-contained spec per domain, in the repository, for agents that only need one area. |
+| `openapi/ACTIONS.md` | A one-line index of every action. |
+| [/app/api](/app/api) | The API playground: run any request as the signed-in user. |
+| [/app/schema](/app/schema) | The schema explorer: every table, column, relation and row-security policy, rendered from `/openapi.json`. |
+
+The contract covers 682 paths and 1,379 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
+
+## Authentication
+
+Send an API key as a bearer token on every call except `/openapi.json`, `/openapi.yaml` and `/health`:
+
+```bash
+curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8090/me
+```
+
+A missing header returns 401 with the detail "send your API key as `Authorization: Bearer <key>`"; an unknown, expired or disabled key returns 401 `unauthorized`. Keys start with `lerp_` (shown here as `lerp_xxxxxxxx`).
+
+Keys are created by the `api_key_create` action: you can create one for yourself, and an administrator can create one for any user. It returns the key once.
+
+```bash
+curl -X POST http://127.0.0.1:8090/core/actions/api_key_create \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"user_id": 42, "name": "Reporting agent", "expires_at": "2027-06-30T00:00:00Z"}'
+```
+
+In SQL the same is `select core.api_key_create(<user_id>)`. Give each AI agent its own user of kind `agent` with the narrowest roles that do the job; see [Users, roles and permissions](/docs/security).
+
+> [!NOTE]
+> In the local demo, `GET /demo/users` hands out a key for each demo user so the sign-in page works. It exists only when the server runs with `--demo`, which refuses to start on anything but a loopback address.
+
+### Who am I
+
+`GET /me` returns the authenticated user, their role codes, their permissions per domain (level `read`, `write` or `admin`, scope `all`, `own` or `party`), the companies of this request, and the fields hidden from them. Call it first to learn what a key may do.
+
+```json
+{"user": {"id": 3, "login": "sam", "kind": "internal"},
+ "roles": ["employee", "sales_user"],
+ "permissions": [{"domain": "sales", "level": "write", "scope": "own"}],
+ "company_ids": [1],
+ "field_restrictions": {}}
+```
+
+## Resources
+
+Every table is a resource at `/<domain>/<plural>`: `/core/parties`, `/sales/sales_orders`, `/sales/sales_order_lines`, `/accounting/journal_entries`, `/accounting/journal_lines`, `/inventory/transfers`, `/purchasing/purchase_orders`.
+
+| Method and path | Does |
+|---|---|
+| `GET /<domain>/<plural>` | List rows (paginated) |
+| `GET /<domain>/<plural>/{id}` | One row |
+| `POST /<domain>/<plural>` | Create; returns 201 with the full row |
+| `PATCH /<domain>/<plural>/{id}` | Change some fields; returns the full row |
+| `DELETE /<domain>/<plural>/{id}` | Delete, or move to the trash; returns 204 |
+| `POST /<domain>/<plural>/{id}/restore` | Take a row out of the trash |
+
+You write facts and the server derives the rest. Create a sales order with a `party_id`, add lines with a `variant_id` and a `quantity`, and prices, taxes, totals and the document number fill in. Fields marked `readOnly` in the contract (totals, numbers, statuses) are refused with 422 `read_only_field`. Document states such as `state` change only through actions: writing one returns 422 `action_only` with a hint naming the action.
+
+On a PATCH, the `extra` object (custom fields) is merged key by key, and sending a key with `null` removes it.
+
+### Trash
+
+Tables with a `deleted_at` column (parties, products, leads, projects, tasks, workflows and others) have a trash. `DELETE` moves the row to the trash; `GET ...?trash=only` lists the trash; `POST .../{id}/restore` brings it back; `DELETE .../{id}?permanent=true` on a row already in the trash removes it for good. A permanent delete of a live row returns 422 `not_in_trash`.
+
+## Listing and querying
+
+| Parameter | Meaning |
+|---|---|
+| `fields=id,name,gross_total` | Return only these columns. Unknown names return 400 `unknown_field`. |
+| `order=-gross_total,id` | Sort; prefix `-` for descending. The id is always added as a tiebreaker. |
+| `limit=100` | Page size, 1 to 500 (default 50). |
+| `cursor=...` | The `next_cursor` of the previous page, with the same `order`. |
+| `count=true` | Also return `total`, the number of matching rows. |
+| `q=acme bru` | Search (see below). |
+| `trash=exclude\|only\|include` | Rows in the trash; default `exclude`. |
+| `expand=party_id,currency_id` | Embed referenced rows (up to 10). |
+| `filter={...}` | Structured filter as URL-encoded JSON. |
+| `<column>=<value>` | Equality on any column, e.g. `state=confirmed&party_id=12`. |
+
+A list returns `{"data": [...], "next_cursor": "..." | null}` plus `total` when you asked for it. Pagination is keyset: the cursor holds the last row's sort values and id, so rows inserted between pages are never skipped or repeated.
+
+**Search.** On tables with search fields (parties, products, leads, orders, invoices and other main entities), `q` is full text: every word must match the start of a word in the row's search fields, ignoring case and accents, so `acme bru` finds Acme Brussels. On other tables `q` is a case-insensitive substring match on `name`, `code`, `ref`, `title`, `email`, `login`, `sku` or `barcode`. The `search` action searches every searchable entity at once: `POST /core/actions/search {"query": "acme"}`.
+
+**Expand.** `expand=party_id` adds a key named after the column without its `_id` suffix: the response gets `"party": {...}`, the referenced row as you may see it (null when hidden). If the table already has a column with that shorter name, the key is `<column>_expanded` instead. Only foreign-key columns expand; anything else returns 400 `bad_expand` with the expandable columns in the hint.
+
+```bash
+curl -G "$BASE/sales/sales_orders/148" -H "Authorization: Bearer $KEY" \
+  --data-urlencode "expand=party_id,currency_id" --data-urlencode "fields=id,name,party_id"
+# {"id": 148, "name": "S00116", "party_id": 1113, "party": {"id": 1113, "name": "Acme Offices SRL", ...}, "currency": {...}}
+```
+
+## Filters
+
+Equality parameters cover simple cases. For anything else, pass `filter` as JSON. Keys are column names, combined with AND. A value is either a literal (equals; `null` means is null) or an object of operators:
+
+| Operator | Meaning |
+|---|---|
+| `eq`, `ne`, `gt`, `gte`, `lt`, `lte` | Comparisons |
+| `in` | Value in an array |
+| `like`, `ilike` | SQL patterns with `%` (`ilike` ignores case) |
+| `is_null` | `true` or `false` |
+| `contains` | Array or JSON containment, e.g. on `extra` |
+| `overlaps` | Ranges and arrays |
+
+Combine with `and` and `or` (arrays of filters) and `not` (one filter); they nest.
+
+```json
+{"state": "confirmed", "gross_total": {"gte": 1000}, "party_id": {"in": [10, 12]}}
+```
+
+```json
+{"or": [{"email": {"ilike": "%@acme.example"}}, {"name": {"ilike": "acme%"}}]}
+```
+
+```json
+{"not": {"state": {"in": ["cancelled", "draft"]}}, "extra": {"contains": {"tier": "gold"}}}
+```
+
+```bash
+curl -G "$BASE/sales/sales_orders" -H "Authorization: Bearer $KEY" \
+  --data-urlencode 'filter={"state": {"in": ["confirmed"]}, "gross_total": {"gte": 1000}}' \
+  --data-urlencode "fields=id,name,gross_total" --data-urlencode "count=true"
+```
+
+An unknown operator returns 400 `bad_filter` listing the valid ones; an unknown column returns 400 `unknown_field`. Fields hidden from you cannot be filtered or sorted on.
+
+## Actions
+
+Business operations are actions: `POST /<domain>/actions/<name>` with the arguments as a JSON object. Argument names are the SQL parameter names without their `p_` prefix. Each action runs in one transaction: everything happens or nothing does.
+
+| Action | Arguments |
+|---|---|
+| `POST /sales/actions/order_confirm` | `order_id` |
+| `POST /sales/actions/order_create_invoice` | `order_id`, optional `downpayment_percent`, `post` |
+| `POST /accounting/actions/journal_entry_post` | `journal_entry_id` |
+| `POST /accounting/actions/register_payment` | `journal_entry_ids`, `journal_id`, optional `amount`, `date`, `memo` |
+| `POST /purchasing/actions/order_confirm` | `order_id` |
+| `POST /inventory/actions/transfer_validate` | `transfer_id`, optional `create_backorder` |
+| `POST /core/actions/workflow_start` | `workflow_id`, `entity_id` |
+
+The response is always `{"result": ...}`: a value (an order number, a new id), an array of rows for table-returning actions such as `trial_balance`, or `null` for actions that return nothing.
+
+```bash
+curl -X POST "$BASE/sales/actions/order_confirm" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: confirm-148" -d '{"order_id": 148}'
+# {"result": "S00116"}
+```
+
+Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 162 actions is in `openapi/ACTIONS.md`.
+
+## Companies, idempotency and events
+
+**X-Company-Ids.** A user may belong to several companies. Send `X-Company-Ids: 1` (or `1,3`) to work in those companies only; the first is the active company used for new records. Rows of other companies are invisible. Without the header you work in all of your companies, with your own company first, so new records land there. Naming a company you are not a member of returns 403 `permission_denied`.
+
+**Idempotency-Key.** Send any unique string (up to 200 characters) on creates, deletes and actions. A retry with the same key returns the first response instead of repeating the change, even when the retries arrive at the same time. Reusing a key for a different request returns 422 `idempotency_key_reused`.
+
+**Events.** Every business action writes an event (`sales.sales_order.confirmed`, `accounting.journal_entry.posted`, `accounting.journal_entry.paid` ...). React to change by polling `GET /core/events?filter={"id":{"gt":<last id>}}`; `POST /core/actions/event_topics` lists every topic. Administrators can register subscriptions in `/core/webhooks` (`topic_pattern`, `url`, `secret`). The delivery worker that posts them is not part of this repository, so polling `/core/events` is the way to consume events out of the box.
+
+## Errors
+
+Every error is `application/problem+json` with a stable `code`, a human `detail`, and where the server knows them a `hint` (what to do next) and a `field` (the offending field):
+
+```json
+{"type": "https://leanerp.dev/problems/action_only", "title": "Unprocessable", "status": 422,
+ "code": "action_only", "detail": "state can only be changed by an action",
+ "hint": "draft -> sent -> confirmed, or cancelled. Use sales.order_confirm / order_cancel / order_send.",
+ "field": "state"}
+```
+
+| Status | Common codes | Meaning |
+|---|---|---|
+| 400 | `bad_request`, `bad_json`, `bad_filter`, `bad_cursor`, `bad_expand`, `unknown_field`, `unknown_parameter`, `missing_argument` | The request itself is malformed |
+| 401 | `unauthorized` | No key, or an unknown, expired or disabled key |
+| 403 | `permission_denied`, `read_only_resource` | Your roles do not allow it, or the resource cannot be written |
+| 404 | `not_found`, `no_such_route`, `no_such_action` | Missing, or not visible to you (the same answer on purpose) |
+| 409 | `conflict`, `busy` | Duplicate key, row still referenced, or a table briefly locked |
+| 413 | `payload_too_large` | Body over 20 MB |
+| 422 | `action_only`, `read_only_field`, `validation_failed`, `invalid_format`, `idempotency_key_reused`, and business codes such as `order_not_quotation`, `order_empty`, `credit_limit`, `vat_invalid`, `invalid_custom_value` | A rule refused the request; fix the data or call the hinted action |
+| 500 | `server_error` | Unexpected; the detail carries a reference that matches the server log |
+
+Listing a domain you have no read grant on returns 403 rather than an empty list, with the domains you can read in the hint.
+
+There is no rate limiting in the API server; put it in the proxy in front of it if you need it. For complete walkthroughs, see [API recipes](/docs/api-recipes).

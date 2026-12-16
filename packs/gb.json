@@ -1,0 +1,2104 @@
+{
+ "code": "gb",
+ "name": "United Kingdom",
+ "country": "GB",
+ "code_digits": 6,
+ "source": "LeanERP chart of accounts (no statutory chart in the UK); HMRC VAT Return (VAT100) boxes 1-9",
+ "country_groups": {
+  "UK_VAT": [
+   "GB",
+   "IM",
+   "XI"
+  ]
+ },
+ "accounts": [
+  {
+   "code": "010000",
+   "name": "Freehold property",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "010900",
+   "name": "Freehold property - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "011000",
+   "name": "Leasehold improvements",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "011900",
+   "name": "Leasehold improvements - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "012000",
+   "name": "Plant and machinery",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "012900",
+   "name": "Plant and machinery - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "013000",
+   "name": "Office equipment",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "013900",
+   "name": "Office equipment - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "014000",
+   "name": "Computer equipment",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "014900",
+   "name": "Computer equipment - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "015000",
+   "name": "Motor vehicles",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "015900",
+   "name": "Motor vehicles - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "016000",
+   "name": "Goodwill",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "016900",
+   "name": "Goodwill - accumulated amortisation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "017000",
+   "name": "Software and other intangible assets",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "017900",
+   "name": "Software and other intangible assets - accumulated amortisation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "018000",
+   "name": "Investments",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "100000",
+   "name": "Stock - raw materials",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "100100",
+   "name": "Stock - finished goods and goods for resale",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "100200",
+   "name": "Work in progress",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "110000",
+   "name": "Trade debtors",
+   "type": "receivable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "110500",
+   "name": "Provision for doubtful debts",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "111000",
+   "name": "Other debtors",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "112000",
+   "name": "Prepayments",
+   "type": "prepaid_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "112500",
+   "name": "Accrued income",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "113000",
+   "name": "Directors' loan account (asset)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "120000",
+   "name": "Bank current account",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "120100",
+   "name": "Bank deposit account",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "121000",
+   "name": "Petty cash",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "122000",
+   "name": "Bank suspense",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "123000",
+   "name": "Internal transfers",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "210000",
+   "name": "Trade creditors",
+   "type": "payable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "210500",
+   "name": "Purchases received not invoiced",
+   "type": "payable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "211000",
+   "name": "Other creditors",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "212000",
+   "name": "Accruals",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "212500",
+   "name": "Deferred income",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "220000",
+   "name": "VAT on sales (output tax)",
+   "type": "current_liability",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "220100",
+   "name": "VAT on purchases (input tax)",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "220200",
+   "name": "VAT liability (control account)",
+   "type": "current_liability",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "221000",
+   "name": "PAYE and National Insurance payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "221500",
+   "name": "Workplace pension contributions payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "222000",
+   "name": "Net wages payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "223000",
+   "name": "Corporation tax payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "224000",
+   "name": "Bank overdraft and short-term loans",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "225000",
+   "name": "Company credit card",
+   "type": "credit_card",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "226000",
+   "name": "Directors' loan account (liability)",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "230000",
+   "name": "Bank loans due after one year",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "231000",
+   "name": "Hire purchase and lease liabilities",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "232000",
+   "name": "Provisions for liabilities",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "300000",
+   "name": "Ordinary share capital",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "300500",
+   "name": "Share premium",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "301000",
+   "name": "Retained earnings (profit and loss reserve)",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "301500",
+   "name": "Dividends paid",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "302000",
+   "name": "Profit or loss for the year",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "400000",
+   "name": "Sales - goods",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "400100",
+   "name": "Sales - services",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "400200",
+   "name": "Sales - exports",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "400300",
+   "name": "Sales - zero-rated and exempt",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "400900",
+   "name": "Discounts allowed",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "401000",
+   "name": "Other operating income",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "401500",
+   "name": "Interest received",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "402000",
+   "name": "Foreign exchange gains",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "402500",
+   "name": "Cash over",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "500000",
+   "name": "Purchases - goods for resale",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "500100",
+   "name": "Purchases - raw materials",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "500200",
+   "name": "Subcontractors",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "500300",
+   "name": "Carriage inwards and import duty",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "500400",
+   "name": "Stock adjustments",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "500900",
+   "name": "Discounts received",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "600000",
+   "name": "Salaries and wages",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "600100",
+   "name": "Employer's National Insurance",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "600200",
+   "name": "Employer's pension contributions",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "600300",
+   "name": "Directors' remuneration",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "600400",
+   "name": "Staff training and welfare",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "610000",
+   "name": "Rent",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "610100",
+   "name": "Business rates",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "610200",
+   "name": "Light, heat and power",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "610300",
+   "name": "Repairs and maintenance",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "610400",
+   "name": "Cleaning",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "610500",
+   "name": "Insurance",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "620000",
+   "name": "Motor expenses",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "620100",
+   "name": "Travel and subsistence",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "620200",
+   "name": "Entertainment (non-deductible)",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "630000",
+   "name": "Advertising and marketing",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "640000",
+   "name": "Telephone and internet",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "640100",
+   "name": "Software and IT services",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "640200",
+   "name": "Postage and courier",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "640300",
+   "name": "Printing and stationery",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "640400",
+   "name": "Subscriptions",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "650000",
+   "name": "Accountancy fees",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "650100",
+   "name": "Legal and professional fees",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "650200",
+   "name": "Bank charges",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "650300",
+   "name": "Bad debts written off",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "650400",
+   "name": "General expenses",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "650500",
+   "name": "Cash short",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "660000",
+   "name": "Depreciation",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "660100",
+   "name": "Amortisation",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "700000",
+   "name": "Bank loan interest",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "700100",
+   "name": "Other interest payable",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "700200",
+   "name": "Foreign exchange losses",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "700300",
+   "name": "Penalties and fines (non-deductible)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "800000",
+   "name": "Corporation tax",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
+   "code": "900000",
+   "name": "Suspense account",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {}
+  }
+ ],
+ "taxes": [
+  {
+   "key": "vat_sale_20",
+   "name": "20%",
+   "label": "20%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 20.0,
+   "group": "VAT 20%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 10,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_20_services",
+   "name": "20% S.",
+   "label": "20% S.",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 20.0,
+   "group": "VAT 20%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 11,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_5",
+   "name": "5%",
+   "label": "5%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 5.0,
+   "group": "VAT 5%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 12,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_20_professional",
+   "name": "20% Prof.",
+   "label": "20% Prof.",
+   "description": "Professional or other intangible services (consultancy, accountancy, legal, advertising, data processing, staff hire ...): outside the scope of UK VAT for any customer outside the UK (VATA 1994 Schedule 4A paragraph 16, VAT Notice 741A section 12).",
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 20.0,
+   "group": "VAT 20%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 11,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0",
+   "name": "0%",
+   "label": "0%",
+   "description": "Zero-rated supply.",
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 13,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_exempt",
+   "name": "Exempt",
+   "label": "Exempt",
+   "description": "Exempt supply.",
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT exempt",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 14,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_export",
+   "name": "0% Export",
+   "label": "0% Export",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 20,
+   "active": true,
+   "children": [],
+   "legal_notes": "Zero-rated export of goods (VAT Notice 703).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_outside_scope_services",
+   "name": "Outside scope S",
+   "label": "Outside scope S",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 21,
+   "active": true,
+   "children": [],
+   "legal_notes": "Outside the scope of UK VAT: place of supply is the customer's country (reverse charge may apply there).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6"
+    ],
+    "refund": [
+     "box6"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_20",
+   "name": "20%",
+   "label": "20%",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 20.0,
+   "group": "VAT 20%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 30,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box7"
+    ],
+    "refund": [
+     "box7"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_20_services",
+   "name": "20% S",
+   "label": "20% S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 20.0,
+   "group": "VAT 20%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 31,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box7"
+    ],
+    "refund": [
+     "box7"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_5",
+   "name": "5%",
+   "label": "5%",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 5.0,
+   "group": "VAT 5%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 32,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box7"
+    ],
+    "refund": [
+     "box7"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_0",
+   "name": "0%",
+   "label": "0%",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 33,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box7"
+    ],
+    "refund": [
+     "box7"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_exempt",
+   "name": "Exempt",
+   "label": "Exempt",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT exempt",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 34,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box7"
+    ],
+    "refund": [
+     "box7"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_20_reverse_charge_services",
+   "name": "20% RC S",
+   "label": "20% RC S",
+   "description": "Services bought from abroad: reverse charge (VAT Notice 741A).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 20.0,
+   "group": "VAT 20%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 40,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box6",
+     "box7"
+    ],
+    "refund": [
+     "box6",
+     "box7"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_20_import_pva",
+   "name": "20% Import PVA",
+   "label": "20% Import PVA",
+   "description": "Imported goods with postponed VAT accounting (Notice 702/1).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 20.0,
+   "group": "VAT 20%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 41,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "box7"
+    ],
+    "refund": [
+     "box7"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "220100",
+     "tags": [
+      "box4"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "220000",
+     "tags": [
+      "box1"
+     ]
+    }
+   ]
+  }
+ ],
+ "tax_regimes": [
+  {
+   "key": "domestic",
+   "name": "Domestic",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": "UK_VAT",
+   "sequence": 10,
+   "note": null,
+   "translations": {},
+   "account_map": []
+  },
+  {
+   "key": "overseas",
+   "name": "Overseas",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": null,
+   "sequence": 40,
+   "note": "Goods exported are zero-rated. Professional and other intangible services (tax \"20% Prof.\") are outside the scope of UK VAT for any customer outside the UK; other services to consumers abroad keep UK VAT. Use \"Overseas business\" for B2B services.",
+   "translations": {},
+   "account_map": [
+    {
+     "source": "400000",
+     "target": "400200"
+    }
+   ]
+  },
+  {
+   "key": "overseas_b2b",
+   "name": "Overseas business",
+   "applies_automatically": false,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": null,
+   "sequence": 50,
+   "note": "Business customer outside the UK: services are outside the scope of UK VAT.",
+   "translations": {},
+   "account_map": [
+    {
+     "source": "400000",
+     "target": "400200"
+    }
+   ]
+  }
+ ],
+ "tax_map": [
+  {
+   "tax_regime": "overseas",
+   "source": "vat_sale_20",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "overseas",
+   "source": "vat_sale_5",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "overseas",
+   "source": "vat_purchase_20",
+   "target": "vat_purchase_20_import_pva"
+  },
+  {
+   "tax_regime": "overseas",
+   "source": "vat_purchase_20_services",
+   "target": "vat_purchase_20_reverse_charge_services"
+  },
+  {
+   "tax_regime": "overseas",
+   "source": "vat_purchase_5",
+   "target": "vat_purchase_20_import_pva"
+  },
+  {
+   "tax_regime": "overseas_b2b",
+   "source": "vat_sale_20",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "overseas_b2b",
+   "source": "vat_sale_5",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "overseas_b2b",
+   "source": "vat_purchase_20",
+   "target": "vat_purchase_20_import_pva"
+  },
+  {
+   "tax_regime": "overseas_b2b",
+   "source": "vat_purchase_20_services",
+   "target": "vat_purchase_20_reverse_charge_services"
+  },
+  {
+   "tax_regime": "overseas_b2b",
+   "source": "vat_purchase_5",
+   "target": "vat_purchase_20_import_pva"
+  },
+  {
+   "tax_regime": "overseas_b2b",
+   "source": "vat_sale_20_services",
+   "target": "vat_sale_outside_scope_services"
+  },
+  {
+   "tax_regime": "overseas",
+   "source": "vat_sale_20_professional",
+   "target": "vat_sale_outside_scope_services"
+  },
+  {
+   "tax_regime": "overseas_b2b",
+   "source": "vat_sale_20_professional",
+   "target": "vat_sale_outside_scope_services"
+  }
+ ],
+ "defaults": {
+  "receivable_account": "110000",
+  "payable_account": "210000",
+  "income_account": "400000",
+  "expense_account": "500000",
+  "exchange_gain_account": "402000",
+  "exchange_loss_account": "700200",
+  "suspense_account": "900000",
+  "stock_valuation_account": "100100",
+  "cash_difference_income_account": "402500",
+  "cash_difference_expense_account": "650500",
+  "bank_prefix": "1200",
+  "cash_prefix": "1210",
+  "sale_tax": "vat_sale_20",
+  "purchase_tax": "vat_purchase_20",
+  "result_account": "301000"
+ },
+ "custom_fields": [],
+ "report_lines_source": "Companies Act 2006 accounts formats: The Large and Medium-sized Companies and Groups (Accounts and Reports) Regulations 2008 (SI 2008/410) and The Small Companies and Groups (Accounts and Directors' Report) Regulations 2008 (SI 2008/409), Schedule 1 Part 1: balance sheet format 1 and profit and loss account format 1 (items without amounts in our chart are omitted, as Schedule 1 paragraph 5 allows)",
+ "report_lines": [
+  {
+   "report": "balance_sheet",
+   "code": "B",
+   "name": "B. Fixed assets",
+   "parent_code": "G",
+   "sequence": 10,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "B.I",
+   "name": "I. Intangible assets",
+   "parent_code": "B",
+   "sequence": 20,
+   "account_code_prefixes": [
+    "016",
+    "017"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "B.II",
+   "name": "II. Tangible assets",
+   "parent_code": "B",
+   "sequence": 30,
+   "account_code_prefixes": [
+    "010",
+    "011",
+    "012",
+    "013",
+    "014",
+    "015"
+   ],
+   "account_types": [
+    "fixed_asset"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "B.III",
+   "name": "III. Investments",
+   "parent_code": "B",
+   "sequence": 40,
+   "account_code_prefixes": [
+    "018"
+   ],
+   "account_types": [
+    "non_current_asset"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "C",
+   "name": "C. Current assets",
+   "parent_code": "F",
+   "sequence": 50,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "C.I",
+   "name": "I. Stocks",
+   "parent_code": "C",
+   "sequence": 60,
+   "account_code_prefixes": [
+    "100"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "C.II",
+   "name": "II. Debtors",
+   "parent_code": "C",
+   "sequence": 70,
+   "account_code_prefixes": [
+    "110",
+    "111",
+    "113",
+    "122",
+    "2201",
+    "900"
+   ],
+   "account_types": [
+    "receivable",
+    "current_asset"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "C.IV",
+   "name": "IV. Cash at bank and in hand",
+   "parent_code": "C",
+   "sequence": 80,
+   "account_code_prefixes": [
+    "120",
+    "121",
+    "123"
+   ],
+   "account_types": [
+    "liquidity"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "D",
+   "name": "D. Prepayments and accrued income",
+   "parent_code": "F",
+   "sequence": 90,
+   "account_code_prefixes": [
+    "112"
+   ],
+   "account_types": [
+    "prepaid_expense"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "E",
+   "name": "E. Creditors: amounts falling due within one year",
+   "parent_code": "F",
+   "sequence": 100,
+   "account_code_prefixes": [
+    "21",
+    "22"
+   ],
+   "account_types": [
+    "payable",
+    "current_liability",
+    "credit_card"
+   ],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "F",
+   "name": "F. Net current assets (liabilities)",
+   "parent_code": "G",
+   "sequence": 110,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "G",
+   "name": "G. Total assets less current liabilities",
+   "parent_code": "net_assets",
+   "sequence": 120,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "H",
+   "name": "H. Creditors: amounts falling due after more than one year",
+   "parent_code": "net_assets",
+   "sequence": 130,
+   "account_code_prefixes": [
+    "230",
+    "231"
+   ],
+   "account_types": [
+    "non_current_liability"
+   ],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "I",
+   "name": "I. Provisions for liabilities",
+   "parent_code": "net_assets",
+   "sequence": 140,
+   "account_code_prefixes": [
+    "232"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "J",
+   "name": "J. Accruals and deferred income",
+   "parent_code": "net_assets",
+   "sequence": 150,
+   "account_code_prefixes": [
+    "2120",
+    "2125"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "net_assets",
+   "name": "Net assets",
+   "parent_code": null,
+   "sequence": 160,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "K.I",
+   "name": "I. Called up share capital",
+   "parent_code": "K",
+   "sequence": 170,
+   "account_code_prefixes": [
+    "3000"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "K.II",
+   "name": "II. Share premium account",
+   "parent_code": "K",
+   "sequence": 180,
+   "account_code_prefixes": [
+    "3005"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "K.V",
+   "name": "V. Profit and loss account",
+   "parent_code": "K",
+   "sequence": 190,
+   "account_code_prefixes": [
+    "3010",
+    "3015",
+    "302"
+   ],
+   "account_types": [
+    "equity",
+    "current_year_result"
+   ],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "balance_sheet",
+   "code": "K",
+   "name": "K. Capital and reserves",
+   "parent_code": null,
+   "sequence": 200,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "1",
+   "name": "1. Turnover",
+   "parent_code": "3",
+   "sequence": 210,
+   "account_code_prefixes": [
+    "400"
+   ],
+   "account_types": [
+    "income"
+   ],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "2",
+   "name": "2. Cost of sales",
+   "parent_code": "3",
+   "sequence": 220,
+   "account_code_prefixes": [
+    "500"
+   ],
+   "account_types": [
+    "cost_of_sales"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "3",
+   "name": "3. Gross profit or loss",
+   "parent_code": "14",
+   "sequence": 230,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "5",
+   "name": "5. Administrative expenses",
+   "parent_code": "14",
+   "sequence": 240,
+   "account_code_prefixes": [
+    "6",
+    "7002",
+    "7003"
+   ],
+   "account_types": [
+    "expense",
+    "depreciation"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "6",
+   "name": "6. Other operating income",
+   "parent_code": "14",
+   "sequence": 250,
+   "account_code_prefixes": [
+    "4010",
+    "4020",
+    "4025"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "10",
+   "name": "10. Other interest receivable and similar income",
+   "parent_code": "14",
+   "sequence": 260,
+   "account_code_prefixes": [
+    "4015"
+   ],
+   "account_types": [
+    "other_income"
+   ],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "12",
+   "name": "12. Interest payable and similar expenses",
+   "parent_code": "14",
+   "sequence": 270,
+   "account_code_prefixes": [
+    "7000",
+    "7001"
+   ],
+   "account_types": [
+    "other_expense"
+   ],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "13",
+   "name": "13. Tax on profit or loss",
+   "parent_code": "14",
+   "sequence": 280,
+   "account_code_prefixes": [
+    "800"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "14",
+   "name": "14. Profit or loss after taxation",
+   "parent_code": "16",
+   "sequence": 290,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  },
+  {
+   "report": "profit_loss",
+   "code": "16",
+   "name": "16. Profit or loss for the financial year",
+   "parent_code": null,
+   "sequence": 300,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {}
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+report	code	parent	sign	prefixes	types	en	nl
+balance_sheet	vaste_activa	activa	+			Fixed assets	Vaste activa
+balance_sheet	immateriele_vaste_activa	vaste_activa	+	0001,0002		Intangible fixed assets	Immateriële vaste activa
+balance_sheet	materiele_vaste_activa	vaste_activa	+	001	fixed_asset	Tangible fixed assets	Materiële vaste activa
+balance_sheet	financiele_vaste_activa	vaste_activa	+	002	non_current_asset	Financial fixed assets	Financiële vaste activa
+balance_sheet	vlottende_activa	activa	+			Current assets	Vlottende activa
+balance_sheet	voorraden	vlottende_activa	+	3		Inventories	Voorraden
+balance_sheet	vorderingen	vlottende_activa	+	13,1190,1505,2	receivable,current_asset,prepaid_expense	Receivables	Vorderingen
+balance_sheet	liquide_middelen	vlottende_activa	+	10,11,12	liquidity	Cash and cash equivalents	Liquide middelen
+balance_sheet	activa		+			Total assets	Totaal activa
+balance_sheet	eigen_vermogen	passiva	-			Equity	Eigen vermogen
+balance_sheet	gestort_kapitaal	eigen_vermogen	-	0040		Paid-up and called-up share capital	Gestort en opgevraagd kapitaal
+balance_sheet	agio	eigen_vermogen	-	0041		Share premium	Agio
+balance_sheet	herwaarderingsreserve	eigen_vermogen	-	0042		Revaluation reserve	Herwaarderingsreserve
+balance_sheet	wettelijke_statutaire_reserves	eigen_vermogen	-	0043		Legal and statutory reserves	Wettelijke en statutaire reserves
+balance_sheet	overige_reserves	eigen_vermogen	-	0044,0045	equity	Other reserves	Overige reserves
+balance_sheet	onverdeelde_winst	eigen_vermogen	-	0049	current_year_result	Undistributed profit	Onverdeelde winst
+balance_sheet	voorzieningen	passiva	-	005		Provisions	Voorzieningen
+balance_sheet	langlopende_schulden	passiva	-	006	non_current_liability	Non-current liabilities	Langlopende schulden
+balance_sheet	kortlopende_schulden	passiva	-	14,15	payable,current_liability,credit_card	Current liabilities	Kortlopende schulden
+balance_sheet	passiva		-			Total equity and liabilities	Totaal passiva
+profit_loss	netto_omzet	brutomarge	-	80	income	Net turnover	Netto-omzet
+profit_loss	overige_bedrijfsopbrengsten	brutomarge	-	84,9100		Other operating income	Overige bedrijfsopbrengsten
+profit_loss	kosten_grond_hulpstoffen	brutomarge	+	70	cost_of_sales	Cost of raw materials, consumables and subcontracted work	Kosten van grond- en hulpstoffen en uitbesteed werk
+profit_loss	brutomarge	bedrijfsresultaat	-			Gross margin	Brutomarge
+profit_loss	lonen_salarissen	bedrijfsresultaat	+	4000,4005		Wages and salaries	Lonen en salarissen
+profit_loss	sociale_lasten	bedrijfsresultaat	+	4010,4015		Social security and pension charges	Sociale lasten en pensioenlasten
+profit_loss	afschrijvingen	bedrijfsresultaat	+	4030,4035	depreciation	Depreciation and amortisation of intangible and tangible fixed assets	Afschrijvingen op immateriële en materiële vaste activa
+profit_loss	overige_bedrijfskosten	bedrijfsresultaat	+	4,9105	expense	Other operating expenses	Overige bedrijfskosten
+profit_loss	bedrijfsresultaat	resultaat_voor_belastingen	-			Operating result	Bedrijfsresultaat
+profit_loss	rentebaten	financiele_baten_lasten	-	9000,9005	other_income	Interest income and similar income	Andere rentebaten en soortgelijke opbrengsten
+profit_loss	rentelasten	financiele_baten_lasten	+	9010,9015,9020	other_expense	Interest expenses and similar charges	Rentelasten en soortgelijke kosten
+profit_loss	financiele_baten_lasten	resultaat_voor_belastingen	-			Financial income and expenses	Financiële baten en lasten
+profit_loss	resultaat_voor_belastingen	resultaat_na_belastingen	-			Result before taxes	Resultaat voor belastingen
+profit_loss	belastingen	resultaat_na_belastingen	+	92		Taxes on the result	Belastingen
+profit_loss	resultaat_na_belastingen		-			Result after taxes	Resultaat na belastingen

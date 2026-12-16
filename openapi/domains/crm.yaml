@@ -1,0 +1,2208 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — crm
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: crm
+  description: Sales teams, leads and opportunities.
+paths:
+  /crm/actions/assign_leads:
+    post:
+      operationId: crm_assign_leads
+      tags:
+      - crm
+      summary: Distribute unassigned open leads to team members, least-loaded first, within each member's 30-day capacity
+      description: 'Distribute unassigned open leads to team members, least-loaded first, within each member''s 30-day capacity.
+        Returns the number of leads assigned.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: crm.assign_leads
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                team_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: crm.team
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/actions/lead_convert:
+    post:
+      operationId: crm_lead_convert
+      tags:
+      - crm
+      summary: Qualify a lead into an opportunity
+      description: 'Qualify a lead into an opportunity. Links it to p_party_id, or to an existing party with the same e-mail,
+        or creates the company/contact from the lead''s details. Returns the party id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: crm.lead_convert
+      x-when:
+        status:
+        - open
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lead_id:
+                  type: integer
+                  format: int64
+                  description: Id of the lead.
+                  x-references: crm.lead
+                party_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.party
+                owner_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.app_user
+                team_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: crm.team
+              required:
+              - lead_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/actions/lead_lost:
+    post:
+      operationId: crm_lead_lost
+      tags:
+      - crm
+      summary: Mark an open lead/opportunity as lost with a reason code (core.lookup scope crm.lost_reason) and archive it
+      description: 'Mark an open lead/opportunity as lost with a reason code (core.lookup scope crm.lost_reason) and archive
+        it.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: crm.lead_lost
+      x-when:
+        status:
+        - open
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lead_id:
+                  type: integer
+                  format: int64
+                  description: Id of the lead.
+                  x-references: crm.lead
+                reason:
+                  type: string
+                  description: Optional.
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - lead_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/actions/lead_reopen:
+    post:
+      operationId: crm_lead_reopen
+      tags:
+      - crm
+      summary: Restore a won or lost lead to the open pipeline
+      description: 'Restore a won or lost lead to the open pipeline.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: crm.lead_reopen
+      x-when:
+        status:
+        - won
+        - lost
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lead_id:
+                  type: integer
+                  format: int64
+                  description: Id of the lead.
+                  x-references: crm.lead
+              required:
+              - lead_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/actions/lead_won:
+    post:
+      operationId: crm_lead_won
+      tags:
+      - crm
+      summary: Mark an open opportunity as won (probability 100, moved to the won stage)
+      description: 'Mark an open opportunity as won (probability 100, moved to the won stage).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: crm.lead_won
+      x-when:
+        status:
+        - open
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lead_id:
+                  type: integer
+                  format: int64
+                  description: Id of the lead.
+                  x-references: crm.lead
+              required:
+              - lead_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/leads:
+    get:
+      operationId: crm_lead_list
+      tags:
+      - crm
+      summary: List leads
+      description: 'Sales lead (unqualified) or opportunity (qualified, in the pipeline). Stages are core.stage rows with
+        scope crm.lead.
+
+
+        Returns a page of crm.lead rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - lead
+          - opportunity
+        description: Only rows where type equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: team_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where team_id equals this value.
+      - name: stage_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stage_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: email
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where email equals this value.
+      - name: region_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where region_id equals this value.
+      - name: country_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where country_id equals this value.
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - won
+          - lost
+        description: Only rows where status equals this value.
+      - name: campaign_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where campaign_id equals this value.
+      - name: assigned_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where assigned_party_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrmLead'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: crm_lead_create
+      tags:
+      - crm
+      summary: Create a lead
+      description: 'Creates a crm.lead row. Omitted fields take their defaults; read-only fields are computed by the server.
+
+
+        `status` cannot be set here: open -> won (crm.lead_won) or lost (crm.lead_lost).'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CrmLeadInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmLead'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/leads/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: crm_lead_get
+      tags:
+      - crm
+      summary: Get a lead
+      description: Returns one crm.lead row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmLead'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: crm_lead_update
+      tags:
+      - crm
+      summary: Update a lead
+      description: Changes the given fields of a crm.lead row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrmLeadInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmLead'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: crm_lead_delete
+      tags:
+      - crm
+      summary: Delete a lead
+      description: Moves a crm.lead row to the trash (it keeps its messages and attachments and can be restored). With permanent=true,
+        deletes a row that is already in the trash for good; trashed rows are purged automatically after the retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/leads/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: crm_lead_restore
+      tags:
+      - crm
+      summary: Restore a lead from the trash
+      description: Takes a crm.lead row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmLead'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/pipelines:
+    get:
+      operationId: crm_pipeline_list
+      tags:
+      - crm
+      summary: List pipelines
+      description: 'Open and closed opportunities with prorated revenue, age and next activity, for pipeline analysis and
+        forecasts.
+
+
+        Returns a page of crm.pipeline rows (view (read-only, derived)), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrmPipeline'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /crm/team_members:
+    get:
+      operationId: crm_team_member_list
+      tags:
+      - crm
+      summary: List team members
+      description: 'Salesperson in a team with their monthly lead-assignment capacity.
+
+
+        Returns a page of crm.team_member rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: team_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where team_id equals this value.
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where user_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrmTeamMember'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: crm_team_member_create
+      tags:
+      - crm
+      summary: Create a team member
+      description: Creates a crm.team_member row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CrmTeamMemberInput'
+              - type: object
+                required:
+                - team_id
+                - user_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmTeamMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/team_members/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: crm_team_member_get
+      tags:
+      - crm
+      summary: Get a team member
+      description: Returns one crm.team_member row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmTeamMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: crm_team_member_update
+      tags:
+      - crm
+      summary: Update a team member
+      description: Changes the given fields of a crm.team_member row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrmTeamMemberInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmTeamMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: crm_team_member_delete
+      tags:
+      - crm
+      summary: Delete a team member
+      description: Deletes a crm.team_member row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/teams:
+    get:
+      operationId: crm_team_list
+      tags:
+      - crm
+      summary: List teams
+      description: 'Sales team (also used by POS, e-commerce and live chat to group revenue). owner_id is the team leader.
+
+
+        Returns a page of crm.team rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: uses_leads
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where uses_leads equals this value.
+      - name: uses_opportunities
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where uses_opportunities equals this value.
+      - name: auto_assigns
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where auto_assigns equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CrmTeam'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: crm_team_create
+      tags:
+      - crm
+      summary: Create a team
+      description: Creates a crm.team row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CrmTeamInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmTeam'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /crm/teams/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: crm_team_get
+      tags:
+      - crm
+      summary: Get a team
+      description: Returns one crm.team row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmTeam'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: crm_team_update
+      tags:
+      - crm
+      summary: Update a team
+      description: Changes the given fields of a crm.team row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrmTeamInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrmTeam'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: crm_team_delete
+      tags:
+      - crm
+      summary: Delete a team
+      description: Deletes a crm.team row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    CrmLead:
+      type: object
+      description: Sales lead (unqualified) or opportunity (qualified, in the pipeline). Stages are core.stage rows with scope
+        crm.lead.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        type:
+          type: string
+          enum:
+          - lead
+          - opportunity
+          description: Type; see the allowed values.
+          default: opportunity
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Salesperson. Id of a core.app_user row.
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        priority:
+          type: integer
+          description: Priority (higher = more urgent).
+          default: 0
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        contact_name:
+          type:
+          - string
+          - 'null'
+          description: Contact name.
+        company_name:
+          type:
+          - string
+          - 'null'
+          description: Company name.
+        job_title:
+          type:
+          - string
+          - 'null'
+          description: Job title.
+        email:
+          type:
+          - string
+          - 'null'
+          description: E-mail address.
+        phone:
+          type:
+          - string
+          - 'null'
+          description: Phone number.
+        website:
+          type:
+          - string
+          - 'null'
+          description: Website.
+        street:
+          type:
+          - string
+          - 'null'
+          description: Street.
+        street2:
+          type:
+          - string
+          - 'null'
+          description: Street2.
+        zip:
+          type:
+          - string
+          - 'null'
+          description: Zip.
+        city:
+          type:
+          - string
+          - 'null'
+          description: City.
+        region_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.region
+          description: Id of a core.region row.
+        country_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.country
+          description: Id of a core.country row.
+        lang:
+          type:
+          - string
+          - 'null'
+          description: Language code.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        expected_revenue:
+          type: number
+          description: Expected revenue.
+          default: 0
+        recurring_revenue:
+          type: number
+          description: Recurring revenue.
+          default: 0
+        recurring_months:
+          type:
+          - integer
+          - 'null'
+          description: Recurring months.
+        probability:
+          type: number
+          description: Estimated chance of winning, 0-100; set to 100/0 when won/lost.
+          default: 10
+        deadline_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Deadline date.
+        opened_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was opened.
+        converted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Converted timestamp.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        status:
+          type: string
+          enum:
+          - open
+          - won
+          - lost
+          description: open -> won (crm.lead_won) or lost (crm.lead_lost).
+          readOnly: true
+          x-changed-by: action
+        lost_reason:
+          type:
+          - string
+          - 'null'
+          description: core.lookup code, scope crm.lost_reason.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        referred_by:
+          type:
+          - string
+          - 'null'
+          description: Referred by.
+        assigned_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the row was moved to the trash (server set). NULL = live.
+          readOnly: true
+    CrmLeadInput:
+      type: object
+      description: Writable fields of crm.lead.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        type:
+          type: string
+          enum:
+          - lead
+          - opportunity
+          description: Type; see the allowed values.
+          default: opportunity
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Salesperson. Id of a core.app_user row.
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        priority:
+          type: integer
+          description: Priority (higher = more urgent).
+          default: 0
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        contact_name:
+          type:
+          - string
+          - 'null'
+          description: Contact name.
+        company_name:
+          type:
+          - string
+          - 'null'
+          description: Company name.
+        job_title:
+          type:
+          - string
+          - 'null'
+          description: Job title.
+        email:
+          type:
+          - string
+          - 'null'
+          description: E-mail address.
+        phone:
+          type:
+          - string
+          - 'null'
+          description: Phone number.
+        website:
+          type:
+          - string
+          - 'null'
+          description: Website.
+        street:
+          type:
+          - string
+          - 'null'
+          description: Street.
+        street2:
+          type:
+          - string
+          - 'null'
+          description: Street2.
+        zip:
+          type:
+          - string
+          - 'null'
+          description: Zip.
+        city:
+          type:
+          - string
+          - 'null'
+          description: City.
+        region_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.region
+          description: Id of a core.region row.
+        country_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.country
+          description: Id of a core.country row.
+        lang:
+          type:
+          - string
+          - 'null'
+          description: Language code.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        expected_revenue:
+          type: number
+          description: Expected revenue.
+          default: 0
+        recurring_revenue:
+          type: number
+          description: Recurring revenue.
+          default: 0
+        recurring_months:
+          type:
+          - integer
+          - 'null'
+          description: Recurring months.
+        probability:
+          type: number
+          description: Estimated chance of winning, 0-100; set to 100/0 when won/lost.
+          default: 10
+        deadline_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Deadline date.
+        opened_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was opened.
+        converted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Converted timestamp.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        lost_reason:
+          type:
+          - string
+          - 'null'
+          description: core.lookup code, scope crm.lost_reason.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        referred_by:
+          type:
+          - string
+          - 'null'
+          description: Referred by.
+        assigned_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CrmPipeline:
+      type: object
+      description: Open and closed opportunities with prorated revenue, age and next activity, for pipeline analysis and forecasts.
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Team id.
+          readOnly: true
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: User responsible for the row.
+          readOnly: true
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Pipeline stage (core.stage).
+          readOnly: true
+        stage:
+          type:
+          - string
+          - 'null'
+          description: Stage.
+          readOnly: true
+        type:
+          type:
+          - string
+          - 'null'
+          description: Type; see the allowed values.
+          readOnly: true
+        status:
+          type:
+          - string
+          - 'null'
+          description: Status.
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        expected_revenue:
+          type:
+          - number
+          - 'null'
+          description: Expected revenue.
+          readOnly: true
+        prorated_revenue:
+          type:
+          - number
+          - 'null'
+          description: Prorated revenue.
+          readOnly: true
+        recurring_revenue:
+          type:
+          - number
+          - 'null'
+          description: Recurring revenue.
+          readOnly: true
+        recurring_monthly:
+          type:
+          - number
+          - 'null'
+          description: Recurring monthly.
+          readOnly: true
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Created timestamp.
+          readOnly: true
+        opened_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was opened.
+          readOnly: true
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+          readOnly: true
+        deadline_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Deadline date.
+          readOnly: true
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Marketing campaign credited.
+          readOnly: true
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+          readOnly: true
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+          readOnly: true
+        age_days:
+          type:
+          - number
+          - 'null'
+          description: Age days.
+          readOnly: true
+        next_activity_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Next activity date.
+          readOnly: true
+    CrmTeam:
+      type: object
+      description: Sales team (also used by POS, e-commerce and live chat to group revenue). owner_id is the team leader.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        uses_leads:
+          type: boolean
+          description: Uses leads.
+          default: false
+        uses_opportunities:
+          type: boolean
+          description: Uses opportunities.
+          default: true
+        invoiced_target:
+          type:
+          - number
+          - 'null'
+          description: Invoiced target.
+        auto_assigns:
+          type: boolean
+          description: Auto assigns.
+          default: false
+        assignment_filter:
+          description: Assignment filter.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CrmTeamInput:
+      type: object
+      description: Writable fields of crm.team.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        uses_leads:
+          type: boolean
+          description: Uses leads.
+          default: false
+        uses_opportunities:
+          type: boolean
+          description: Uses opportunities.
+          default: true
+        invoiced_target:
+          type:
+          - number
+          - 'null'
+          description: Invoiced target.
+        auto_assigns:
+          type: boolean
+          description: Auto assigns.
+          default: false
+        assignment_filter:
+          description: Assignment filter.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CrmTeamMember:
+      type: object
+      description: Salesperson in a team with their monthly lead-assignment capacity.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        team_id:
+          type: integer
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        user_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        assignment_max:
+          type: integer
+          description: Assignment max.
+          default: 30
+        assignment_filter:
+          description: Assignment filter.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CrmTeamMemberInput:
+      type: object
+      description: Writable fields of crm.team_member.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        team_id:
+          type: integer
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        user_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        assignment_max:
+          type: integer
+          description: Assignment max.
+          default: 30
+        assignment_filter:
+          description: Assignment filter.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

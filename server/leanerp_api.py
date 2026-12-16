@@ -1,0 +1,872 @@
+#!/usr/bin/env python3
+"""LeanERP reference API gateway.
+
+A deliberately small, generic WSGI application that implements openapi/leanerp.yaml on top
+of the PostgreSQL schema. There is no per-resource code: resources, columns, foreign keys
+and actions are read from the database catalog at start-up, exactly as the spec generator
+reads them.
+
+    pip install -r requirements.txt
+    LEANERP_DSN="host=localhost dbname=leanerp user=erp_gateway password=..." \\
+        python3 server/leanerp_api.py --port 8080                       # development
+    LEANERP_DSN=... gunicorn -w 4 --threads 8 'server.leanerp_api:create_app()'   # production
+
+Each request takes a pooled connection and runs in one transaction as the unprivileged role
+`erp_api` with the caller's identity (app.user_id, app.company_ids), so row-level security
+and the action functions' own checks decide what happens. Column restrictions of the
+caller's roles (core.field_permission) are applied here, when rows are projected and written.
+The gateway holds no business logic and no privileges.
+"""
+import argparse, base64, gzip, hashlib, json, mimetypes, os, re, sys, traceback, uuid
+mimetypes.add_type("text/markdown", ".md")   # the Help Docs pages
+from socketserver import ThreadingMixIn
+from urllib.parse import parse_qsl
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
+
+import psycopg
+from psycopg import sql as S
+from psycopg.types.json import Jsonb
+from psycopg_pool import ConnectionPool
+
+try:
+    from . import assistant as assistant_mod   # gunicorn: server.leanerp_api
+    from . import pdf as pdf_mod
+    from . import demo_wizard as wizard_mod
+    from . import vies as vies_mod
+    from . import bank_feeds as feeds_mod
+except ImportError:
+    import assistant as assistant_mod          # development: python3 server/leanerp_api.py
+    import pdf as pdf_mod
+    import demo_wizard as wizard_mod
+    import vies as vies_mod
+    import bank_feeds as feeds_mod
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing",
+           "mfg", "hr", "project", "pos", "web", "marketing"]
+HIDDEN = {"core._base", "core.idempotency_key", "core.hook"}   # plus tables flagged internal
+READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "core.setting_definition", "web.karma_log",
+             "web.page_view", "marketing.link_click", "inventory.stock_level", "accounting.reconciliation",
+             "core.workflow_run", "core.workflow_step_run"}
+PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
+                    "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries"}
+BASE_COLS = {"id", "created_at", "updated_at", "created_by", "updated_by", "deleted_at"}
+INTERNAL_COLS = {"search_vector"}   # maintained by the database, never returned
+SERVER_SET = re.compile(r"server[ -](computed|maintained|set)|\(server |^Server (computed|set)", re.I)
+RANGES = {"tstzrange", "daterange", "numrange"}
+OPS = {"eq": "=", "ne": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "like": "like", "ilike": "ilike"}
+MAX_BODY = 20 * 1024 * 1024
+MAX_EXPAND = 10
+
+
+def plural(name):
+    if name in PLURAL_OVERRIDES:
+        return PLURAL_OVERRIDES[name]
+    if re.search(r"(s|x|ch|sh)$", name):
+        return name + "es"
+    if re.search(r"[^aeiou]y$", name):
+        return name[:-1] + "ies"
+    return name + "s"
+
+
+def L(value):
+    """A quoted SQL literal that is safe to mix with %s parameters (a literal % must be doubled)."""
+    return S.SQL(S.Literal(value).as_string().replace("%", "%%"))
+
+
+class Cursor(psycopg.Cursor):
+    def execute(self, query, params=None, **kw):   # always run placeholder processing, so %% means %
+        return super().execute(query, () if params is None else params, **kw)
+
+
+class Raw(str):
+    """JSON text produced by PostgreSQL, passed through untouched so numbers keep their exact decimals."""
+
+
+class Problem(Exception):
+    def __init__(self, status, code, detail, hint=None, field=None):
+        self.status, self.code, self.detail, self.hint, self.field = status, code, detail, hint, field
+
+    def body(self):
+        titles = {400: "Bad request", 401: "Unauthorized", 403: "Forbidden", 404: "Not found", 409: "Conflict", 413: "Payload too large",
+                  422: "Unprocessable", 429: "Too many requests", 500: "Server error", 502: "Bad gateway", 503: "Service unavailable"}
+        b = {"type": f"https://leanerp.dev/problems/{self.code}", "title": titles.get(self.status, "Error"), "status": self.status,
+             "code": self.code, "detail": self.detail}
+        if self.hint:
+            b["hint"] = self.hint
+        if self.field:
+            b["field"] = self.field
+        return b
+
+
+assistant_mod.Problem, assistant_mod.Raw = Problem, Raw   # shared plumbing, without a circular import
+pdf_mod.Problem = wizard_mod.Problem = vies_mod.Problem = feeds_mod.Problem = Problem
+
+
+def problem_from_db(e):
+    d = e.diag
+    state, msg = e.sqlstate or "", d.message_primary or str(e)
+    if state == "ERP01":
+        code = d.message_detail or msg.split(":", 1)[0]
+        text = msg.split(": ", 1)[1] if ": " in msg else msg
+        return Problem(404 if code == "not_found" else 422, code, text, d.message_hint or None, d.column_name or None)
+    if state == "42501":
+        return Problem(403, "permission_denied", msg, d.message_hint or None)
+    if state == "23505":
+        return Problem(409, "conflict", msg, "A row with the same unique value already exists.", d.column_name)
+    if state == "23503":
+        return Problem(409, "conflict", msg, d.message_detail)
+    if state == "23514" and (d.constraint_name or "").endswith("_format"):
+        col = d.constraint_name[:-len("_format")]
+        return Problem(422, "invalid_format", f"{col} is not a valid e-mail address", "Use the form name@example.com.", col)
+    if state in ("23514", "23502", "23P01") or state.startswith("22"):
+        return Problem(422, "validation_failed", msg, d.message_detail, d.column_name)
+    if state == "55P03":
+        return Problem(409, "busy", "the table is busy (a long transaction holds it)", "Retry in a moment.")
+    if state in ("42703", "42883", "42P01", "42804"):
+        return Problem(400, "bad_request", msg)
+    return None
+
+
+# ------------------------------------------------------------------ catalog
+class Catalog:
+    def __init__(self, conn):
+        inlist = S.SQL(",").join(S.Literal(s) for s in SCHEMAS)
+        rels = conn.execute(S.SQL("""
+            select n.nspname, c.relname, c.relkind,
+                   (select json_agg(json_build_object('name', a.attname, 'type', format_type(a.atttypid, a.atttypmod),
+                             'generated', a.attgenerated <> '' or a.attidentity = 'a', 'comment', coalesce(col_description(c.oid, a.attnum), '')) order by a.attnum)
+                      from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped),
+                   (select json_agg(a.attname order by x.ord) from pg_index i, unnest(i.indkey) with ordinality x(attnum, ord)
+                      join pg_attribute a on a.attrelid = c.oid and a.attnum = x.attnum where i.indrelid = c.oid and i.indisprimary),
+                   (select json_object_agg(a.attname, fn.nspname || '.' || fc.relname)
+                      from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+                      join pg_class fc on fc.oid = k.confrelid join pg_namespace fn on fn.oid = fc.relnamespace
+                     where k.conrelid = c.oid and k.contype = 'f' and array_length(k.conkey, 1) = 1)
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where c.relkind in ('r', 'v') and n.nspname in ({})
+               and coalesce(obj_description(c.oid), '') !~ '\\| flags:.*\\minternal\\M'""").format(inlist)).fetchall()
+        self.resources, self.by_entity = {}, {}
+        for schema, name, kind, cols, pk, fks in rels:
+            full = f"{schema}.{name}"
+            if full in HIDDEN:
+                continue
+            r = {"schema": schema, "name": name, "full": full, "view": kind == "v", "pk": pk or [], "fks": fks or {},
+                 "cols": {c["name"]: c for c in cols if c["name"] not in INTERNAL_COLS},
+                 "read_only": kind == "v" or full in READ_ONLY}
+            r["secret"] = {c["name"] for c in cols if "never returned by the API" in c["comment"]}
+            r["frozen"] = {c["name"] for c in cols if c["name"] in BASE_COLS or c["generated"] or "[action-only]" in c["comment"]
+                           or (SERVER_SET.search(c["comment"]) and c["name"] not in r["secret"])}
+            r["has_id"] = "id" in r["cols"] and (r["view"] or r["pk"] == ["id"])
+            r["soft"] = "deleted_at" in r["cols"] and not r["view"]
+            r["search"] = any(c["name"] == "search_vector" for c in cols)
+            self.resources[(schema, plural(name))] = r
+            self.by_entity[full] = r
+        fns = conn.execute(S.SQL("""
+            select n.nspname, p.proname, pg_get_function_arguments(p.oid), pg_get_function_result(p.oid), p.provolatile
+              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname in ({}) and obj_description(p.oid) like '@action%%'""").format(inlist)).fetchall()
+        self.actions = {}
+        for schema, name, args, result, vol in fns:
+            params = []
+            for part in split_args(args):
+                m = re.match(r"(\w+) (.*?)(?: DEFAULT (.*))?$", part)
+                if not m or part.startswith("OUT "):
+                    continue
+                params.append({"sql": m.group(1), "key": re.sub(r"^p_", "", m.group(1)), "type": m.group(2), "required": m.group(3) is None})
+            self.actions[(schema, name)] = {"schema": schema, "name": name, "params": params, "result": result.strip(),
+                                           "set": result.startswith(("TABLE", "SETOF")), "read_only": vol != "v"}
+        self.version = conn.execute("select core.schema_version()").fetchone()[0]
+        self.public = set(conn.execute("select core.public_entities()").fetchone()[0])
+
+
+def split_args(s):
+    parts, depth, cur, quote = [], 0, "", False
+    for ch in s:
+        if ch == "'":
+            quote = not quote
+        if not quote:
+            if ch in "([":
+                depth += 1
+            elif ch in ")]":
+                depth -= 1
+            elif ch == "," and depth == 0:
+                parts.append(cur.strip()); cur = ""
+                continue
+        cur += ch
+    if cur.strip():
+        parts.append(cur.strip())
+    return parts
+
+
+class Access:
+    """The caller's column restrictions (from core.field_restrictions), per entity."""
+    def __init__(self, fields):
+        self.fields = fields or {}
+
+    def hidden(self, r):
+        return r["secret"] | set(self.fields.get(r["full"], {}).get("hidden", []))
+
+    def readonly(self, r):
+        return set(self.fields.get(r["full"], {}).get("readonly", []))
+
+    def readable(self, r):
+        h = self.hidden(r)
+        return [n for n in r["cols"] if n not in h]
+
+
+# -------------------------------------------------------------- SQL building
+def select_list(r, acc, fields=None, alias=None):
+    names = acc.readable(r)
+    if fields:
+        unknown = [f for f in fields if f not in names]
+        if unknown:
+            raise Problem(400, "unknown_field", f"unknown field(s) in `fields`: {', '.join(unknown)}", field=unknown[0])
+        names = [n for n in names if n in fields]
+    out = []
+    for n in names:
+        c = S.Identifier(alias, n) if alias else S.Identifier(n)
+        if r["cols"][n]["type"] in RANGES:
+            out.append(S.SQL("case when {c} is null then null else jsonb_build_object('from', lower({c}), 'to', upper({c})) end as {n}").format(c=c, n=S.Identifier(n)))
+        elif r["cols"][n]["type"] == "bytea":
+            out.append(S.SQL("(case when {c} is null then null else '<binary>' end) as {n}").format(c=c, n=S.Identifier(n)))
+        else:
+            out.append(S.SQL("{} as {}").format(c, S.Identifier(n)) if alias else c)
+    return S.SQL(", ").join(out)
+
+
+def table(r):
+    return S.Identifier(r["schema"], r["name"])
+
+
+def typed(r, col, value):
+    """A literal cast to the column's type."""
+    t = r["cols"][col]["type"]
+    if isinstance(value, (dict, list)) and t in ("jsonb", "json"):
+        return S.SQL("{}::jsonb").format(L(json.dumps(value)))
+    if isinstance(value, list):
+        return S.SQL("{}::" + t).format(L([None if x is None else str(x) for x in value]))
+    if isinstance(value, bool):
+        value = "true" if value else "false"
+    return S.SQL("{}::" + t).format(L(None if value is None else str(value)))
+
+
+def like_escape(text):
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def condition(r, acc, key, value):
+    if key in ("or", "and"):
+        if not isinstance(value, list) or not value:
+            raise Problem(400, "bad_filter", f"`{key}` takes a non-empty array of filter objects")
+        return S.SQL("(") + S.SQL(f" {key} ").join(where(r, acc, f) for f in value) + S.SQL(")")
+    if key == "not":
+        return S.SQL("not (") + where(r, acc, value) + S.SQL(")")
+    if key not in r["cols"] or key in acc.hidden(r):
+        raise Problem(400, "unknown_field", f"cannot filter on unknown field {key}", field=key)
+    col, t = S.Identifier(key), r["cols"][key]["type"]
+    if not isinstance(value, dict) or t in ("jsonb", "json") and not (set(value) <= {"contains", "is_null", "eq"}):
+        return S.SQL("{} is null").format(col) if value is None else S.SQL("{} = {}").format(col, typed(r, key, value))
+    parts = []
+    for op, v in value.items():
+        if op in ("like", "ilike"):
+            parts.append(S.SQL("{}::text " + OPS[op] + " {}").format(col, L(str(v))))
+        elif op in OPS:
+            parts.append(S.SQL("{} " + OPS[op] + " {}").format(col, typed(r, key, v)))
+        elif op == "in":
+            if not isinstance(v, list):
+                raise Problem(400, "bad_filter", f"`in` on {key} takes an array", field=key)
+            parts.append(S.SQL("{} = any({}::" + t + "[])").format(col, L([None if x is None else str(x) for x in v])))
+        elif op == "is_null":
+            parts.append(S.SQL("{} is null" if v else "{} is not null").format(col))
+        elif op == "contains":
+            lit = S.SQL("{}::jsonb").format(L(json.dumps(v))) if t in ("jsonb", "json") else S.SQL("{}::" + t).format(L(v if isinstance(v, list) else [v]))
+            parts.append(S.SQL("{} @> {}").format(col, lit))
+        elif op == "overlaps":
+            if t in RANGES and isinstance(v, dict):
+                v = range_literal(v)
+            parts.append(S.SQL("{} && {}::" + t).format(col, L(v if isinstance(v, (list, str)) else [v])))
+        else:
+            raise Problem(400, "bad_filter", f"unknown operator {op} on {key}", "Operators: eq, ne, gt, gte, lt, lte, in, like, ilike, is_null, contains, overlaps.", key)
+    return S.SQL("(") + S.SQL(" and ").join(parts) + S.SQL(")")
+
+
+def where(r, acc, flt):
+    if not isinstance(flt, dict):
+        raise Problem(400, "bad_filter", "filter must be a JSON object")
+    conds = [condition(r, acc, k, v) for k, v in flt.items()]
+    return S.SQL(" and ").join(conds) if conds else S.SQL("true")
+
+
+def range_literal(v):
+    if v is None:
+        return None
+    lo, hi = v.get("from"), v.get("to")
+    return f"[{'' if lo is None else lo},{'' if hi is None else hi})"
+
+
+def check_body(r, acc, body):
+    if not isinstance(body, dict):
+        raise Problem(400, "bad_request", "request body must be a JSON object")
+    hidden, readonly = acc.hidden(r) - r["secret"], acc.readonly(r)
+    out = {}
+    for k, v in body.items():
+        if k not in r["cols"] or k in hidden:
+            raise Problem(400, "unknown_field", f"{r['full']} has no field {k}",
+                          f"Fields: {', '.join(c for c in r['cols'] if c not in r['frozen'] and c not in hidden)}.", k)
+        if k in r["frozen"]:
+            c = r["cols"][k]["comment"]
+            if "[action-only]" in c:
+                raise Problem(422, "action_only", f"{k} can only be changed by an action", c.replace("[action-only] ", ""), k)
+            raise Problem(422, "read_only_field", f"{k} is maintained by the server and cannot be written", field=k)
+        if k in readonly:
+            raise Problem(403, "permission_denied", f"your roles may not change {r['full']}.{k}", field=k)
+        out[k] = range_literal(v) if r["cols"][k]["type"] in RANGES and isinstance(v, dict) else v
+    return out
+
+
+def order_keys(r, acc, spec):
+    keys = []
+    for o in (spec or "").split(","):
+        o = o.strip()
+        if not o:
+            continue
+        desc, name = o.startswith("-"), o.lstrip("-")
+        if name not in r["cols"] or name in acc.hidden(r):
+            raise Problem(400, "unknown_field", f"cannot order by unknown field {name}", field=name)
+        keys.append((name, desc))
+    # a unique tiebreaker makes pages stable and lets the cursor point just after the last row
+    tie = ["id"] if "id" in r["cols"] else r["pk"]
+    for k in tie:
+        if k not in (n for n, _ in keys):
+            keys.append((k, False))
+    return keys, bool(tie)
+
+
+def after(r, keys, values):
+    """Rows strictly after the given key values in (key asc|desc nulls last, ...) order."""
+    ors = []
+    for i, (name, desc) in enumerate(keys):
+        if values[i] is None:
+            continue   # nulls sort last: nothing comes after a null at this position
+        eqs = [S.SQL("{} is not distinct from {}").format(S.Identifier(k), typed(r, k, v)) for (k, _), v in zip(keys[:i], values[:i])]
+        col = S.Identifier(name)
+        eqs.append(S.SQL("({} " + ("<" if desc else ">") + " {} or {} is null)").format(col, typed(r, name, values[i]), col))
+        ors.append(S.SQL("(") + S.SQL(" and ").join(eqs) + S.SQL(")"))
+    return S.SQL("(") + S.SQL(" or ").join(ors) + S.SQL(")") if ors else S.SQL("false")
+
+
+def expansions(cat, r, acc, spec):
+    """`expand=party_id,currency_id`: embed each referenced row (as the caller may see it) next to its id."""
+    out = []
+    for col in [c.strip() for c in (spec or "").split(",") if c.strip()][:MAX_EXPAND]:
+        target = cat.by_entity.get(r["fks"].get(col, ""))
+        if col not in r["cols"] or col in acc.hidden(r) or not target or "id" not in target["cols"]:
+            raise Problem(400, "bad_expand", f"{col} is not a reference that can be expanded",
+                          f"Expandable: {', '.join(c for c in r['fks'] if c not in acc.hidden(r) and r['fks'][c] in cat.by_entity)}.", col)
+        alias = col[:-3] if col.endswith("_id") and col[:-3] not in r["cols"] else col + "_expanded"
+        out.append(S.SQL("(select to_jsonb(e) from (select {} from {} e0 where e0.id = t.{}) e) as {}").format(
+            select_list(target, acc, alias="e0"), table(target), S.Identifier(col), S.Identifier(alias)))
+    return out
+
+
+def encode_cursor(obj):
+    return base64.urlsafe_b64encode(json.dumps(obj, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def decode_cursor(text):
+    try:
+        return json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
+    except Exception:
+        raise Problem(400, "bad_cursor", "cursor must be a value returned as next_cursor", "Start again without `cursor`.")
+
+
+# ------------------------------------------------------------------ request
+class Request:
+    def __init__(self, environ):
+        self.method = environ["REQUEST_METHOD"].upper()
+        self.path = environ.get("PATH_INFO", "/")
+        self.query = parse_qsl(environ.get("QUERY_STRING", ""), keep_blank_values=True)
+        self.headers = {k[5:].replace("_", "-").lower(): v for k, v in environ.items() if k.startswith("HTTP_")}
+        self.environ = environ
+        self._body = None
+
+    @property
+    def body(self):
+        if self._body is None:
+            n = int(self.environ.get("CONTENT_LENGTH") or 0)
+            if n > MAX_BODY:
+                raise Problem(413, "payload_too_large", f"request body larger than {MAX_BODY // (1024 * 1024)} MB")
+            self._body = self.environ["wsgi.input"].read(n) if n else b""
+        return self._body
+
+    def json(self):
+        if not self.body:
+            return {}
+        try:
+            return json.loads(self.body)
+        except json.JSONDecodeError as e:
+            raise Problem(400, "bad_json", f"request body is not valid JSON: {e}")
+
+
+# --------------------------------------------------------------------- app
+class App:
+    def __init__(self, dsn, spec_path=None, client_dir=None, demo_keys=None, pool_size=10):
+        self.pool = ConnectionPool(dsn, min_size=2, max_size=pool_size, kwargs={"cursor_factory": Cursor}, open=True)
+        self.spec_path = spec_path if spec_path and os.path.exists(spec_path) else None
+        with self.pool.connection() as conn:
+            self.catalog = Catalog(conn)
+            self.assistant = assistant_mod.Assistant(conn, self.catalog, self.spec_path)
+        self.spec_json = None
+        self.client_dir = client_dir if client_dir and os.path.isdir(client_dir) else None
+        self.demo_keys = demo_keys
+        # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
+        self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
+
+    # --- WSGI plumbing
+    def __call__(self, environ, start_response):
+        req = Request(environ)
+        try:
+            status, body, ctype, extra_headers = self.handle(req)
+        except Problem as p:
+            status, body, ctype, extra_headers = p.status, p.body(), "application/problem+json", []
+        except Exception:
+            ref = uuid.uuid4().hex[:12]
+            print(f"[{ref}] {req.method} {req.path}\n{traceback.format_exc()}", file=sys.stderr, flush=True)
+            status, ctype, extra_headers = 500, "application/problem+json", []
+            body = Problem(500, "server_error", f"internal error (reference {ref})", "The details are in the server log.").body()
+        data = body if isinstance(body, bytes) else b"" if body is None else \
+            body.encode() if isinstance(body, Raw) else json.dumps(body, ensure_ascii=False, default=str).encode()
+        headers = [("Content-Length", str(len(data)))] + ([("Content-Type", ctype)] if data else []) + extra_headers
+        start_response(f"{status} {STATUS_TEXT.get(status, '')}", headers)
+        return [data]
+
+    def handle(self, req):
+        parts = [p for p in req.path.split("/") if p]
+        if parts[:2] == ["api", "v1"]:
+            parts = parts[2:]
+        if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"]:
+            status, body = self.wizard.handle(req, parts)
+            return status, body, "application/json", [("Cache-Control", "no-store")]
+        if req.method == "GET":
+            if parts in (["openapi.yaml"], ["openapi"]) and self.spec_path:
+                return 200, open(self.spec_path, "rb").read(), "application/yaml", []
+            if parts == ["openapi.json"] and self.spec_path:
+                if self.spec_json is None:
+                    import yaml
+                    raw = json.dumps(yaml.safe_load(open(self.spec_path))).encode()
+                    self.spec_json = (raw, gzip.compress(raw), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
+                raw, packed, etag = self.spec_json
+                cache = [("ETag", etag), ("Cache-Control", "no-cache"), ("Vary", "Accept-Encoding")]
+                if req.headers.get("if-none-match") == etag:
+                    return 304, None, None, cache
+                if "gzip" in req.headers.get("accept-encoding", ""):
+                    return 200, packed, "application/json", cache + [("Content-Encoding", "gzip")]
+                return 200, raw, "application/json", cache
+            if parts == ["health"]:
+                return 200, {"status": "ok"}, "application/json", []
+            if parts == ["demo", "users"] and self.demo_keys is not None:
+                return 200, self.demo_keys, "application/json", [("Cache-Control", "no-store")]
+            if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
+                return self.static(["landing.html"])   # what the demo is and what to try in it
+            if self.client_dir and parts and parts[0] == "docs" and len(parts) <= 2:
+                return self.static(["docs.html"])   # the public Help Docs (pages are fetched from /app/docs/)
+            if self.client_dir and (not parts or parts[0] == "app"):
+                return self.static(parts[1:] if parts else [])
+        auth = req.headers.get("authorization", "")
+        if not auth.lower().startswith("bearer "):
+            raise Problem(401, "unauthorized", "send your API key as `Authorization: Bearer <key>`")
+        req.llm_records = []   # LLM usage of this request, written only once its transaction is over
+        try:
+            with self.pool.connection() as conn:
+                try:
+                    status, body = self.dispatch(conn, req, parts, auth[7:].strip())
+                    conn.commit()
+                except psycopg.Error as e:
+                    conn.rollback()
+                    p = problem_from_db(e)
+                    if p is None:
+                        raise
+                    raise p
+                except Exception:
+                    conn.rollback()
+                    raise
+        finally:
+            # logging inside the request's transaction would wait on that transaction's own locks
+            # (begin_request refreshes the user's access cache): flush after commit or rollback instead
+            for rec in req.llm_records:
+                self.llm_log(*req.llm_auth, rec)
+        if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
+            return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
+        return status, body, "application/json", []
+
+    def static(self, parts):
+        rel = "/".join(parts) or "index.html"
+        path = os.path.realpath(os.path.join(self.client_dir, rel))
+        if not path.startswith(os.path.realpath(self.client_dir) + os.sep) or not os.path.isfile(path):
+            path = os.path.join(self.client_dir, "index.html")   # single-page app: unknown paths render the shell
+        ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        return 200, open(path, "rb").read(), ctype + ("; charset=utf-8" if ctype.startswith("text/") or ctype.endswith("javascript") else ""), \
+            [("Cache-Control", "no-cache")]
+
+    # --- request
+    def dispatch(self, conn, req, parts, key):
+        cur = conn.cursor()
+        wanted = None
+        hdr = req.headers.get("x-company-ids")
+        if hdr:
+            try:
+                wanted = [int(x) for x in hdr.split(",") if x.strip()]
+            except ValueError:
+                raise Problem(400, "bad_request", "X-Company-Ids must be comma-separated integers")
+        # authentication, user context and role switch in one round trip
+        role_cur = conn.cursor()
+        with conn.pipeline():
+            cur.execute("select core.begin_request(%s, %s::bigint[])", (key, wanted))
+            role_cur.execute("set local role erp_api")
+        ident = cur.fetchone()[0]
+        if not ident:
+            raise Problem(401, "unauthorized", "unknown, expired or disabled API key")
+        if ident.get("db_role", "erp_api") != "erp_api":   # a profile role that also holds the restricted columns this user may use
+            cur.execute(S.SQL("set local role {}").format(S.Identifier(ident["db_role"])))
+        if ident.get("schema_version") != self.catalog.version:
+            self.reload()
+        acc = Access(ident.get("fields"))
+        cat = self.catalog
+
+        if parts == ["me"] and req.method == "GET":
+            user = cur.execute(S.SQL("select to_jsonb(x)::text from (select {} from core.app_user where id = %s) x").format(
+                select_list(cat.resources[("core", "app_users")], acc)), (ident["user_id"],)).fetchone()[0]
+            rest = json.dumps({"roles": ident["roles"], "permissions": ident["permissions"], "company_ids": ident["company_ids"],
+                               "field_restrictions": ident.get("fields") or {}})
+            return 200, Raw('{"user": ' + user + ", " + rest[1:])
+
+        idem = req.headers.get("idempotency-key") if req.method in ("POST", "PATCH", "DELETE") else None
+        op_name = req.method + " /" + "/".join(parts)
+        if idem:
+            fingerprint = hashlib.sha256(op_name.encode() + b"?" + json.dumps(sorted(req.query)).encode() + b"\n" + req.body).hexdigest()
+            status, body = cur.execute("select (r ->> 'status')::int, (r -> 'body')::text from core.idempotency_claim(%s, %s, %s) r",
+                                       (idem, op_name, fingerprint)).fetchone()
+            if status is not None:
+                return status, (None if body in (None, "null") else Raw(body))
+
+        reload_after = False
+        if parts == ["assistant", "config"] and req.method == "GET":
+            status, body = 200, self.assistant.config()
+        elif len(parts) == 2 and parts[0] == "assistant" and req.method == "POST":
+            req.llm_auth = (key, wanted)   # set first: a failed call is still flushed and logged
+            status, body = self.assistant.handle(cur, parts[1], req.json(), ident, log=req.llm_records.append)
+        elif parts == ["accounting", "vat_check"] and req.method == "POST":   # VIES check of a party's VAT number (server/vies.py)
+            status, body = vies_mod.check(cur, req.json())
+        elif len(parts) == 4 and parts[:2] == ["accounting", "bank_feeds"] and parts[3] in ("connect", "sync", "revoke") and req.method == "POST":
+            status, body = feeds_mod.handle(cur, parts[2], parts[3], req.json())   # bank feeds over PSD2 (server/bank_feeds.py)
+        elif parts == ["accounting", "bank_feeds", "institutions"] and req.method == "GET":
+            status, body = feeds_mod.institutions(cur, req.query)
+        elif len(parts) == 3 and parts[1] == "actions" and req.method == "POST":
+            status, body = self.action(cur, req, parts[0], parts[2])
+            reload_after = (parts[0], parts[2]) == ("core", "custom_field_promote")
+        elif parts[:2] == ["core", "attachments"] and len(parts) == 4 and parts[3] == "content":
+            return self.attachment(cur, req, parts[2])
+        elif len(parts) == 4 and parts[3] == "pdf" and req.method == "GET":
+            return pdf_mod.render(cur, ROOT, parts[0], parts[1], parts[2])
+        elif len(parts) == 4 and parts[3] == "restore" and req.method == "POST" and (parts[0], parts[1]) in cat.resources:
+            r = cat.resources[(parts[0], parts[1])]
+            if not r["soft"] or not parts[2].isdigit():
+                raise Problem(404, "no_such_route", f"{r['full']} rows have no trash")
+            cur.execute("select core.record_restore(%s, %s)", (r["full"], int(parts[2])))
+            status, body = 200, self.one(cur, r, acc, int(parts[2]))
+        elif len(parts) in (2, 3) and (parts[0], parts[1]) in cat.resources:
+            r = cat.resources[(parts[0], parts[1])]
+            domains = {p["domain"] for p in ident["permissions"]}
+            if req.method == "GET" and ident["kind"] != "system" and r["full"] not in cat.public and not domains & {r["schema"], "*"}:
+                raise Problem(403, "permission_denied", f"your roles give no read access to the {r['schema']} domain",
+                              f"Domains you can read: {', '.join(sorted(domains)) or 'none'}.")
+            status, body = self.resource(cur, req, r, acc, parts[2] if len(parts) == 3 else None)
+        else:
+            raise Problem(404, "no_such_route", f"no route {req.method} /{'/'.join(parts)}",
+                          "See /openapi.yaml: resources are /{domain}/{resources}[/{id}], actions are POST /{domain}/actions/{name}.")
+        if idem and status < 300:
+            text = "null" if body is None else body if isinstance(body, Raw) else json.dumps(body, default=str)
+            cur.execute("select core.idempotency_put(%s, jsonb_build_object('status', %s::int, 'body', %s::jsonb))", (idem, status, text))
+        if reload_after:
+            conn.commit()
+            self.reload()
+        return status, body
+
+    def llm_log(self, key, wanted, rec):
+        """One core.llm_call row, written on another pooled connection in its own short transaction, so it
+        survives the request's read-only savepoint and a request that fails afterwards. The same key and
+        companies authenticate it, and core.llm_log takes the user from that context. Failures are logged
+        here (no secrets) and swallowed: usage tracking never breaks an answer."""
+        try:
+            with self.pool.connection(timeout=5) as c:
+                c.execute("set local lock_timeout = '2s'")   # usage tracking must never hold up a request thread
+                c.execute("select core.begin_request(%s, %s::bigint[])", (key, wanted))
+                c.execute("set local role erp_api")
+                c.execute("select core.llm_log(%s, %s, %s, %s, %s, %s, %s, %s)",
+                          (rec["feature"], rec["provider"], rec["model"], rec["input_tokens"], rec["output_tokens"],
+                           rec["latency_ms"], rec["status"], rec["error_code"]))
+                c.commit()
+        except Exception as e:
+            print(f"[assistant] usage log failed: {type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}",
+                  file=sys.stderr, flush=True)
+
+    def reload(self):
+        with self.pool.connection() as c:
+            self.catalog = Catalog(c)
+
+    # --- resources
+    def one(self, cur, r, acc, rid, fields=None, expand=None):
+        exp = expansions(self.catalog, r, acc, expand)
+        cols = select_list(r, acc, fields, alias="t")
+        row = cur.execute(S.SQL("select to_jsonb(x)::text from (select {} from {} t where t.id = %s) x").format(
+            S.SQL(", ").join([cols] + exp), table(r)), (rid,)).fetchone()
+        if not row:
+            raise Problem(404, "not_found", f"{r['full']} {rid} not found or not visible to you")
+        return Raw(row[0])
+
+    def resource(self, cur, req, r, acc, rid):
+        q = dict(req.query)
+        fields = [f.strip() for f in q.get("fields", "").split(",") if f.strip()] or None
+        if rid is not None:
+            if not r["has_id"] or r["view"]:
+                raise Problem(404, "no_such_route", f"{r['full']} rows are not addressable by id")
+            if not rid.isdigit():
+                raise Problem(400, "bad_request", "id must be an integer")
+            rid = int(rid)
+            if req.method == "GET":
+                return 200, self.one(cur, r, acc, rid, fields, q.get("expand"))
+            if r["read_only"]:
+                raise Problem(403, "read_only_resource", f"{r['full']} is read-only")
+            if req.method == "PATCH":
+                body = check_body(r, acc, req.json())
+                if body:
+                    sets = []
+                    for k in body:
+                        src = S.SQL("(select {c} from jsonb_populate_record(null::{t}, %(b)s))").format(c=S.Identifier(k), t=table(r))
+                        # extra is merged key by key (a null value removes the key), so writers of different keys do not clobber each other
+                        sets.append(S.SQL("{c} = ").format(c=S.Identifier(k)) + (
+                            S.SQL("jsonb_strip_nulls(coalesce({c}, '{{}}') || ") .format(c=S.Identifier(k)) + src + S.SQL(")")
+                            if k == "extra" and isinstance(body[k], dict) else src))
+                    n = cur.execute(S.SQL("update {} set ").format(table(r)) + S.SQL(", ").join(sets) + S.SQL(" where id = %(id)s"),
+                                    {"b": Jsonb(body), "id": rid}).rowcount
+                    if not n:
+                        raise Problem(404, "not_found", f"{r['full']} {rid} not found or you may not change it")
+                return 200, self.one(cur, r, acc, rid)
+            if req.method == "DELETE":
+                return self.delete(cur, r, rid, q.get("permanent") in ("true", "1"))
+            raise Problem(400, "bad_request", f"{req.method} is not supported here")
+
+        if req.method == "GET":
+            return self.list(cur, req, r, acc, q, fields)
+        if r["read_only"]:
+            raise Problem(403, "read_only_resource", f"{r['full']} is read-only")
+        if req.method == "POST":
+            body = check_body(r, acc, req.json())
+            cols = S.SQL(", ").join(S.Identifier(k) for k in body)
+            if not body:
+                row = cur.execute(S.SQL("insert into {} default values returning {}").format(table(r), S.SQL("id") if r["has_id"] else S.SQL("1"))).fetchone()
+            else:
+                row = cur.execute(S.SQL("insert into {t} ({c}) select {c} from jsonb_populate_record(null::{t}, %s) returning {ret}").format(
+                    t=table(r), c=cols, ret=S.SQL("id") if r["has_id"] else S.SQL("1")), (Jsonb(body),)).fetchone()
+            return 201, (self.one(cur, r, acc, row[0]) if r["has_id"] else Raw(json.dumps(body, default=str)))
+        if req.method == "DELETE" and not r["has_id"]:
+            if not r["pk"] or set(q) - {"fields"} != set(r["pk"]):
+                raise Problem(400, "bad_request", f"give exactly the key columns as query parameters: {', '.join(r['pk'])}")
+            if not cur.execute(S.SQL("delete from {} where {}").format(table(r), where(r, acc, {k: q[k] for k in r["pk"]}))).rowcount:
+                raise Problem(404, "not_found", "no such row")
+            return 204, None
+        raise Problem(400, "bad_request", f"{req.method} is not supported on a collection")
+
+    def delete(self, cur, r, rid, permanent):
+        if not r["soft"]:
+            if not cur.execute(S.SQL("delete from {} where id = %s").format(table(r)), (rid,)).rowcount:
+                raise Problem(404, "not_found", f"{r['full']} {rid} not found or you may not delete it")
+            return 204, None
+        if not cur.execute(S.SQL("select 1 from {} where id = %s").format(table(r)), (rid,)).fetchone():
+            raise Problem(404, "not_found", f"{r['full']} {rid} not found or not visible to you")
+        if permanent:
+            cur.execute("select set_config('app.hard_delete', 'on', true)")
+            n = cur.execute(S.SQL("delete from {} where id = %s").format(table(r)), (rid,)).rowcount
+            cur.execute("select set_config('app.hard_delete', '', true)")
+            if not n:
+                raise Problem(404, "not_found", f"{r['full']} {rid} not found or you may not delete it")
+            return 204, None
+        cur.execute(S.SQL("delete from {} where id = %s").format(table(r)), (rid,))   # the database moves it to the trash
+        if not cur.execute(S.SQL("select 1 from {} where id = %s and deleted_at is not null").format(table(r)), (rid,)).fetchone():
+            raise Problem(404, "not_found", f"{r['full']} {rid} not found or you may not delete it")
+        return 204, None
+
+    def list(self, cur, req, r, acc, q, fields):
+        flt = {}
+        for k, v in req.query:
+            if k in ("filter", "q", "order", "limit", "cursor", "fields", "expand", "trash", "count"):
+                continue
+            if k not in r["cols"] or k in acc.hidden(r):
+                raise Problem(400, "unknown_parameter", f"unknown query parameter {k}", "Filter on column names, or use `filter` with JSON.", k)
+            flt[k] = v
+        if q.get("filter"):
+            try:
+                extra = json.loads(q["filter"])
+            except json.JSONDecodeError as e:
+                raise Problem(400, "bad_filter", f"`filter` is not valid JSON: {e}")
+            if not isinstance(extra, dict):
+                raise Problem(400, "bad_filter", "filter must be a JSON object")
+            flt.update(extra)
+        cond = where(r, acc, flt)
+        if r["soft"]:
+            trash = q.get("trash", "exclude")
+            if trash not in ("exclude", "only", "include"):
+                raise Problem(400, "bad_request", "trash must be exclude, only or include")
+            cond = cond + S.SQL({"exclude": " and deleted_at is null", "only": " and deleted_at is not null", "include": ""}[trash])
+        if q.get("q", "").strip():
+            if r["search"]:
+                cond = cond + S.SQL(" and search_vector @@ core.search_query({})").format(L(q["q"]))
+            else:
+                text_cols = [c for c in ("name", "code", "ref", "title", "email", "login", "sku", "barcode") if c in r["cols"] and c not in acc.hidden(r)]
+                if text_cols:
+                    pat = L("%" + like_escape(q["q"]) + "%")
+                    cond = cond + S.SQL(" and (") + S.SQL(" or ").join(S.SQL("{}::text ilike {}").format(S.Identifier(c), pat) for c in text_cols) + S.SQL(")")
+        total = None
+        if q.get("count") in ("true", "1"):
+            total = cur.execute(S.SQL("select count(*) from {} where {}").format(table(r), cond)).fetchone()[0]
+        keys, keyset = order_keys(r, acc, q.get("order"))
+        try:
+            limit = max(1, min(500, int(q.get("limit", 50))))
+        except ValueError:
+            raise Problem(400, "bad_request", "limit must be an integer")
+        offset = 0
+        if q.get("cursor"):
+            c = decode_cursor(q["cursor"])
+            if keyset and isinstance(c, dict) and isinstance(c.get("k"), list) and len(c["k"]) == len(keys):
+                cond = cond + S.SQL(" and ") + after(r, keys, c["k"])
+            elif not keyset and isinstance(c, dict) and isinstance(c.get("o"), int):
+                offset = c["o"]
+            else:
+                raise Problem(400, "bad_cursor", "this cursor belongs to another ordering", "Start again without `cursor`.")
+        order = S.SQL(", ").join(S.SQL("{} desc nulls last" if d else "{} asc nulls last").format(S.Identifier(n)) for n, d in keys) if keys else S.SQL("1")
+        cols = S.SQL(", ").join([select_list(r, acc, fields, alias="t")] + expansions(self.catalog, r, acc, q.get("expand")))
+        stmt = S.SQL("""select count(*) > %(lim)s,
+                               coalesce(jsonb_agg(x.j order by x.rn) filter (where x.rn <= %(lim)s), '[]')::text,
+                               (array_agg(x.k order by x.rn) filter (where x.rn = %(lim)s))[1]
+                          from (select to_jsonb(y) - '__k' - '__rn' as j, y."__k" as k, y."__rn" as rn
+                                  from (select {cols}, jsonb_build_array({keycols}) as "__k", row_number() over (order by {order}) as "__rn"
+                                          from {t} t where {cond} order by {order} limit %(lim)s + 1 offset %(off)s) y) x""").format(
+            cols=cols, keycols=S.SQL(", ").join(S.Identifier("t", n) for n, _ in keys) if keys else S.SQL(""),
+            order=order, t=table(r), cond=cond)
+        more, rows, last = cur.execute(stmt, {"lim": limit, "off": offset}).fetchone()
+        nxt = None
+        if more:
+            nxt = encode_cursor({"k": last}) if keyset else encode_cursor({"o": offset + limit})
+        out = '{"data": ' + rows + ', "next_cursor": ' + json.dumps(nxt)
+        return 200, Raw(out + (', "total": ' + str(total) if total is not None else "") + "}")
+
+    # --- actions
+    def action(self, cur, req, schema, name):
+        a = self.catalog.actions.get((schema, name))
+        if not a:
+            raise Problem(404, "no_such_action", f"no action {schema}.{name}", "See openapi/ACTIONS.md or /openapi.yaml.")
+        body = req.json()
+        if not isinstance(body, dict):
+            raise Problem(400, "bad_request", "request body must be a JSON object")
+        by_key = {p["key"]: p for p in a["params"]}
+        unknown = [k for k in body if k not in by_key]
+        if unknown:
+            raise Problem(400, "unknown_field", f"{schema}.{name} has no argument {unknown[0]}", f"Arguments: {', '.join(by_key)}.", unknown[0])
+        missing = [p["key"] for p in a["params"] if p["required"] and p["key"] not in body]
+        if missing:
+            raise Problem(400, "missing_argument", f"missing required argument(s): {', '.join(missing)}", field=missing[0])
+        args = []
+        for k, v in body.items():
+            p = by_key[k]
+            if p["type"] in ("jsonb", "json"):
+                lit = S.SQL("{}::jsonb").format(L(json.dumps(v)))
+            elif isinstance(v, list):
+                lit = S.SQL("{}::" + p["type"]).format(L([None if x is None else str(x) for x in v]))
+            elif isinstance(v, dict):
+                raise Problem(400, "bad_request", f"argument {k} must be a {p['type']}", field=k)
+            else:
+                lit = S.SQL("{}::" + p["type"]).format(L(None if v is None else ("true" if v is True else "false" if v is False else str(v))))
+            args.append(S.SQL("{} => ").format(S.Identifier(p["sql"])) + lit)
+        call = S.SQL("{}({})").format(S.Identifier(schema, name), S.SQL(", ").join(args))
+        if a["set"]:
+            res = cur.execute(S.SQL("select coalesce(jsonb_agg(to_jsonb(r)), '[]')::text from {} r").format(call)).fetchone()[0]
+        elif a["result"] == "void":
+            cur.execute(S.SQL("select {}").format(call)); res = "null"
+        else:
+            res = cur.execute(S.SQL("select coalesce(to_jsonb({}), 'null')::text").format(call)).fetchone()[0]
+        return 200, Raw('{"result": ' + res + "}")
+
+    def attachment(self, cur, req, rid):
+        if not rid.isdigit():
+            raise Problem(400, "bad_request", "id must be an integer")
+        if req.method == "GET":
+            row = cur.execute("select content, mime_type, storage_url from core.attachment where id = %s", (int(rid),)).fetchone()
+            if not row:
+                raise Problem(404, "not_found", "attachment not found or not visible to you")
+            if row[0] is None and row[2] is None:
+                raise Problem(409, "not_uploaded", "this attachment has no content yet", f"Upload it with PUT /core/attachments/{rid}/content.")
+            if row[0] is None:
+                raise Problem(409, "stored_externally", "this file lives in object storage", f"Fetch it from {row[2]}.")
+            return 200, (bytes(row[0]), row[1])
+        if req.method == "PUT":
+            data = req.body
+            n = cur.execute("update core.attachment set content = %s, size_bytes = %s, sha256 = %s where id = %s",
+                            (data, len(data), hashlib.sha256(data).hexdigest(), int(rid))).rowcount
+            if not n:
+                raise Problem(404, "not_found", "attachment not found or you may not change it")
+            return 204, None
+        raise Problem(400, "bad_request", f"{req.method} is not supported here")
+
+
+STATUS_TEXT = {200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 304: "Not Modified", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
+               409: "Conflict", 413: "Payload Too Large", 422: "Unprocessable Content", 429: "Too Many Requests", 500: "Internal Server Error",
+               502: "Bad Gateway", 503: "Service Unavailable"}
+
+
+def load_demo_keys(path):
+    """Development only: the sign-in-as list written by demo.sh. Never enable it on a reachable server."""
+    if not path:
+        return None
+    return json.load(open(path))
+
+
+def create_app(dsn=None, spec=None, client=None, demo=None):
+    """WSGI entry point, e.g. gunicorn 'server.leanerp_api:create_app()'. Reads LEANERP_* environment variables."""
+    return App(dsn or os.environ.get("LEANERP_DSN", "dbname=leanerp"),
+               spec or os.environ.get("LEANERP_SPEC", os.path.join(ROOT, "openapi", "leanerp.yaml")),
+               client or os.environ.get("LEANERP_CLIENT", os.path.join(ROOT, "client", "public")),
+               load_demo_keys(demo or os.environ.get("LEANERP_DEMO_KEYS")),
+               int(os.environ.get("LEANERP_POOL_SIZE", 10)))
+
+
+class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+    daemon_threads = True
+
+
+class QuietHandler(WSGIRequestHandler):
+    def log_message(self, *a):
+        if os.environ.get("LEANERP_LOG"):
+            super().log_message(*a)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="LeanERP reference API gateway (development server; use gunicorn in production)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8080)))
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--dsn", default=os.environ.get("LEANERP_DSN", "dbname=leanerp"))
+    ap.add_argument("--spec", default=os.path.join(ROOT, "openapi", "leanerp.yaml"))
+    ap.add_argument("--client", default=os.path.join(ROOT, "client", "public"), help="directory of the browser client served at /app/")
+    ap.add_argument("--demo", help="demo key file written by demo.sh: enables GET /demo/users and the setup wizard under /demo/ (local demos only; "
+                                   "provisioning uses LEANERP_PROVISION_DSN, default: the main DSN's host and database as the OS user)")
+    a = ap.parse_args()
+    if a.demo and a.host not in ("127.0.0.1", "localhost", "::1"):
+        sys.exit("--demo hands out API keys; it is only allowed on a loopback address")
+    app = create_app(a.dsn, a.spec, a.client, a.demo)
+    print(f"LeanERP API on http://{a.host}:{a.port}  ({len(app.catalog.resources)} resources, {len(app.catalog.actions)} actions)"
+          + (f"  client at http://{a.host}:{a.port}/app/" if app.client_dir else ""), flush=True)
+    make_server(a.host, a.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

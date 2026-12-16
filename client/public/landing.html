@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeanERP — The ERP is the schema</title>
+  <meta name="description" content="LeanERP is a brand-new PostgreSQL schema, built from the ground up without an ORM, with the structure every business system needs. Security, business rules and the API contract live in the database. Try it as nine different users.">
+  <meta name="theme-color" content="#4F46E5">
+  <meta property="og:title" content="LeanERP — The ERP is the schema">
+  <meta property="og:description" content="A brand-new PostgreSQL schema built from the ground up, no ORM. Security, business rules and the API contract live in the database; apps and AI agents dock to it.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/app/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="LeanERP">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/app/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/app/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app/assets/app.css">
+  <script>
+    (function () {
+      var t = null; try { t = localStorage.getItem("leanerp.theme"); } catch (e) {}
+      var dark = t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (dark) document.documentElement.classList.add("dark");
+    })();
+  </script>
+  <script type="module" src="/app/js/landing.js"></script>
+</head>
+<body class="min-h-screen">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn">Skip to content</a>
+
+  <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 h-14 flex items-center gap-4">
+      <a href="/" class="shrink-0" aria-label="LeanERP home"><img src="/app/assets/logo.svg" alt="LeanERP" width="28" height="28"></a>
+      <nav class="hidden md:flex items-center gap-1 text-sm" aria-label="Sections">
+        <a href="#why" class="btn btn-ghost">Why</a>
+        <a href="#prove" class="btn btn-ghost">What it proves</a>
+        <a href="#try" class="btn btn-ghost">Try it</a>
+        <a href="#how" class="btn btn-ghost">How it works</a>
+        <a href="#headless" class="btn btn-ghost">The proof</a>
+        <a href="#limits" class="btn btn-ghost">Limits</a>
+        <a href="/docs" class="btn btn-ghost">Docs</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-2">
+        <button type="button" id="theme" class="btn btn-ghost btn-icon" aria-label="Toggle dark mode">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <a href="/app/setup" class="btn btn-primary">Open the demo</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-24 pb-14">
+      <p class="text-xs font-semibold uppercase tracking-wider text-accent">A research prototype · one PostgreSQL schema, built from the ground up</p>
+      <h1 class="mt-4 text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.05] max-w-4xl">The ERP is the&nbsp;schema.</h1>
+      <p class="mt-6 text-lg sm:text-xl leading-relaxed text-ink-2 max-w-3xl">
+        We built a brand-new PostgreSQL schema from the ground up, with no ORM and all the structure a business system is
+        expected to have, designed from first principles and from what mature ERPs have to cover. Business rules, security
+        and the API contract live in the database, so every small app and AI agent that docks to it
+        inherits them, and none of them can forget them.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <a href="#try" class="btn btn-primary h-10 px-5 text-sm">Try the ten scenarios</a>
+        <a href="#prove" class="btn h-10 px-5 text-sm">What we set out to prove</a>
+      </div>
+      <p class="mt-5 text-sm text-ink-2">Describe your business and we spin up your own company in seconds — <a href="/app/setup" class="text-accent hover:underline">set up your company</a> — or explore the standard demo.</p>
+      <p id="demo-status" class="mt-2 text-sm text-ink-3">Nine demo users, three companies and a year of business data. Pick a scenario and you are signed in as the right person.</p>
+    </section>
+
+    <!-- Numbers -->
+    <section aria-labelledby="numbers-h" class="border-y border-line bg-surface">
+      <h2 id="numbers-h" class="sr-only">LeanERP in numbers</h2>
+      <dl class="mx-auto max-w-6xl px-4 sm:px-6 py-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-8">
+        <div><dt class="text-xs text-ink-3">Tables</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">226</span><span class="block text-xs text-ink-3">plus 21 views</span></dd></div>
+        <div><dt class="text-xs text-ink-3">Columns</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">3,420</span><span class="block text-xs text-ink-3">typed, constrained, documented</span></dd></div>
+        <div><dt class="text-xs text-ink-3">Business actions</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">97</span><span class="block text-xs text-ink-3">SQL functions</span></dd></div>
+        <div><dt class="text-xs text-ink-3">ORM</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">0</span><span class="block text-xs text-ink-3">lines; conventions instead</span></dd></div>
+        <div><dt class="text-xs text-ink-3">API operations</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">1,181</span><span class="block text-xs text-ink-3">generated, never written</span></dd></div>
+        <div><dt class="text-xs text-ink-3">API server</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">~800</span><span class="block text-xs text-ink-3">generic lines of Python</span></dd></div>
+      </dl>
+    </section>
+
+    <!-- Why -->
+    <section id="why" class="scroll-mt-16 mx-auto max-w-6xl px-4 sm:px-6 py-20">
+      <div class="grid lg:grid-cols-[1fr_1.15fr] gap-12">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">Why we built it</p>
+          <h2 class="mt-3 text-3xl font-semibold tracking-tight">Built to fit, not bought to bend.</h2>
+          <div class="mt-5 space-y-4 text-base leading-7 text-ink-2">
+            <p>All-in-one ERP suites made sense when software was scarce and implementation labour was expensive. AI is collapsing the cost of building bespoke software, while the cost of bending a suite to a business keeps creeping up. For a greenfield company the question is changing from <em>what should we buy</em> to <em>what should we create</em>.</p>
+            <p>Our answer is an architecture with a permanent core and disposable edges: a PostgreSQL schema that is the single source of truth, and small single-purpose apps that dock to it. The apps are cheap to generate, cheap to replace. The schema is the asset.</p>
+            <p>The obvious objection is the one an ORM answers: access rules, multi-company, archiving and audit come for free, and with raw SQL a forgotten <code class="font-mono text-sm">WHERE</code> clause is a data leak. LeanERP is our answer to that objection, tested at the scale of a full ERP.</p>
+          </div>
+        </div>
+        <div class="grid gap-3 content-start">
+          <a href="https://www.flaskvibe.com/post-erp" class="card p-5 hover:border-accent/50 transition-colors group">
+            <p class="text-xs text-ink-3">Flask Vibe · The post-ERP world</p>
+            <p class="mt-2 text-lg font-medium leading-snug">“The database is the station. The apps dock to it.”</p>
+            <p class="mt-2 text-sm text-ink-2">One schema, many small apps of about a thousand lines each, any one of them rewritable in a week or two.</p>
+            <p class="mt-3 text-sm text-accent group-hover:underline">Read the essay →</p>
+          </a>
+          <a href="https://www.flaskvibe.com/orm-vs-sql" class="card p-5 hover:border-accent/50 transition-colors group">
+            <p class="text-xs text-ink-3">Flask Vibe · ORM vs direct SQL</p>
+            <p class="mt-2 text-lg font-medium leading-snug">“An AI agent can only be as right as the code it reads.”</p>
+            <p class="mt-2 text-sm text-ink-2">One ORM-built CRM screen is decided by 153 lines in 11 places across 5 files. Nine lines of SQL return the same rows, checked across 13,548 combinations.</p>
+            <p class="mt-3 text-sm text-accent group-hover:underline">Read the case study →</p>
+          </a>
+          <a href="https://www.adsy.me/" class="card p-5 hover:border-accent/50 transition-colors group">
+            <p class="text-xs text-ink-3">ADSYME · The thesis</p>
+            <p class="mt-2 text-lg font-medium leading-snug">“A greenfield company no longer asks what system it should buy. It asks what system it should create.”</p>
+            <p class="mt-3 text-sm text-accent group-hover:underline">Read the thesis →</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- What it proves -->
+    <section id="prove" class="scroll-mt-16 border-t border-line bg-surface">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 py-20">
+        <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">What we set out to prove</p>
+        <h2 class="mt-3 text-3xl font-semibold tracking-tight max-w-3xl">Five claims, each one checkable.</h2>
+        <ol class="mt-10 grid md:grid-cols-2 gap-x-10 gap-y-10">
+          <li class="flex gap-4">
+            <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">1</span>
+            <div>
+              <h3 class="text-lg font-medium">An ERP's scope fits in a schema you can read.</h3>
+              <p class="mt-2 text-ink-2 leading-7">226 tables cover the structure every business system needs, the building blocks any mature ERP has to cover: contacts, accounting, sales, purchasing, inventory, manufacturing, HR, projects, point of sale, website and marketing. Each area has its tables and its main flow, from quotation to payment.</p>
+            </div>
+          </li>
+          <li class="flex gap-4">
+            <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">2</span>
+            <div>
+              <h3 class="text-lg font-medium">The database can enforce what the ORM enforces.</h3>
+              <p class="mt-2 text-ink-2 leading-7">Row-level security, column privileges, multi-company, state machines that only actions can move, the audit trail and the trash are enforced by PostgreSQL itself, deny by default. An app or an agent that forgets a <code class="font-mono text-sm">WHERE</code> clause still only sees what its user may see.</p>
+            </div>
+          </li>
+          <li class="flex gap-4">
+            <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">3</span>
+            <div>
+              <h3 class="text-lg font-medium">The schema is the contract.</h3>
+              <p class="mt-2 text-ink-2 leading-7">The OpenAPI specification is generated from the database catalog: tables become resources, <code class="font-mono text-sm">CHECK</code> lists become enums, comments become documentation, SQL functions marked <code class="font-mono text-sm">@action</code> become operations. Schema and API cannot drift apart.</p>
+            </div>
+          </li>
+          <li class="flex gap-4">
+            <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">4</span>
+            <div>
+              <h3 class="text-lg font-medium">Apps dock to it; they don't carry the logic.</h3>
+              <p class="mt-2 text-ink-2 leading-7">The API server has no code per resource. The browser client you are about to use knows nothing about invoices or deliveries: it reads the specification and renders what the database allows. Either one could be thrown away and rewritten without touching a business rule.</p>
+            </div>
+          </li>
+          <li class="flex gap-4 md:col-span-2 md:max-w-[calc(50%-1.25rem)]">
+            <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">5</span>
+            <div>
+              <h3 class="text-lg font-medium">An agent can read every rule.</h3>
+              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 234 database assertions and 65 API checks to tell it when it got something wrong.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Try it -->
+    <section id="try" class="scroll-mt-16 border-t border-line">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 py-20">
+        <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">What you can test</p>
+        <h2 class="mt-3 text-3xl font-semibold tracking-tight max-w-3xl">Ten scenarios. Same data, different people.</h2>
+        <p class="mt-4 text-ink-2 leading-7 max-w-3xl">The demo business is Northwind Trading: a Belgian company with French and UK subsidiaries, 120 customers and suppliers, 100 sales orders from quotation to payment, 21 employees and three projects. Each button signs you in as the person named and opens the right screen.</p>
+        <p id="demo-off" class="mt-4 card border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200 dark:border-amber-400/30 p-4 text-sm" hidden>
+          Demo sign-in is off on this server. Start it with <code class="font-mono">./demo.sh</code> to use these buttons, or sign in with an API key.
+        </p>
+
+        <div class="mt-10 grid md:grid-cols-2 gap-4">
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Row-level security</p>
+            <h3 class="mt-1 text-lg font-medium">A salesperson sees their own business</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Sam Claes, salesperson, opens Quotations &amp; Orders and sees 29 of the 100 orders: their own and the unassigned ones. Maria Janssens, sales manager, sees all 100. Same table, same query; the difference is a policy in PostgreSQL.</p>
+            <div class="mt-5 flex flex-wrap gap-2">
+              <a class="btn btn-primary" data-as="sam" href="/app/signin?as=sam&amp;next=/app/r/sales/sales_orders">Try as Sam →</a>
+              <a class="btn" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/sales/sales_orders">Compare as Maria</a>
+            </div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Actions and state machines</p>
+            <h3 class="mt-1 text-lg font-medium">One action, three domains</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">As Sam, open a draft quotation and press Confirm. The order is confirmed and its delivery is created and reserved in the warehouse, though Sam has no right to create deliveries: the action checked Sam's right to the order, then acted on their behalf. Try to edit the State field by hand instead: it is locked, and the database names the action to use.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="sam" href="/app/signin?as=sam&amp;next=/app/r/sales/sales_orders">Try as Sam →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Private records</p>
+            <h3 class="mt-1 text-lg font-medium">A note is as private as its record</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Hana Wouters, HR officer, sees all 28 employment contracts and the salary-review notes on them. Sam sees only their own contract history and the one note on it, although every note in the system lives in the same messages table. Notes, files, tags and history follow the visibility of the record they belong to.</p>
+            <div class="mt-5 flex flex-wrap gap-2">
+              <a class="btn btn-primary" data-as="hana" href="/app/signin?as=hana&amp;next=/app/r/hr/contracts">Try as Hana →</a>
+              <a class="btn" data-as="sam" href="/app/signin?as=sam&amp;next=/app/r/hr/contracts">Compare as Sam</a>
+            </div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Column privileges</p>
+            <h3 class="mt-1 text-lg font-medium">Customers see their documents, not your costs</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Margaret Holt, a customer contact at Globex, sees Globex's 8 orders and 4 invoices. No product costs, no unit costs on order lines, no names of the staff behind them: those columns are not granted to their database role, so not even a hand-written query could read them. The Leads menu is simply not there.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="globex" href="/app/signin?as=globex&amp;next=/app/r/sales/sales_orders">Try as Margaret →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">AI agents</p>
+            <h3 class="mt-1 text-lg font-medium">An agent that can look but not touch</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Robo Assistant is a read-only AI agent. It reads every order, invoice and stock record across the three companies; any action it attempts, such as Confirm or Post, is refused. Even Robo cannot read employment contracts: private records stay private for readers of everything.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="robo" href="/app/signin?as=robo&amp;next=/app/r/sales/sales_orders">Try as Robo →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Introspection</p>
+            <h3 class="mt-1 text-lg font-medium">Read the schema itself</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Every rule on this page is readable — policies included. The schema explorer draws every table, column, relation and row-security predicate from what the server already serves: the OpenAPI description and the readable core tables. The client ships no schema knowledge of its own.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="robo" href="/app/signin?as=robo&amp;next=/app/schema">Explore the schema →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">AI assistant</p>
+            <h3 class="mt-1 text-lg font-medium">Ask the database</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Ask “Which customers owe us the most?” and the assistant writes SQL, runs it read-only with your permissions and charts the answer — the SQL stays visible on every card. Ask the same question as Sam and the numbers shrink: row-level security holds for AI-written queries too. Drop a receipt on it and it drafts the expense through the same REST API.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/assistant">Try as Maria →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Multi-company, multi-currency</p>
+            <h3 class="mt-1 text-lg font-medium">Three companies, three sets of books</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Olivia Peeters, administrator, switches company in the top bar: Northwind Trading in Belgium, Northwind France SAS and Northwind Trading UK Ltd, which keeps its books in pounds. Each has its own national chart of accounts, VAT rates and tax regimes.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="admin" href="/app/signin?as=admin&amp;next=/app/r/accounting/journal_entries">Try as Olivia →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Full-text search</p>
+            <h3 class="mt-1 text-lg font-medium">Search the way people type</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Press <span class="kbd">⌘ K</span> or <span class="kbd">Ctrl K</span> and type <span class="font-mono text-sm">chloe</span>: you find Chloé Petit as a contact and as an employee. Search ignores accents, matches the start of words, and covers contacts, products, leads, orders, invoices, projects, tasks and employees, each filtered by what you may see.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/">Try as Maria →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Trash</p>
+            <h3 class="mt-1 text-lg font-medium">Delete without fear</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Delete a contact and the toast offers Undo. The Trash view lists deleted contacts with a Restore button, and a contact can only be deleted for good from there. A deleted record keeps its messages and attachments until the trash is purged.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/core/parties">Try as Maria →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Audit and validation</p>
+            <h3 class="mt-1 text-lg font-medium">History you didn't have to write</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Change a contact's e-mail and open the History tab: who changed which field, from what to what. Secrets such as PINs never enter it. Type an address without a domain and the database refuses it, naming the field.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/core/parties">Try as Maria →</a></div>
+          </article>
+
+          <article class="card p-6 flex flex-col">
+            <p class="text-xs text-ink-3">Extensibility</p>
+            <h3 class="mt-1 text-lg font-medium">Custom fields the database checks</h3>
+            <p class="mt-3 text-ink-2 leading-7 flex-1">Contacts carry custom fields such as Customer tier, LinkedIn and Onboarded on. They are rows in a table rather than code, show up as typed inputs, and are type-checked by the database. A custom field that becomes important can be promoted to a real column while the system keeps running.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/core/parties">Try as Maria →</a></div>
+          </article>
+        </div>
+
+        <div class="mt-10 card p-6 grid lg:grid-cols-[1fr_1.3fr] gap-6 items-start">
+          <div>
+            <h3 class="text-lg font-medium">Or skip the client: use the API</h3>
+            <p class="mt-2 text-ink-2 leading-7">The browser client only calls the REST API. Every screen above is a request you can replay. The whole contract is at <a href="/openapi.json" class="text-accent hover:underline font-mono text-sm">/openapi.json</a>, generated from the database.</p>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/api">Open the API playground →</a></div>
+          </div>
+          <pre class="overflow-x-auto rounded-md bg-subtle border border-line p-4 text-xs leading-5 font-mono text-ink"><code># an API key for a user, created in SQL
+psql -d leanerp_demo -Atc "select core.api_key_create(2)"
+
+# Sam's orders mentioning Globex, with the customer embedded
+curl -H "Authorization: Bearer $KEY" \
+  "http://127.0.0.1:8090/sales/sales_orders?q=globex&amp;expand=party_id&amp;count=true"
+
+# confirm a quotation: one action, run as Sam
+curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"order_id": &lt;id of one of Sam's quotations&gt;}' http://127.0.0.1:8090/sales/actions/order_confirm</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how" class="scroll-mt-16 border-t border-line bg-surface">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 py-20">
+        <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">How it works</p>
+        <h2 class="mt-3 text-3xl font-semibold tracking-tight max-w-3xl">A permanent core. Modules that dock.</h2>
+
+        <figure class="mt-10">
+          <div class="grid lg:grid-cols-[1fr_auto_1fr_auto_1.3fr] gap-3 items-stretch">
+            <div class="card p-5 flex flex-col gap-2">
+              <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">Modules</p>
+              <p class="rounded-md border border-line bg-bg px-3 py-2 text-sm">This browser client</p>
+              <p class="rounded-md border border-line bg-bg px-3 py-2 text-sm">AI agents with an API key</p>
+              <p class="rounded-md border border-dashed border-line-strong px-3 py-2 text-sm text-ink-3">Your next Flask app</p>
+            </div>
+            <div class="hidden lg:grid place-items-center text-ink-3" aria-hidden="true">→</div>
+            <div class="card p-5">
+              <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">Docking port</p>
+              <p class="mt-2 font-medium">Generic API gateway</p>
+              <p class="mt-2 text-sm text-ink-2 leading-6">Reads the catalog at start-up. Per request: check the key, switch to the user's database role, run one query or one action, commit. No business logic, no privileges of its own.</p>
+            </div>
+            <div class="hidden lg:grid place-items-center text-ink-3" aria-hidden="true">→</div>
+            <div class="card p-5 border-accent/40 ring-1 ring-accent/20">
+              <p class="text-xs font-semibold uppercase tracking-wider text-accent">The station</p>
+              <p class="mt-2 font-medium">PostgreSQL</p>
+              <ul class="mt-2 text-sm text-ink-2 leading-6 list-disc pl-4 space-y-1">
+                <li>226 tables, one per real concept</li>
+                <li>Triggers that derive totals, taxes, stock and statuses</li>
+                <li>97 actions: the only way to move a document's state</li>
+                <li>Row-level security and column privileges per user</li>
+                <li>Audit trail, trash, full-text search, event outbox</li>
+              </ul>
+            </div>
+          </div>
+          <figcaption class="mt-4 text-sm text-ink-3">The database is the station; the apps dock to it. Everything to the left can be replaced without touching a rule.</figcaption>
+        </figure>
+
+        <div class="mt-12 grid md:grid-cols-3 gap-8 text-ink-2 leading-7">
+          <div>
+            <h3 class="font-medium text-ink">One table per real concept</h3>
+            <p class="mt-2">Tags for every kind of record live in one table, pipeline stages in another. Messages, activities, attachments and ratings attach to any row through one link, and follow that row's visibility.</p>
+          </div>
+          <div>
+            <h3 class="font-medium text-ink">Conventions instead of mixins</h3>
+            <p class="mt-2">One function reads table and column comments and attaches the timestamps, audit, guards, indexes, security policies and grants. A new table is secured by running it once; a table without a rule shows nothing.</p>
+          </div>
+          <div>
+            <h3 class="font-medium text-ink">Generated, never hand-written</h3>
+            <p class="mt-2">The API specification, its 1,177 operations and the index of actions are generated from the live database. Change the schema, regenerate, and the contract follows.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- The proof: headless, schema-first -->
+    <section id="headless" class="scroll-mt-16 border-t border-line">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 py-20">
+        <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">The proof</p>
+        <h2 class="mt-3 text-3xl font-semibold tracking-tight max-w-3xl">Headless, schema-first — and we can show the seam.</h2>
+        <p class="mt-4 text-ink-2 leading-7 max-w-3xl">“Headless” is usually a promise on a pricing page. Here it is a property of the construction: the rules live in one place, the heads in another, and this build has swapped its heads often enough to prove the seam is real.</p>
+
+        <figure class="mt-10">
+          <div class="max-w-4xl mx-auto">
+            <svg class="hidden md:block w-full h-auto" viewBox="0 0 800 600" role="img" aria-labelledby="dock-title dock-desc">
+              <title id="dock-title">The docking station: one PostgreSQL schema, five disposable heads</title>
+              <desc id="dock-desc">A hub-and-spoke diagram. At the centre, the PostgreSQL schema holds every rule: row-level security and column grants, triggers that derive totals and taxes, 97 actions as SQL functions, audit, trash and search. Around it, a ring labelled “Generated OpenAPI contract — the docking port”. Five modules dock to the ring, each tagged “zero rules inside”: the browser client, the AI assistant writing SQL, agents and curl, the PDF renderer, and a dashed “your next app”. Callouts note that the server was rewritten with zero rule edits, that the same question returns 49 rows to a manager and 10 to a salesperson, and that a delivery slip cannot contain a cost.</desc>
+              <!-- connectors -->
+              <g class="stroke-line-strong" stroke-width="1.5">
+                <line x1="165" y1="95" x2="400" y2="310"/>
+                <line x1="635" y1="95" x2="400" y2="310"/>
+                <line x1="100" y1="310" x2="400" y2="310"/>
+                <line x1="700" y1="310" x2="400" y2="310"/>
+                <line x1="400" y1="540" x2="400" y2="310"/>
+              </g>
+              <!-- traffic: requests in, responses out (hidden under prefers-reduced-motion) -->
+              <g class="pulse">
+                <circle cx="165" cy="95" r="3" class="fill-accent"><animateMotion dur="3.6s" begin="0.0s" repeatCount="indefinite" path="M0 0 L235 215"/></circle>
+                <circle cx="400" cy="310" r="2.6" class="fill-accent" opacity="0.45"><animateMotion dur="3.6s" begin="1.8s" repeatCount="indefinite" path="M0 0 L-235 -215"/></circle>
+                <circle cx="635" cy="95" r="3" class="fill-accent"><animateMotion dur="3.6s" begin="0.7s" repeatCount="indefinite" path="M0 0 L-235 215"/></circle>
+                <circle cx="400" cy="310" r="2.6" class="fill-accent" opacity="0.45"><animateMotion dur="3.6s" begin="2.5s" repeatCount="indefinite" path="M0 0 L235 -215"/></circle>
+                <circle cx="100" cy="310" r="3" class="fill-accent"><animateMotion dur="3.6s" begin="1.4s" repeatCount="indefinite" path="M0 0 L300 0"/></circle>
+                <circle cx="400" cy="310" r="2.6" class="fill-accent" opacity="0.45"><animateMotion dur="3.6s" begin="3.2s" repeatCount="indefinite" path="M0 0 L-300 0"/></circle>
+                <circle cx="700" cy="310" r="3" class="fill-accent"><animateMotion dur="3.6s" begin="2.1s" repeatCount="indefinite" path="M0 0 L-300 0"/></circle>
+                <circle cx="400" cy="310" r="2.6" class="fill-accent" opacity="0.45"><animateMotion dur="3.6s" begin="3.9s" repeatCount="indefinite" path="M0 0 L300 0"/></circle>
+                <circle cx="400" cy="540" r="3" class="fill-accent"><animateMotion dur="3.6s" begin="2.8s" repeatCount="indefinite" path="M0 0 L0 -230"/></circle>
+                <circle cx="400" cy="310" r="2.6" class="fill-accent" opacity="0.45"><animateMotion dur="3.6s" begin="4.6s" repeatCount="indefinite" path="M0 0 L0 230"/></circle>
+              </g>
+              <!-- the docking port -->
+              <ellipse cx="400" cy="310" rx="190" ry="150" class="fill-none stroke-accent/50" stroke-width="2"/>
+              <g class="fill-accent">
+                <circle cx="276" cy="196" r="4"/>
+                <circle cx="524" cy="196" r="4"/>
+                <circle cx="210" cy="310" r="4"/>
+                <circle cx="590" cy="310" r="4"/>
+                <circle cx="400" cy="460" r="4"/>
+              </g>
+              <g>
+                <circle cx="509" cy="433" r="4" class="fill-accent"/>
+                <path d="M509 433 L548 462 H556" class="fill-none stroke-accent/50" stroke-width="1.5"/>
+                <text x="560" y="458" font-size="12.5" class="fill-accent font-semibold">Generated OpenAPI contract</text>
+                <text x="560" y="476" font-size="12.5" class="fill-accent font-semibold">— the docking port</text>
+              </g>
+              <!-- the station -->
+              <rect x="280" y="240" width="240" height="140" rx="14" class="fill-surface stroke-accent/40" stroke-width="1.5"/>
+              <text x="400" y="270" text-anchor="middle" font-size="16" class="fill-ink font-semibold">PostgreSQL schema</text>
+              <g class="fill-ink-2" text-anchor="middle" font-size="12.5">
+                <text x="400" y="296">RLS &amp; column grants</text>
+                <text x="400" y="315">triggers derive totals &amp; taxes</text>
+                <text x="400" y="334">97 actions (SQL functions)</text>
+                <text x="400" y="353">audit · trash · search</text>
+              </g>
+              <!-- docked modules -->
+              <g text-anchor="middle">
+                <rect x="77" y="66" width="176" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="165" y="89" font-size="13.5" class="fill-ink font-medium">Browser client</text>
+                <text x="165" y="109" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="547" y="66" width="176" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="635" y="89" font-size="13.5" class="fill-ink font-medium">AI assistant · LLM→SQL</text>
+                <text x="635" y="109" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="612" y="281" width="176" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="700" y="304" font-size="13.5" class="fill-ink font-medium">Agents &amp; curl</text>
+                <text x="700" y="324" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="312" y="511" width="176" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="400" y="534" font-size="13.5" class="fill-ink font-medium">PDF renderer</text>
+                <text x="400" y="554" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="12" y="281" width="176" height="58" rx="10" stroke-dasharray="6 4" class="fill-bg stroke-line-strong"/>
+                <text x="100" y="304" font-size="13.5" class="fill-ink-3 font-medium">Your next app</text>
+                <text x="100" y="324" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+              </g>
+              <!-- proof callouts -->
+              <rect x="55" y="134" width="220" height="20" rx="10" class="fill-bg"/>
+              <text x="165" y="148" text-anchor="middle" font-size="12.5" font-style="italic" class="fill-ink-3">rewritten wholesale — 0 rule edits</text>
+              <rect x="540" y="134" width="190" height="20" rx="10" class="fill-bg"/>
+              <text x="635" y="148" text-anchor="middle" font-size="12.5" font-style="italic" class="fill-ink-3">same question: 49 rows vs 10</text>
+              <rect x="280" y="482" width="240" height="20" rx="10" class="fill-bg"/>
+              <text x="400" y="496" text-anchor="middle" font-size="12.5" font-style="italic" class="fill-ink-3">a delivery slip can’t contain a cost</text>
+            </svg>
+
+            <svg class="md:hidden w-full h-auto" viewBox="0 0 400 780" role="img" aria-labelledby="dock-title-m dock-desc-m">
+              <title id="dock-title-m">The docking station: one PostgreSQL schema, five disposable heads</title>
+              <desc id="dock-desc-m">The PostgreSQL schema holds every rule and is surrounded by a ring labelled “Generated OpenAPI contract — the docking port”. Five modules dock to it, each with zero rules inside: the browser client, the AI assistant writing SQL, agents and curl, the PDF renderer, and a dashed “your next app”.</desc>
+              <line x1="200" y1="310" x2="200" y2="735" class="stroke-line-strong" stroke-width="1.5"/>
+              <g class="pulse">
+                <circle cx="200" cy="735" r="3" class="fill-accent"><animateMotion dur="4s" begin="0s" repeatCount="indefinite" path="M0 0 L0 -425"/></circle>
+                <circle cx="200" cy="310" r="2.6" class="fill-accent" opacity="0.45"><animateMotion dur="4s" begin="2s" repeatCount="indefinite" path="M0 0 L0 425"/></circle>
+              </g>
+              <ellipse cx="200" cy="175" rx="175" ry="135" class="fill-none stroke-accent/50" stroke-width="2"/>
+              <circle cx="200" cy="310" r="4" class="fill-accent"/>
+                            <text x="200" y="20" text-anchor="middle" font-size="12.5" class="fill-accent stroke-[rgb(var(--bg))] font-semibold">Generated OpenAPI contract — the docking port</text>
+              <rect x="78" y="105" width="244" height="140" rx="14" class="fill-surface stroke-accent/40" stroke-width="1.5"/>
+              <text x="200" y="135" text-anchor="middle" font-size="16" class="fill-ink font-semibold">PostgreSQL schema</text>
+              <g class="fill-ink-2" text-anchor="middle" font-size="12.5">
+                <text x="200" y="162">RLS &amp; column grants</text>
+                <text x="200" y="181">triggers derive totals &amp; taxes</text>
+                <text x="200" y="200">97 actions (SQL functions)</text>
+                <text x="200" y="219">audit · trash · search</text>
+              </g>
+              <g text-anchor="middle">
+                <rect x="70" y="336" width="260" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="200" y="359" font-size="13.5" class="fill-ink font-medium">Browser client</text>
+                <text x="200" y="379" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="80" y="404" width="240" height="20" rx="10" class="fill-bg"/>
+                <text x="200" y="418" font-size="12.5" font-style="italic" class="fill-ink-3">rewritten wholesale — 0 rule edits</text>
+                <rect x="70" y="434" width="260" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="200" y="457" font-size="13.5" class="fill-ink font-medium">AI assistant · LLM→SQL</text>
+                <text x="200" y="477" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="80" y="502" width="240" height="20" rx="10" class="fill-bg"/>
+                <text x="200" y="516" font-size="12.5" font-style="italic" class="fill-ink-3">same question: 49 rows vs 10</text>
+                <rect x="70" y="532" width="260" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="200" y="555" font-size="13.5" class="fill-ink font-medium">Agents &amp; curl</text>
+                <text x="200" y="575" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="70" y="610" width="260" height="58" rx="10" class="fill-surface stroke-line-strong"/>
+                <text x="200" y="633" font-size="13.5" class="fill-ink font-medium">PDF renderer</text>
+                <text x="200" y="653" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+                <rect x="80" y="678" width="240" height="20" rx="10" class="fill-bg"/>
+                <text x="200" y="692" font-size="12.5" font-style="italic" class="fill-ink-3">a delivery slip can’t contain a cost</text>
+                <rect x="70" y="706" width="260" height="58" rx="10" stroke-dasharray="6 4" class="fill-bg stroke-line-strong"/>
+                <text x="200" y="729" font-size="13.5" class="fill-ink-3 font-medium">Your next app</text>
+                <text x="200" y="749" font-size="12.5" class="fill-ink-3">zero rules inside</text>
+              </g>
+            </svg>
+          </div>
+          <figcaption class="mt-4 text-sm text-ink-3 text-center max-w-3xl mx-auto">Every rule lives in the station. The heads dock through the generated contract — and each one has been swapped, rewritten or added without touching a rule.</figcaption>
+        </figure>
+
+        <div class="mt-12 grid md:grid-cols-2 gap-x-10 gap-y-10">
+          <div>
+            <h3 class="text-lg font-medium">The schema is the only place truth lives.</h3>
+            <p class="mt-2 text-ink-2 leading-7">Triggers derive totals, taxes and stock. The 97 business operations are SQL functions, and a document's state moves only through them — nothing else can confirm an order or post an invoice. Row security is row-level security; column security is grants on per-user database roles. Trash, search, custom fields and audit are conventions one function applies to every table. And the OpenAPI contract — 1,181 operations — is generated from the database catalog, so it cannot drift from the schema it describes.</p>
+          </div>
+          <div>
+            <h3 class="text-lg font-medium">The assistant is the stress test.</h3>
+            <p class="mt-2 text-ink-2 leading-7">An LLM writes SQL that executes as the signed-in user: read-only, role-scoped, time-boxed. The same question returns 49 leads to the sales manager and 10 to the salesperson. “Delete all contacts” bounces off a read-only transaction. The safety comes from the database, not from prompt engineering: the model can be wrong, verbose or compromised and still cannot see a row its user may not see.</p>
+          </div>
+          <div>
+            <h3 class="text-lg font-medium">The execution layers are demonstrably disposable.</h3>
+            <ul class="mt-2 space-y-2 text-ink-2 leading-7 list-disc pl-5">
+              <li>We rewrote the API server wholesale — threaded prototype to pooled WSGI, ~800 generic lines, zero per-resource code — and all 234 schema assertions passed untouched.</li>
+              <li>The browser client reads <a href="/openapi.json" class="text-accent hover:underline font-mono text-sm">/openapi.json</a> at sign-in and knows nothing about invoices.</li>
+              <li>When trash, search and field permissions were added, clients gained them by regenerating the spec, not by feature code.</li>
+              <li>Bespoke views read their affordances off the catalog: leads get drag-and-drop because <code class="font-mono text-sm">stage_id</code> is writable; orders get action buttons because <code class="font-mono text-sm">state</code> is action-only.</li>
+              <li>Cross-links and action pickers were inferred from foreign-key metadata — 116 of 127 action arguments — never enumerated by hand.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="text-lg font-medium">One schema, five heads.</h3>
+            <p class="mt-2 text-ink-2 leading-7">The tables UI, the bespoke views, REST for curl and agents, natural language, and print — PDFs shaped by the caller's grants, so a delivery slip cannot contain a cost. None of the five holds a rule; any of them could be deleted tonight. Every head on this page was built or rebuilt in hours by AI agents working in parallel without colliding, because the rules were never in their files.</p>
+          </div>
+        </div>
+
+        <div class="mt-12">
+                    <div class="card px-6 py-5 border-accent/40 ring-1 ring-accent/20 flex items-center justify-center text-center">
+            <p class="text-lg font-medium leading-snug">The station is permanent and opinionated; the docked modules are generic and interchangeable. We swapped, rewrote and multiplied every module — without once editing a rule.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Limits -->
+    <section id="limits" class="scroll-mt-16 border-t border-line">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 py-20 grid lg:grid-cols-[1fr_1.4fr] gap-12">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">What this doesn't prove</p>
+          <h2 class="mt-3 text-3xl font-semibold tracking-tight">Being honest about the boundary.</h2>
+          <p class="mt-4 text-ink-2 leading-7">ERP suites keep the ground they are genuinely good at: regulated, standardised, brownfield operations at enterprise scale. This prototype argues for greenfield and the mid-market, and it is a first pass.</p>
+        </div>
+        <ul class="grid gap-3">
+          <li class="card p-4"><p class="font-medium">Not a finished product.</p><p class="mt-1 text-sm text-ink-2 leading-6">Every functional area has its tables and its main flow works; many details are simplified, and the project's README lists them, most important first.</p></li>
+          <li class="card p-4"><p class="font-medium">Tested at smoke-test level.</p><p class="mt-1 text-sm text-ink-2 leading-6">234 database assertions and 65 API checks on small datasets. No load test at production scale, and no migration of real company data yet.</p></li>
+          <li class="card p-4"><p class="font-medium">Localisation is starter data.</p><p class="mt-1 text-sm text-ink-2 leading-6">Charts of accounts and taxes for Belgium, France, the UK, Luxembourg and the Netherlands are a starting point and need an accountant's review. Nothing is filed electronically.</p></li>
+          <li class="card p-4"><p class="font-medium">No payroll, no workers.</p><p class="mt-1 text-sm text-ink-2 leading-6">Payroll is out of scope. Sending e-mail, rendering PDFs and delivering webhooks are left to worker processes that read the database's queues.</p></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line bg-surface">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row gap-6 sm:items-center justify-between text-sm text-ink-3">
+      <a href="/" aria-label="LeanERP home"><img src="/app/assets/logo.svg" alt="LeanERP" width="24" height="24"></a>
+      <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Further reading">
+        <a href="/docs" class="hover:text-ink font-medium text-ink-2">Help docs</a>
+        <a href="/docs/start" class="hover:text-ink">Get started</a>
+        <a href="/docs/api" class="hover:text-ink">API guide</a>
+        <a href="https://www.flaskvibe.com/post-erp" class="hover:text-ink">The post-ERP world</a>
+        <a href="https://www.flaskvibe.com/orm-vs-sql" class="hover:text-ink">ORM vs direct SQL</a>
+        <a href="https://www.adsy.me/" class="hover:text-ink">Built to fit, by ADSYME</a>
+        <a href="/openapi.json" class="hover:text-ink">API specification</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

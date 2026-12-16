@@ -1,0 +1,1586 @@
+-- =====================================================================
+-- LeanERP · 03_accounting — double-entry ledger, invoices and bills,
+-- taxes, payments, bank reconciliation, analytics, online payments.
+-- One table pair (journal_entry + journal_line) holds every journal entry;
+-- everything derived (tax lines, receivable lines, totals, residuals)
+-- is maintained by the database.
+-- =====================================================================
+
+create table accounting.account (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  code       text not null,
+  name       text not null,
+  type       text not null check (type in (
+               'receivable','liquidity','current_asset','non_current_asset','prepaid_expense','fixed_asset',
+               'payable','credit_card','current_liability','non_current_liability',
+               'equity','current_year_result','income','other_income',
+               'expense','other_expense','depreciation','cost_of_sales','memorandum')),
+  is_reconcilable boolean not null default false,
+  currency_id bigint references core.currency,
+  tags       text[] not null default '{}',
+  note       text,
+  active     boolean not null default true,
+  unique (company_id, code)
+);
+comment on table accounting.account is 'General ledger account of one company''s chart of accounts. | flags: audited';
+comment on column accounting.account.is_reconcilable is 'Lines on this account can be matched against each other (always true for receivable/payable).';
+comment on column accounting.account.tags is 'Free reporting tags used by financial report lines.';
+
+create function accounting.setting_id(p_company_id bigint, p_key text) returns bigint language sql stable as
+$$ select (settings ->> p_key)::bigint from core.company where id = p_company_id $$;
+comment on function accounting.setting_id(bigint, text) is 'Reads an id-valued company setting, e.g. receivable_account_id, sale_journal_id.';
+
+create table accounting.journal (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  code       text not null,
+  name       text not null,
+  type       text not null check (type in ('sale','purchase','cash','bank','credit','general')),
+  default_account_id  bigint references accounting.account,
+  suspense_account_id bigint references accounting.account,
+  profit_account_id   bigint references accounting.account,
+  loss_account_id     bigint references accounting.account,
+  currency_id bigint references core.currency,
+  bank_account_id bigint references core.party_bank_account,
+  hash_chain boolean not null default false,
+  sequence   int not null default 10,
+  active     boolean not null default true,
+  unique (company_id, code)
+);
+comment on table accounting.journal is 'Book in which entries are recorded and numbered: sales, purchases, bank, cash, miscellaneous.';
+comment on column accounting.journal.default_account_id is 'Income/expense default for sale/purchase journals; the liquidity account for bank/cash journals.';
+comment on column accounting.journal.hash_chain is 'Chain posted entries with a SHA-256 hash (inalterability requirement in some countries).';
+
+create table accounting.tax (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text not null,
+  label      text,
+  usage      text not null default 'sale' check (usage in ('sale','purchase','none')),
+  computation text not null default 'percent' check (computation in ('percent','fixed','gross_percent','group')),
+  amount     numeric not null default 0,
+  tax_included boolean not null default false,
+  affects_later_taxes boolean not null default false,
+  affected_by_earlier_taxes    boolean not null default true,
+  child_tax_ids bigint[] not null default '{}',
+  tax_group  text not null default 'Taxes',
+  tax_point text not null default 'invoice' check (tax_point in ('invoice','payment')),
+  transition_account_id bigint references accounting.account,
+  scope      text check (scope in ('goods','service')),
+  base_tags_invoice text[] not null default '{}',
+  base_tags_refund  text[] not null default '{}',
+  country_id bigint references core.country,
+  legal_notes text,
+  sequence   int not null default 10,
+  active     boolean not null default true,
+  unique (company_id, name, usage)
+);
+comment on table accounting.tax is 'A tax rate and how it is computed. computation: percent of base, fixed per unit, gross_percent (tax included as base/(1-rate)), or group of child taxes.';
+comment on column accounting.tax.affects_later_taxes is 'Following taxes (by sequence) are computed on base + this tax.';
+comment on column accounting.tax.tax_point is 'When the tax becomes due: invoice, or payment (cash basis: the tax waits on transition_account_id and moves, with its report tags, to the final account in proportion to each payment).';
+comment on column accounting.tax.transition_account_id is 'Cash-basis taxes (tax_point payment): account holding the tax between invoice and payment. Required for those taxes.';
+comment on column accounting.tax.base_tags_invoice is 'Tax-report grid tags put on the base line of invoices.';
+
+create table accounting.tax_distribution (
+  like core._base including all,
+  tax_id      bigint not null references accounting.tax on delete cascade,
+  document_type text not null check (document_type in ('invoice','refund')),
+  factor_percent numeric not null default 100,
+  account_id  bigint references accounting.account,
+  tags        text[] not null default '{}'
+);
+comment on table accounting.tax_distribution is 'Where the tax amount is booked: share (factor_percent), account and tax-report tags, separately for invoices and refunds. No account = same account as the taxed line (non-deductible).';
+
+create table accounting.tax_regime (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text not null,
+  applies_automatically boolean not null default false,
+  requires_vat_number boolean not null default false,
+  country_id bigint references core.country,
+  country_group text,
+  zip_from   text,
+  zip_to     text,
+  foreign_vat text,
+  note       text,
+  sequence   int not null default 10,
+  active     boolean not null default true
+);
+comment on table accounting.tax_regime is 'Tax/account mapping applied for a class of parties (e.g. intra-EU B2B, export).';
+
+create table accounting.tax_regime_rule (
+  like core._base including all,
+  tax_regime_id bigint not null references accounting.tax_regime on delete cascade,
+  kind        text not null check (kind in ('tax','account')),
+  source_id   bigint not null,
+  target_id   bigint,
+  unique (tax_regime_id, kind, source_id, target_id)
+);
+comment on table accounting.tax_regime_rule is 'Replacement rule of a tax regime: source tax -> target tax (NULL = no tax), or source account -> target account.';
+
+create table accounting.payment_term (
+  like core._base including all,
+  name       text not null,
+  company_id bigint references core.company,
+  note       text,
+  early_discount_percent numeric,
+  early_discount_days    int,
+  active     boolean not null default true
+);
+comment on table accounting.payment_term is 'Conditions under which an invoice falls due, as one or more instalments.';
+comment on column accounting.payment_term.early_discount_percent is 'Early-payment discount: percentage taken off the invoice (base and tax alike) when it is paid in full within early_discount_days of the invoice date.';
+comment on column accounting.payment_term.early_discount_days is 'Days after the invoice date during which the early-payment discount applies.';
+
+create table accounting.payment_term_line (
+  like core._base including all,
+  term_id   bigint not null references accounting.payment_term on delete cascade,
+  sequence  int not null default 10,
+  value     text not null default 'percent' check (value in ('percent','fixed')),
+  amount    numeric not null default 100,
+  days      int not null default 0,
+  end_of_month boolean not null default false
+);
+comment on table accounting.payment_term_line is 'One instalment: a percentage or fixed amount due N days after the invoice date (optionally end of month). The last line takes the remainder.';
+
+create table accounting.party_terms (
+  like core._base including all,
+  party_id bigint not null references core.party on delete cascade,
+  company_id bigint not null default core.company_id() references core.company,
+  receivable_account_id bigint references accounting.account,
+  payable_account_id    bigint references accounting.account,
+  customer_payment_term_id bigint references accounting.payment_term,
+  supplier_payment_term_id bigint references accounting.payment_term,
+  tax_regime_id bigint references accounting.tax_regime,
+  price_list_id       bigint references catalog.price_list,
+  supplier_currency_id bigint references core.currency,
+  credit_limit numeric,
+  invoice_send_method text check (invoice_send_method in ('email','post','peppol','edi','manual')),
+  peppol_endpoint text,
+  unique (party_id, company_id)
+);
+comment on table accounting.party_terms is 'Per-company commercial settings of a party: accounts, payment terms, tax regime, price list, credit limit.';
+
+create table accounting.category_account (
+  like core._base including all,
+  category_id bigint not null references catalog.category on delete cascade,
+  company_id  bigint not null default core.company_id() references core.company,
+  income_account_id  bigint references accounting.account,
+  expense_account_id bigint references accounting.account,
+  stock_valuation_account_id bigint references accounting.account,
+  stock_variation_account_id bigint references accounting.account,
+  price_difference_account_id bigint references accounting.account,
+  unique (category_id, company_id)
+);
+comment on table accounting.category_account is 'Default accounts of a product category in one company.';
+
+create table accounting.product_tax (
+  product_id bigint not null references catalog.product on delete cascade,
+  tax_id     bigint not null references accounting.tax on delete cascade,
+  primary key (product_id, tax_id)
+);
+comment on table accounting.product_tax is 'Default customer (usage sale) and vendor (usage purchase) taxes of a product.';
+
+create table accounting.journal_entry (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  journal_id bigint not null references accounting.journal,
+  type       text not null default 'entry' check (type in ('entry','customer_invoice','customer_credit_note','vendor_bill','vendor_credit_note','customer_receipt','vendor_receipt')),
+  state      text not null default 'draft' check (state in ('draft','posted','cancelled')),
+  name       text,
+  ref        text,
+  date       date not null default current_date,
+  invoiced_on date,
+  due_on date,
+  delivered_on date,
+  party_id bigint references core.party,
+  shipping_party_id bigint references core.party,
+  payment_term_id bigint references accounting.payment_term,
+  tax_regime_id bigint references accounting.tax_regime,
+  currency_id bigint not null references core.currency,
+  currency_rate numeric not null default 1 check (currency_rate > 0),
+  net_total numeric not null default 0,
+  tax_total     numeric not null default 0,
+  gross_total   numeric not null default 0,
+  balance_due numeric not null default 0,
+  early_discount_on date,
+  early_discount_total numeric,
+  payment_status text not null default 'not_paid' check (payment_status in ('not_paid','partial','paid','reversed')),
+  payment_reference text,
+  party_bank_account_id bigint references core.party_bank_account,
+  owner_id   bigint references core.app_user,
+  origin     text,
+  terms_note  text,
+  incoterm   text,
+  reversed_entry_id bigint references accounting.journal_entry,
+  posting_schedule  text not null default 'no' check (posting_schedule in ('no','at_date','monthly','quarterly','yearly')),
+  sent_at    timestamptz,
+  integrity_hash text,
+  unique (company_id, journal_id, name)
+);
+comment on table accounting.journal_entry is 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt = sales side (prefix customer_*); vendor_bill, vendor_credit_note, vendor_receipt = purchase side (prefix vendor_*). For invoices you write only the product lines: tax lines, the receivable/payable lines and all totals are derived. | flags: audited';
+comment on column accounting.journal_entry.state is '[action-only] draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft.';
+comment on column accounting.journal_entry.name is 'Document number, assigned from the journal sequence when posted.';
+comment on column accounting.journal_entry.currency_rate is 'Units of document currency per 1 unit of company currency, frozen on the document.';
+comment on column accounting.journal_entry.net_total is 'Total before tax in document currency (server computed).';
+comment on column accounting.journal_entry.tax_total is 'Total tax in document currency (server computed).';
+comment on column accounting.journal_entry.gross_total is 'Total including tax in document currency (server computed).';
+comment on column accounting.journal_entry.balance_due is 'Amount still to be paid in document currency (server computed).';
+comment on column accounting.journal_entry.payment_status is 'Server computed from reconciliations: not_paid, partial, paid, reversed.';
+comment on column accounting.journal_entry.early_discount_on is 'Last day the early-payment discount of the payment term applies (server computed).';
+comment on column accounting.journal_entry.early_discount_total is 'Amount in document currency that settles the invoice in full when paid on or before early_discount_on (server computed).';
+comment on column accounting.journal_entry.owner_id is 'Salesperson / buyer responsible for the document.';
+create index on accounting.journal_entry (company_id, type, state, date);
+create index on accounting.journal_entry (party_id);
+
+create table accounting.journal_line (
+  like core._base including all,
+  journal_entry_id    bigint not null references accounting.journal_entry on delete cascade,
+  company_id bigint not null references core.company,
+  date       date,
+  sequence   int not null default 10,
+  kind       text not null default 'entry' check (kind in ('entry','product','tax','payment_term','rounding','section','note')),
+  account_id bigint references accounting.account,
+  party_id bigint references core.party,
+  name       text,
+  debit      numeric not null default 0 check (debit >= 0),
+  credit     numeric not null default 0 check (credit >= 0),
+  balance    numeric generated always as (debit - credit) stored,
+  currency_id bigint references core.currency,
+  foreign_amount numeric not null default 0,
+  variant_id bigint references catalog.variant,
+  unit_id     bigint references core.unit,
+  quantity   numeric not null default 1,
+  unit_price numeric not null default 0,
+  discount   numeric not null default 0 check (discount between 0 and 100),
+  net_amount numeric not null default 0,
+  gross_amount    numeric not null default 0,
+  tax_ids    bigint[] not null default '{}',
+  tax_id     bigint references accounting.tax,
+  tax_base numeric,
+  tax_tags   text[] not null default '{}',
+  tax_distribution_id bigint references accounting.tax_distribution on delete set null,
+  cash_basis_line_id bigint references accounting.journal_line on delete set null,
+  analytic_distribution jsonb,
+  due_on date,
+  balance_due numeric not null default 0,
+  foreign_balance_due numeric not null default 0,
+  matching_ref text,
+  check (debit = 0 or credit = 0),
+  check (kind in ('section','note') or account_id is not null)
+);
+comment on table accounting.journal_line is 'Journal line: one debit or credit on an account. On invoices, kind product lines are entered by the user (variant, quantity, unit_price, discount, tax_ids); kinds tax and payment_term are generated.';
+comment on column accounting.journal_line.balance is 'debit - credit in company currency.';
+comment on column accounting.journal_line.foreign_amount is 'Signed amount in the line currency (positive = debit).';
+comment on column accounting.journal_line.tax_ids is 'Taxes applied to this product line (accounting.tax ids).';
+comment on column accounting.journal_line.tax_id is 'On a tax line: the tax that produced it.';
+comment on column accounting.journal_line.tax_distribution_id is 'On a tax line: the distribution row (account, share, report tags) it was booked from (server set).';
+comment on column accounting.journal_line.cash_basis_line_id is 'On a cash-basis tax entry: the invoice line whose tax or base amount this line releases (server set).';
+comment on column accounting.journal_line.analytic_distribution is 'Share per analytic account: {"<analytic_account_id>": percent}.';
+comment on column accounting.journal_line.balance_due is 'Unreconciled part of balance (server computed).';
+comment on column accounting.journal_line.matching_ref is 'Shared code of a fully reconciled group of lines (server computed).';
+comment on column accounting.journal_line.net_amount is 'Line amount before tax (server computed).';
+comment on column accounting.journal_line.gross_amount is 'Line amount including tax (server computed).';
+create index on accounting.journal_line (journal_entry_id);
+create index on accounting.journal_line (account_id, date);
+create index on accounting.journal_line (party_id, account_id) where balance_due <> 0;
+
+create table accounting.reconciliation (
+  like core._base including all,
+  company_id     bigint not null references core.company,
+  debit_line_id  bigint not null references accounting.journal_line,
+  credit_line_id bigint not null references accounting.journal_line,
+  amount         numeric not null check (amount > 0),
+  debit_amount_currency  numeric not null default 0,
+  credit_amount_currency numeric not null default 0,
+  exchange_difference numeric not null default 0,
+  exchange_entry_id bigint references accounting.journal_entry,
+  cash_basis_entry_id bigint references accounting.journal_entry,
+  max_date       date
+);
+comment on table accounting.reconciliation is 'A (partial) match between a debit line and a credit line of the same account, e.g. invoice vs payment. Created by accounting.reconcile. When both lines are in the same foreign currency the match is made in that currency and exchange_difference (company currency; positive = loss on the debit line side) is booked by exchange_entry_id.';
+create index on accounting.reconciliation (debit_line_id);
+create index on accounting.reconciliation (credit_line_id);
+comment on column accounting.reconciliation.cash_basis_entry_id is 'Entry that released the cash-basis taxes of the matched invoices in proportion to this match (reversed when the match is undone).';
+
+create table accounting.payment_method (
+  like core._base including all,
+  journal_id bigint not null references accounting.journal on delete cascade,
+  code       text not null default 'manual',
+  name       text not null,
+  direction  text not null check (direction in ('inbound','outbound')),
+  outstanding_account_id bigint references accounting.account,
+  sequence   int not null default 10
+);
+comment on table accounting.payment_method is 'A way of paying through a journal (manual, check, SEPA credit transfer, card terminal ...).';
+
+create table accounting.payment (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text,
+  direction  text not null check (direction in ('inbound','outbound')),
+  counterparty_kind text not null default 'customer' check (counterparty_kind in ('customer','supplier')),
+  party_id bigint references core.party,
+  amount     numeric not null check (amount >= 0),
+  currency_id bigint not null references core.currency,
+  date       date not null default current_date,
+  journal_id bigint not null references accounting.journal,
+  payment_method_id bigint references accounting.payment_method,
+  memo       text,
+  state      text not null default 'draft' check (state in ('draft','posted','cancelled')),
+  journal_entry_id    bigint references accounting.journal_entry,
+  counterpart_account_id bigint references accounting.account,
+  party_bank_account_id bigint references core.party_bank_account,
+  check_number text,
+  transaction_id bigint
+);
+comment on table accounting.payment is 'Money received from (inbound) or sent to (outbound) a party, with its own journal entry. Normally created by accounting.register_payment. | flags: audited';
+comment on column accounting.payment.state is '[action-only] draft -> posted (accounting.payment_post) -> cancelled.';
+
+create table accounting.bank_statement_line (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  journal_id bigint not null references accounting.journal,
+  statement_ref text,
+  date       date not null,
+  label      text not null,
+  party_id bigint references core.party,
+  company_name text,
+  account_number text,
+  amount     numeric not null,
+  currency_id bigint references core.currency,
+  foreign_amount numeric,
+  foreign_currency_id bigint references core.currency,
+  external_id text,
+  details    jsonb not null default '{}',
+  journal_entry_id    bigint references accounting.journal_entry,
+  is_reconciled boolean not null default false,
+  unique (journal_id, external_id)
+);
+comment on table accounting.bank_statement_line is 'One transaction of a bank or cash account as imported from the bank; matched to invoices/payments with accounting.statement_line_reconcile. statement_ref groups lines of one statement.';
+comment on column accounting.bank_statement_line.is_reconciled is '[action-only] Set when the line has been matched.';
+
+create table accounting.matching_rule (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name      text not null,
+  trigger   text not null default 'manual' check (trigger in ('manual','auto_suggest','auto_validate')),
+  match     jsonb not null default '{}',
+  lines     jsonb not null default '[]',
+  sequence  int not null default 10,
+  active    boolean not null default true
+);
+comment on table accounting.matching_rule is 'Bank reconciliation rule: match = conditions on statement lines (label contains, amount range, party, journal); lines = counterpart entries to propose [{account_id, percent|amount, tax_ids, label}].';
+
+create table accounting.analytic_dimension (
+  like core._base including all,
+  name      text not null,
+  parent_id bigint references accounting.analytic_dimension,
+  applicability jsonb not null default '{}',
+  color     smallint not null default 0
+);
+comment on table accounting.analytic_dimension is 'An analytic dimension (Projects, Departments ...). applicability says where a distribution on this plan is optional/mandatory/unavailable.';
+
+create table accounting.analytic_account (
+  like core._base including all,
+  dimension_id bigint not null references accounting.analytic_dimension,
+  name       text not null,
+  code       text,
+  party_id bigint references core.party,
+  company_id bigint references core.company,
+  active     boolean not null default true
+);
+comment on table accounting.analytic_account is 'Cost/profit centre within a plan: a project, department, contract ...';
+
+create table accounting.analytic_entry (
+  like core._base including all,
+  account_id bigint not null references accounting.analytic_account,
+  company_id bigint not null default core.company_id() references core.company,
+  date       date not null default current_date,
+  name       text not null default '/',
+  amount     numeric not null default 0,
+  quantity   numeric not null default 0,
+  unit_id     bigint references core.unit,
+  party_id bigint references core.party,
+  owner_id   bigint references core.app_user,
+  variant_id bigint references catalog.variant,
+  journal_line_id bigint references accounting.journal_line on delete cascade,
+  category   text not null default 'other' check (category in ('other','invoice','vendor_bill','timesheet','manufacturing','expense'))
+);
+comment on table accounting.analytic_entry is 'Analytic entry: an amount (positive = revenue, negative = cost) and/or a quantity (hours for timesheets) on an analytic account. Generated from posted journal lines; timesheets are rows with category timesheet.';
+create index on accounting.analytic_entry (account_id, date);
+
+create table accounting.analytic_rule (
+  like core._base including all,
+  company_id bigint references core.company,
+  party_id bigint references core.party,
+  product_id bigint references catalog.product,
+  category_id bigint references catalog.category,
+  account_code_prefix text,
+  distribution jsonb not null
+);
+comment on table accounting.analytic_rule is 'Rule proposing an analytic distribution for lines matching party/product/category/account prefix.';
+
+create table accounting.report_line (
+  like core._base including all,
+  report    text not null,
+  code      text not null,
+  name      text not null,
+  parent_code text,
+  sequence  int not null default 10,
+  account_types text[] not null default '{}',
+  account_code_prefixes text[] not null default '{}',
+  account_tags text[] not null default '{}',
+  tax_tags  text[] not null default '{}',
+  sign      smallint not null default 1 check (sign in (-1, 1)),
+  country_id bigint references core.country,
+  unique (report, code)
+);
+comment on table accounting.report_line is 'Line of a configurable financial statement (balance_sheet, profit_loss, tax_return ...): sums posted items whose account type / code prefix / account tag / tax tag matches. Evaluated by accounting.financial_report.';
+
+create table accounting.edi_document (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  journal_entry_id    bigint references accounting.journal_entry on delete cascade,
+  entity     text,
+  entity_id  bigint,
+  format     text not null,
+  direction  text not null default 'outgoing' check (direction in ('outgoing','incoming')),
+  state      text not null default 'to_send' check (state in ('to_send','sent','accepted','rejected','to_cancel','cancelled','error')),
+  external_id text,
+  attachment_id bigint references core.attachment,
+  request    jsonb,
+  response   jsonb,
+  error      text,
+  sent_at    timestamptz
+);
+comment on table accounting.edi_document is 'Electronic exchange of a document with a tax authority or network (Peppol, Factur-X, FatturaPA, ZATCA, SII, e-way bill ...). format names the connector; payloads are attachments.';
+
+create table accounting.payment_provider (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  code       text not null,
+  name       text not null,
+  state      text not null default 'disabled' check (state in ('disabled','test','enabled')),
+  journal_id bigint references accounting.journal,
+  credentials jsonb not null default '{}',
+  payment_methods text[] not null default '{}',
+  supported_currency_ids bigint[] not null default '{}',
+  supported_country_ids  bigint[] not null default '{}',
+  captures_manually boolean not null default false,
+  allows_saved_cards boolean not null default false,
+  min_amount numeric, max_amount numeric,
+  sequence   int not null default 10,
+  unique (company_id, code)
+);
+comment on table accounting.payment_provider is 'Online payment service configuration (Stripe, Adyen, PayPal, Mollie, bank transfer ...).';
+comment on column accounting.payment_provider.credentials is 'API keys and secrets; never returned by the API.';
+
+create table accounting.payment_token (
+  like core._base including all,
+  provider_id bigint not null references accounting.payment_provider on delete cascade,
+  party_id  bigint not null references core.party on delete cascade,
+  method      text,
+  display     text,
+  provider_ref text not null,
+  active      boolean not null default true
+);
+comment on table accounting.payment_token is 'Saved payment method of a customer at a provider (tokenised card, mandate).';
+
+create table accounting.payment_transaction (
+  like core._base including all,
+  company_id  bigint not null default core.company_id() references core.company,
+  provider_id bigint not null references accounting.payment_provider,
+  reference   text not null unique,
+  provider_ref text,
+  amount      numeric not null,
+  currency_id bigint not null references core.currency,
+  party_id  bigint references core.party,
+  token_id    bigint references accounting.payment_token,
+  operation   text not null default 'redirect' check (operation in ('redirect','direct','saved_card','offline','validation','refund')),
+  state       text not null default 'draft' check (state in ('draft','pending','authorized','done','cancelled','error')),
+  state_message text,
+  entity      text,
+  entity_id   bigint,
+  payment_id  bigint references accounting.payment,
+  source_transaction_id bigint references accounting.payment_transaction,
+  provider_data jsonb not null default '{}'
+);
+comment on table accounting.payment_transaction is 'One online payment attempt for a document (entity = sales.sales_order or accounting.journal_entry). When done, accounting.transaction_done books the payment.';
+comment on column accounting.payment_transaction.state is '[action-only] draft -> pending -> authorized -> done, or cancelled / error.';
+alter table accounting.payment add foreign key (transaction_id) references accounting.payment_transaction;
+
+-- =====================================================================
+-- Tax engine
+-- =====================================================================
+create function accounting.flatten_taxes(p_tax_ids bigint[])
+returns table (id bigint, ord bigint, computation text, amount numeric, tax_included boolean, affects_later_taxes boolean, affected_by_earlier_taxes boolean)
+language sql stable as $$
+  select c.id,
+         row_number() over (order by top.sequence, top.id, c.sequence, c.id),
+         c.computation, c.amount, c.tax_included, c.affects_later_taxes, c.affected_by_earlier_taxes
+    from accounting.tax top
+    left join lateral unnest(case when top.computation = 'group' then top.child_tax_ids end) ch(id) on true
+    join accounting.tax c on c.id = coalesce(ch.id, top.id)
+   where top.id = any(coalesce(p_tax_ids, '{}')) and c.computation <> 'group'
+$$;
+comment on function accounting.flatten_taxes(bigint[]) is 'Expands group taxes into their children, in computation order.';
+
+create function accounting.compute_taxes(
+  p_tax_ids bigint[], p_unit_price numeric, p_quantity numeric default 1,
+  p_currency_id bigint default null, p_is_refund boolean default false, p_round boolean default true)
+returns jsonb language plpgsql stable as $$
+declare
+  v_dec int := coalesce((select decimals from core.currency where id = p_currency_id), 2);
+  v_raw numeric := round(p_unit_price * p_quantity, v_dec);
+  v_base numeric; v_extra numeric := 0; v_amount numeric; v_tax_base numeric; v_incl_sum numeric := 0;
+  v_ea numeric := 0; v_ec numeric := 0; v_ia numeric := 0; v_ic numeric := 0; v_a numeric; v_c numeric; v_ba numeric; v_bc numeric;
+  v_taxes jsonb := '[]'; t record; v_total numeric; v_adj_idx int; v_i int := 0;
+begin
+  -- Base B of a price that includes taxes, with cascades handled exactly. Walking the taxes in order,
+  -- each amount is an affine function a*B + c of B: the tax base is B (+ the amounts of earlier taxes
+  -- that affect later ones, when this tax is affected by them), so
+  --   percent r:        a = r * base_a,           c = r * base_c
+  --   gross_percent r:  a = r/(1-r) * base_a,     c = r/(1-r) * base_c
+  --   fixed f:          a = 0,                    c = f * quantity
+  -- The price is B plus the included taxes:  price = B + sum_incl(a*B + c)  =>  B = (price - sum_incl c) / (1 + sum_incl a).
+  for t in select * from accounting.flatten_taxes(p_tax_ids) order by ord loop
+    v_ba := 1 + case when t.affected_by_earlier_taxes then v_ea else 0 end;
+    v_bc := case when t.affected_by_earlier_taxes then v_ec else 0 end;
+    case t.computation
+      when 'percent'       then v_a := v_ba * t.amount / 100.0; v_c := v_bc * t.amount / 100.0;
+      when 'gross_percent' then v_a := v_ba * t.amount / (100.0 - t.amount); v_c := v_bc * t.amount / (100.0 - t.amount);
+      else v_a := 0; v_c := t.amount * p_quantity;
+    end case;
+    if t.affects_later_taxes then v_ea := v_ea + v_a; v_ec := v_ec + v_c; end if;
+    if t.tax_included then v_ia := v_ia + v_a; v_ic := v_ic + v_c; end if;
+  end loop;
+  v_base := round((v_raw - v_ic) / (1 + v_ia), v_dec);
+
+  for t in select * from accounting.flatten_taxes(p_tax_ids) order by ord loop
+    v_tax_base := v_base + case when t.affected_by_earlier_taxes then v_extra else 0 end;
+    v_amount := case t.computation
+                  when 'percent'  then v_tax_base * t.amount / 100.0
+                  when 'fixed'    then t.amount * p_quantity
+                  when 'gross_percent' then v_tax_base / (1 - t.amount / 100.0) - v_tax_base
+                end;
+    -- p_round false (company rounding "globally"): amounts stay exact and are rounded per tax over the document
+    if p_round then v_amount := round(v_amount, v_dec); end if;
+    if t.affects_later_taxes then v_extra := v_extra + v_amount; end if;
+    if t.tax_included then
+      v_incl_sum := v_incl_sum + v_amount;
+      if t.computation <> 'fixed' then v_adj_idx := v_i; end if;
+    end if;
+    v_taxes := v_taxes || jsonb_build_object('tax_id', t.id, 'base', v_tax_base, 'amount', v_amount);
+    v_i := v_i + 1;
+  end loop;
+  -- price-included taxes must add up exactly to (price - base): push the rounding cent on the last one
+  if v_adj_idx is not null and v_incl_sum <> v_raw - v_base then
+    v_taxes := jsonb_set(v_taxes, array[v_adj_idx::text, 'amount'],
+                 to_jsonb((v_taxes -> v_adj_idx ->> 'amount')::numeric + (v_raw - v_base - v_incl_sum)));
+  end if;
+  select v_base + coalesce(sum((x ->> 'amount')::numeric), 0) into v_total from jsonb_array_elements(v_taxes) x;
+  return jsonb_build_object('total_excluded', v_base, 'total_included', v_total, 'taxes', v_taxes);
+end $$;
+comment on function accounting.compute_taxes(bigint[], numeric, numeric, bigint, boolean, boolean) is '@action Compute taxes for a unit price and quantity. Returns {total_excluded, total_included, taxes:[{tax_id, base, amount}]}. Handles percent, fixed, gross_percent and group taxes, price-included taxes and taxes affecting the base of later ones (the base of an included price is solved exactly through the cascade). p_round false leaves tax amounts unrounded, for rounding per tax over a whole document. Read-only.';
+
+create function accounting.map_taxes(p_tax_regime_id bigint, p_tax_ids bigint[]) returns bigint[] language sql stable as $$
+  select coalesce(array_agg(distinct x) filter (where x is not null), '{}') from (
+    select case when m.id is null then t else m.target_id end as x
+      from unnest(p_tax_ids) t
+      left join accounting.tax_regime_rule m
+             on m.tax_regime_id = p_tax_regime_id and m.kind = 'tax' and m.source_id = t) s
+$$;
+comment on function accounting.map_taxes(bigint, bigint[]) is 'Applies a tax regime to a list of taxes.';
+
+create function accounting.default_taxes(p_variant_id bigint, p_usage text, p_company_id bigint, p_tax_regime_id bigint default null)
+returns bigint[] language sql stable as $$
+  select accounting.map_taxes(p_tax_regime_id, coalesce(array_agg(t.id), '{}'))
+    from catalog.variant v
+    join accounting.product_tax pt on pt.product_id = v.product_id
+    join accounting.tax t on t.id = pt.tax_id and t.usage = p_usage and t.company_id = p_company_id and t.active
+   where v.id = p_variant_id
+$$;
+comment on function accounting.default_taxes(bigint, text, bigint, bigint) is 'Default sale or purchase taxes of a variant in a company after fiscal-position mapping.';
+
+create function accounting.product_account(p_variant_id bigint, p_company_id bigint, p_kind text) returns bigint language sql stable as $$
+  with recursive c as (
+    select k.id, k.parent_id, 0 as depth from catalog.variant v join catalog.product p on p.id = v.product_id
+      join catalog.category k on k.id = p.category_id where v.id = p_variant_id
+    union all select k.id, k.parent_id, c.depth + 1 from catalog.category k join c on k.id = c.parent_id)
+  select coalesce(
+    (select case p_kind when 'income' then ca.income_account_id else ca.expense_account_id end
+       from c join accounting.category_account ca on ca.category_id = c.id and ca.company_id = p_company_id
+      where case p_kind when 'income' then ca.income_account_id else ca.expense_account_id end is not null
+      order by c.depth limit 1),
+    accounting.setting_id(p_company_id, p_kind || '_account_id'))
+$$;
+comment on function accounting.product_account(bigint, bigint, text) is 'Income or expense account for a variant: nearest category setting, else the company default.';
+
+-- =====================================================================
+-- Journal line maintenance
+-- =====================================================================
+create function accounting.journal_entry_sign(p_type text) returns int language sql immutable as
+$$ select case when p_type in ('customer_invoice','vendor_credit_note','customer_receipt') then -1 else 1 end $$;
+
+create function accounting.journal_line_before() returns trigger language plpgsql as $$
+declare m accounting.journal_entry; v_sign int; v_tax jsonb; v_amt numeric; v_dec int;
+begin
+  if tg_op = 'DELETE' then
+    select * into m from accounting.journal_entry where id = old.journal_entry_id;
+    if found and m.state = 'posted' then perform core.fail('entry_posted', 'lines of a posted entry cannot be deleted', 'Reset the entry to draft or reverse it.'); end if;
+    return old;
+  end if;
+  select * into m from accounting.journal_entry where id = new.journal_entry_id;
+  if m.state = 'posted' and tg_op = 'UPDATE' then
+    if (to_jsonb(new) - '{balance_due,foreign_balance_due,matching_ref,updated_at,updated_by,analytic_distribution,due_on,date,cash_basis_line_id,tax_distribution_id}'::text[])
+       is distinct from
+       (to_jsonb(old) - '{balance_due,foreign_balance_due,matching_ref,updated_at,updated_by,analytic_distribution,due_on,date,cash_basis_line_id,tax_distribution_id}'::text[])
+       and not core.in_action() then
+      perform core.fail('entry_posted', 'a posted journal line cannot be modified', 'Reset the entry to draft or reverse it.');
+    end if;
+    return new;
+  elsif m.state <> 'draft' and not core.in_action() then
+    perform core.fail('entry_not_draft', 'lines can only be added to a draft entry');
+  end if;
+  new.company_id := m.company_id;
+  new.date := m.date;
+  new.party_id := coalesce(new.party_id, m.party_id);
+  if m.type <> 'entry' and new.kind = 'product' and new.tax_ids is null then
+    new.tax_ids := accounting.default_taxes(new.variant_id, case when m.type like 'customer_%' then 'sale' else 'purchase' end, m.company_id, m.tax_regime_id);
+  end if;
+  new.tax_ids := coalesce(new.tax_ids, '{}');
+  if m.type <> 'entry' and new.kind = 'product' then
+    v_sign := accounting.journal_entry_sign(m.type);
+    select decimals into v_dec from core.currency c join core.company co on co.currency_id = c.id where co.id = m.company_id;
+    if new.account_id is null then
+      new.account_id := coalesce(
+        accounting.product_account(new.variant_id, m.company_id, case when m.type like 'customer_%' then 'income' else 'expense' end),
+        (select default_account_id from accounting.journal where id = m.journal_id));
+      new.account_id := accounting.map_account(m.tax_regime_id, new.account_id);
+    end if;
+    -- tax-report tags of the base amount (cash-basis taxes report their base when paid, see accounting.cash_basis_entry)
+    select coalesce(array_agg(distinct tag), '{}') into new.tax_tags
+      from accounting.flatten_taxes(new.tax_ids) ft join accounting.tax t on t.id = ft.id and t.tax_point <> 'payment',
+           unnest(case when m.type like '%credit_note' then t.base_tags_refund else t.base_tags_invoice end) tag;
+    if new.name is null and new.variant_id is not null then
+      select p.name into new.name from catalog.variant v join catalog.product p on p.id = v.product_id where v.id = new.variant_id;
+    end if;
+    v_tax := accounting.compute_taxes(new.tax_ids, new.unit_price * (1 - new.discount / 100.0), new.quantity, m.currency_id);
+    new.net_amount := (v_tax ->> 'total_excluded')::numeric;
+    new.gross_amount    := (v_tax ->> 'total_included')::numeric;
+    new.currency_id := m.currency_id;
+    new.foreign_amount := v_sign * new.net_amount;
+    v_amt := round(new.foreign_amount / m.currency_rate, v_dec);
+    new.debit := greatest(v_amt, 0); new.credit := greatest(-v_amt, 0);
+  elsif new.kind in ('section','note') then
+    new.debit := 0; new.credit := 0; new.foreign_amount := 0;
+  elsif new.currency_id is null then
+    select currency_id into new.currency_id from core.company where id = m.company_id;
+    new.foreign_amount := new.debit - new.credit;
+  end if;
+  return new;
+end $$;
+create trigger journal_line_before before insert or update or delete on accounting.journal_line
+  for each row execute function accounting.journal_line_before();
+
+-- Early-payment discount (EU method: the discount reduces the taxable base, so the tax is reduced in the same proportion).
+-- One row per amount the discount takes back, signed like the invoice line it comes from:
+--   product: the base, per income/expense account (or the company's discount account) with the refund base tags;
+--   tax:     the tax, per tax line, on the final tax account with the refund tags of its distribution.
+-- A cash-basis tax line is reduced on its final account: its transition amount is released in full by the payment
+-- and the discount together.
+create function accounting.early_discount_lines(p_journal_entry_id bigint)
+returns table (kind text, account_id bigint, tax_id bigint, tax_tags text[], amount numeric, balance numeric)
+language sql stable as $$
+  with m as (
+    select e.*, pt.early_discount_percent / 100.0 as pct,
+           (select decimals from core.currency where id = e.currency_id) as cdec,
+           (select c.decimals from core.company co join core.currency c on c.id = co.currency_id where co.id = e.company_id) as dec,
+           accounting.setting_id(e.company_id, case when e.type like 'customer_%' then 'early_payment_discount_loss_account_id'
+                                                    else 'early_payment_discount_gain_account_id' end) as disc_account,
+           (select min(l.account_id) from accounting.journal_line l where l.journal_entry_id = e.id and l.kind = 'product') as fallback_account
+      from accounting.journal_entry e join accounting.payment_term pt on pt.id = e.payment_term_id
+     where e.id = p_journal_entry_id and e.type in ('customer_invoice','vendor_bill') and pt.early_discount_percent > 0)
+  select 'product', coalesce(m.disc_account, l.account_id), null::bigint, x.tags,
+         round(sum(l.foreign_amount) * m.pct, m.cdec), round(sum(l.debit - l.credit) * m.pct, m.dec)
+    from m join accounting.journal_line l on l.journal_entry_id = m.id and l.kind = 'product'
+    cross join lateral (select coalesce(array_agg(distinct tag order by tag), '{}') as tags
+                          from accounting.flatten_taxes(l.tax_ids) ft join accounting.tax t on t.id = ft.id, unnest(t.base_tags_refund) tag) x
+   group by coalesce(m.disc_account, l.account_id), x.tags, m.pct, m.cdec, m.dec
+  having round(sum(l.foreign_amount) * m.pct, m.cdec) <> 0
+  union all
+  select 'tax', case when t.tax_point = 'payment' then coalesce(d.account_id, m.fallback_account) else l.account_id end, l.tax_id,
+         coalesce((select r.tags from accounting.tax_distribution r where r.tax_id = l.tax_id and r.document_type = 'refund'
+                    and r.account_id is not distinct from d.account_id order by r.id limit 1),
+                  case when t.tax_point = 'payment' then d.tags else l.tax_tags end, '{}'),
+         round(l.foreign_amount * m.pct, m.cdec), round((l.debit - l.credit) * m.pct, m.dec)
+    from m join accounting.journal_line l on l.journal_entry_id = m.id and l.kind = 'tax'
+    join accounting.tax t on t.id = l.tax_id
+    left join accounting.tax_distribution d on d.id = l.tax_distribution_id
+   where round(l.foreign_amount * m.pct, m.cdec) <> 0
+$$;
+comment on function accounting.early_discount_lines(bigint) is 'Amounts an early-payment discount takes off an invoice or bill: base per account and tax per tax line, signed like the invoice lines. Empty when the payment term has no discount.';
+
+create function accounting.journal_entry_sync(p_journal_entry_id bigint) returns void language plpgsql as $$
+declare m accounting.journal_entry; v_sign int; v_dec int; v_acc bigint; v_total_cur numeric; v_total_bal numeric;
+        v_rest_cur numeric; v_rest_bal numeric; pt record; v_n int; v_i int := 0; v_cur numeric; v_bal numeric; v_term bigint;
+        v_round boolean; v_cdec int; v_disc numeric;
+begin
+  select * into m from accounting.journal_entry where id = p_journal_entry_id;
+  if not found or m.state <> 'draft' or m.type = 'entry' then return; end if;
+  v_sign := accounting.journal_entry_sign(m.type);
+  select decimals into v_dec from core.currency c join core.company co on co.currency_id = c.id where co.id = m.company_id;
+  select decimals into v_cdec from core.currency where id = m.currency_id;
+  -- company setting: round each line's tax (per_line), or each tax once over the whole document (globally)
+  select tax_calculation_rounding <> 'globally' into v_round from core.company where id = m.company_id;
+  delete from accounting.journal_line where journal_entry_id = m.id and kind in ('tax','payment_term');
+  if exists (select 1 from accounting.journal_line l, accounting.flatten_taxes(l.tax_ids) ft join accounting.tax t on t.id = ft.id
+              where l.journal_entry_id = m.id and l.kind = 'product' and t.tax_point = 'payment' and t.transition_account_id is null) then
+    perform core.fail('cash_basis_account_missing', 'a tax due on payment has no transition account',
+                      'Set transition_account_id on every tax whose tax_point is payment.');
+  end if;
+
+  -- tax lines, grouped by tax and distribution; cash-basis taxes wait on their transition account, without report tags
+  insert into accounting.journal_line (journal_entry_id, company_id, kind, name, account_id, tax_id, tax_base, tax_tags, tax_distribution_id,
+                                    currency_id, foreign_amount, debit, credit, sequence)
+  select m.id, m.company_id, 'tax', t.name,
+         case when t.tax_point = 'payment' then t.transition_account_id else coalesce(d.account_id, x.fallback_account) end,
+         x.tax_id, round(x.base, v_cdec), case when t.tax_point = 'payment' then '{}' else coalesce(d.tags, '{}') end, d.id,
+         m.currency_id, v_sign * a.amt,
+         greatest(round(v_sign * a.amt / m.currency_rate, v_dec), 0), greatest(-round(v_sign * a.amt / m.currency_rate, v_dec), 0), 9000
+    from (select (e ->> 'tax_id')::bigint as tax_id, sum((e ->> 'base')::numeric) as base, sum((e ->> 'amount')::numeric) as amount,
+                 min(l.account_id) as fallback_account
+            from accounting.journal_line l,
+                 jsonb_array_elements(accounting.compute_taxes(l.tax_ids, l.unit_price * (1 - l.discount / 100.0), l.quantity, m.currency_id, false, v_round) -> 'taxes') e
+           where l.journal_entry_id = m.id and l.kind = 'product'
+           group by 1) x
+    join accounting.tax t on t.id = x.tax_id
+    left join accounting.tax_distribution d on d.tax_id = x.tax_id
+          and d.document_type = case when m.type like '%credit_note' then 'refund' else 'invoice' end
+    cross join lateral (select round(x.amount * coalesce(d.factor_percent, 100) / 100.0, (select decimals from core.currency where id = m.currency_id)) as amt) a
+   where a.amt <> 0;
+
+  -- receivable / payable lines following the payment term
+  select -coalesce(sum(foreign_amount), 0), -coalesce(sum(debit - credit), 0) into v_total_cur, v_total_bal
+    from accounting.journal_line where journal_entry_id = m.id and kind in ('product','tax','rounding');
+  select case when m.type like 'customer_%' then coalesce(pt2.receivable_account_id, accounting.setting_id(m.company_id, 'receivable_account_id'))
+              else coalesce(pt2.payable_account_id, accounting.setting_id(m.company_id, 'payable_account_id')) end
+    into v_acc
+    from (select 1) one left join accounting.party_terms pt2
+      on pt2.party_id = core.account_holder(m.party_id) and pt2.company_id = m.company_id;
+  if v_acc is null then
+    perform core.fail('missing_account', 'no receivable/payable account configured',
+                      'Set company.settings.receivable_account_id and payable_account_id.');
+  end if;
+  v_term := m.payment_term_id;
+  v_rest_cur := v_total_cur; v_rest_bal := v_total_bal;
+  select count(*) into v_n from accounting.payment_term_line where term_id = v_term;
+  if v_n = 0 then
+    insert into accounting.journal_line (journal_entry_id, company_id, kind, name, account_id, currency_id, foreign_amount, debit, credit, due_on, sequence)
+    values (m.id, m.company_id, 'payment_term', coalesce(m.payment_reference, m.ref, ''), v_acc, m.currency_id, v_total_cur,
+            greatest(v_total_bal, 0), greatest(-v_total_bal, 0), coalesce(m.due_on, m.invoiced_on, m.date), 9900);
+  else
+    for pt in select * from accounting.payment_term_line where term_id = v_term order by sequence, id loop
+      v_i := v_i + 1;
+      if v_i = v_n then v_cur := v_rest_cur; v_bal := v_rest_bal;
+      else
+        v_cur := round(case pt.value when 'percent' then v_total_cur * pt.amount / 100.0 else sign(v_total_cur) * pt.amount end,
+                       (select decimals from core.currency where id = m.currency_id));
+        v_bal := round(v_cur / m.currency_rate, v_dec);
+      end if;
+      v_rest_cur := v_rest_cur - v_cur; v_rest_bal := v_rest_bal - v_bal;
+      insert into accounting.journal_line (journal_entry_id, company_id, kind, name, account_id, currency_id, foreign_amount, debit, credit, due_on, sequence)
+      values (m.id, m.company_id, 'payment_term', coalesce(m.payment_reference, m.ref, ''), v_acc, m.currency_id, v_cur,
+              greatest(v_bal, 0), greatest(-v_bal, 0),
+              case when pt.end_of_month
+                   then (date_trunc('month', coalesce(m.invoiced_on, m.date) + pt.days) + interval '1 month - 1 day')::date
+                   else coalesce(m.invoiced_on, m.date) + pt.days end, 9900 + v_i);
+    end loop;
+  end if;
+
+  -- early-payment discount of the payment term: what settles the invoice if paid in time
+  select sum(x.amount) into v_disc from accounting.early_discount_lines(m.id) x;
+  update accounting.journal_entry set
+    net_total = (select coalesce(sum(net_amount), 0) from accounting.journal_line where journal_entry_id = m.id and kind = 'product'),
+    tax_total     = (select coalesce(sum(v_sign * foreign_amount), 0) from accounting.journal_line where journal_entry_id = m.id and kind = 'tax'),
+    gross_total   = abs(v_total_cur),
+    balance_due = abs(v_total_cur),
+    due_on = (select max(due_on) from accounting.journal_line where journal_entry_id = m.id and kind = 'payment_term'),
+    early_discount_on = case when v_disc is not null then coalesce(m.invoiced_on, m.date)
+                               + coalesce((select early_discount_days from accounting.payment_term where id = m.payment_term_id), 0) end,
+    early_discount_total = case when v_disc is not null then abs(v_total_cur) - abs(v_disc) end
+  where id = m.id;
+end $$;
+comment on function accounting.journal_entry_sync(bigint) is 'Rebuilds the tax and receivable/payable lines and the totals of a draft invoice from its product lines. Called automatically.';
+
+create function accounting.journal_line_after() returns trigger language plpgsql as $$
+declare v_id bigint;
+begin
+  if pg_trigger_depth() > 1 then return null; end if;
+  for v_id in select distinct c.journal_entry_id from changed c join accounting.journal_entry m on m.id = c.journal_entry_id
+               where c.kind in ('product','rounding') and m.state = 'draft' and m.type <> 'entry' loop
+    perform accounting.journal_entry_sync(v_id);
+  end loop;
+  return null;
+end $$;
+create trigger move_line_after_ins after insert on accounting.journal_line referencing new table as changed
+  for each statement execute function accounting.journal_line_after();
+create trigger move_line_after_upd after update on accounting.journal_line referencing new table as changed
+  for each statement execute function accounting.journal_line_after();
+create trigger move_line_after_del after delete on accounting.journal_line referencing old table as changed
+  for each statement execute function accounting.journal_line_after();
+
+create function accounting.journal_entry_before() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.state = 'posted' or old.name is not null then
+      perform core.fail('entry_numbered', 'an entry that has been posted cannot be deleted', 'Cancel or reverse it instead.');
+    end if;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.currency_id is null then select currency_id into new.currency_id from core.company where id = new.company_id; end if;
+    if new.type <> 'entry' and new.party_id is not null and new.payment_term_id is null then
+      select case when new.type like 'customer_%' then customer_payment_term_id else supplier_payment_term_id end, coalesce(new.tax_regime_id, tax_regime_id)
+        into new.payment_term_id, new.tax_regime_id
+        from accounting.party_terms where party_id = core.account_holder(new.party_id) and company_id = new.company_id;
+    end if;
+    -- the accounting date of an invoice follows its invoice date unless given explicitly
+    if new.type <> 'entry' and new.invoiced_on is not null and new.date = current_date then new.date := new.invoiced_on; end if;
+    if new.type <> 'entry' and new.party_id is not null and new.tax_regime_id is null then
+      new.tax_regime_id := accounting.detect_tax_regime(new.company_id, new.party_id, new.shipping_party_id);
+    end if;
+    new.currency_rate := core.rate(new.currency_id, new.company_id, coalesce(new.invoiced_on, new.date));
+  elsif new.state = 'draft' and (new.currency_id, coalesce(new.invoiced_on, new.date)) is distinct from (old.currency_id, coalesce(old.invoiced_on, old.date)) then
+    new.currency_rate := core.rate(new.currency_id, new.company_id, coalesce(new.invoiced_on, new.date));
+  elsif old.state = 'posted' and new.state = 'posted'
+        and (new.date, new.journal_id, new.party_id, new.currency_id, new.type, new.name, new.company_id)
+            is distinct from (old.date, old.journal_id, old.party_id, old.currency_id, old.type, old.name, old.company_id) then
+    perform core.fail('entry_posted', 'date, journal, party, currency and number of a posted entry are frozen');
+  end if;
+  return new;
+end $$;
+create trigger journal_entry_before before insert or update or delete on accounting.journal_entry
+  for each row execute function accounting.journal_entry_before();
+
+create function accounting.journal_entry_after_update() returns trigger language plpgsql as $$
+begin
+  if new.state = 'draft' and new.type <> 'entry' and pg_trigger_depth() = 1
+     and (new.party_id, new.payment_term_id, new.currency_id, new.invoiced_on, new.date, new.currency_rate)
+         is distinct from (old.party_id, old.payment_term_id, old.currency_id, old.invoiced_on, old.date, old.currency_rate) then
+    update accounting.journal_line set updated_at = now() where journal_entry_id = new.id and kind = 'product';
+    perform accounting.journal_entry_sync(new.id);
+  end if;
+  return null;
+end $$;
+create trigger journal_entry_after_update after update on accounting.journal_entry
+  for each row execute function accounting.journal_entry_after_update();
+
+-- balanced-entry guarantee, checked at commit for every posted entry touched
+create function accounting.check_balanced() returns trigger language plpgsql as $$
+declare v_entry bigint := coalesce(new.journal_entry_id, old.journal_entry_id); v_diff numeric;
+begin
+  select sum(l.debit - l.credit) into v_diff from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id
+   where l.journal_entry_id = v_entry and m.state = 'posted';
+  if coalesce(v_diff, 0) <> 0 then
+    perform core.fail('entry_unbalanced', format('entry %s is not balanced (difference %s)', v_entry, v_diff));
+  end if;
+  return null;
+end $$;
+create constraint trigger journal_line_balanced after insert or update or delete on accounting.journal_line
+  deferrable initially deferred for each row execute function accounting.check_balanced();
+
+-- =====================================================================
+-- Actions: posting, reversing, reconciling, paying
+-- =====================================================================
+create function accounting.check_lock_date(p_company_id bigint, p_date date, p_journal_type text) returns void language plpgsql stable as $$
+declare c core.company;
+begin
+  select * into c from core.company where id = p_company_id;
+  if p_date <= coalesce(c.books_locked_until, '-infinity')
+     or (p_journal_type = 'sale' and p_date <= coalesce(c.sales_locked_until, '-infinity'))
+     or (p_journal_type = 'purchase' and p_date <= coalesce(c.purchases_locked_until, '-infinity')) then
+    perform core.fail('period_locked', format('the accounting period containing %s is locked', p_date),
+                      'Use a later accounting date or ask an accountant to change the lock date.');
+  end if;
+end $$;
+
+create function accounting.journal_entry_post(p_journal_entry_id bigint) returns text language plpgsql set app.action = 'on' as $$
+declare m accounting.journal_entry; j accounting.journal; v_diff numeric; v_prev text; v_name text;
+begin
+  perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
+  select * into m from accounting.journal_entry where id = p_journal_entry_id for update;
+  if not found then perform core.fail('not_found', format('journal entry %s not found', p_journal_entry_id)); end if;
+  if m.state <> 'draft' then perform core.fail('entry_not_draft', format('entry is %s, only draft entries can be posted', m.state)); end if;
+  select * into j from accounting.journal where id = m.journal_id;
+  if m.type <> 'entry' then
+    if m.party_id is null then perform core.fail('party_required', 'an invoice needs a party'); end if;
+    if m.invoiced_on is null then
+      update accounting.journal_entry set invoiced_on = current_date where id = m.id;
+    end if;
+    perform accounting.journal_entry_sync(m.id);
+    select * into m from accounting.journal_entry where id = p_journal_entry_id;
+    if m.type like 'vendor_%' and m.gross_total < 0 or m.type like 'customer_%' and m.gross_total < 0 then
+      perform core.fail('negative_total', 'an invoice total cannot be negative', 'Create a credit note instead.');
+    end if;
+  end if;
+  if not exists (select 1 from accounting.journal_line where journal_entry_id = m.id and kind not in ('section','note')) then
+    perform core.fail('move_empty', 'the entry has no lines');
+  end if;
+  perform accounting.check_lock_date(m.company_id, m.date, j.type);
+  select sum(debit - credit) into v_diff from accounting.journal_line where journal_entry_id = m.id;
+  if v_diff <> 0 then perform core.fail('entry_unbalanced', format('debits and credits differ by %s', v_diff)); end if;
+  if exists (select 1 from accounting.journal_line l join accounting.account a on a.id = l.account_id
+              where l.journal_entry_id = m.id and not a.active) then
+    perform core.fail('account_inactive', 'the entry uses an archived account');
+  end if;
+
+  v_name := coalesce(m.name, core.next_number('accounting.' || j.code || case when m.type like '%credit_note' then '.refund' else '' end, m.company_id, m.date,
+                 case when m.type like '%credit_note' then 'R' else '' end || j.code || '/{year}/', 'yearly'));
+  if j.hash_chain then
+    select integrity_hash into v_prev from accounting.journal_entry
+     where journal_id = j.id and integrity_hash is not null order by id desc limit 1;
+  end if;
+  update accounting.journal_entry set state = 'posted', name = v_name,
+         integrity_hash = case when j.hash_chain then encode(digest(coalesce(v_prev, '') || v_name || m.date::text ||
+              (select string_agg(account_id::text || ':' || debit::text || ':' || credit::text, '|' order by id) from accounting.journal_line where journal_entry_id = m.id), 'sha256'), 'hex') end
+   where id = m.id;
+  update accounting.journal_line l set
+         date = m.date,
+         balance_due = case when a.is_reconcilable or a.type in ('receivable','payable') then l.debit - l.credit else 0 end,
+         foreign_balance_due = case when a.is_reconcilable or a.type in ('receivable','payable') then l.foreign_amount else 0 end
+    from accounting.account a where a.id = l.account_id and l.journal_entry_id = m.id;
+  -- analytic entries from distributions
+  insert into accounting.analytic_entry (account_id, company_id, date, name, amount, quantity, unit_id, party_id, variant_id, journal_line_id, category)
+  select d.key::bigint, m.company_id, m.date, coalesce(l.name, v_name), round(-(l.debit - l.credit) * d.value::numeric / 100.0, 2),
+         l.quantity * d.value::numeric / 100.0, l.unit_id, l.party_id, l.variant_id, l.id,
+         case when m.type like 'customer_%' then 'invoice' when m.type like 'vendor_%' then 'vendor_bill' else 'other' end
+    from accounting.journal_line l, jsonb_each_text(l.analytic_distribution) d
+   where l.journal_entry_id = m.id and l.analytic_distribution is not null;
+  perform core.emit('accounting.journal_entry.posted', 'accounting.journal_entry', m.id, jsonb_build_object('name', v_name, 'type', m.type, 'gross_total', m.gross_total), m.company_id);
+  return v_name;
+end $$;
+comment on function accounting.journal_entry_post(bigint) is '@action Validate and post a draft journal entry, invoice or bill: checks balance and lock dates, assigns the document number, freezes the lines. Returns the number. [when state in (draft)]';
+
+create function accounting.journal_entry_reset_to_draft(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare m accounting.journal_entry;
+begin
+  perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
+  select * into m from accounting.journal_entry where id = p_journal_entry_id for update;
+  if m.state not in ('posted','cancelled') then perform core.fail('entry_not_posted', 'only posted or cancelled entries can be reset to draft'); end if;
+  if m.integrity_hash is not null then perform core.fail('entry_hashed', 'entries of a hash-chained journal can only be reversed'); end if;
+  perform accounting.check_lock_date(m.company_id, m.date, (select type from accounting.journal where id = m.journal_id));
+  if exists (select 1 from accounting.reconciliation r join accounting.journal_line l on l.id in (r.debit_line_id, r.credit_line_id) where l.journal_entry_id = m.id) then
+    perform core.fail('entry_reconciled', 'the entry is reconciled', 'Call accounting.unreconcile on its lines first.');
+  end if;
+  delete from accounting.analytic_entry where journal_line_id in (select id from accounting.journal_line where journal_entry_id = m.id);
+  update accounting.journal_entry set state = 'draft' where id = m.id;
+  update accounting.journal_line set balance_due = 0, foreign_balance_due = 0 where journal_entry_id = m.id;
+end $$;
+comment on function accounting.journal_entry_reset_to_draft(bigint) is '@action Put a posted or cancelled entry back to draft so it can be corrected. Refused when reconciled, locked or hash-chained. [when state in (posted, cancelled); payment_status in (not_paid)]';
+
+create function accounting.journal_entry_cancel(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
+  update accounting.journal_entry set state = 'cancelled' where id = p_journal_entry_id and state = 'draft';
+  if not found then perform core.fail('entry_not_draft', 'only draft entries can be cancelled', 'Reset to draft first, or reverse a posted entry.'); end if;
+end $$;
+comment on function accounting.journal_entry_cancel(bigint) is '@action Cancel a draft entry (it keeps its number if it had one). [when state in (draft)]';
+
+create function accounting.refresh_payment_state(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare v_res numeric; m accounting.journal_entry;
+begin
+  select * into m from accounting.journal_entry where id = p_journal_entry_id;
+  if m.type = 'entry' then return; end if;
+  select core.round_cur(coalesce(sum(abs(foreign_balance_due)), 0), m.currency_id) into v_res from accounting.journal_line where journal_entry_id = p_journal_entry_id and kind = 'payment_term';
+  update accounting.journal_entry set balance_due = v_res,
+         payment_status = case when v_res = 0 and exists (select 1 from accounting.journal_entry r where r.reversed_entry_id = p_journal_entry_id and r.state = 'posted') then 'reversed'
+                              when v_res = 0 then 'paid' when v_res < gross_total then 'partial' else 'not_paid' end
+   where id = p_journal_entry_id;
+  if v_res = 0 then perform core.emit('accounting.journal_entry.paid', 'accounting.journal_entry', p_journal_entry_id, '{}', m.company_id); end if;
+end $$;
+
+create function accounting.exchange_entry(p_company_id bigint, p_date date, p_account_id bigint, p_party_id bigint, p_amount numeric,
+                                          p_currency_id bigint, p_label text) returns bigint language plpgsql set app.action = 'on' as $$
+declare v_journal bigint := coalesce(accounting.setting_id(p_company_id, 'exchange_journal_id'), accounting.setting_id(p_company_id, 'misc_journal_id'));
+        v_pl bigint := accounting.setting_id(p_company_id, case when p_amount > 0 then 'exchange_loss_account_id' else 'exchange_gain_account_id' end);
+        v_entry bigint; v_line bigint;
+begin
+  -- p_amount > 0: the account must be credited (loss); < 0: debited (gain)
+  if v_journal is null or v_pl is null then
+    perform core.fail('missing_account', 'an exchange difference must be booked but the exchange journal or gain/loss accounts are not configured',
+                      'Set company.settings.exchange_journal_id, exchange_gain_account_id and exchange_loss_account_id (a localisation pack does this).');
+  end if;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, party_id, currency_id, ref)
+  values (p_company_id, v_journal, 'entry', p_date, p_party_id, (select currency_id from core.company where id = p_company_id), p_label)
+  returning id into v_entry;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount)
+  values (v_entry, p_company_id, p_account_id, p_party_id, p_label, greatest(-p_amount, 0), greatest(p_amount, 0), p_currency_id, 0)
+  returning id into v_line;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount)
+  values (v_entry, p_company_id, v_pl, p_party_id, p_label, greatest(p_amount, 0), greatest(-p_amount, 0), p_currency_id, 0);
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  -- the adjustment line is consumed by the reconciliation it belongs to
+  update accounting.journal_line set balance_due = 0, foreign_balance_due = 0 where id = v_line;
+  return v_entry;
+end $$;
+comment on function accounting.exchange_entry(bigint, date, bigint, bigint, numeric, bigint, text) is 'Posts an exchange gain/loss entry adjusting an account by an amount in company currency (positive = loss). Used by reconciliation and revaluation.';
+
+-- Cash-basis taxes: an invoice books them on the tax's transition account without report tags; each match of the
+-- invoice (with a payment, a credit note, a discount) releases the matched share: transition -> final tax account
+-- with the distribution's tags, and the base re-booked on its own account with the base tags (a pair of lines that
+-- nets to zero), so tax reports count the tax when it is paid. The last match releases exactly what is left.
+create function accounting.cash_basis_entry(p_reconciliation_id bigint) returns bigint language plpgsql set app.action = 'on' as $$
+declare r accounting.reconciliation; s record; l record; v_entry bigint; v_journal bigint; v_dec int; v_p numeric; v_full boolean;
+        v_moved numeric; v_target numeric;
+begin
+  select * into r from accounting.reconciliation where id = p_reconciliation_id;
+  select cu.decimals into v_dec from core.company co join core.currency cu on cu.id = co.currency_id where co.id = r.company_id;
+  for s in
+    select m.id, m.name, m.type, m.party_id, m.gross_total, abs(x.matched) as matched
+      from (values (r.debit_line_id, r.debit_amount_currency), (r.credit_line_id, r.credit_amount_currency)) x(line_id, matched)
+      join accounting.journal_line jl on jl.id = x.line_id
+      join accounting.journal_entry m on m.id = jl.journal_entry_id
+     where m.type <> 'entry' and m.gross_total <> 0
+       and exists (select 1 from accounting.journal_line il, accounting.flatten_taxes(il.tax_ids) ft join accounting.tax t on t.id = ft.id
+                    where il.journal_entry_id = m.id and il.kind = 'product' and t.tax_point = 'payment')
+  loop
+    v_p := least(s.matched / s.gross_total, 1);
+    v_full := not exists (select 1 from accounting.journal_line where journal_entry_id = s.id and kind = 'payment_term'
+                                                                    and (balance_due <> 0 or foreign_balance_due <> 0));
+    for l in
+      select il.id, il.account_id, il.debit - il.credit as bal, il.name, null::bigint as tax_id, il.account_id as final_account, x.tags
+        from accounting.journal_line il
+        cross join lateral (select coalesce(array_agg(distinct tag order by tag), '{}') as tags
+                              from accounting.flatten_taxes(il.tax_ids) ft join accounting.tax t on t.id = ft.id and t.tax_point = 'payment',
+                                   unnest(case when s.type like '%credit_note' then t.base_tags_refund else t.base_tags_invoice end) tag) x
+       where il.journal_entry_id = s.id and il.kind = 'product' and cardinality(x.tags) > 0
+      union all
+      select il.id, il.account_id, il.debit - il.credit, il.name, il.tax_id,
+             coalesce(d.account_id, (select min(p.account_id) from accounting.journal_line p where p.journal_entry_id = s.id and p.kind = 'product')),
+             coalesce(d.tags, '{}')
+        from accounting.journal_line il join accounting.tax t on t.id = il.tax_id and t.tax_point = 'payment'
+        left join accounting.tax_distribution d on d.id = il.tax_distribution_id
+       where il.journal_entry_id = s.id and il.kind = 'tax'
+    loop
+      select coalesce(sum(cl.debit - cl.credit), 0) into v_moved
+        from accounting.journal_line cl join accounting.journal_entry ce on ce.id = cl.journal_entry_id and ce.state = 'posted'
+       where cl.cash_basis_line_id = l.id;
+      v_target := case when v_full then l.bal - v_moved else round(l.bal * v_p, v_dec) end;
+      continue when v_target = 0;
+      if v_entry is null then
+        v_journal := coalesce(accounting.setting_id(r.company_id, 'tax_cash_basis_journal_id'), accounting.setting_id(r.company_id, 'misc_journal_id'));
+        if v_journal is null then
+          perform core.fail('missing_account', 'a cash-basis tax entry must be booked but no journal is configured',
+                            'Set company.settings.tax_cash_basis_journal_id or misc_journal_id.');
+        end if;
+        insert into accounting.journal_entry (company_id, journal_id, type, date, party_id, currency_id, ref)
+        values (r.company_id, v_journal, 'entry', r.max_date, s.party_id, (select currency_id from core.company where id = r.company_id),
+                'Cash basis of ' || coalesce(s.name, ''))
+        returning id into v_entry;
+      end if;
+      insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, tax_id, tax_tags, cash_basis_line_id)
+      values (v_entry, r.company_id, l.final_account, s.party_id, l.name, greatest(v_target, 0), greatest(-v_target, 0), l.tax_id, l.tags, l.id),
+             (v_entry, r.company_id, l.account_id, s.party_id, l.name, greatest(-v_target, 0), greatest(v_target, 0), null, '{}', null);
+    end loop;
+  end loop;
+  if v_entry is null then return null; end if;
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  update accounting.journal_line set balance_due = 0, foreign_balance_due = 0 where journal_entry_id = v_entry;
+  update accounting.reconciliation set cash_basis_entry_id = v_entry where id = r.id;
+  perform core.emit('accounting.journal_entry.cash_basis_released', 'accounting.journal_entry', v_entry,
+                    jsonb_build_object('reconciliation_id', r.id), r.company_id);
+  return v_entry;
+end $$;
+comment on function accounting.cash_basis_entry(bigint) is 'Posts the cash-basis tax entry of one reconciliation: releases the matched share of the invoices'' payment-point taxes from the transition account to the final tax account, with report tags on tax and base. Called by accounting.reconcile. Returns the entry id, or null when nothing is due on payment.';
+
+create function accounting.reconcile(p_line_ids bigint[]) returns text language plpgsql set app.action = 'on' as $$
+declare d record; c record; v_amt numeric; v_dc numeric; v_cc numeric; v_ref text; v_company bigint; v_cnt int; v_entry bigint;
+        v_ccy bigint; v_dec int; v_cur numeric; v_dbal numeric; v_cbal numeric; v_diff numeric; v_exchange_entry bigint; v_cdec int;
+        v_on date; v_dval numeric; v_cval numeric; v_rec bigint;
+begin
+  perform core.require('accounting', 'write');
+  select count(distinct l.account_id), min(l.company_id) into v_cnt, v_company
+    from accounting.journal_line l where l.id = any(p_line_ids);
+  if v_cnt is distinct from 1 then perform core.fail('reconcile_accounts', 'lines to reconcile must all be on the same account'); end if;
+  if exists (select 1 from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id
+              join accounting.account a on a.id = l.account_id
+             where l.id = any(p_line_ids) and (m.state <> 'posted' or not (a.is_reconcilable or a.type in ('receivable','payable')))) then
+    perform core.fail('reconcile_invalid', 'only posted lines on a reconcilable account can be reconciled');
+  end if;
+  select co.currency_id, cu.decimals into v_ccy, v_dec from core.company co join core.currency cu on cu.id = co.currency_id where co.id = v_company;
+  loop
+    select * into d from accounting.journal_line where id = any(p_line_ids) and balance_due > 0
+     order by coalesce(due_on, date), id limit 1 for update;
+    exit when not found;
+    select * into c from accounting.journal_line where id = any(p_line_ids) and balance_due < 0
+     order by (currency_id = d.currency_id) desc, coalesce(due_on, date), id limit 1 for update;
+    exit when not found;
+    v_diff := 0; v_exchange_entry := null;
+    if d.currency_id = c.currency_id and d.currency_id <> v_ccy and d.foreign_balance_due > 0 and c.foreign_balance_due < 0 then
+      -- same foreign currency: match in that currency; each side leaves at its own booked rate, the gap is an exchange difference
+      select decimals into v_cdec from core.currency where id = d.currency_id;
+      v_cur := least(d.foreign_balance_due, -c.foreign_balance_due);
+      v_dbal := case when v_cur = d.foreign_balance_due then d.balance_due else round(d.balance_due * v_cur / d.foreign_balance_due, v_dec) end;
+      v_cbal := case when v_cur = -c.foreign_balance_due then -c.balance_due else round(-c.balance_due * v_cur / -c.foreign_balance_due, v_dec) end;
+      v_amt := least(v_dbal, v_cbal); v_dc := v_cur; v_cc := v_cur;
+      v_diff := v_dbal - v_cbal;
+      if v_diff <> 0 then
+        v_exchange_entry := accounting.exchange_entry(v_company, greatest(d.date, c.date), d.account_id, coalesce(d.party_id, c.party_id), v_diff, d.currency_id,
+                                             'Exchange difference');
+      end if;
+      update accounting.journal_line set balance_due = balance_due - v_dbal, foreign_balance_due = foreign_balance_due - v_cur where id = d.id;
+      update accounting.journal_line set balance_due = balance_due + v_cbal, foreign_balance_due = foreign_balance_due + v_cur where id = c.id;
+    elsif d.currency_id <> c.currency_id and (d.currency_id <> v_ccy or c.currency_id <> v_ccy) and d.foreign_balance_due > 0 and c.foreign_balance_due < 0 then
+      -- different currencies (e.g. a USD invoice paid from a GBP account): value both open amounts in company currency
+      -- at the settlement date (the later of the two dates) to know how much of each side the match settles; each side
+      -- then leaves at its own booked rate and the gap is the realised exchange difference
+      v_on := greatest(d.date, c.date);
+      v_dval := case when d.currency_id = v_ccy then d.foreign_balance_due else d.foreign_balance_due / core.rate(d.currency_id, v_company, v_on) end;
+      v_cval := case when c.currency_id = v_ccy then -c.foreign_balance_due else -c.foreign_balance_due / core.rate(c.currency_id, v_company, v_on) end;
+      v_dc := round(d.foreign_balance_due * least(v_cval / v_dval, 1), (select decimals from core.currency where id = d.currency_id));
+      v_cc := round(-c.foreign_balance_due * least(v_dval / v_cval, 1), (select decimals from core.currency where id = c.currency_id));
+      v_dbal := case when v_dc = d.foreign_balance_due then d.balance_due else round(d.balance_due * v_dc / d.foreign_balance_due, v_dec) end;
+      v_cbal := case when v_cc = -c.foreign_balance_due then -c.balance_due else round(-c.balance_due * v_cc / -c.foreign_balance_due, v_dec) end;
+      v_amt := least(v_dbal, v_cbal);
+      v_diff := v_dbal - v_cbal;
+      if v_diff <> 0 then
+        v_exchange_entry := accounting.exchange_entry(v_company, v_on, d.account_id, coalesce(d.party_id, c.party_id), v_diff, d.currency_id,
+                                             'Exchange difference');
+      end if;
+      update accounting.journal_line set balance_due = balance_due - v_dbal, foreign_balance_due = foreign_balance_due - v_dc where id = d.id;
+      update accounting.journal_line set balance_due = balance_due + v_cbal, foreign_balance_due = foreign_balance_due + v_cc where id = c.id;
+    else
+      v_amt := least(d.balance_due, -c.balance_due);
+      v_dc := case when v_amt = d.balance_due then d.foreign_balance_due
+                   else round(d.foreign_balance_due * v_amt / d.balance_due, (select decimals from core.currency where id = d.currency_id)) end;
+      v_cc := case when v_amt = -c.balance_due then -c.foreign_balance_due
+                   else round(-c.foreign_balance_due * v_amt / -c.balance_due, (select decimals from core.currency where id = c.currency_id)) end;
+      update accounting.journal_line set balance_due = balance_due - v_amt, foreign_balance_due = foreign_balance_due - v_dc where id = d.id;
+      update accounting.journal_line set balance_due = balance_due + v_amt, foreign_balance_due = foreign_balance_due + v_cc where id = c.id;
+    end if;
+    insert into accounting.reconciliation (company_id, debit_line_id, credit_line_id, amount, debit_amount_currency, credit_amount_currency,
+                                           exchange_difference, exchange_entry_id, max_date)
+    values (v_company, d.id, c.id, v_amt, v_dc, v_cc, v_diff, v_exchange_entry, greatest(d.date, c.date)) returning id into v_rec;
+    perform accounting.cash_basis_entry(v_rec);
+  end loop;
+  if not exists (select 1 from accounting.journal_line where id = any(p_line_ids) and balance_due <> 0) then
+    v_ref := core.next_number('accounting.matching', v_company);
+    update accounting.journal_line set matching_ref = v_ref where id = any(p_line_ids);
+  end if;
+  for v_entry in select distinct journal_entry_id from accounting.journal_line where id = any(p_line_ids) loop
+    perform accounting.refresh_payment_state(v_entry);
+  end loop;
+  return v_ref;
+end $$;
+comment on function accounting.reconcile(bigint[]) is '@action Match open debit and credit journal lines of one account (oldest first), e.g. an invoice with a payment or a credit note. Lines in the same foreign currency are matched in that currency; lines in two different currencies (one of them foreign) are matched on their value at the settlement date; the realised exchange gain or loss is posted automatically, and so are the cash-basis tax entries of invoices with taxes due on payment. Updates residual amounts and invoice payment states. Returns the matching code when the group is fully reconciled, else null.';
+
+create function accounting.unreconcile(p_line_ids bigint[]) returns int language plpgsql set app.action = 'on' as $$
+declare r accounting.reconciliation; n int := 0; v_entry bigint; v_all bigint[] := p_line_ids;
+begin
+  perform core.require('accounting', 'write');
+  for r in select * from accounting.reconciliation where debit_line_id = any(p_line_ids) or credit_line_id = any(p_line_ids) for update loop
+    update accounting.journal_line set balance_due = balance_due + r.amount + greatest(r.exchange_difference, 0),
+           foreign_balance_due = foreign_balance_due + r.debit_amount_currency, matching_ref = null where id = r.debit_line_id;
+    update accounting.journal_line set balance_due = balance_due - r.amount - greatest(-r.exchange_difference, 0),
+           foreign_balance_due = foreign_balance_due - r.credit_amount_currency, matching_ref = null where id = r.credit_line_id;
+    v_all := v_all || r.debit_line_id || r.credit_line_id;
+    delete from accounting.reconciliation where id = r.id;
+    if r.exchange_entry_id is not null then
+      perform core.trust_begin(); perform accounting.journal_entry_reverse(r.exchange_entry_id, current_date, 'unreconciled', true); perform core.trust_end();
+    end if;
+    if r.cash_basis_entry_id is not null then
+      perform core.trust_begin(); perform accounting.journal_entry_reverse(r.cash_basis_entry_id, current_date, 'unreconciled', true); perform core.trust_end();
+    end if;
+    n := n + 1;
+  end loop;
+  for v_entry in select distinct journal_entry_id from accounting.journal_line where id = any(v_all) loop
+    perform accounting.refresh_payment_state(v_entry);
+  end loop;
+  return n;
+end $$;
+comment on function accounting.unreconcile(bigint[]) is '@action Undo every reconciliation involving the given journal lines, reversing any exchange-difference and cash-basis tax entries they produced. Returns the number of matches removed.';
+
+create function accounting.journal_entry_reverse(p_journal_entry_id bigint, p_date date default current_date, p_reason text default null, p_post boolean default true)
+returns bigint language plpgsql set app.action = 'on' as $$
+declare m accounting.journal_entry; v_new bigint; v_type text;
+begin
+  perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
+  select * into m from accounting.journal_entry where id = p_journal_entry_id;
+  if m.state <> 'posted' then perform core.fail('entry_not_posted', 'only posted entries can be reversed'); end if;
+  v_type := case m.type when 'customer_invoice' then 'customer_credit_note' when 'vendor_bill' then 'vendor_credit_note'
+                        when 'customer_credit_note' then 'customer_invoice' when 'vendor_credit_note' then 'vendor_bill' else m.type end;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, invoiced_on, party_id, shipping_party_id, payment_term_id,
+                               tax_regime_id, currency_id, ref, owner_id, origin, reversed_entry_id)
+  values (m.company_id, m.journal_id, v_type, p_date, case when m.type <> 'entry' then p_date end, m.party_id, m.shipping_party_id, null,
+          m.tax_regime_id, m.currency_id, format('Reversal of %s%s', m.name, coalesce(': ' || p_reason, '')), m.owner_id, m.name, m.id)
+  returning id into v_new;
+  if m.type = 'entry' then
+    insert into accounting.journal_line (journal_entry_id, company_id, kind, account_id, party_id, name, debit, credit, currency_id, foreign_amount, analytic_distribution,
+                                         tax_id, tax_base, tax_tags, tax_distribution_id, cash_basis_line_id)
+    select v_new, company_id, kind, account_id, party_id, name, credit, debit, currency_id, -foreign_amount, analytic_distribution,
+           tax_id, -tax_base, tax_tags, tax_distribution_id, cash_basis_line_id
+      from accounting.journal_line where journal_entry_id = m.id order by id;
+  else
+    insert into accounting.journal_line (journal_entry_id, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence)
+    select v_new, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence
+      from accounting.journal_line where journal_entry_id = m.id and kind in ('product','section','note') order by sequence, id;
+  end if;
+  if p_post then
+    perform core.trust_begin(); perform accounting.journal_entry_post(v_new); perform core.trust_end();
+    perform core.trust_begin(); perform accounting.reconcile(array_agg(l.id)) from accounting.journal_line l join accounting.account a on a.id = l.account_id
+      where l.journal_entry_id in (m.id, v_new) and a.type in ('receivable','payable') and l.balance_due <> 0
+      having count(*) > 1; perform core.trust_end();
+    perform accounting.refresh_payment_state(m.id);
+  end if;
+  return v_new;
+end $$;
+comment on function accounting.journal_entry_reverse(bigint, date, text, boolean) is '@action Create the reversing entry of a posted entry — a credit note for an invoice, a refund for a bill. With p_post it is posted and reconciled with the original. Returns the new entry id. [when state in (posted)]';
+
+create function accounting.payment_post(p_payment_id bigint) returns bigint language plpgsql set app.action = 'on' as $$
+declare p accounting.payment; j accounting.journal; v_entry bigint; v_liq bigint; v_cp bigint; v_bal numeric; v_ccur bigint; v_sign int;
+begin
+  perform core.require_row('accounting.payment', p_payment_id, 'write');
+  select * into p from accounting.payment where id = p_payment_id for update;
+  if p.state <> 'draft' then perform core.fail('payment_not_draft', 'payment is already posted or cancelled'); end if;
+  if p.amount = 0 then perform core.fail('payment_zero', 'payment amount must be positive'); end if;
+  select * into j from accounting.journal where id = p.journal_id;
+  if j.type not in ('bank','cash','credit') then perform core.fail('journal_type', 'payments need a bank, cash or credit-card journal'); end if;
+  v_liq := coalesce((select outstanding_account_id from accounting.payment_method where id = p.payment_method_id), j.default_account_id);
+  v_cp := coalesce(p.counterpart_account_id,
+            (select case p.counterparty_kind when 'customer' then receivable_account_id else payable_account_id end
+               from accounting.party_terms where party_id = core.account_holder(p.party_id) and company_id = p.company_id),
+            accounting.setting_id(p.company_id, case p.counterparty_kind when 'customer' then 'receivable_account_id' else 'payable_account_id' end));
+  if v_liq is null or v_cp is null then perform core.fail('missing_account', 'journal liquidity account or party account missing'); end if;
+  select currency_id into v_ccur from core.company where id = p.company_id;
+  v_bal := core.convert(p.amount, p.currency_id, v_ccur, p.company_id, p.date);
+  v_sign := case p.direction when 'inbound' then 1 else -1 end;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, party_id, currency_id, ref)
+  values (p.company_id, p.journal_id, 'entry', p.date, p.party_id, p.currency_id, p.memo) returning id into v_entry;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount)
+  values (v_entry, p.company_id, v_liq, p.party_id, coalesce(p.memo, 'Payment'), greatest(v_sign * v_bal, 0), greatest(-v_sign * v_bal, 0), p.currency_id, v_sign * p.amount),
+         (v_entry, p.company_id, v_cp,  p.party_id, coalesce(p.memo, 'Payment'), greatest(-v_sign * v_bal, 0), greatest(v_sign * v_bal, 0), p.currency_id, -v_sign * p.amount);
+  perform core.trust_begin(); update accounting.payment set state = 'posted', journal_entry_id = v_entry,
+         name = accounting.journal_entry_post(v_entry), counterpart_account_id = v_cp where id = p.id; perform core.trust_end();
+  perform core.emit('accounting.payment.posted', 'accounting.payment', p.id, jsonb_build_object('amount', p.amount, 'direction', p.direction), p.company_id);
+  return v_entry;
+end $$;
+comment on function accounting.payment_post(bigint) is '@action Post a draft payment: creates and posts its journal entry (bank/cash account against the party''s receivable or payable account). Returns the journal entry id. [when state in (draft)]';
+
+create function accounting.early_discount_entry(p_journal_entry_id bigint, p_date date, p_journal_id bigint default null)
+returns bigint language plpgsql set app.action = 'on' as $$
+declare m accounting.journal_entry; v_entry bigint; v_acc bigint; v_amt numeric; v_bal numeric;
+begin
+  select * into m from accounting.journal_entry where id = p_journal_entry_id;
+  select account_id into v_acc from accounting.journal_line where journal_entry_id = m.id and kind = 'payment_term' order by id limit 1;
+  select sum(amount), sum(balance) into v_amt, v_bal from accounting.early_discount_lines(m.id);
+  if v_amt is null or v_amt = 0 then return null; end if;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, party_id, currency_id, ref)
+  values (m.company_id, coalesce(accounting.setting_id(m.company_id, 'misc_journal_id'), p_journal_id), 'entry', p_date, m.party_id, m.currency_id,
+          'Early payment discount on ' || coalesce(m.name, ''))
+  returning id into v_entry;
+  -- the discount takes back its share of each base and tax amount (opposite sign), against the receivable/payable
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount, tax_id, tax_tags)
+  select v_entry, m.company_id, x.account_id, m.party_id, 'Early payment discount', greatest(-x.balance, 0), greatest(x.balance, 0), m.currency_id, -x.amount, x.tax_id, x.tax_tags
+    from accounting.early_discount_lines(m.id) x;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount)
+  values (v_entry, m.company_id, v_acc, m.party_id, 'Early payment discount', greatest(v_bal, 0), greatest(-v_bal, 0), m.currency_id, v_amt);
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  perform core.emit('accounting.journal_entry.early_discount_applied', 'accounting.journal_entry', m.id,
+                    jsonb_build_object('discount_entry_id', v_entry, 'discount', abs(v_amt)), m.company_id);
+  return v_entry;
+end $$;
+comment on function accounting.early_discount_entry(bigint, date, bigint) is 'Posts the early-payment discount of an invoice or bill (base and tax reduced in proportion, see accounting.early_discount_lines) against its receivable/payable. Used by accounting.register_payment. Returns the entry id.';
+
+create function accounting.register_payment(
+  p_journal_entry_ids bigint[], p_journal_id bigint, p_amount numeric default null,
+  p_date date default current_date, p_memo text default null, p_payment_method_id bigint default null, p_currency_id bigint default null)
+returns bigint language plpgsql as $$
+declare v record; v_pay bigint; v_entry bigint; v_lines bigint[]; v_acc bigint; v_cur bigint; v_amount numeric;
+        v_disc_due numeric; v_any boolean; v_inv bigint; v_de bigint;
+begin
+  perform core.require('accounting', 'write');
+  select count(distinct (m.company_id, core.account_holder(m.party_id), m.currency_id, m.type like 'customer_%' = (m.type not like '%credit_note'))) as n,
+         min(m.company_id) as company_id, min(m.party_id) as party_id, min(m.currency_id) as currency_id,
+         sum(case when m.type in ('customer_invoice','vendor_credit_note','customer_receipt') then m.balance_due else -m.balance_due end) as due,
+         string_agg(m.name, ', ') as names, bool_and(m.state = 'posted') as all_posted,
+         (array_agg(m.type))[1] as type
+    into v from accounting.journal_entry m where m.id = any(p_journal_entry_ids) and m.type <> 'entry';
+  if v.n is null or v.n = 0 then perform core.fail('not_found', 'no invoice found for the given ids'); end if;
+  if v.n > 1 then perform core.fail('payment_mixed', 'invoices paid together must share company, party, currency and direction'); end if;
+  if not v.all_posted then perform core.fail('entry_not_posted', 'only posted invoices can be paid'); end if;
+  if v.due = 0 then perform core.fail('nothing_to_pay', 'the invoices are already fully paid'); end if;
+  perform core.require_row('accounting.journal_entry', x, 'read') from unnest(p_journal_entry_ids) x;
+  select array_agg(l.id), min(l.account_id) into v_lines, v_acc
+    from accounting.journal_line l where l.journal_entry_id = any(p_journal_entry_ids) and l.kind = 'payment_term' and l.balance_due <> 0;
+  v_cur := coalesce(p_currency_id, v.currency_id);
+  -- early-payment discount: invoices still fully open, paid in their own currency on or before their discount date.
+  -- It applies when the amount is omitted or equals the discounted total.
+  if v_cur = v.currency_id then
+    select sum(case when m.type in ('customer_invoice','vendor_credit_note','customer_receipt') then 1 else -1 end
+               * case when e.ok then m.early_discount_total else m.balance_due end), bool_or(e.ok)
+      into v_disc_due, v_any
+      from accounting.journal_entry m
+      cross join lateral (select m.early_discount_total is not null and p_date <= m.early_discount_on and m.balance_due = m.gross_total as ok) e
+     where m.id = any(p_journal_entry_ids) and m.type <> 'entry';
+    if v_any and (p_amount is null or p_amount = abs(v_disc_due)) then
+      for v_inv in select m.id from accounting.journal_entry m
+                    where m.id = any(p_journal_entry_ids) and m.early_discount_total is not null and p_date <= m.early_discount_on and m.balance_due = m.gross_total loop
+        v_de := accounting.early_discount_entry(v_inv, p_date, p_journal_id);
+        v_lines := v_lines || array(select id from accounting.journal_line where journal_entry_id = v_de and account_id = v_acc);
+      end loop;
+      v_amount := abs(v_disc_due);
+    end if;
+  end if;
+  v_amount := coalesce(v_amount, p_amount, core.convert(abs(v.due), v.currency_id, v_cur, v.company_id, p_date));
+  insert into accounting.payment (company_id, direction, counterparty_kind, party_id, amount, currency_id, date, journal_id, payment_method_id, memo, counterpart_account_id)
+  values (v.company_id, case when v.due > 0 then 'inbound' else 'outbound' end,
+          case when v.type like 'customer_%' then 'customer' else 'supplier' end,
+          v.party_id, v_amount, v_cur, p_date, p_journal_id, p_payment_method_id, coalesce(p_memo, v.names), v_acc)
+  returning id into v_pay;
+  perform core.trust_begin(); v_entry := accounting.payment_post(v_pay); perform core.trust_end();
+  perform core.trust_begin(); perform accounting.reconcile(v_lines || (select array_agg(id) from accounting.journal_line where journal_entry_id = v_entry and account_id = v_acc)); perform core.trust_end();
+  return v_pay;
+end $$;
+comment on function accounting.register_payment(bigint[], bigint, numeric, date, text, bigint, bigint) is '@action Pay one or more posted invoices/bills of the same party through a bank or cash journal: creates and posts the payment and reconciles it with the invoices. p_amount defaults to the full open amount (a smaller amount leaves the invoices partially paid). Within the early-payment discount period of the payment term, an invoice still fully open is settled by its discounted total (the default amount): the discount is booked with base and tax reduced in proportion. The payment is in the invoice currency unless p_currency_id says otherwise (another foreign currency included); exchange differences are posted automatically. Returns the payment id. [when state in (posted); payment_status in (not_paid, partial)]';
+
+create function accounting.statement_line_reconcile(p_line_id bigint, p_journal_line_ids bigint[] default '{}', p_writeoff_account_id bigint default null)
+returns bigint language plpgsql set app.action = 'on' as $$
+declare s accounting.bank_statement_line; j accounting.journal; v_entry bigint; v_rest numeric; l record; v_use numeric; v_new bigint; v_pairs bigint[][] := '{}';
+        v_ccy bigint; v_scur bigint; v_foreign boolean; v_avail numeric; v_bal numeric;
+begin
+  perform core.require_row('accounting.bank_statement_line', p_line_id, 'write');
+  select * into s from accounting.bank_statement_line where id = p_line_id for update;
+  if s.is_reconciled then perform core.fail('already_reconciled', 'statement line is already reconciled'); end if;
+  select * into j from accounting.journal where id = s.journal_id;
+  -- case 1: the money movement is already booked on the bank account (a posted payment): just link it
+  if exists (select 1 from accounting.journal_line where id = any(p_journal_line_ids) and account_id = j.default_account_id) then
+    select journal_entry_id into v_entry from accounting.journal_line where id = p_journal_line_ids[1];
+    update accounting.bank_statement_line set is_reconciled = true, journal_entry_id = v_entry where id = s.id;
+    return v_entry;
+  end if;
+  -- case 2: book the bank entry against open receivable/payable items (or a write-off account).
+  -- Amounts are allocated in the statement currency; company-currency values use the rate of the statement date.
+  select currency_id into v_ccy from core.company where id = s.company_id;
+  v_scur := coalesce(s.currency_id, j.currency_id, v_ccy);
+  v_foreign := v_scur <> v_ccy;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, party_id, currency_id, ref)
+  values (s.company_id, s.journal_id, 'entry', s.date, s.party_id, v_scur, s.label) returning id into v_entry;
+  v_bal := core.convert(s.amount, v_scur, v_ccy, s.company_id, s.date);
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount)
+  values (v_entry, s.company_id, j.default_account_id, s.party_id, s.label, greatest(v_bal, 0), greatest(-v_bal, 0), v_scur, s.amount);
+  v_rest := s.amount;
+  for l in select * from accounting.journal_line where id = any(p_journal_line_ids) order by coalesce(due_on, date), id loop
+    exit when v_rest = 0;
+    -- open amount valued in the statement currency at the statement date (a foreign item at its current value;
+    -- accounting.reconcile then books the exchange difference against its booked value)
+    v_avail := case when l.currency_id = v_scur then l.foreign_balance_due
+                    when l.currency_id <> v_ccy and l.foreign_balance_due <> 0 then core.convert(l.foreign_balance_due, l.currency_id, v_scur, s.company_id, s.date)
+                    else core.convert(l.balance_due, v_ccy, v_scur, s.company_id, s.date) end;
+    v_use := case when s.amount > 0 then least(v_rest, greatest(v_avail, 0)) else greatest(v_rest, least(v_avail, 0)) end;
+    continue when v_use = 0;
+    v_bal := core.convert(v_use, v_scur, v_ccy, s.company_id, s.date);
+    insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount)
+    values (v_entry, s.company_id, l.account_id, l.party_id, s.label, greatest(-v_bal, 0), greatest(v_bal, 0), v_scur, -v_use) returning id into v_new;
+    v_pairs := v_pairs || array[[l.id, v_new]];
+    v_rest := v_rest - v_use;
+  end loop;
+  if v_rest <> 0 then
+    if coalesce(p_writeoff_account_id, j.suspense_account_id) is null then
+      perform core.fail('amount_unmatched', format('%s of the statement line is not matched', v_rest), 'Pass more open items or a write-off account.');
+    end if;
+    -- remainder in company currency = whatever balances the entry (absorbs rounding)
+    select -sum(debit - credit) into v_bal from accounting.journal_line where journal_entry_id = v_entry;
+    insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit, currency_id, foreign_amount)
+    values (v_entry, s.company_id, coalesce(p_writeoff_account_id, j.suspense_account_id), s.party_id, s.label, greatest(v_bal, 0), greatest(-v_bal, 0), v_scur, -v_rest);
+  end if;
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  for i in 1 .. coalesce(array_length(v_pairs, 1), 0) loop
+    perform core.trust_begin(); perform accounting.reconcile(array[v_pairs[i][1], v_pairs[i][2]]); perform core.trust_end();
+  end loop;
+  update accounting.bank_statement_line set is_reconciled = true, journal_entry_id = v_entry where id = s.id;
+  return v_entry;
+end $$;
+comment on function accounting.statement_line_reconcile(bigint, bigint[], bigint) is '@action Reconcile a bank statement line: either link it to an already-posted payment (pass that payment''s bank journal line), or book it against open invoice/bill lines (pass their receivable/payable journal lines), sending any remainder to a write-off account. Works for foreign-currency bank accounts and foreign-currency invoices; exchange differences are posted automatically. Returns the journal entry id.';
+
+create function accounting.transaction_done(p_transaction_id bigint, p_provider_ref text default null) returns bigint language plpgsql set app.action = 'on' as $$
+declare t accounting.payment_transaction; pr accounting.payment_provider; v_pay bigint; v_inv bigint[];
+begin
+  perform core.require('accounting', 'write');
+  select * into t from accounting.payment_transaction where id = p_transaction_id for update;
+  if t.state = 'done' then return t.payment_id; end if;
+  select * into pr from accounting.payment_provider where id = t.provider_id;
+  if pr.journal_id is null then perform core.fail('provider_journal', 'payment provider has no journal'); end if;
+  if t.entity = 'accounting.journal_entry' then v_inv := array[t.entity_id]; end if;
+  if v_inv is not null and exists (select 1 from accounting.journal_entry where id = t.entity_id and state = 'posted' and balance_due > 0) then
+    perform core.trust_begin(); v_pay := accounting.register_payment(v_inv, pr.journal_id, t.amount, current_date, t.reference); perform core.trust_end();
+  else
+    insert into accounting.payment (company_id, direction, counterparty_kind, party_id, amount, currency_id, journal_id, memo)
+    values (t.company_id, 'inbound', 'customer', t.party_id, t.amount, t.currency_id, pr.journal_id, t.reference) returning id into v_pay;
+    perform core.trust_begin(); perform accounting.payment_post(v_pay); perform core.trust_end();
+  end if;
+  update accounting.payment set transaction_id = t.id where id = v_pay;
+  update accounting.payment_transaction set state = 'done', payment_id = v_pay, provider_ref = coalesce(p_provider_ref, provider_ref) where id = t.id;
+  perform core.emit('accounting.payment_transaction.done', coalesce(t.entity, 'accounting.payment_transaction'), coalesce(t.entity_id, t.id),
+                    jsonb_build_object('transaction_id', t.id, 'amount', t.amount), t.company_id);
+  return v_pay;
+end $$;
+comment on function accounting.transaction_done(bigint, text) is '@action Confirm an online payment transaction (called from the provider webhook): books the payment and, when the transaction targets a posted invoice, reconciles it. Returns the payment id.';
+
+create function accounting.revalue_open_items(p_company_id bigint default core.company_id(), p_as_of date default current_date, p_reverse boolean default true)
+returns bigint language plpgsql set app.action = 'on' as $$
+declare v_ccy bigint; v_dec int; v_journal bigint; v_gain bigint; v_loss bigint; v_entry bigint; r record; v_total numeric := 0; v_rev bigint;
+begin
+  perform core.require('accounting', 'write');
+  select co.currency_id, cu.decimals into v_ccy, v_dec from core.company co join core.currency cu on cu.id = co.currency_id where co.id = p_company_id;
+  v_journal := coalesce(accounting.setting_id(p_company_id, 'exchange_journal_id'), accounting.setting_id(p_company_id, 'misc_journal_id'));
+  v_gain := accounting.setting_id(p_company_id, 'exchange_gain_account_id'); v_loss := accounting.setting_id(p_company_id, 'exchange_loss_account_id');
+  if v_journal is null or v_gain is null or v_loss is null then
+    perform core.fail('missing_account', 'exchange journal or gain/loss accounts are not configured');
+  end if;
+  perform accounting.check_lock_date(p_company_id, p_as_of, 'general');
+  for r in
+    -- open receivables/payables in foreign currency, and balances of foreign-currency liquidity accounts
+    select x.account_id, x.currency_id, sum(x.cur) as cur, sum(x.bal) as bal
+      from (select l.account_id, l.currency_id, l.foreign_balance_due as cur, l.balance_due as bal
+              from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+              join accounting.account a on a.id = l.account_id and a.type in ('receivable','payable')
+             where l.company_id = p_company_id and l.currency_id <> v_ccy and l.balance_due <> 0 and l.date <= p_as_of
+            union all
+            select l.account_id, a.currency_id, l.foreign_amount, l.debit - l.credit
+              from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+              join accounting.account a on a.id = l.account_id and a.type in ('liquidity','credit_card') and a.currency_id is not null and a.currency_id <> v_ccy
+             where l.company_id = p_company_id and l.currency_id = a.currency_id and l.date <= p_as_of) x
+     group by 1, 2
+    having round(sum(x.cur) / core.rate(x.currency_id, p_company_id, p_as_of), v_dec) <> sum(x.bal)
+  loop
+    if v_entry is null then
+      insert into accounting.journal_entry (company_id, journal_id, type, date, currency_id, ref)
+      values (p_company_id, v_journal, 'entry', p_as_of, v_ccy, 'Currency revaluation ' || p_as_of) returning id into v_entry;
+    end if;
+    -- adjustment brings the account to its value at the closing rate
+    insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit, currency_id, foreign_amount)
+    select v_entry, p_company_id, r.account_id, 'Revaluation ' || c.code || ' @ ' || core.rate(r.currency_id, p_company_id, p_as_of),
+           greatest(adj, 0), greatest(-adj, 0), r.currency_id, 0
+      from core.currency c, (select round(r.cur / core.rate(r.currency_id, p_company_id, p_as_of), v_dec) - r.bal as adj) a where c.id = r.currency_id;
+    v_total := v_total + round(r.cur / core.rate(r.currency_id, p_company_id, p_as_of), v_dec) - r.bal;
+  end loop;
+  if v_entry is null then return null; end if;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit)
+  values (v_entry, p_company_id, case when v_total > 0 then v_gain else v_loss end, 'Unrealised exchange ' || case when v_total > 0 then 'gain' else 'loss' end,
+          greatest(-v_total, 0), greatest(v_total, 0));
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  -- the adjustment is provisional: it never becomes an open item, and is normally reversed the next day
+  update accounting.journal_line set balance_due = 0, foreign_balance_due = 0 where journal_entry_id = v_entry;
+  if p_reverse then
+    perform core.trust_begin(); v_rev := accounting.journal_entry_reverse(v_entry, p_as_of + 1, 'automatic reversal', true); perform core.trust_end();
+    update accounting.journal_line set balance_due = 0, foreign_balance_due = 0 where journal_entry_id = v_rev;
+  end if;
+  return v_entry;
+end $$;
+comment on function accounting.revalue_open_items(bigint, date, boolean) is '@action Period-end currency revaluation: restates open foreign-currency receivables/payables and foreign-currency bank balances at the rate of p_as_of, posting the unrealised gain or loss in one entry (reversed the following day unless p_reverse is false). Returns the entry id, or null when nothing needs adjusting.';
+
+create function core.set_rates(p_rates jsonb, p_date date default current_date, p_company_id bigint default null) returns int
+language plpgsql set app.action = 'on' as $$
+declare n int;
+begin
+  perform core.require('accounting', 'write');
+  if exists (select 1 from jsonb_each_text(p_rates) e where not exists (select 1 from core.currency c where c.code = e.key)) then
+    perform core.fail('unknown_currency', format('unknown currency code(s): %s',
+        (select string_agg(e.key, ', ') from jsonb_each_text(p_rates) e where not exists (select 1 from core.currency c where c.code = e.key))));
+  end if;
+  insert into core.currency_rate (currency_id, company_id, valid_from, rate)
+  select c.id, p_company_id, p_date, e.value::numeric from jsonb_each_text(p_rates) e join core.currency c on c.code = e.key
+  on conflict (currency_id, company_id, valid_from) do update set rate = excluded.rate;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+comment on function core.set_rates(jsonb, date, bigint) is '@action Store exchange rates valid from a date: p_rates = {"USD": 1.0842, "GBP": 0.8571} as units of each currency per 1 unit of the company (base) currency. p_company_id null = shared by all companies with that base currency. Returns the number of rates stored. Feed it daily from your rate source (e.g. the ECB reference rates).';
+
+-- =====================================================================
+-- Reporting (report functions and SQL views)
+-- =====================================================================
+create function accounting.trial_balance(p_company_id bigint, p_from date, p_to date)
+returns table (account_id bigint, code text, name text, type text, opening numeric, debit numeric, credit numeric, closing numeric)
+language sql stable as $$
+  select a.id, a.code, a.name, a.type,
+         coalesce(sum(l.debit - l.credit) filter (where l.date < p_from), 0),
+         coalesce(sum(l.debit) filter (where l.date >= p_from), 0),
+         coalesce(sum(l.credit) filter (where l.date >= p_from), 0),
+         coalesce(sum(l.debit - l.credit), 0)
+    from accounting.account a
+    left join (accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted')
+           on l.account_id = a.id and l.date <= p_to
+   where a.company_id = p_company_id
+   group by a.id order by a.code
+$$;
+comment on function accounting.trial_balance(bigint, date, date) is '@action Trial balance: opening balance, period debit/credit and closing balance per account from posted entries. Read-only.';
+
+create domain accounting.ledger_side as text check (value in ('receivable', 'payable'));
+comment on domain accounting.ledger_side is 'Which open items a report looks at: customers (receivable) or vendors (payable).';
+
+create function accounting.aged_balance(p_company_id bigint, p_kind accounting.ledger_side default 'receivable', p_as_of date default current_date)
+returns table (party_id bigint, company_name text, not_due numeric, days_1_30 numeric, days_31_60 numeric, days_61_90 numeric, older numeric, total numeric)
+language sql stable as $$
+  select p.id, p.name,
+         coalesce(sum(l.balance_due) filter (where coalesce(l.due_on, l.date) >= p_as_of), 0),
+         coalesce(sum(l.balance_due) filter (where p_as_of - coalesce(l.due_on, l.date) between 1 and 30), 0),
+         coalesce(sum(l.balance_due) filter (where p_as_of - coalesce(l.due_on, l.date) between 31 and 60), 0),
+         coalesce(sum(l.balance_due) filter (where p_as_of - coalesce(l.due_on, l.date) between 61 and 90), 0),
+         coalesce(sum(l.balance_due) filter (where p_as_of - coalesce(l.due_on, l.date) > 90), 0),
+         sum(l.balance_due)
+    from accounting.journal_line l
+    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+    join accounting.account a on a.id = l.account_id
+    left join core.party p on p.id = core.account_holder(l.party_id)
+   where l.company_id = p_company_id and l.balance_due <> 0 and l.date <= p_as_of
+     and a.type = case p_kind when 'payable' then 'payable' else 'receivable' end
+   group by p.id, p.name order by 8 desc
+$$;
+comment on function accounting.aged_balance(bigint, accounting.ledger_side, date) is '@action Aged receivable (p_kind receivable) or payable balance per party in 30-day buckets by due date. Read-only.';
+
+create function accounting.financial_report(p_report text, p_company_id bigint, p_from date, p_to date)
+returns table (code text, name text, parent_code text, sequence int, amount numeric) language sql stable as $$
+  select r.code, r.name, r.parent_code, r.sequence,
+         r.sign * coalesce((select sum(l.debit - l.credit)
+              from accounting.journal_line l
+              join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+              join accounting.account a on a.id = l.account_id
+             where l.company_id = p_company_id and l.date <= p_to
+               -- balance-sheet lines are cumulative; tax-grid lines are always for the period
+               and (l.date >= p_from or (cardinality(r.tax_tags) = 0 and a.type not in ('income', 'other_income', 'expense', 'other_expense', 'depreciation', 'cost_of_sales')))
+               and (a.type = any(r.account_types)
+                    or exists (select 1 from unnest(r.account_code_prefixes) x where a.code like x || '%')
+                    or a.tags && r.account_tags
+                    or l.tax_tags && r.tax_tags)), 0)
+    from accounting.report_line r
+   where r.report = p_report
+   order by r.sequence, r.code
+$$;
+comment on function accounting.financial_report(text, bigint, date, date) is '@action Evaluate a configured financial statement (balance_sheet, profit_loss, tax_return ...) for a period: one amount per report line. Balance-sheet account types are cumulative to p_to. Read-only.';
+
+create view accounting.invoice_analysis with (security_invoker = true) as
+  select l.id, m.id as journal_entry_id, m.company_id, m.type, m.state, m.payment_status, m.invoiced_on, m.due_on,
+         m.party_id, core.account_holder(m.party_id) as account_holder_id, m.owner_id, m.journal_id, m.currency_id,
+         l.variant_id, v.product_id, p.category_id, l.account_id, l.quantity * case when m.type like '%credit_note' then -1 else 1 end as quantity,
+         -(l.debit - l.credit) * case when m.type like 'vendor_%' then -1 else 1 end as net_total_company,
+         pa.country_id
+    from accounting.journal_line l
+    join accounting.journal_entry m on m.id = l.journal_entry_id
+    left join catalog.variant v on v.id = l.variant_id
+    left join catalog.product p on p.id = v.product_id
+    left join core.party pa on pa.id = m.party_id
+   where m.type <> 'entry' and l.kind = 'product';
+comment on view accounting.invoice_analysis is 'Invoice lines flattened for analysis (one row per product line, amounts in company currency, refunds negative).';
+
+create view accounting.party_balance with (security_invoker = true) as
+  select l.company_id, core.account_holder(l.party_id) as party_id,
+         sum(l.balance_due) filter (where a.type = 'receivable') as receivable,
+         -sum(l.balance_due) filter (where a.type = 'payable') as payable
+    from accounting.journal_line l
+    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+    join accounting.account a on a.id = l.account_id and a.type in ('receivable','payable')
+   where l.party_id is not null
+   group by 1, 2;
+comment on view accounting.party_balance is 'Open receivable and payable amount per party and company (company currency).';

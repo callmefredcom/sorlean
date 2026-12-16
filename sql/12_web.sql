@@ -1,0 +1,574 @@
+-- =====================================================================
+-- LeanERP · 12_web — websites and pages, e-commerce, blog, forum,
+-- e-learning, surveys, gamification. Rendering is the front end's job:
+-- the database stores content and enforces the business rules.
+-- =====================================================================
+
+create table web.site (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text not null,
+  domain     text unique,
+  default_lang text not null default 'en',
+  languages  text[] not null default '{en}',
+  price_list_ids bigint[] not null default '{}',
+  team_id    bigint references crm.team,
+  owner_id   bigint references core.app_user,
+  warehouse_id bigint references inventory.warehouse,
+  theme      jsonb not null default '{}',
+  settings   jsonb not null default '{}',
+  active     boolean not null default true
+);
+comment on table web.site is 'A public website of a company. theme = colours, fonts, header/footer; settings = e-commerce checkout options, social links, analytics, cookie bar. owner_id is the default salesperson for online orders.';
+alter table comms.channel add foreign key (livechat_site_id) references web.site on delete set null;
+
+create table web.page (
+  like core._base including all,
+  site_id    bigint references web.site on delete cascade,
+  kind       text not null default 'page' check (kind in ('page','layout','snippet','template','redirect_target')),
+  url        text,
+  name       text not null,
+  content    text not null default '',
+  seo        jsonb not null default '{}',
+  visibility text not null default 'public' check (visibility in ('public','signed_in','password','restricted')),
+  password_hash text,
+  is_published boolean not null default false,
+  publish_at timestamptz,
+  is_homepage boolean not null default false,
+  parent_id  bigint references web.page on delete set null,
+  unique nulls not distinct (site_id, url)
+);
+comment on table web.page is 'A web page, layout or reusable block (HTML content edited by the site builder). seo = {title, description, keywords, og_image}.';
+
+create table web.menu (
+  like core._base including all,
+  site_id   bigint not null references web.site on delete cascade,
+  parent_id bigint references web.menu on delete cascade,
+  name      text not null,
+  url       text,
+  page_id   bigint references web.page on delete set null,
+  sequence  int not null default 10,
+  new_window boolean not null default false,
+  mega_content text
+);
+comment on table web.menu is 'Navigation menu entry of a site.';
+
+create table web.redirect (
+  like core._base including all,
+  site_id  bigint references web.site on delete cascade,
+  url_from text not null,
+  url_to   text,
+  code     smallint not null default 301 check (code in (301, 302, 308, 404)),
+  active   boolean not null default true
+);
+comment on table web.redirect is 'URL rewrite / redirect rule.';
+
+create table web.visitor (
+  like core._base including all,
+  site_id    bigint references web.site on delete cascade,
+  token      text not null unique default encode(gen_random_bytes(16), 'hex'),
+  party_id bigint references core.party on delete set null,
+  country_id bigint references core.country,
+  lang       text,
+  tz         text,
+  first_seen_at timestamptz not null default now(),
+  last_seen_at  timestamptz not null default now(),
+  visit_count int not null default 1
+);
+comment on table web.visitor is 'An anonymous or identified browser visiting a site (tracked with consent).';
+
+create table web.page_view (
+  id         bigint generated always as identity primary key,
+  visitor_id bigint not null references web.visitor on delete cascade,
+  viewed_at  timestamptz not null default now(),
+  url        text not null,
+  page_id    bigint references web.page on delete set null,
+  product_id bigint references catalog.product on delete cascade,
+  referrer   text
+);
+comment on table web.page_view is 'A page or product viewed by a visitor.';
+create index on web.page_view (visitor_id, viewed_at desc);
+
+-- e-commerce ------------------------------------------------------------
+create table web.shop_category (
+  like core._base including all,
+  site_id   bigint references web.site on delete cascade,
+  parent_id bigint references web.shop_category on delete cascade,
+  name      text not null,
+  description text,
+  sequence  int not null default 10
+);
+comment on table web.shop_category is 'Category of the online shop (independent of the internal product category).';
+
+create table web.shop_category_product (
+  category_id bigint not null references web.shop_category on delete cascade,
+  product_id  bigint not null references catalog.product on delete cascade,
+  primary key (category_id, product_id)
+);
+comment on table web.shop_category_product is 'Products shown in a shop category.';
+
+create table web.wishlist (
+  like core._base including all,
+  party_id bigint references core.party on delete cascade,
+  visitor_id bigint references web.visitor on delete cascade,
+  variant_id bigint not null references catalog.variant on delete cascade,
+  site_id    bigint references web.site on delete cascade,
+  notify_back_in_stock boolean not null default false,
+  check (num_nonnulls(party_id, visitor_id) >= 1)
+);
+comment on table web.wishlist is 'Product a customer saved for later, optionally asking to be told when it is back in stock.';
+
+alter table sales.sales_order
+  add column site_id bigint references web.site,
+  add column visitor_id bigint references web.visitor on delete set null,
+  add column cart_reminder_sent_at timestamptz;
+comment on column sales.sales_order.site_id is 'Website the order was placed on; a draft order with site_id is a shopping cart.';
+
+-- blog --------------------------------------------------------------------
+create table web.blog (
+  like core._base including all,
+  site_id  bigint references web.site on delete cascade,
+  name     text not null,
+  subtitle text,
+  active   boolean not null default true
+);
+comment on table web.blog is 'A blog of a site.';
+
+create table web.blog_post (
+  like core._base including all,
+  blog_id   bigint not null references web.blog on delete cascade,
+  author_id bigint references core.party,
+  title     text not null,
+  subtitle  text,
+  teaser    text,
+  content   text not null default '',
+  cover     jsonb not null default '{}',
+  seo       jsonb not null default '{}',
+  is_published boolean not null default false,
+  published_at timestamptz,
+  views     int not null default 0
+);
+comment on table web.blog_post is 'A blog article. Tags via core.tag (scope web.blog_post); comments are comms.message rows.';
+
+-- forum -------------------------------------------------------------------
+create table web.forum (
+  like core._base including all,
+  site_id  bigint references web.site on delete cascade,
+  name     text not null,
+  mode     text not null default 'questions' check (mode in ('questions','discussions')),
+  description text,
+  visibility text not null default 'public' check (visibility in ('public','signed_in','private')),
+  karma_rules jsonb not null default '{"ask":3,"answer":3,"upvote":5,"downvote":50,"comment":3,"edit_others":300,"close_others":500,"moderate":1000,"gain_upvote":10,"gain_accept":15,"loss_downvote":-2}',
+  active   boolean not null default true
+);
+comment on table web.forum is 'Community Q&A or discussion board. karma_rules = karma needed for each action and karma gained/lost by authors.';
+
+create table web.forum_post (
+  like core._base including all,
+  forum_id  bigint not null references web.forum on delete cascade,
+  parent_id bigint references web.forum_post on delete cascade,
+  author_id bigint not null default core.uid() references core.app_user,
+  title     text,
+  content   text not null,
+  state     text not null default 'active' check (state in ('active','pending','closed','offensive','flagged')),
+  is_accepted boolean not null default false,
+  vote_score int not null default 0,
+  views     int not null default 0,
+  closed_reason text,
+  check (parent_id is not null or title is not null)
+);
+comment on table web.forum_post is 'Question (parent_id NULL) or answer in a forum. Comments are comms.message rows; tags via core.tag (scope web.forum_post).';
+comment on column web.forum_post.vote_score is 'Sum of votes (server computed).';
+
+create table web.forum_vote (
+  post_id bigint not null references web.forum_post on delete cascade,
+  user_id bigint not null references core.app_user on delete cascade,
+  vote    smallint not null check (vote in (-1, 1)),
+  primary key (post_id, user_id)
+);
+comment on table web.forum_vote is 'A user''s up or down vote on a post.';
+
+-- e-learning -------------------------------------------------------------
+create table web.course (
+  like core._base including all,
+  site_id  bigint references web.site on delete cascade,
+  name     text not null,
+  description text,
+  kind     text not null default 'training' check (kind in ('training','documentation')),
+  enrollment text not null default 'public' check (enrollment in ('public','invite','payment')),
+  visibility text not null default 'public' check (visibility in ('public','signed_in','members')),
+  product_id bigint references catalog.product,
+  owner_id bigint references core.app_user,
+  karma_on_completion int not null default 0,
+  is_published boolean not null default false,
+  active   boolean not null default true
+);
+comment on table web.course is 'An e-learning course (or documentation space). Paid courses are sold through product_id.';
+
+create table web.course_content (
+  like core._base including all,
+  course_id bigint not null references web.course on delete cascade,
+  name      text not null,
+  sequence  int not null default 10,
+  is_section boolean not null default false,
+  kind      text not null default 'article' check (kind in ('article','video','document','infographic','slides','quiz','link')),
+  body      text,
+  url       text,
+  attachment_id bigint references core.attachment,
+  duration_minutes numeric,
+  quiz      jsonb not null default '[]',
+  quiz_karma int[] not null default '{10,7,5,3}',
+  is_preview boolean not null default false,
+  is_published boolean not null default true
+);
+comment on table web.course_content is 'A lesson of a course. quiz = [{question, answers:[{text, correct, comment}]}]; quiz_karma = karma for passing at attempt 1, 2, 3, later.';
+
+create table web.enrollment (
+  like core._base including all,
+  course_id  bigint not null references web.course on delete cascade,
+  party_id bigint not null references core.party on delete cascade,
+  status     text not null default 'joined' check (status in ('invited','joined','ongoing','completed')),
+  completion_percent smallint not null default 0,
+  completed_at timestamptz,
+  sales_order_line_id bigint references sales.sales_order_line,
+  unique (course_id, party_id)
+);
+comment on table web.enrollment is 'A learner''s membership and progress in a course.';
+comment on column web.enrollment.completion_percent is 'Share of published lessons completed (server computed).';
+
+create table web.content_progress (
+  content_id bigint not null references web.course_content on delete cascade,
+  party_id bigint not null references core.party on delete cascade,
+  completed_at timestamptz,
+  quiz_attempts int not null default 0,
+  vote       smallint check (vote in (-1, 1)),
+  primary key (content_id, party_id)
+);
+comment on table web.content_progress is 'A learner''s progress on one lesson.';
+alter table hr.resume_line add foreign key (course_id) references web.course on delete set null;
+
+-- surveys ------------------------------------------------------------------
+create table web.survey (
+  like core._base including all,
+  title    text not null,
+  kind     text not null default 'survey' check (kind in ('survey','assessment','live_session','custom')),
+  description text,
+  access   text not null default 'public' check (access in ('public','token')),
+  requires_login boolean not null default false,
+  scoring  text not null default 'none' check (scoring in ('none','with_answers','without_answers')),
+  pass_percent numeric not null default 80,
+  time_limit_minutes numeric,
+  attempts_limit int,
+  is_certification boolean not null default false,
+  certification_template text,
+  access_token text not null unique default encode(gen_random_bytes(12), 'hex'),
+  owner_id bigint default core.uid() references core.app_user,
+  company_id bigint references core.company,
+  active   boolean not null default true
+);
+comment on table web.survey is 'Questionnaire: survey, scored assessment / certification or live quiz.';
+
+create table web.survey_question (
+  like core._base including all,
+  survey_id bigint not null references web.survey on delete cascade,
+  sequence  int not null default 10,
+  is_page   boolean not null default false,
+  title     text not null,
+  description text,
+  kind      text not null default 'text' check (kind in ('text','long_text','number','date','datetime','single_choice','multiple_choice','matrix','scale')),
+  options   jsonb not null default '[]',
+  matrix_rows jsonb not null default '[]',
+  is_required boolean not null default false,
+  correct_answer text,
+  score     numeric not null default 0,
+  show_if   jsonb
+);
+comment on table web.survey_question is 'Question (or page break) of a survey. options = [{key, label, score, correct}] for choice questions; show_if = {question_id, option_key} for conditional display.';
+
+create table web.survey_response (
+  like core._base including all,
+  survey_id  bigint not null references web.survey on delete cascade,
+  party_id bigint references core.party,
+  email      citext,
+  token      text not null unique default encode(gen_random_bytes(12), 'hex'),
+  state      text not null default 'new' check (state in ('new','in_progress','done')),
+  answers    jsonb not null default '{}',
+  score_percent numeric,
+  passed     boolean,
+  started_at timestamptz,
+  ended_at   timestamptz,
+  entity     text,
+  entity_id  bigint
+);
+comment on table web.survey_response is 'One participant''s answers: answers = {"<question_id>": value | [option keys] | {row: option}}. Scored on submission. entity links the response to e.g. an applicant or an event registration.';
+comment on column web.survey_response.state is '[action-only] new -> in_progress -> done (web.survey_submit).';
+
+create view web.survey_answer with (security_invoker = true) as
+  select r.id as response_id, r.survey_id, q.id as question_id, q.title as question, q.kind, r.party_id, a.value as answer
+    from web.survey_response r
+    join web.survey_question q on q.survey_id = r.survey_id and not q.is_page
+    left join lateral (select r.answers -> q.id::text as value) a on true
+   where r.state = 'done';
+comment on view web.survey_answer is 'Completed survey answers unpivoted to one row per response and question, for analysis.';
+
+-- gamification ----------------------------------------------------------
+create table web.badge (
+  like core._base including all,
+  name     text not null,
+  description text,
+  level    text check (level in ('bronze','silver','gold')),
+  grantable_by text not null default 'everyone' check (grantable_by in ('everyone','managers','nobody')),
+  monthly_limit int,
+  active   boolean not null default true
+);
+comment on table web.badge is 'Recognition badge users can earn or be granted.';
+
+create table web.badge_award (
+  like core._base including all,
+  badge_id  bigint not null references web.badge on delete cascade,
+  user_id   bigint not null references core.app_user on delete cascade,
+  sender_id bigint default core.uid() references core.app_user,
+  comment   text
+);
+comment on table web.badge_award is 'A badge given to a user.';
+
+create table web.karma_log (
+  id       bigint generated always as identity primary key,
+  user_id  bigint not null references core.app_user on delete cascade,
+  at       timestamptz not null default now(),
+  delta    int not null,
+  reason   text,
+  entity   text,
+  entity_id bigint
+);
+comment on table web.karma_log is 'Ledger of karma points gained or lost by a user; a user''s karma is the sum (view web.user_karma). Ranks are core.lookup rows (scope web.karma_rank, extra.min_karma).';
+create index on web.karma_log (user_id);
+
+create view web.user_karma with (security_invoker = true) as
+  select user_id, sum(delta)::int as karma from web.karma_log group by user_id;
+comment on view web.user_karma is 'Current karma per user.';
+
+create table web.challenge (
+  like core._base including all,
+  name     text not null,
+  period   text not null default 'once' check (period in ('once','daily','weekly','monthly','yearly')),
+  valid    daterange not null default '(,)',
+  state    text not null default 'draft' check (state in ('draft','in_progress','done')),
+  user_ids bigint[] not null default '{}',
+  goals    jsonb not null default '[]',
+  reward_badge_id bigint references web.badge,
+  owner_id bigint references core.app_user
+);
+comment on table web.challenge is 'Set of measurable goals for a group of users over a period. goals = [{key, label, query, target, higher_is_better}].';
+
+create table web.goal (
+  like core._base including all,
+  challenge_id bigint not null references web.challenge on delete cascade,
+  user_id   bigint not null references core.app_user on delete cascade,
+  goal_key  text not null,
+  period    daterange not null,
+  target    numeric not null,
+  current   numeric not null default 0,
+  state     text not null default 'in_progress' check (state in ('in_progress','reached','failed','cancelled'))
+);
+comment on table web.goal is 'One user''s progress towards one goal of a challenge for one period.';
+
+-- =====================================================================
+create function web.add_karma(p_user_id bigint, p_delta int, p_reason text, p_entity text default null, p_entity_id bigint default null)
+returns void language sql security definer set search_path = web, core, pg_temp as $$
+  insert into web.karma_log (user_id, delta, reason, entity, entity_id) select p_user_id, p_delta, p_reason, p_entity, p_entity_id where p_delta <> 0
+$$;
+
+create function web.cart_add(p_site_id bigint, p_variant_id bigint, p_quantity numeric default 1, p_party_id bigint default null, p_visitor_token text default null)
+returns bigint language plpgsql security definer set search_path = web, sales, catalog, core, pg_temp set app.action = 'on' as $$
+declare s web.site; v_visitor bigint; v_party bigint; v_order bigint; v_line bigint;
+begin
+  select * into s from web.site where id = p_site_id and active;
+  if not found then perform core.fail('not_found', 'site not found'); end if;
+  if not exists (select 1 from catalog.variant v join catalog.product p on p.id = v.product_id where v.id = p_variant_id and v.active and p.is_published and p.can_sell) then
+    perform core.fail('product_unavailable', 'this product is not for sale online');
+  end if;
+  select id, party_id into v_visitor, v_party from web.visitor where token = p_visitor_token;
+  if p_party_id is not null and p_party_id is distinct from core.my_party_id() then
+    perform core.require('sales', 'write');  -- only staff may fill someone else's cart
+  end if;
+  v_party := coalesce(p_party_id, core.my_party_id(), v_party);
+  if v_party is null then
+    -- anonymous carts are held on a shared "public" party until checkout identifies the customer
+    select party_id into v_party from core.app_user where kind = 'public' and company_id = s.company_id order by id limit 1;
+    if v_party is null then perform core.fail('no_public_user', 'no public user exists for anonymous carts'); end if;
+  end if;
+  select id into v_order from sales.sales_order
+   where site_id = s.id and state = 'draft' and ((v_visitor is not null and visitor_id = v_visitor) or (v_visitor is null and party_id = v_party))
+   order by id desc limit 1;
+  if v_order is null then
+    insert into sales.sales_order (company_id, party_id, site_id, visitor_id, team_id, owner_id, warehouse_id,
+                                  price_list_id)
+    values (s.company_id, v_party, s.id, v_visitor, s.team_id, s.owner_id, s.warehouse_id, s.price_list_ids[1]) returning id into v_order;
+  end if;
+  select id into v_line from sales.sales_order_line where order_id = v_order and variant_id = p_variant_id and not is_reward and not is_delivery limit 1;
+  if v_line is not null then
+    if (select quantity + p_quantity from sales.sales_order_line where id = v_line) <= 0 then
+      delete from sales.sales_order_line where id = v_line;
+    else
+      update sales.sales_order_line set quantity = quantity + p_quantity, unit_price = null where id = v_line;
+    end if;
+  elsif p_quantity > 0 then
+    insert into sales.sales_order_line (order_id, variant_id, quantity) values (v_order, p_variant_id, p_quantity);
+  end if;
+  return v_order;
+end $$;
+comment on function web.cart_add(bigint, bigint, numeric, bigint, text) is '@action Add a quantity of a published variant to the shopper''s cart on a site (negative quantity removes). The cart is the draft sales order of the signed-in party or of the anonymous visitor token; it is created on first use. Returns the cart (sales order) id.';
+
+create function web.on_transaction_done(p_entity_id bigint, p_payload jsonb) returns void language plpgsql as $$
+begin
+  -- an online payment for a cart confirms the order
+  if exists (select 1 from accounting.payment_transaction t where t.id = (p_payload ->> 'transaction_id')::bigint and t.entity = 'sales.sales_order') then
+    perform core.trust_begin(); perform sales.order_confirm(p_entity_id) from sales.sales_order where id = p_entity_id and state in ('draft','sent'); perform core.trust_end();
+  end if;
+end $$;
+insert into core.hook (topic, handler) values ('accounting.payment_transaction.done', 'web.on_transaction_done');
+
+create function web.forum_vote(p_post_id bigint, p_vote int) returns int language plpgsql as $$
+declare p web.forum_post; f web.forum; v_old int; v_karma int; v_score int;
+begin
+  perform core.require('web', 'read');
+  select * into p from web.forum_post where id = p_post_id for update;
+  if not found then perform core.fail('not_found', 'post not found'); end if;
+  if p.author_id = core.uid() then perform core.fail('vote_own_post', 'you cannot vote on your own post'); end if;
+  if p_vote not in (-1, 0, 1) then perform core.fail('vote_invalid', 'vote must be -1, 0 or 1'); end if;
+  select * into f from web.forum where id = p.forum_id;
+  select coalesce((select karma from web.user_karma where user_id = core.uid()), 0) into v_karma;
+  if p_vote <> 0 and v_karma < (f.karma_rules ->> case when p_vote = 1 then 'upvote' else 'downvote' end)::int then
+    perform core.fail('karma_insufficient', format('%s karma needed to vote, you have %s', f.karma_rules ->> case when p_vote = 1 then 'upvote' else 'downvote' end, v_karma));
+  end if;
+  select vote into v_old from web.forum_vote where post_id = p.id and user_id = core.uid();
+  if p_vote = 0 then delete from web.forum_vote where post_id = p.id and user_id = core.uid();
+  else
+    insert into web.forum_vote (post_id, user_id, vote) values (p.id, core.uid(), p_vote)
+    on conflict (post_id, user_id) do update set vote = excluded.vote;
+  end if;
+  perform web.add_karma(p.author_id,
+     case p_vote when 1 then (f.karma_rules ->> 'gain_upvote')::int when -1 then (f.karma_rules ->> 'loss_downvote')::int else 0 end
+   - case coalesce(v_old, 0) when 1 then (f.karma_rules ->> 'gain_upvote')::int when -1 then (f.karma_rules ->> 'loss_downvote')::int else 0 end,
+     'forum vote', 'web.forum_post', p.id);
+  update web.forum_post set vote_score = coalesce((select sum(vote) from web.forum_vote where post_id = p.id), 0) where id = p.id returning vote_score into v_score;
+  return v_score;
+end $$;
+comment on function web.forum_vote(bigint, int) is '@action Vote on a forum post as the current user: 1 = up, -1 = down, 0 = remove vote. Needs enough karma; adjusts the author''s karma. Returns the post''s new score.';
+
+create function web.forum_accept_answer(p_post_id bigint) returns void language plpgsql as $$
+declare a web.forum_post; q web.forum_post; f web.forum;
+begin
+  select * into a from web.forum_post where id = p_post_id;
+  select * into q from web.forum_post where id = a.parent_id;
+  if q.id is null then perform core.fail('not_an_answer', 'only answers can be accepted'); end if;
+  if q.author_id is distinct from core.uid() then perform core.require('web', 'write'); end if;
+  select * into f from web.forum where id = q.forum_id;
+  update web.forum_post set is_accepted = false where parent_id = q.id and is_accepted;
+  update web.forum_post set is_accepted = true where id = a.id;
+  perform web.add_karma(a.author_id, (f.karma_rules ->> 'gain_accept')::int, 'answer accepted', 'web.forum_post', a.id);
+end $$;
+comment on function web.forum_accept_answer(bigint) is '@action Mark an answer as the accepted one (question author or moderator); rewards the answer''s author with karma.';
+
+create function web.course_enroll(p_course_id bigint, p_party_id bigint default null) returns bigint language plpgsql as $$
+declare c web.course; v_party bigint := coalesce(p_party_id, core.my_party_id()); v_id bigint;
+begin
+  select * into c from web.course where id = p_course_id and active;
+  if not found then perform core.fail('not_found', 'course not found'); end if;
+  if p_party_id is not null and p_party_id is distinct from core.my_party_id() then perform core.require('web', 'write'); end if;
+  if c.enrollment <> 'public' and core.perm_scope('web', 'write') is null and not core.is_maintenance() then
+    perform core.fail('enrollment_restricted', format('this course requires %s', case c.enrollment when 'payment' then 'buying it' else 'an invitation' end));
+  end if;
+  insert into web.enrollment (course_id, party_id) values (c.id, v_party)
+  on conflict (course_id, party_id) do update set status = case when web.enrollment.status = 'invited' then 'joined' else web.enrollment.status end
+  returning id into v_id;
+  return v_id;
+end $$;
+comment on function web.course_enroll(bigint, bigint) is '@action Enroll a party (default: yourself) in a course. Public courses are open to all; invite-only and paid courses need staff rights or a purchase. Returns the enrollment id.';
+
+create function web.content_complete(p_content_id bigint, p_quiz_answers jsonb default null, p_party_id bigint default null) returns jsonb
+language plpgsql as $$
+declare ct web.course_content; c web.course; v_party bigint := coalesce(p_party_id, core.my_party_id()); v_pct int; v_ok boolean := true; v_attempts int; v_karma int := 0; v_user bigint; e web.enrollment;
+begin
+  if p_party_id is not null and p_party_id is distinct from core.my_party_id() then perform core.require('web', 'write'); end if;
+  select * into ct from web.course_content where id = p_content_id;
+  if not found then perform core.fail('not_found', 'lesson not found'); end if;
+  select * into c from web.course where id = ct.course_id;
+  select * into e from web.enrollment where course_id = c.id and party_id = v_party;
+  if e.id is null then perform core.fail('not_enrolled', 'enroll in the course first', 'Call web.course_enroll.'); end if;
+  insert into web.content_progress (content_id, party_id) values (ct.id, v_party) on conflict do nothing;
+  select id into v_user from core.app_user where party_id = v_party limit 1;
+  if jsonb_array_length(ct.quiz) > 0 then
+    -- p_quiz_answers = [index of chosen answer per question]
+    select bool_and(coalesce((q.value -> 'answers' -> (p_quiz_answers ->> (q.ord - 1)::int)::int ->> 'correct')::boolean, false)) into v_ok
+      from jsonb_array_elements(ct.quiz) with ordinality q(value, ord);
+    update web.content_progress set quiz_attempts = quiz_attempts + 1 where content_id = ct.id and party_id = v_party and completed_at is null
+    returning quiz_attempts into v_attempts;
+    if not coalesce(v_ok, false) then return jsonb_build_object('passed', false, 'attempts', v_attempts); end if;
+    v_karma := ct.quiz_karma[least(coalesce(v_attempts, 4), cardinality(ct.quiz_karma))];
+  end if;
+  update web.content_progress set completed_at = coalesce(completed_at, now()) where content_id = ct.id and party_id = v_party;
+  select round(100.0 * count(*) filter (where p.completed_at is not null) / nullif(count(*), 0)) into v_pct
+    from web.course_content x left join web.content_progress p on p.content_id = x.id and p.party_id = v_party
+   where x.course_id = c.id and x.is_published and not x.is_section;
+  update web.enrollment set completion_percent = coalesce(v_pct, 0),
+         status = case when v_pct >= 100 then 'completed' else 'ongoing' end,
+         completed_at = case when v_pct >= 100 then coalesce(completed_at, now()) end
+   where id = e.id;
+  if v_pct >= 100 and e.status <> 'completed' then
+    v_karma := v_karma + c.karma_on_completion;
+    perform core.emit('web.course.completed', 'web.enrollment', e.id, jsonb_build_object('course_id', c.id, 'party_id', v_party));
+  end if;
+  if v_user is not null then perform web.add_karma(v_user, v_karma, 'e-learning', 'web.course_content', ct.id); end if;
+  return jsonb_build_object('passed', true, 'completion_percent', v_pct, 'karma', v_karma);
+end $$;
+comment on function web.content_complete(bigint, jsonb, bigint) is '@action Mark a lesson as completed for a learner. For quiz lessons pass p_quiz_answers = [chosen answer index per question]; a wrong answer returns {passed:false} and counts an attempt. Updates course completion and karma. Returns {passed, completion_percent, karma}.';
+
+create function web.survey_submit(p_response_token text, p_answers jsonb) returns jsonb language plpgsql security definer set search_path = web, core, pg_temp set app.action = 'on' as $$
+declare r web.survey_response; s web.survey; q record; v_total numeric := 0; v_score numeric := 0; v_ans jsonb; v_missing text;
+begin
+  select * into r from web.survey_response where token = p_response_token for update;
+  if not found then perform core.fail('not_found', 'survey response not found'); end if;
+  if r.state = 'done' then perform core.fail('survey_done', 'this response was already submitted'); end if;
+  select * into s from web.survey where id = r.survey_id;
+  if s.time_limit_minutes is not null and r.started_at is not null and now() > r.started_at + make_interval(mins => s.time_limit_minutes::int) + interval '30 seconds' then
+    perform core.fail('survey_timeout', 'the time limit has passed');
+  end if;
+  for q in select * from web.survey_question where survey_id = s.id and not is_page order by sequence, id loop
+    v_ans := p_answers -> q.id::text;
+    if q.is_required and (v_ans is null or v_ans in ('null', '""', '[]'))
+       and (q.show_if is null or p_answers -> (q.show_if ->> 'question_id') @> to_jsonb(q.show_if ->> 'option_key') or p_answers ->> (q.show_if ->> 'question_id') = q.show_if ->> 'option_key') then
+      v_missing := q.title; exit;
+    end if;
+    if s.scoring <> 'none' then
+      if q.kind in ('single_choice','multiple_choice') then
+        v_total := v_total + coalesce((select sum(greatest((o ->> 'score')::numeric, 0)) from jsonb_array_elements(q.options) o), 0);
+        v_score := v_score + coalesce((select sum((o ->> 'score')::numeric) from jsonb_array_elements(q.options) o
+                                        where case jsonb_typeof(v_ans) when 'array' then v_ans ? (o ->> 'key') else v_ans #>> '{}' = o ->> 'key' end), 0);
+      elsif q.correct_answer is not null then
+        v_total := v_total + q.score;
+        if lower(trim(v_ans #>> '{}')) = lower(trim(q.correct_answer)) then v_score := v_score + q.score; end if;
+      end if;
+    end if;
+  end loop;
+  if v_missing is not null then perform core.fail('answer_required', format('question "%s" must be answered', v_missing)); end if;
+  update web.survey_response set answers = p_answers, state = 'done', ended_at = now(), started_at = coalesce(started_at, now()),
+         score_percent = case when s.scoring <> 'none' and v_total > 0 then round(v_score / v_total * 100, 2) end,
+         passed = case when s.scoring <> 'none' and v_total > 0 then v_score / v_total * 100 >= s.pass_percent end
+   where id = r.id returning * into r;
+  perform core.emit('web.survey_response.done', 'web.survey_response', r.id, jsonb_build_object('survey_id', s.id, 'score_percent', r.score_percent, 'passed', r.passed));
+  return jsonb_build_object('score_percent', r.score_percent, 'passed', r.passed);
+end $$;
+comment on function web.survey_submit(text, jsonb) is '@action Submit the answers of a survey response identified by its token: answers = {"<question_id>": value | [option keys]}. Validates required questions and the time limit, computes the score and pass/fail for scored surveys. Returns {score_percent, passed}.';
+
+create view web.shop_product with (security_invoker = true) as
+  select p.id as product_id, p.name, p.web_slug, p.web_description, p.sales_price, p.ribbon, p.company_id,
+         (select array_agg(category_id) from web.shop_category_product c where c.product_id = p.id) as shop_category_ids,
+         (select jsonb_agg(jsonb_build_object('variant_id', v.id, 'sku', v.sku, 'combination', v.combination,
+                                               'price', catalog.price(v.id), 'available', (select available from inventory.available(v.id)))
+                           order by v.id) from catalog.variant v where v.product_id = p.id and v.active) as variants,
+         (select round(avg(r.score), 2) from comms.rating r where r.entity = 'catalog.product' and r.entity_id = p.id and r.is_published) as rating,
+         (select count(*) from comms.rating r where r.entity = 'catalog.product' and r.entity_id = p.id and r.is_published) as rating_count
+    from catalog.product p where p.is_published and p.can_sell and p.active;
+comment on view web.shop_product is 'Published products as the online shop shows them: variants with list price and availability, categories and review rating.';

@@ -1,0 +1,169 @@
+@font-face {
+  font-family: "InterVariable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/app/assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "InterVariable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/app/assets/fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: 250 250 251;
+    --surface: 255 255 255;
+    --subtle: 244 244 246;
+    --muted: 236 236 240;
+    --line: 229 229 234;
+    --line-strong: 210 210 218;
+    --ink: 24 24 32;
+    --ink-2: 82 82 96;
+    --ink-3: 128 128 142;
+    --accent: 79 70 229;
+    --accent-ink: 255 255 255;
+    --accent-soft: 238 240 255;
+    /* chart series (assistant cards): light/dark pairs, referenced by the SVG code as var(--series-n) */
+    --series-1: #4f46e5;
+    --series-2: #0284c7;
+    --series-3: #059669;
+    --series-4: #d97706;
+    --series-5: #e11d48;
+    --series-6: #7c3aed;
+    --series-7: #0d9488;
+    --series-8: #c026d3;
+    color-scheme: light;
+  }
+  .dark {
+    --bg: 14 14 18;
+    --surface: 22 22 28;
+    --subtle: 28 28 35;
+    --muted: 38 38 47;
+    --line: 42 42 52;
+    --line-strong: 60 60 74;
+    --ink: 236 236 242;
+    --ink-2: 172 172 186;
+    --ink-3: 120 120 136;
+    --accent: 129 140 248;
+    --accent-ink: 14 14 24;
+    --accent-soft: 34 36 68;
+    --series-1: #818cf8;
+    --series-2: #38bdf8;
+    --series-3: #34d399;
+    --series-4: #fbbf24;
+    --series-5: #fb7185;
+    --series-6: #a78bfa;
+    --series-7: #2dd4bf;
+    --series-8: #e879f9;
+    color-scheme: dark;
+  }
+  html { font-feature-settings: "cv11", "ss01", "ss03"; -webkit-font-smoothing: antialiased; }
+  body { @apply bg-bg text-ink font-sans text-base; }
+  :focus-visible { @apply outline-none ring-2 ring-accent/70 ring-offset-1 ring-offset-surface; }
+  ::selection { @apply bg-accent/25; }
+  [hidden] { display: none !important; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-sm font-medium border border-line bg-surface text-ink shadow-sm transition-colors select-none whitespace-nowrap hover:bg-subtle disabled:opacity-50 disabled:pointer-events-none; }
+  .btn-primary { @apply bg-accent text-accent-ink border-transparent hover:bg-accent/90; }
+  .btn-danger { @apply bg-red-600 text-white border-transparent hover:bg-red-700; }
+  .btn-ghost { @apply border-transparent shadow-none bg-transparent hover:bg-muted text-ink-2 hover:text-ink; }
+  .btn-sm { @apply h-7 px-2 text-xs; }
+  .btn-icon { @apply w-8 px-0; }
+  .btn-icon.btn-sm { @apply w-7; }
+  .input { @apply block w-full h-8 px-2.5 rounded-md border border-line bg-surface text-sm text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:bg-subtle disabled:text-ink-2 disabled:cursor-not-allowed; }
+  textarea.input { @apply h-auto py-1.5 min-h-[64px] leading-5; }
+  select.input { @apply pr-7 appearance-none bg-no-repeat; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.5'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E"); background-position: right 6px center; background-size: 14px; }
+  .input-error { @apply border-red-500 focus:border-red-500 focus:ring-red-500/25; }
+  .label { @apply block text-xs font-medium text-ink-2 mb-1; }
+  .card { @apply bg-surface border border-line rounded-lg; }
+  .kbd { @apply inline-flex items-center h-5 px-1.5 rounded border border-line bg-subtle text-2xs font-medium text-ink-3 font-sans; }
+  .badge { @apply inline-flex items-center gap-1 h-5 px-1.5 rounded text-2xs font-medium whitespace-nowrap ring-1 ring-inset; }
+  .badge-gray { @apply bg-muted/70 text-ink-2 ring-line; }
+  .badge-blue { @apply bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/20; }
+  .badge-green { @apply bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/20; }
+  .badge-amber { @apply bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/20; }
+  .badge-red { @apply bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-400/10 dark:text-rose-300 dark:ring-rose-400/20; }
+  .badge-violet { @apply bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-400/10 dark:text-violet-300 dark:ring-violet-400/20; }
+  .dot { @apply inline-block w-1.5 h-1.5 rounded-full bg-current; }
+  .nav-item { @apply flex items-center gap-2 h-7 px-2 rounded-md text-sm text-ink-2 hover:bg-muted hover:text-ink transition-colors; }
+  .nav-item[aria-current="page"] { @apply bg-muted text-ink font-medium; }
+  /* menus and pickers sit above modals (z-80) and below toasts (z-90) */
+  .menu { @apply absolute z-[85] min-w-[200px] p-1 bg-surface border border-line rounded-lg shadow-pop animate-pop-in; }
+  .menu-item { @apply flex w-full items-center gap-2 min-h-8 px-2 rounded-md text-sm text-ink hover:bg-subtle focus:bg-subtle focus:outline-none text-left; }
+  .tbl { @apply w-full text-sm border-separate border-spacing-0; }
+  .tbl th { @apply sticky top-0 z-10 bg-subtle/95 backdrop-blur text-left text-2xs uppercase tracking-wide font-semibold text-ink-3 px-3 h-8 border-b border-line whitespace-nowrap; }
+  .tbl td { @apply px-3 h-9 border-b border-line whitespace-nowrap max-w-[320px] truncate; }
+  .tbl tbody tr { @apply hover:bg-subtle/70 cursor-pointer; }
+  .tbl tbody tr:focus-visible { @apply ring-2 ring-inset ring-accent/60 ring-offset-0; }
+  .skeleton { @apply rounded bg-muted animate-pulse; }
+  .field-error { @apply mt-1 text-xs text-red-600 dark:text-red-400 flex items-start gap-1; }
+  .chip { @apply inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-accent-soft text-xs text-ink border border-accent/20; }
+  .tab { @apply h-8 px-2.5 text-sm text-ink-3 border-b-2 border-transparent hover:text-ink; }
+  .tab[aria-selected="true"] { @apply text-ink border-accent font-medium; }
+  .seg { @apply inline-flex p-0.5 rounded-md bg-muted; }
+  .seg button { @apply h-6 px-2 rounded text-xs text-ink-2; }
+  .seg button[aria-pressed="true"] { @apply bg-surface text-ink shadow-sm font-medium; }
+  .scroll-thin { scrollbar-width: thin; }
+  /* Bespoke entity views (views/entity/): kanban boards and card grids. The board scrolls inside its own
+     container, so narrow screens never get page-level horizontal scroll. */
+  .kanban { @apply flex items-start gap-3 overflow-x-auto scroll-thin px-4 sm:px-6 pb-6; }
+  .kanban-col { @apply w-[280px] shrink-0 rounded-xl border border-line bg-subtle/60; }
+  .kanban-body { @apply p-2 space-y-2 min-h-[72px] max-h-[65vh] overflow-y-auto scroll-thin rounded-b-xl; }
+  .kcard { @apply card block w-full p-3 space-y-1 text-left cursor-pointer transition-colors hover:border-accent/50; }
+  .cardgrid { @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3; }
+  /* Schema explorer (views/schema.js): multi-line column rows, and visible focus on SVG diagram
+     nodes (ring-* is a box-shadow, which doesn't paint on SVG elements). */
+  .tbl-tall td { @apply whitespace-normal h-auto py-2 max-w-none; }
+  svg [role="link"]:focus-visible { @apply outline-none; }
+  svg [role="link"]:focus-visible rect { @apply stroke-accent; stroke-width: 2px; }
+  /* Stepper (ui.js stepper()): the wizard's progress and a workflow run's steps, horizontal or vertical. */
+  .stepper { @apply list-none m-0 p-0 text-sm text-ink-3; }
+  .stepper-h { @apply flex flex-wrap items-center gap-y-1.5; }
+  .stepper-h .step { @apply flex items-center gap-1.5 min-w-0; }
+  .stepper-h .step-line { @apply w-4 h-px bg-line mx-1 shrink-0; }
+  .stepper-h .step-hint { @apply hidden; }
+  .stepper-v { @apply flex flex-col; }
+  .stepper-v .step { @apply flex items-start gap-2.5 min-w-0; }
+  .stepper-v .step-rail { @apply flex flex-col items-center self-stretch shrink-0; }
+  .stepper-v .step-line { @apply w-px flex-1 min-h-[10px] bg-line my-1; }
+  .stepper-v .step-body { @apply min-w-0 flex-1 pb-3 pt-px; }
+  .stepper-v .step:last-child .step-body { @apply pb-0; }
+  .step-body { @apply flex flex-col min-w-0; }
+  .step-label { @apply inline-flex items-center gap-1.5 flex-wrap text-ink-3 break-words; }
+  .step-meta { @apply text-2xs font-normal text-ink-3; }
+  .step-hint { @apply text-xs font-normal text-ink-3 mt-0.5 break-words; }
+  .step.is-current .step-label { @apply text-ink font-medium; }
+  .step.is-done .step-label { @apply text-ink-2; }
+  .step.is-failed .step-label { @apply text-rose-700 dark:text-rose-300 font-medium; }
+  .step.is-skipped .step-label { @apply line-through; }
+  .step-dot { @apply w-5 h-5 rounded-full grid place-items-center text-2xs font-semibold shrink-0 bg-muted text-ink-3; }
+  .step-dot.is-done { @apply bg-accent text-accent-ink; }
+  .step-dot.is-current { @apply bg-accent-soft text-accent ring-1 ring-accent/40; }
+  .step-dot.is-failed { @apply bg-rose-500 text-white dark:bg-rose-400 dark:text-rose-950; }
+  .stepper-sm { @apply text-2xs uppercase tracking-wide font-semibold; }
+  .stepper-sm .step-label { @apply font-semibold; }
+  /* Sanitised HTML message bodies (see sanitizeHtml in ui.js). */
+  .msg-html > * + * { @apply mt-2; }
+  .msg-html ul { @apply list-disc pl-5; }
+  .msg-html ol { @apply list-decimal pl-5; }
+  .msg-html blockquote { @apply border-l-2 border-line pl-3 text-ink-3; }
+  .msg-html pre { @apply whitespace-pre-wrap font-mono text-xs; }
+  .msg-html h1, .msg-html h2, .msg-html h3, .msg-html h4, .msg-html h5, .msg-html h6 { @apply font-semibold text-ink; }
+  .msg-html td, .msg-html th { @apply pr-3 align-top text-left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse { display: none; }
+}

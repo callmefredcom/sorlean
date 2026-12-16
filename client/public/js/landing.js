@@ -1,0 +1,25 @@
+// Landing page: theme toggle (shared with the app) and the "Try as ..." links, which need demo sign-in.
+import { applyTheme, currentTheme } from "./state.js";
+
+document.getElementById("theme")?.addEventListener("click", () => applyTheme(currentTheme() === "dark" ? "light" : "dark"));
+
+// GET /demo/users exists only when the server runs with --demo (./demo.sh). Without it, the scenario links
+// still open the right screen after a normal sign-in.
+fetch("/demo/users", { headers: { Accept: "application/json" } })
+  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((users) => {
+    const logins = new Set((users || []).map((u) => u.login));
+    for (const a of document.querySelectorAll("a[data-as]")) {
+      if (!logins.has(a.dataset.as)) dropDemoUser(a);
+    }
+  })
+  .catch(() => {
+    document.getElementById("demo-off").hidden = false;
+    for (const a of document.querySelectorAll("a[data-as]")) dropDemoUser(a);
+  });
+
+function dropDemoUser(a) {
+  const url = new URL(a.href, location.origin);
+  url.searchParams.delete("as");
+  a.href = url.pathname + url.search;
+}

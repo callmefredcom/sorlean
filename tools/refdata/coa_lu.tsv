@@ -1,0 +1,415 @@
+code	type	reconcile	en	fr
+101000	equity	0	Issued share capital	Capital souscrit
+102000	equity	0	Subscribed capital not called	Capital souscrit non appelé
+103000	current_asset	0	Subscribed capital called but unpaid	Capital souscrit appelé et non versé
+104000	equity	0	Capital of sole traders and partnerships	Capital des entreprises individuelles, des sociétés de personnes et assimilées
+111000	equity	0	Share premium	Primes d’émission
+113000	equity	0	Contribution premium	Primes d’apport
+115000	equity	0	Equity contribution not remunerated by shares	Apport en capitaux propres non rémunéré par des titres
+131000	equity	0	Legal reserve	Réserve légale
+133000	equity	0	Reserves provided for by the articles	Réserves statutaires
+138100	equity	0	Other available reserves	Autres réserves disponibles
+138210	equity	0	Net wealth tax reserve	Réserve pour l’impôt sur la fortune (IF)
+138280	equity	0	Other unavailable reserves	Réserves non disponibles non visées ci-dessus
+141100	equity	0	Results brought forward pending allocation	Résultats reportés en instance d’affectation
+141200	equity	0	Results brought forward	Résultats reportés (affectés)
+142000	current_year_result	0	Profit or loss for the financial year	Résultat de l’exercice
+162100	equity	0	Capital grants on land and buildings	Subventions sur terrains, aménagements et constructions
+162200	equity	0	Capital grants on plant and machinery	Subventions sur installations techniques et machines
+162300	equity	0	Capital grants on other fixtures, tools and equipment	Subventions sur autres installations, outillage et mobilier (y compris matériel roulant)
+168000	equity	0	Other capital investment grants	Autres subventions d’investissement en capital
+181000	non_current_liability	0	Provisions for pensions and similar obligations	Provisions pour pensions et obligations similaires
+182000	non_current_liability	0	Provisions for taxation	Provisions pour impôts
+188100	non_current_liability	0	Operating provisions	Provisions d’exploitation
+188200	non_current_liability	0	Financial provisions	Provisions financières
+194100	current_liability	0	Bank borrowings due within one year	Dettes envers des établissements de crédit – dont la durée résiduelle est inférieure ou égale à un an
+194200	non_current_liability	0	Bank borrowings due after one year	Dettes envers des établissements de crédit – dont la durée résiduelle est supérieure à un an
+201000	fixed_asset	0	Formation and start-up costs	Frais de constitution et de premier établissement
+203000	fixed_asset	0	Capital increase and restructuring costs	Frais d’augmentation de capital et d’opérations diverses (fusions, scissions, transformations)
+204000	fixed_asset	0	Loan issue costs	Frais d’émission d’emprunts
+208000	fixed_asset	0	Other similar formation expenses	Autres frais assimilés
+211000	fixed_asset	0	Development costs	Immobilisations incorporelles – Frais de développement
+212110	fixed_asset	0	Concessions (acquired)	Concessions, brevets, licences, marques ainsi que droits et valeurs similaires – acquis à titre onéreux (hors fonds de commerce) – Concessions
+212120	fixed_asset	0	Patents (acquired)	Concessions, brevets, licences, marques ainsi que droits et valeurs similaires – acquis à titre onéreux (hors fonds de commerce) – Brevets
+212130	fixed_asset	0	Software licences (acquired)	Concessions, brevets, licences, marques ainsi que droits et valeurs similaires – acquis à titre onéreux (hors fonds de commerce) – Licences informatiques
+212140	fixed_asset	0	Trademarks and franchises (acquired)	Concessions, brevets, licences, marques ainsi que droits et valeurs similaires – acquis à titre onéreux (hors fonds de commerce) – Marques et franchises
+213000	fixed_asset	0	Goodwill (acquired for consideration)	Fonds de commerce, dans la mesure où il a été acquis à titre onéreux
+214000	fixed_asset	0	Intangible assets in progress and payments on account	Acomptes versés et immobilisations incorporelles en cours
+221111	fixed_asset	0	Built land in Luxembourg	Terrains bâtis
+221118	fixed_asset	0	Other land in Luxembourg	Autres terrains
+221120	fixed_asset	0	Land abroad	Terrains à l’étranger
+221210	fixed_asset	0	Land improvements in Luxembourg	Agencements et aménagements de terrains au Luxembourg
+221311	fixed_asset	0	Residential buildings in Luxembourg	Constructions / Bâtiments résidentiels
+221312	fixed_asset	0	Non-residential buildings in Luxembourg	Constructions / Bâtiments non résidentiels
+221318	fixed_asset	0	Other buildings in Luxembourg	Autres constructions / bâtiments
+221320	fixed_asset	0	Buildings abroad	Constructions / Bâtiments à l’étranger
+221410	fixed_asset	0	Building fit-out and improvements in Luxembourg	Agencements et aménagements de constructions / bâtiments au Luxembourg
+222100	fixed_asset	0	Technical installations	Installations techniques
+222200	fixed_asset	0	Machinery	Machines
+223100	fixed_asset	0	Transport and handling equipment	Equipement de transport et de manutention
+223200	fixed_asset	0	Motor vehicles	Véhicules de transport
+223300	fixed_asset	0	Tools	Outillage
+223400	fixed_asset	0	Furniture	Mobilier
+223500	fixed_asset	0	Computer equipment	Matériel informatique
+223800	fixed_asset	0	Other fixtures and installations	Autres installations
+224110	fixed_asset	0	Land and buildings under construction in Luxembourg	Terrains, aménagements et constructions – Terrains, aménagements et constructions au Luxembourg
+224200	fixed_asset	0	Plant and machinery under construction and payments on account	Acomptes versés et immobilisations corporelles en cours – Installations techniques et machines
+224300	fixed_asset	0	Other equipment under construction and payments on account	Acomptes versés et immobilisations corporelles en cours – Autres installations, outillage et mobilier (y compris matériel roulant)
+231000	non_current_asset	0	Shares in affiliated undertakings	Parts dans des entreprises liées
+232000	non_current_asset	0	Loans to affiliated undertakings	Créances sur des entreprises liées
+233000	non_current_asset	0	Participating interests	Participations
+234000	non_current_asset	0	Loans to undertakings with a participating interest	Créances sur des entreprises avec lesquelles l’entreprise a un lien de participation
+236100	non_current_asset	0	Long-term loans granted	Prêts, dépôts et créances immobilisés – Prêts
+236200	non_current_asset	0	Deposits and guarantees paid	Prêts, dépôts et créances immobilisés – Dépôts et cautionnements versés
+236300	non_current_asset	0	Other long-term receivables	Prêts, dépôts et créances immobilisés – Créances immobilisées
+301000	current_asset	0	Raw materials	Stocks de matières premières
+303000	current_asset	0	Consumable materials and supplies	Stocks de matières et fournitures consommables
+304000	current_asset	0	Packaging	Stocks d’emballages
+311000	current_asset	0	Work in progress	Stocks de produits en cours de fabrication
+312000	current_asset	0	Contracts in progress - goods	Commandes en cours – produits
+313000	current_asset	0	Contracts in progress - services	Commandes en cours – prestations de services
+315000	current_asset	0	Payments received deducted from work in progress	Acomptes reçus déduits des stocks de produits en cours de fabrication et commandes en cours
+321000	current_asset	0	Finished goods	Stocks de produits finis
+322000	current_asset	0	Semi-finished goods	Stocks de produits intermédiaires
+323000	current_asset	0	Residual products, waste and scrap	Stocks de produits résiduels (déchets, rebuts, matières de récupération)
+361000	current_asset	0	Merchandise	Stocks de marchandises
+370000	current_asset	0	Payments on account for inventories	Acomptes versés sur stocks
+401100	receivable	1	Trade receivables	Clients
+401200	receivable	1	Trade receivables - bills receivable	Clients – Effets à recevoir
+401300	receivable	1	Doubtful trade receivables	Clients douteux ou litigieux
+401400	current_asset	0	Invoices to be issued	Clients – Factures à établir
+401500	current_liability	0	Customers with credit balances	Clients créditeurs
+401900	current_asset	0	Allowance for doubtful trade receivables	Créances résultant de ventes et prestations de services dont la durée résiduelle est inférieure ou égale à un an – Corrections de valeur
+411110	current_asset	0	Receivables from affiliates - sales and services	Créances sur des entreprises liées dont la durée résiduelle est inférieure ou égale à un an – Ventes et prestations de services
+411120	current_asset	0	Loans and advances to affiliates	Créances sur des entreprises liées dont la durée résiduelle est inférieure ou égale à un an – Prêts et avances
+411180	current_asset	0	Other receivables from affiliates	Créances sur des entreprises liées dont la durée résiduelle est inférieure ou égale à un an – Autres créances
+411190	current_asset	0	Allowance on receivables from affiliates	Créances sur des entreprises liées dont la durée résiduelle est inférieure ou égale à un an – Corrections de valeur
+421110	current_asset	0	Staff advances and payments on account	Personnel – Avances et acomptes
+421190	current_asset	0	Allowance on staff advances	Personnel – Avances et acomptes – Corrections de valeur
+421200	current_asset	0	Receivables from shareholders	Créances sur associés ou actionnaires (autres qu’entreprises liées)
+421310	current_asset	0	Investment grants receivable	État – Subventions à recevoir – Subventions d’investissement
+421320	current_asset	0	Operating grants receivable	État – Subventions à recevoir – Subventions d’exploitation
+421380	current_asset	0	Other grants receivable	État – Subventions à recevoir – Autres subventions
+421410	current_asset	0	Corporate income tax receivable	Impôt sur le revenu des collectivités (IRC)
+421420	current_asset	0	Municipal business tax receivable	Impôt commercial communal (ICC)
+421430	current_asset	0	Net wealth tax receivable	Impôt sur la fortune (IF)
+421440	current_asset	0	Wage withholding tax receivable	Administration des Contributions Directes (ACD) – Retenue d’impôt sur traitements et salaires (RTS)
+421450	current_asset	0	Withholding tax on investment income receivable	Administration des Contributions Directes (ACD) – Retenue d’impôt sur revenus de capitaux mobiliers
+421480	current_asset	0	Other receivables from direct tax authority	ACD – Autres créances
+421500	current_asset	0	Receivables from customs and excise	Autres créances dont la durée résiduelle est inférieure ou égale à un an – Administration des Douanes et Accises (ADA)
+421611	current_asset	1	VAT input (recoverable)	TVA en amont
+421612	current_asset	1	VAT refund receivable	TVA à recevoir
+421613	current_asset	0	VAT advance payments made	TVA acomptes versés
+421618	current_asset	0	Other VAT receivables	TVA – Autres créances
+421621	current_asset	0	Registration duties receivable	Impôts indirects – Droits d’enregistrement
+421628	current_asset	0	Other indirect taxes receivable	Impôts indirects – Autres impôts indirects
+421680	current_asset	0	Other receivables from AED	AED – Autres créances
+421710	current_asset	0	Receivables from social security (CCSS)	Créances sur la sécurité sociale et autres organismes sociaux – Centre Commun de Sécurité Sociale (CCSS)
+421811	current_asset	0	Foreign VAT receivable	Impôts étrangers – TVA étrangères
+421818	current_asset	0	Other foreign taxes receivable	Impôts étrangers – Autres impôts étrangers
+421880	current_asset	0	Sundry receivables	Créances diverses – Autres créances diverses
+421890	current_asset	0	Allowance on sundry receivables	Créances diverses – Corrections de valeur
+422880	non_current_asset	0	Sundry receivables due after one year	Créances diverses – Autres créances diverses
+422890	non_current_asset	0	Allowance on long-term sundry receivables	Créances diverses – Corrections de valeur
+431100	current_liability	0	Customer advances received (within one year)	Acomptes reçus dont la durée résiduelle est inférieure ou égale à un an – Acomptes reçus sur commandes
+432100	non_current_liability	0	Customer advances received (after one year)	Acomptes reçus dont la durée résiduelle est supérieure à un an – Acomptes reçus sur commandes
+441110	payable	1	Trade payables	Dettes sur achats et prestations de services dont la durée résiduelle est inférieure ou égale à un an – Fournisseurs
+441120	current_liability	0	Supplier invoices not yet received	Fournisseurs – Factures non parvenues
+441130	current_asset	0	Suppliers with debit balances	Dettes sur achats et prestations de services dont la durée résiduelle est inférieure ou égale à un an – Fournisseurs débiteurs
+441210	payable	1	Trade payables due after one year	Dettes sur achats et prestations de services dont la durée résiduelle est supérieure à un an – Fournisseurs
+441230	current_asset	0	Suppliers with debit balances (after one year)	Dettes sur achats et prestations de services dont la durée résiduelle est supérieure à un an – Fournisseurs débiteurs
+442100	payable	1	Bills payable within one year	Effets à payer dont la durée résiduelle est inférieure ou égale à un an
+442200	non_current_liability	0	Bills payable after one year	Effets à payer dont la durée résiduelle est supérieure à un an
+451110	current_liability	0	Payables to affiliates - purchases and services	Dettes envers des entreprises liées dont la durée résiduelle est inférieure ou égale à un an – Achats et prestations de services
+451120	current_liability	0	Borrowings and advances from affiliates	Dettes envers des entreprises liées dont la durée résiduelle est inférieure ou égale à un an – Emprunts et avances
+451180	current_liability	0	Other payables to affiliates	Dettes envers des entreprises liées dont la durée résiduelle est inférieure ou égale à un an – Autres dettes
+461100	current_liability	0	Municipal taxes payable	Administrations communales
+461211	current_liability	0	Corporate income tax - estimated charge	IRC – charge fiscale estimée
+461212	current_liability	0	Corporate income tax payable	IRC – dette fiscale à payer
+461221	current_liability	0	Municipal business tax - estimated charge	ICC – charge fiscale estimée
+461222	current_liability	0	Municipal business tax payable	ICC – dette fiscale à payer
+461231	current_liability	0	Net wealth tax - estimated charge	IF – charge fiscale estimée
+461232	current_liability	0	Net wealth tax payable	IF – dette fiscale à payer
+461240	current_liability	0	Wage withholding tax payable	Administration des Contributions Directes (ACD) – Retenue d’impôt sur traitements et salaires (RTS)
+461250	current_liability	0	Withholding tax on investment income payable	Administration des Contributions Directes (ACD) – Retenue d’impôt sur revenus de capitaux mobiliers
+461280	current_liability	0	Other payables to direct tax authority	ACD – Autres dettes
+461300	current_liability	0	Payables to customs and excise	Dettes fiscales – Administration des Douanes et Accises (ADA)
+461411	current_liability	1	VAT output (collected)	TVA en aval
+461412	current_liability	1	VAT payable	TVA à payer
+461413	current_liability	0	VAT advance payments received	TVA acomptes reçus
+461418	current_liability	0	Other VAT payables	TVA – Autres dettes
+461421	current_liability	0	Registration duties payable	Impôts indirects – Droits d’enregistrement
+461428	current_liability	0	Other indirect taxes payable	Impôts indirects – Autres impôts indirects
+461480	current_liability	0	Other payables to AED	AED – Autres dettes
+461510	current_liability	0	Foreign VAT payable	Administrations fiscales étrangères – TVA étrangères
+461580	current_liability	0	Other foreign taxes payable	Administrations fiscales étrangères – Autres impôts étrangers
+462100	current_liability	0	Social security payable (CCSS)	Dettes au titre de la sécurité sociale et autres organismes sociaux – Centre Commun de Sécurité Sociale (CCSS)
+462200	current_liability	0	Payables to foreign social security bodies	Organismes étrangers de sécurité sociale
+462800	current_liability	0	Payables to other social bodies	Autres organismes sociaux
+471100	current_liability	0	Deposits and guarantees received	Dépôts et cautionnements reçus
+471200	current_liability	0	Payables to shareholders	Autres dettes dont la durée résiduelle est inférieure ou égale à un an – Dettes envers associés et actionnaires (autres qu’entreprises liées)
+471300	current_liability	0	Payables to directors, managers and statutory auditors	Dettes envers administrateurs, gérants, commissaires et organes assimilés
+471400	current_liability	0	Payables to staff (wages due)	Dettes envers le personnel
+471610	current_liability	0	Other borrowings	Autres emprunts
+471620	current_liability	0	Lease liabilities	Dettes de leasing
+471680	current_liability	0	Other similar debts	Autres dettes assimilées
+471800	current_liability	0	Sundry payables	Autres dettes dont la durée résiduelle est inférieure ou égale à un an – Autres dettes diverses
+472200	non_current_liability	0	Payables to shareholders due after one year	Autres dettes dont la durée résiduelle est supérieure à un an – Dettes envers associés et actionnaires (autres qu’entreprises liées)
+472800	non_current_liability	0	Sundry payables due after one year	Autres dettes dont la durée résiduelle est supérieure à un an – Autres dettes diverses
+481000	prepaid_expense	0	Prepaid expenses	Charges à reporter (sur un ou plusieurs exercices)
+482000	current_liability	0	Deferred income	Produits à reporter (sur un ou plusieurs exercices)
+484000	current_asset	1	Suspense account - assets	Comptes transitoires ou d’attente – Actif
+485000	current_liability	1	Suspense account - liabilities	Comptes transitoires ou d’attente – Passif
+502000	current_asset	0	Own shares	Actions propres ou parts propres
+508100	current_asset	0	Listed shares	Actions – Titres cotés
+508200	current_asset	0	Unlisted shares	Actions – Titres non cotés
+508400	current_asset	0	Listed bonds	Obligations – Titres cotés
+508500	current_asset	0	Unlisted bonds	Obligations – Titres non cotés
+508800	current_asset	0	Other marketable securities	Autres valeurs mobilières diverses
+513100	liquidity	0	Bank accounts	Banques et CCP : avoirs
+513200	current_liability	0	Bank overdrafts	Banques et CCP : découverts
+516000	liquidity	0	Cash on hand	Caisse
+517100	current_asset	1	Internal transfers - debit	Virements internes : solde débiteur
+517200	current_asset	1	Internal transfers - credit	Virements internes : solde créditeur
+518000	current_asset	0	Other cash equivalents	Autres avoirs
+601000	cost_of_sales	0	Purchases of raw materials	Achats de matières premières
+603200	cost_of_sales	0	Cleaning products	Achats de matières et fournitures consommables – Produits d’entretien
+603300	cost_of_sales	0	Workshop and store supplies and small equipment	Fournitures et petit équipement d’atelier, d’usine et de magasin
+603400	cost_of_sales	0	Work clothing	Achats de matières et fournitures consommables – Vêtements professionnels
+603500	cost_of_sales	0	Office supplies (incorporated)	Achats de matières et fournitures consommables – Fournitures administratives et de bureau
+603600	cost_of_sales	0	Fuel (incorporated)	Carburants
+603800	cost_of_sales	0	Other consumable supplies	Autres fournitures consommables
+604000	cost_of_sales	0	Purchases of packaging	Achats d’emballages
+606100	cost_of_sales	0	Purchases of merchandise	Achats de marchandises
+607100	cost_of_sales	0	Change in raw materials inventory	Variation des stocks de matières premières
+607300	cost_of_sales	0	Change in consumables inventory	Variation des stocks de matières et fournitures consommables
+607400	cost_of_sales	0	Change in packaging inventory	Variation des stocks d’emballages
+607610	cost_of_sales	0	Change in merchandise inventory	Variation des stocks de marchandises et d’autres biens destinés à la revente – Marchandises
+608110	cost_of_sales	0	Contract processing	Travail à façon
+608120	cost_of_sales	0	Research and development services	Recherche et développement
+608130	cost_of_sales	0	Architect and engineering fees	Frais d’architectes et d’ingénieurs
+608140	cost_of_sales	0	Subcontracting incorporated into products	Sous-traitance incorporée aux ouvrages et produits
+608200	cost_of_sales	0	Other materials incorporated into products	Autres achats de matériel incorporés aux ouvrages et produits
+608800	cost_of_sales	0	Other purchases incorporated into products	Autres achats incorporés aux ouvrages et produits
+609100	cost_of_sales	0	Discounts received on raw materials	RRR sur achats de matières premières
+609300	cost_of_sales	0	Discounts received on consumables	RRR sur achats de matières et fournitures consommables
+609600	cost_of_sales	0	Discounts received on merchandise	RRR sur achats de marchandises et d’autres biens destinés à la revente
+609900	cost_of_sales	0	Unallocated discounts received	Rabais, remises et ristournes (RRR) obtenus et non directement déduits des achats – RRR non affectés
+611110	expense	0	Land rent	Locations et leasing opérationnel immobiliers – Terrains
+611120	expense	0	Office and building rent	Locations et leasing opérationnel immobiliers – Constructions / Bâtiments
+611230	expense	0	Vehicle rental and operating lease	Locations et leasing opérationnel mobiliers – Matériel roulant
+611280	expense	0	Other equipment rental	Locations et leasing opérationnel mobiliers – Autres
+611300	expense	0	Service charges and co-ownership costs	Charges locatives et de copropriété
+611400	expense	0	Real estate finance lease payments	Leasing financier immobilier
+611530	expense	0	Vehicle finance lease payments	Leasing financier mobilier – Matériel roulant
+611580	expense	0	Other equipment finance lease payments	Leasing financier mobilier – Autres
+612100	expense	0	General subcontracting	Sous-traitance générale (non incorporée aux ouvrages et produits)
+612210	expense	0	Building maintenance and repairs	Entretien, réparations et maintenance – Constructions / Bâtiments
+612230	expense	0	Vehicle maintenance and repairs	Entretien, réparations et maintenance – Matériel roulant
+612280	expense	0	Other maintenance and repairs	Entretien, réparations et maintenance – Autres
+613100	expense	0	Commissions and brokerage	Commissions et courtages
+613200	expense	0	IT services	Services informatiques
+613320	expense	0	Loan issue fees	Frais sur émission d’emprunts
+613330	expense	0	Bank charges and commissions	Frais de comptes et commissions bancaires (y compris droits de garde sur titres)
+613340	expense	0	Electronic payment fees	Frais sur moyens de paiements électroniques
+613380	expense	0	Other banking services	Autres services bancaires et assimilés (hors intérêts et frais assimilés)
+613410	expense	0	Legal fees	Honoraires juridiques, de contentieux et assimilés
+613420	expense	0	Accounting, tax and audit fees	Honoraires comptables, fiscaux, d’audit et assimilés
+613480	expense	0	Other professional fees	Autres honoraires
+613500	expense	0	Notarial fees	Frais d’actes notariés et assimilés
+613800	expense	0	Other intermediary fees	Autres rémunérations d’intermédiaires et honoraires
+614110	expense	0	Building insurance	Assurance sur biens de l’actif – Constructions / Bâtiments
+614120	expense	0	Vehicle insurance	Assurance sur biens de l’actif – Matériel roulant
+614180	expense	0	Other asset insurance	Assurance sur biens de l’actif – Autres
+614200	expense	0	Insurance on leased assets	Assurance sur biens pris en location
+614400	expense	0	Business interruption insurance	Assurance risque d’exploitation
+614600	expense	0	Liability insurance	Assurance responsabilité civile
+614800	expense	0	Other insurance	Autres assurances
+615110	expense	0	Advertising	Annonces et insertions
+615130	expense	0	Trade fairs and exhibitions	Foires et expositions
+615140	expense	0	Customer gifts	Cadeaux à la clientèle
+615150	expense	0	Catalogues and printed matter	Catalogues et imprimés et publications
+615160	expense	0	Donations	Dons courants
+615170	expense	0	Sponsorship	Sponsoring
+615180	expense	0	Other advertising services	Autres achats de services publicitaires
+615211	expense	0	Travel - management	Voyages et déplacements – Direction (le cas échéant, exploitant et associés)
+615212	expense	0	Travel - staff	Voyages et déplacements – Personnel
+615230	expense	0	Business assignments	Frais de déplacements et de représentation – Missions
+615240	expense	0	Entertainment and hospitality	Réceptions et frais de représentation
+615310	expense	0	Postage	Frais postaux
+615320	expense	0	Telecommunications	Frais de télécommunication
+616100	expense	0	Transport on purchases	Transports sur achats
+616200	expense	0	Transport on sales	Transports sur ventes
+616800	expense	0	Other transport	Autres transports
+617100	expense	0	Temporary staff	Personnel intérimaire
+617200	expense	0	Seconded staff	Personnel prêté à l’entreprise
+618100	expense	0	Documentation and subscriptions	Documentation
+618200	expense	0	Training and seminars	Frais de formation, colloques, séminaires, conférences
+618300	expense	0	Waste disposal	Élimination des déchets industriels et non industriels
+618420	expense	0	Heating oil and fuel	Combustibles, gaz, eau et électricité (non incorporés aux ouvrages et produits) – Combustibles liquides (mazout, carburants, etc.)
+618430	expense	0	Gas	Combustibles, gaz, eau et électricité (non incorporés aux ouvrages et produits) – Gaz
+618440	expense	0	Water and sewage	Combustibles, gaz, eau et électricité (non incorporés aux ouvrages et produits) – Eau et eaux usées
+618450	expense	0	Electricity	Combustibles, gaz, eau et électricité (non incorporés aux ouvrages et produits) – Électricité
+618510	expense	0	Office supplies	Fournitures et petit équipement (non incorporés aux ouvrages et produits) – Fournitures administratives et de bureau
+618520	expense	0	Small equipment	Fournitures et petit équipement (non incorporés aux ouvrages et produits) – Petit équipement
+618530	expense	0	Work clothing (overheads)	Fournitures et petit équipement (non incorporés aux ouvrages et produits) – Vêtements professionnels
+618540	expense	0	Cleaning products (overheads)	Fournitures et petit équipement (non incorporés aux ouvrages et produits) – Produits d’entretien
+618580	expense	0	Other supplies	Fournitures et petit équipement (non incorporés aux ouvrages et produits) – Autres
+618600	expense	0	Security and surveillance	Frais de surveillance et de gardiennage
+618700	expense	0	Professional association fees	Cotisations aux associations professionnelles
+618800	expense	0	Other external charges	Autres charges externes diverses
+619000	expense	0	Discounts received on external charges	Rabais, remises et ristournes (RRR) obtenus et non directement déduits des autres charges externes
+621110	expense	0	Base salaries	Salaires de base
+621121	expense	0	Sunday work supplements	Suppléments pour travail – Dimanche
+621122	expense	0	Public holiday supplements	Suppléments pour travail – Jours fériés légaux
+621123	expense	0	Overtime	Suppléments pour travail – Heures supplémentaires
+621128	expense	0	Other salary supplements	Suppléments pour travail – Autres suppléments
+621140	expense	0	Bonuses and commissions	Gratifications, primes et commissions
+621150	expense	0	Benefits in kind	Salaires bruts – Avantages en nature
+621160	expense	0	Severance pay	Indemnités de licenciement
+621170	expense	0	Statutory post-death salary (trimestre de faveur)	Trimestre de faveur
+621800	expense	0	Other employee benefits	Autres avantages
+621900	expense	0	Salary reimbursements	Remboursements sur salaires
+622100	expense	0	Student wages	Autre personnel – Étudiants
+622200	expense	0	Casual wages	Autre personnel – Salaires occasionnels
+622800	expense	0	Other staff wages	Autre personnel – Autres
+623100	expense	0	Employer pension contributions	Charges sociales couvrant les pensions
+623200	expense	0	Other employer social charges	Autres charges sociales (y inclus maladie, accident, etc.)
+624110	expense	0	Contributions to external pension funds	Primes à des fonds de pensions extérieurs
+624120	expense	0	Change in supplementary pension provisions	Variations sur provisions pour pensions complémentaires
+624150	expense	0	Supplementary pensions paid by employer	Pensions complémentaires versées par l’employeur
+624800	expense	0	Other staff costs	Autres frais de personnel non visés ci-dessus
+631100	depreciation	0	Depreciation of formation costs	DCV sur frais de constitution et de premier établissement
+632100	depreciation	0	Amortisation of development costs	DCV sur frais de développement
+632200	depreciation	0	Amortisation of concessions, patents and licences	DCV sur concessions, brevets, licences, marques ainsi que droits et valeurs similaires
+632300	depreciation	0	Amortisation of goodwill	DCV sur fonds de commerce dans la mesure où il a été acquis à titre onéreux
+633130	depreciation	0	Depreciation of buildings	DCV sur constructions / bâtiments
+633140	depreciation	0	Depreciation of building fit-out	DCV sur agencements et aménagements de constructions / bâtiments
+633200	depreciation	0	Depreciation of plant and machinery	DCV sur installations techniques et machines
+633300	depreciation	0	Depreciation of other equipment and vehicles	DCV sur autres installations, outillage et mobilier (y compris matériel roulant)
+634100	depreciation	0	Write-down of raw materials and consumables	DCV sur stocks de matières premières et consommables
+634300	depreciation	0	Write-down of finished goods	DCV sur stocks de produits
+634400	depreciation	0	Write-down of merchandise	DCV sur stocks de marchandises et d’autres biens destinés à la revente
+635100	depreciation	0	Write-down of trade receivables	DCV sur créances résultant de ventes et prestations de services
+635300	depreciation	0	Write-down of other receivables	DCV sur autres créances
+641300	expense	0	Software licence royalties	Redevances pour concessions, brevets, licences, marques, droits et valeurs similaires – Licences informatiques
+641400	expense	0	Trademark and franchise royalties	Redevances pour concessions, brevets, licences, marques, droits et valeurs similaires – Marques et franchises
+642000	expense	0	Compensation and damages	Indemnités, dommages et intérêts
+643100	expense	0	Directors attendance fees	Jetons de présence
+643200	expense	0	Directors profit shares (tantiemes)	Tantièmes
+643800	expense	0	Other directors remuneration	Autres rémunérations assimilées
+644110	expense	0	Book value of intangible assets disposed	Moins-values de cession d’immobilisations incorporelles – Valeur comptable d’immobilisations incorporelles cédées
+644120	expense	0	Proceeds from disposal of intangible assets (loss)	Moins-values de cession d’immobilisations incorporelles – Produits de cession d’immobilisations incorporelles
+644210	expense	0	Book value of tangible assets disposed	Moins-values de cession d’immobilisations corporelles – Valeur comptable d’immobilisations corporelles cédées
+644220	expense	0	Proceeds from disposal of tangible assets (loss)	Moins-values de cession d’immobilisations corporelles – Produits de cession d’immobilisations corporelles
+645100	expense	0	Bad debts - trade receivables	Pertes sur créances irrécouvrables – Créances résultant de ventes et de prestations de services
+645400	expense	0	Bad debts - other receivables	Pertes sur créances irrécouvrables – Autres créances
+646100	expense	0	Property tax	Impôt foncier
+646200	expense	0	Non-recoverable VAT	TVA non récupérable
+646300	expense	0	Import duties	Droits sur les marchandises en provenance de l’étranger
+646510	expense	0	Registration duties	Droits d’enregistrement et de timbre, droits d’hypothèques – Droits d’enregistrement
+646580	expense	0	Stamp and mortgage duties	Autres droits d’enregistrement et de timbre, droits d’hypothèques
+646600	expense	0	Vehicle tax	Taxes sur les véhicules
+646700	expense	0	Licence tax for drinks outlets	Taxe de cabaretage
+646800	expense	0	Other duties and taxes	Autres droits et taxes
+648100	expense	0	Fines and penalties	Amendes, sanctions et pénalités
+648800	expense	0	Sundry operating charges	Charges d’exploitation diverses
+649100	expense	0	Allocation to tax provisions	Dotations aux provisions pour impôts
+649200	expense	0	Allocation to operating provisions	Dotations aux provisions d’exploitation
+655210	other_expense	0	Interest on bank accounts	Intérêts bancaires et assimilés – Intérêts sur comptes bancaires
+655220	other_expense	0	Interest on bank financing	Intérêts bancaires sur opérations de financement
+655232	other_expense	0	Interest on finance leases	Intérêts sur leasings financiers – Intérêts sur leasings financiers – autres
+655300	other_expense	0	Interest on trade payables	Intérêts sur dettes commerciales
+655410	other_expense	0	Interest to affiliates	Intérêts sur des entreprises liées et sur des entreprises avec lesquelles l’entreprise a un lien de participation – Intérêts sur des entreprises liées
+655420	other_expense	0	Interest to participating undertakings	Intérêts sur des entreprises liées et sur des entreprises avec lesquelles l’entreprise a un lien de participation – Intérêts sur des entreprises avec lesquelles l’entreprise a un lien de participation
+655620	other_expense	0	Cash discounts granted	Escomptes accordés – autres
+655820	other_expense	0	Interest on other borrowings	Intérêts sur autres emprunts et dettes – autres
+656200	other_expense	0	Exchange losses	Pertes de change – autres
+658200	other_expense	0	Other financial charges	Autres charges financières – autres
+659200	other_expense	0	Allocation to financial provisions	Dotations aux provisions financières – autres
+671100	expense	0	Corporate income tax - current year	IRC – exercice courant
+671200	expense	0	Corporate income tax - prior years	IRC – exercices antérieurs
+672100	expense	0	Municipal business tax - current year	ICC – exercice courant
+672200	expense	0	Municipal business tax - prior years	ICC – exercices antérieurs
+673100	expense	0	Foreign withholding taxes	Impôts étrangers sur le résultat – Retenues d’impôt à la source
+673210	expense	0	Foreign permanent establishment tax - current year	Impôts supportés par les établissements stables – Exercice courant
+673220	expense	0	Foreign permanent establishment tax - prior years	Impôts supportés par les établissements stables – Exercices antérieurs
+679000	expense	0	Allocation to deferred tax provisions	Dotations aux provisions pour impôts différés
+681100	expense	0	Net wealth tax - current year	IF – exercice courant
+681200	expense	0	Net wealth tax - prior years	IF – exercices antérieurs
+682000	expense	0	Subscription tax	Taxe d’abonnement
+683000	expense	0	Other foreign taxes	Impôts étrangers
+688000	expense	0	Other taxes	Autres impôts
+702100	income	0	Sales of finished goods	Ventes de produits finis
+702200	income	0	Sales of semi-finished goods	Ventes de produits intermédiaires
+702300	income	0	Sales of residual products	Ventes de produits résiduels
+703130	income	0	Software licence income	Redevances pour concessions, brevets, licences, marques, droits et valeurs similaires – Licences informatiques
+703210	income	0	Real estate rental income	Revenus de location – Revenus de location immobilière
+703220	income	0	Equipment rental income	Revenus de location – Revenus de location mobilière
+703300	income	0	Services rendered	Prestations de services non visées ci-dessus
+703900	income	0	Services in progress	Prestations de services en cours de réalisation
+704000	income	0	Sales of packaging	Ventes d’emballages
+705000	income	0	Commissions and brokerage earned	Commissions et courtages obtenus
+706100	income	0	Sales of merchandise	Ventes de marchandises
+708000	income	0	Other turnover	Autres éléments du chiffre d’affaires
+709200	income	0	Discounts granted on product sales	RRR sur ventes de produits
+709300	income	0	Discounts granted on services	RRR sur prestations de services
+709600	income	0	Discounts granted on merchandise sales	RRR sur ventes de marchandises et d’autres biens destinés à la revente
+709900	income	0	Unallocated discounts granted	Rabais, remises et ristournes (RRR) accordés et non directement déduits des ventes – RRR non affectés
+711100	other_income	0	Change in work in progress	Variation des stocks de produits en cours de fabrication
+711200	other_income	0	Change in contracts in progress - goods	Variation des stocks : commandes en cours – produits
+711300	other_income	0	Change in contracts in progress - services	Variation des stocks : commandes en cours – prestations de services
+711400	other_income	0	Change in buildings under construction	Variation des stocks : immeubles en construction
+712100	other_income	0	Change in finished goods	Variation des stocks de produits finis
+712200	other_income	0	Change in semi-finished goods	Variation des stocks de produits intermédiaires
+712300	other_income	0	Change in residual products	Variation des stocks de produits résiduels
+721100	other_income	0	Own work capitalised - development costs	Immobilisations incorporelles – Frais de développement
+722100	other_income	0	Own work capitalised - land and buildings	Immobilisations corporelles – Terrains, aménagements et constructions
+722200	other_income	0	Own work capitalised - plant and machinery	Immobilisations corporelles – Installations techniques et machines
+722300	other_income	0	Own work capitalised - other equipment	Immobilisations corporelles – Autres installations, outillage et mobilier (y compris matériel roulant)
+732200	other_income	0	Reversal of amortisation on concessions, patents and licences	RCV sur concessions, brevets, licences, marques ainsi que droits et valeurs similaires
+733130	other_income	0	Reversal of depreciation on buildings	RCV sur constructions / bâtiments
+733140	other_income	0	Reversal of depreciation on building fit-out	RCV sur agencements et aménagements de constructions / bâtiments
+733200	other_income	0	Reversal of depreciation on plant and machinery	RCV sur installations techniques et machines
+733300	other_income	0	Reversal of depreciation on other equipment	RCV sur autres installations, outillage et mobilier (y compris matériel roulant)
+734100	other_income	0	Reversal of write-down on raw materials	RCV sur stocks de matières premières et consommables
+734400	other_income	0	Reversal of write-down on merchandise	RCV sur stocks de marchandises et autres biens destinés à la revente
+735100	other_income	0	Reversal of write-down on trade receivables	RCV sur créances résultant de ventes et prestations de services
+741300	other_income	0	Incidental software licence income	Redevances, perçues à titre accessoire, pour concessions, brevets, licences, marques, droits et valeurs similaires – Licences informatiques
+741400	other_income	0	Incidental trademark and franchise income	Redevances, perçues à titre accessoire, pour concessions, brevets, licences, marques, droits et valeurs similaires – Marques et franchises
+742100	other_income	0	Incidental real estate rental income	Revenus de location à titre accessoire – Revenus de location immobilière
+742200	other_income	0	Incidental equipment rental income	Revenus de location à titre accessoire – Revenus de location mobilière
+743000	other_income	0	Directors fees received	Jetons de présence, tantièmes et rémunérations assimilées
+744110	other_income	0	Book value of intangible assets disposed (gain)	Plus-values de cession d’immobilisations incorporelles – Valeur comptable d’immobilisations incorporelles cédées
+744120	other_income	0	Proceeds from disposal of intangible assets	Plus-values de cession d’immobilisations incorporelles – Produits de cession d’immobilisations incorporelles
+744210	other_income	0	Book value of tangible assets disposed (gain)	Plus-values de cession d’immobilisations corporelles – Valeur comptable d’immobilisations corporelles cédées
+744220	other_income	0	Proceeds from disposal of tangible assets	Plus-values de cession d’immobilisations corporelles – Produits de cession d’immobilisations corporelles
+745100	other_income	0	Product subsidies	Subventions sur produits
+745200	other_income	0	Interest subsidies	Bonifications d’intérêt
+745300	other_income	0	Compensatory allowances	Indemnités compensatoires
+745400	other_income	0	Employment subsidies	Subventions destinées à promouvoir l’emploi
+745800	other_income	0	Other operating subsidies	Autres subventions d’exploitation
+746000	other_income	0	Benefits in kind income	Autres produits d’exploitation – Avantages en nature
+747300	other_income	0	Release of capital investment grants	Subventions d’investissement en capital
+748100	other_income	0	Insurance compensation	Indemnités d’assurance
+748800	other_income	0	Sundry operating income	Produits d’exploitation divers
+749100	other_income	0	Release of tax provisions	Reprises de provisions pour impôts
+749200	other_income	0	Release of operating provisions	Reprises de provisions d’exploitation
+755210	other_income	0	Bank interest income	Intérêts bancaires et assimilés – Intérêts sur comptes bancaires
+755232	other_income	0	Finance lease interest income	Intérêts sur leasings financiers – Intérêts sur leasings financiers – autres
+755300	other_income	0	Interest on trade receivables	Intérêts sur créances commerciales
+755410	other_income	0	Interest from affiliates	Intérêts sur des entreprises liées et sur des entreprises avec lesquelles l’entreprise a un lien de participation – Intérêts sur des entreprises liées
+755420	other_income	0	Interest from participating undertakings	Intérêts sur des entreprises liées et sur des entreprises avec lesquelles l’entreprise a un lien de participation – Intérêts sur des entreprises avec lesquelles l’entreprise a un lien de participation
+755620	other_income	0	Cash discounts received	Escomptes obtenus – autres
+755820	other_income	0	Interest on other receivables	Intérêts sur autres créances – autres
+756200	other_income	0	Exchange gains	Gains de change – autres
+758200	other_income	0	Other financial income	Autres produits financiers – autres
+759200	other_income	0	Release of financial provisions	Reprises de provisions financières – autres
+771000	other_income	0	Corporate income tax adjustments	Régularisations d’impôt sur le revenu des collectivités (IRC)
+772000	other_income	0	Municipal business tax adjustments	Régularisations d’impôt commercial communal (ICC)
+773000	other_income	0	Foreign income tax adjustments	Régularisations d’impôts étrangers sur le résultat
+779000	other_income	0	Release of deferred tax provisions	Reprises de provisions pour impôts différés
+781000	other_income	0	Net wealth tax adjustments	Régularisations d’impôt sur la fortune (IF)
+782000	other_income	0	Subscription tax adjustments	Régularisations de taxe d’abonnement
+783000	other_income	0	Foreign tax adjustments	Régularisations d’impôts étrangers
+788000	other_income	0	Other tax adjustments	Régularisations d’autres impôts

@@ -1,0 +1,101 @@
+report	code	parent	sign	prefixes	types	en	fr
+balance_sheet	capital_non_appele	actif	+	109		Subscribed capital uncalled	Capital souscrit non appelé
+balance_sheet	actif_immobilise	actif	+			FIXED ASSETS	ACTIF IMMOBILISÉ
+balance_sheet	immo_incorporelles	actif_immobilise	+	20,232,237,280,290		Intangible fixed assets	Immobilisations incorporelles
+balance_sheet	immo_corporelles	actif_immobilise	+	21,22,231,238,281,282,291,292		Tangible fixed assets	Immobilisations corporelles
+balance_sheet	immo_financieres	actif_immobilise	+	26,27,296,297		Financial fixed assets	Immobilisations financières
+balance_sheet	actif_circulant	actif	+			CURRENT ASSETS	ACTIF CIRCULANT
+balance_sheet	stocks	actif_circulant	+			Stocks and work in progress	Stocks et en-cours
+balance_sheet	stocks_matieres	stocks	+	31,32,36,38,391,392,396,398		Raw materials and other supplies	Matières premières et autres approvisionnements
+balance_sheet	stocks_en_cours	stocks	+	33,34,393,394		Work in progress (goods and services)	En-cours de production (biens et services)
+balance_sheet	stocks_produits	stocks	+	35,395		Intermediate and finished products	Produits intermédiaires et finis
+balance_sheet	stocks_marchandises	stocks	+	37,397		Goods for resale	Marchandises
+balance_sheet	avances_versees	actif_circulant	+	4091		Advances and payments on account on orders	Avances et acomptes versés sur commandes
+balance_sheet	creances	actif_circulant	+			Receivables	Créances
+balance_sheet	creances_clients	creances	+	411,413,416,417,418,491		Trade receivables	Créances clients et comptes rattachés
+balance_sheet	autres_creances	creances	+	4096,4097,4098,425,4287,4387,441,443,44562,44566,44567,44581,44582,44583,44586,4482,4487,451,456,458,462,465,467,4687,471,472,473,474,475,495,496		Other receivables	Autres créances
+balance_sheet	capital_appele_non_verse	creances	+	4562		Subscribed capital called but unpaid	Capital souscrit et appelé, non versé
+balance_sheet	vmp	actif_circulant	+	50,52,59		Marketable securities	Valeurs mobilières de placement
+balance_sheet	disponibilites	actif_circulant	+	51,53,54,58,5188		Cash	Disponibilités
+balance_sheet	charges_constatees_avance	actif_circulant	+	486		Prepaid expenses	Charges constatées d'avance
+balance_sheet	frais_emission_emprunts	actif	+	481		Loan issue costs to be spread	Frais d'émission d'emprunt à étaler
+balance_sheet	primes_remboursement	actif	+	169		Bond redemption premiums	Primes de remboursement des obligations
+balance_sheet	ecarts_conversion_actif	actif	+	476		Translation differences (assets)	Écarts de conversion actif
+balance_sheet	actif		+			TOTAL ASSETS	TOTAL GÉNÉRAL (ACTIF)
+balance_sheet	capitaux_propres	passif	-			EQUITY	CAPITAUX PROPRES
+balance_sheet	capital	capitaux_propres	-	10,101,108		Share capital	Capital
+balance_sheet	primes	capitaux_propres	-	104		Share, merger and contribution premiums	Primes d'émission, de fusion, d'apport
+balance_sheet	ecarts_reevaluation	capitaux_propres	-	105		Revaluation surplus	Écarts de réévaluation
+balance_sheet	ecart_equivalence	capitaux_propres	-	107		Equity-method difference	Écart d'équivalence
+balance_sheet	reserves	capitaux_propres	-			Reserves	Réserves
+balance_sheet	reserve_legale	reserves	-	1061		Legal reserve	Réserve légale
+balance_sheet	reserves_statutaires	reserves	-	1063		Statutory or contractual reserves	Réserves statutaires ou contractuelles
+balance_sheet	reserves_reglementees	reserves	-	1062,1064		Regulated reserves	Réserves réglementées
+balance_sheet	autres_reserves	reserves	-	106,1068		Other reserves	Autres réserves
+balance_sheet	report_a_nouveau	capitaux_propres	-	11		Retained earnings brought forward	Report à nouveau
+balance_sheet	resultat_exercice	capitaux_propres	-	12	current_year_result	Profit or loss for the financial year	Résultat de l'exercice (bénéfice ou perte)
+balance_sheet	subventions_investissement	capitaux_propres	-	13		Investment grants	Subventions d'investissement
+balance_sheet	provisions_reglementees	capitaux_propres	-	14		Regulated provisions	Provisions réglementées
+balance_sheet	autres_fonds_propres	passif	-	1671,1674		OTHER EQUITY	AUTRES FONDS PROPRES
+balance_sheet	provisions	passif	-			PROVISIONS	PROVISIONS
+balance_sheet	provisions_risques	provisions	-	151		Provisions for risks	Provisions pour risques
+balance_sheet	provisions_charges	provisions	-	15		Provisions for charges	Provisions pour charges
+balance_sheet	dettes	passif	-			LIABILITIES	DETTES
+balance_sheet	emprunts_obligataires_convertibles	dettes	-	161,16881		Convertible bonds	Emprunts obligataires convertibles
+balance_sheet	autres_emprunts_obligataires	dettes	-	163,16883		Other bonds	Autres emprunts obligataires
+balance_sheet	emprunts_etablissements_credit	dettes	-	164,16884,5181,519		Borrowings from credit institutions	Emprunts et dettes auprès des établissements de crédit
+balance_sheet	emprunts_divers	dettes	-	165,166,1675,168,17,426,455		Other borrowings	Emprunts et dettes financières divers
+balance_sheet	avances_recues	dettes	-	4191		Advances and payments received on orders in progress	Avances et acomptes reçus sur commandes en cours
+balance_sheet	dettes_fournisseurs	dettes	-	401,403,4081,4088,4089		Trade payables	Dettes fournisseurs et comptes rattachés
+balance_sheet	dettes_fiscales_sociales	dettes	-	421,422,424,427,4282,4284,4286,431,437,4382,4386,442,444,445,446,447,4481,4486		Tax and social security liabilities	Dettes fiscales et sociales
+balance_sheet	dettes_immobilisations	dettes	-	404,405,4084		Amounts owed for fixed assets	Dettes sur immobilisations et comptes rattachés
+balance_sheet	autres_dettes	dettes	-	4196,4197,4198,457,464,4686,509		Other liabilities	Autres dettes
+balance_sheet	produits_constates_avance	dettes	-	487		Deferred income	Produits constatés d'avance
+balance_sheet	ecarts_conversion_passif	passif	-	477		Translation differences (liabilities)	Écarts de conversion passif
+balance_sheet	passif		-			TOTAL EQUITY AND LIABILITIES	TOTAL GÉNÉRAL (PASSIF)
+profit_loss	ventes_marchandises	produits_exploitation	-	707,7097		Sales of goods for resale	Ventes de marchandises
+profit_loss	production_vendue	produits_exploitation	-	701,702,703,704,705,706,708,709		Production sold (goods and services)	Production vendue (biens et services)
+profit_loss	production_stockee	produits_exploitation	-	71		Change in inventories of products	Production stockée
+profit_loss	production_immobilisee	produits_exploitation	-	72,73		Own work capitalised	Production immobilisée
+profit_loss	subventions_exploitation	produits_exploitation	-	74		Operating grants	Subventions d'exploitation
+profit_loss	reprises_exploitation	produits_exploitation	-	78,781,79,791		Write-backs of depreciation, impairment and provisions	Reprises sur amortissements, dépréciations et provisions
+profit_loss	autres_produits	produits_exploitation	-	75		Other income	Autres produits
+profit_loss	produits_exploitation	resultat_exploitation	-			Total operating income (I)	Total des produits d'exploitation (I)
+profit_loss	achats_marchandises	charges_exploitation	+	607,6087,6097		Purchases of goods for resale	Achats de marchandises
+profit_loss	variation_stock_marchandises	charges_exploitation	+	6037		Change in stock of goods for resale	Variation de stock (marchandises)
+profit_loss	achats_matieres	charges_exploitation	+	601,602,6081,6082,6091,6092		Purchases of raw materials and other supplies	Achats de matières premières et autres approvisionnements
+profit_loss	variation_stock_matieres	charges_exploitation	+	603,6031,6032		Change in stock of raw materials and supplies	Variation de stock (matières premières et approvisionnements)
+profit_loss	autres_achats_charges_externes	charges_exploitation	+	604,605,606,608,609,61,62		Other purchases and external expenses	Autres achats et charges externes
+profit_loss	impots_taxes	charges_exploitation	+	63		Taxes and similar levies	Impôts, taxes et versements assimilés
+profit_loss	salaires	charges_exploitation	+	641,642,643,644,648,649		Wages and salaries	Salaires et traitements
+profit_loss	charges_sociales	charges_exploitation	+	645,646,647		Social security charges	Charges sociales
+profit_loss	dotations_exploitation	charges_exploitation	+	68,681		Depreciation, impairment and provisions	Dotations aux amortissements, dépréciations et provisions
+profit_loss	autres_charges	charges_exploitation	+	65		Other expenses	Autres charges
+profit_loss	charges_exploitation	resultat_exploitation	+			Total operating expenses (II)	Total des charges d'exploitation (II)
+profit_loss	resultat_exploitation	resultat_courant	-			1 - OPERATING RESULT (I - II)	1 - RÉSULTAT D'EXPLOITATION (I - II)
+profit_loss	quote_part_benefice	resultat_courant	-	755		Share of profit from joint operations (III)	Bénéfice attribué ou perte transférée (III)
+profit_loss	quote_part_perte	resultat_courant	+	655		Share of loss from joint operations (IV)	Perte supportée ou bénéfice transféré (IV)
+profit_loss	produits_participations	produits_financiers	-	761		Income from participating interests	Produits financiers de participations
+profit_loss	produits_autres_valeurs	produits_financiers	-	762		Income from other securities and receivables held as fixed assets	Produits des autres valeurs mobilières et créances de l'actif immobilisé
+profit_loss	autres_interets	produits_financiers	-	76,763,764,765,768		Other interest and similar income	Autres intérêts et produits assimilés
+profit_loss	reprises_financieres	produits_financiers	-	786,796		Write-backs of financial impairment and provisions	Reprises sur dépréciations et provisions
+profit_loss	differences_positives_change	produits_financiers	-	766		Foreign exchange gains	Différences positives de change
+profit_loss	produits_cessions_vmp	produits_financiers	-	767		Net gains on disposal of marketable securities	Produits nets sur cessions de valeurs mobilières de placement
+profit_loss	produits_financiers	resultat_financier	-			Total financial income (V)	Total des produits financiers (V)
+profit_loss	dotations_financieres	charges_financieres	+	686		Financial depreciation, impairment and provisions	Dotations aux amortissements, dépréciations et provisions
+profit_loss	interets_charges	charges_financieres	+	66,661,664,665,668		Interest and similar expenses	Intérêts et charges assimilées
+profit_loss	differences_negatives_change	charges_financieres	+	666		Foreign exchange losses	Différences négatives de change
+profit_loss	charges_cessions_vmp	charges_financieres	+	667		Net losses on disposal of marketable securities	Charges nettes sur cessions de valeurs mobilières de placement
+profit_loss	charges_financieres	resultat_financier	+			Total financial expenses (VI)	Total des charges financières (VI)
+profit_loss	resultat_financier	resultat_courant	-			2 - FINANCIAL RESULT (V - VI)	2 - RÉSULTAT FINANCIER (V - VI)
+profit_loss	resultat_courant	resultat	-			3 - PROFIT OR LOSS ON ORDINARY ACTIVITIES BEFORE TAX (I - II + III - IV + V - VI)	3 - RÉSULTAT COURANT AVANT IMPÔTS (I - II + III - IV + V - VI)
+profit_loss	produits_exceptionnels_operations	produits_exceptionnels	-	77		Exceptional income	Produits exceptionnels
+profit_loss	reprises_exceptionnelles	produits_exceptionnels	-	787,797		Write-backs of exceptional impairment and provisions	Reprises sur dépréciations et provisions exceptionnelles
+profit_loss	produits_exceptionnels	resultat_exceptionnel	-			Total exceptional income (VII)	Total des produits exceptionnels (VII)
+profit_loss	charges_exceptionnelles_operations	charges_exceptionnelles	+	67		Exceptional expenses	Charges exceptionnelles
+profit_loss	dotations_exceptionnelles	charges_exceptionnelles	+	687		Exceptional depreciation, impairment and provisions	Dotations aux amortissements, dépréciations et provisions exceptionnelles
+profit_loss	charges_exceptionnelles	resultat_exceptionnel	+			Total exceptional expenses (VIII)	Total des charges exceptionnelles (VIII)
+profit_loss	resultat_exceptionnel	resultat	-			4 - EXCEPTIONAL RESULT (VII - VIII)	4 - RÉSULTAT EXCEPTIONNEL (VII - VIII)
+profit_loss	participation_salaries	resultat	+	691		Employee profit-sharing (IX)	Participation des salariés aux résultats de l'entreprise (IX)
+profit_loss	impots_benefices	resultat	+	69,695,696,697,698,699		Income tax (X)	Impôts sur les bénéfices (X)
+profit_loss	resultat		-			5 - PROFIT OR LOSS	5 - BÉNÉFICE OU PERTE

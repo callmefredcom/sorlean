@@ -1,0 +1,3234 @@
+{
+ "code": "nl",
+ "name": "Netherlands",
+ "country": "NL",
+ "code_digits": 6,
+ "source": "LeanERP chart of accounts (no statutory chart in NL); Belastingdienst aangifte omzetbelasting rubrieken 1a-5g",
+ "country_groups": {
+  "EU": [
+   "AT",
+   "BE",
+   "BG",
+   "CY",
+   "CZ",
+   "DE",
+   "DK",
+   "EE",
+   "ES",
+   "FI",
+   "FR",
+   "GR",
+   "HR",
+   "HU",
+   "IE",
+   "IT",
+   "LT",
+   "LU",
+   "LV",
+   "MT",
+   "NL",
+   "PL",
+   "PT",
+   "RO",
+   "SE",
+   "SI",
+   "SK"
+  ],
+  "SEPA": [
+   "AD",
+   "AL",
+   "AT",
+   "AX",
+   "BE",
+   "BG",
+   "BL",
+   "CH",
+   "CY",
+   "CZ",
+   "DE",
+   "DK",
+   "EE",
+   "ES",
+   "FI",
+   "FR",
+   "GB",
+   "GF",
+   "GG",
+   "GI",
+   "GP",
+   "GR",
+   "HR",
+   "HU",
+   "IE",
+   "IM",
+   "IS",
+   "IT",
+   "JE",
+   "LI",
+   "LT",
+   "LU",
+   "LV",
+   "MC",
+   "MD",
+   "ME",
+   "MF",
+   "MK",
+   "MQ",
+   "MT",
+   "NL",
+   "NO",
+   "PL",
+   "PM",
+   "PT",
+   "RE",
+   "RO",
+   "RS",
+   "SE",
+   "SI",
+   "SK",
+   "SM",
+   "VA",
+   "YT"
+  ]
+ },
+ "accounts": [
+  {
+   "code": "000100",
+   "name": "Goodwill",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Goodwill"
+   }
+  },
+  {
+   "code": "000200",
+   "name": "Software and other intangible assets",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Software en overige immateriële vaste activa"
+   }
+  },
+  {
+   "code": "000290",
+   "name": "Accumulated amortisation of intangible assets",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Cumulatieve afschrijving immateriële vaste activa"
+   }
+  },
+  {
+   "code": "001000",
+   "name": "Land and buildings",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Bedrijfsgebouwen en -terreinen"
+   }
+  },
+  {
+   "code": "001090",
+   "name": "Accumulated depreciation of buildings",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Cumulatieve afschrijving gebouwen"
+   }
+  },
+  {
+   "code": "001100",
+   "name": "Machinery and equipment",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Machines en installaties"
+   }
+  },
+  {
+   "code": "001190",
+   "name": "Accumulated depreciation of machinery",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Cumulatieve afschrijving machines en installaties"
+   }
+  },
+  {
+   "code": "001200",
+   "name": "Office furniture and equipment",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Inventaris"
+   }
+  },
+  {
+   "code": "001290",
+   "name": "Accumulated depreciation of office furniture and equipment",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Cumulatieve afschrijving inventaris"
+   }
+  },
+  {
+   "code": "001300",
+   "name": "Computer equipment",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Computerapparatuur"
+   }
+  },
+  {
+   "code": "001390",
+   "name": "Accumulated depreciation of computer equipment",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Cumulatieve afschrijving computerapparatuur"
+   }
+  },
+  {
+   "code": "001400",
+   "name": "Vehicles",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Vervoermiddelen"
+   }
+  },
+  {
+   "code": "001490",
+   "name": "Accumulated depreciation of vehicles",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Cumulatieve afschrijving vervoermiddelen"
+   }
+  },
+  {
+   "code": "002000",
+   "name": "Participating interests",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Deelnemingen"
+   }
+  },
+  {
+   "code": "002100",
+   "name": "Long-term loans granted",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Langlopende vorderingen"
+   }
+  },
+  {
+   "code": "002200",
+   "name": "Deposits paid",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Waarborgsommen"
+   }
+  },
+  {
+   "code": "004000",
+   "name": "Issued share capital",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Geplaatst kapitaal"
+   }
+  },
+  {
+   "code": "004100",
+   "name": "Share premium",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Agioreserve"
+   }
+  },
+  {
+   "code": "004200",
+   "name": "Revaluation reserve",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Herwaarderingsreserve"
+   }
+  },
+  {
+   "code": "004300",
+   "name": "Statutory reserves",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Wettelijke reserves"
+   }
+  },
+  {
+   "code": "004400",
+   "name": "Other reserves",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Overige reserves"
+   }
+  },
+  {
+   "code": "004500",
+   "name": "Retained earnings",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Onverdeelde winst"
+   }
+  },
+  {
+   "code": "004900",
+   "name": "Result for the financial year",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Resultaat boekjaar"
+   }
+  },
+  {
+   "code": "005000",
+   "name": "Provisions",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Voorzieningen"
+   }
+  },
+  {
+   "code": "006000",
+   "name": "Long-term bank loans",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Langlopende bankleningen"
+   }
+  },
+  {
+   "code": "006100",
+   "name": "Loans from shareholders",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Leningen van aandeelhouders"
+   }
+  },
+  {
+   "code": "006200",
+   "name": "Other long-term debts",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Overige langlopende schulden"
+   }
+  },
+  {
+   "code": "100000",
+   "name": "Cash",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Kas"
+   }
+  },
+  {
+   "code": "110000",
+   "name": "Bank",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Bank"
+   }
+  },
+  {
+   "code": "119000",
+   "name": "Bank suspense",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Kruisposten bank"
+   }
+  },
+  {
+   "code": "120000",
+   "name": "Internal transfers",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Kruisposten"
+   }
+  },
+  {
+   "code": "130000",
+   "name": "Trade debtors",
+   "type": "receivable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Debiteuren"
+   }
+  },
+  {
+   "code": "130500",
+   "name": "Provision for doubtful debts",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Voorziening dubieuze debiteuren"
+   }
+  },
+  {
+   "code": "131000",
+   "name": "Other receivables",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Overige vorderingen"
+   }
+  },
+  {
+   "code": "132000",
+   "name": "Prepaid expenses",
+   "type": "prepaid_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Vooruitbetaalde kosten"
+   }
+  },
+  {
+   "code": "132100",
+   "name": "Accrued income",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Nog te ontvangen bedragen"
+   }
+  },
+  {
+   "code": "140000",
+   "name": "Trade creditors",
+   "type": "payable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Crediteuren"
+   }
+  },
+  {
+   "code": "140500",
+   "name": "Invoices to be received",
+   "type": "payable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Nog te ontvangen facturen"
+   }
+  },
+  {
+   "code": "150000",
+   "name": "VAT payable - standard rate",
+   "type": "current_liability",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Af te dragen btw hoog tarief"
+   }
+  },
+  {
+   "code": "150100",
+   "name": "VAT payable - reduced rate",
+   "type": "current_liability",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Af te dragen btw laag tarief"
+   }
+  },
+  {
+   "code": "150200",
+   "name": "VAT payable - reverse charge and acquisitions",
+   "type": "current_liability",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Af te dragen btw verlegd en verwervingen"
+   }
+  },
+  {
+   "code": "150500",
+   "name": "Input VAT",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Voorbelasting"
+   }
+  },
+  {
+   "code": "150900",
+   "name": "VAT settlement account",
+   "type": "current_liability",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Betaalde btw (afdracht)"
+   }
+  },
+  {
+   "code": "151000",
+   "name": "Wage tax and social security payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Af te dragen loonheffingen"
+   }
+  },
+  {
+   "code": "151500",
+   "name": "Corporate income tax payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Te betalen vennootschapsbelasting"
+   }
+  },
+  {
+   "code": "152000",
+   "name": "Net wages payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Te betalen nettolonen"
+   }
+  },
+  {
+   "code": "152500",
+   "name": "Holiday pay accrued",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Reservering vakantiegeld"
+   }
+  },
+  {
+   "code": "153000",
+   "name": "Accrued expenses",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Nog te betalen kosten"
+   }
+  },
+  {
+   "code": "153500",
+   "name": "Deferred income",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Vooruitontvangen bedragen"
+   }
+  },
+  {
+   "code": "154000",
+   "name": "Short-term bank loans and overdrafts",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Kortlopende bankschulden"
+   }
+  },
+  {
+   "code": "154500",
+   "name": "Current account shareholders",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Rekening-courant aandeelhouders"
+   }
+  },
+  {
+   "code": "155000",
+   "name": "Other short-term debts",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Overige kortlopende schulden"
+   }
+  },
+  {
+   "code": "156000",
+   "name": "Company credit card",
+   "type": "credit_card",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Creditcard"
+   }
+  },
+  {
+   "code": "200000",
+   "name": "Suspense account",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "nl": "Vraagposten"
+   }
+  },
+  {
+   "code": "210000",
+   "name": "Wages clearing account",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Tussenrekening lonen"
+   }
+  },
+  {
+   "code": "300000",
+   "name": "Raw materials and consumables",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Grond- en hulpstoffen"
+   }
+  },
+  {
+   "code": "310000",
+   "name": "Work in progress",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Onderhanden werk"
+   }
+  },
+  {
+   "code": "320000",
+   "name": "Finished goods",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Gereed product"
+   }
+  },
+  {
+   "code": "330000",
+   "name": "Goods for resale",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Handelsgoederen"
+   }
+  },
+  {
+   "code": "340000",
+   "name": "Stock received not yet invoiced",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Ontvangen goederen nog niet gefactureerd"
+   }
+  },
+  {
+   "code": "400000",
+   "name": "Gross wages and salaries",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Brutolonen en salarissen"
+   }
+  },
+  {
+   "code": "400500",
+   "name": "Holiday pay",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Vakantiegeld"
+   }
+  },
+  {
+   "code": "401000",
+   "name": "Social security charges",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Sociale lasten"
+   }
+  },
+  {
+   "code": "401500",
+   "name": "Pension charges",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Pensioenlasten"
+   }
+  },
+  {
+   "code": "402000",
+   "name": "Other staff costs",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Overige personeelskosten"
+   }
+  },
+  {
+   "code": "402500",
+   "name": "Travel and subsistence",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Reis- en verblijfkosten"
+   }
+  },
+  {
+   "code": "403000",
+   "name": "Amortisation of intangible assets",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Afschrijving immateriële vaste activa"
+   }
+  },
+  {
+   "code": "403500",
+   "name": "Depreciation of tangible fixed assets",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Afschrijving materiële vaste activa"
+   }
+  },
+  {
+   "code": "404000",
+   "name": "Rent",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Huur"
+   }
+  },
+  {
+   "code": "404500",
+   "name": "Energy and utilities",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Energie"
+   }
+  },
+  {
+   "code": "405000",
+   "name": "Maintenance and repairs",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Onderhoud en reparaties"
+   }
+  },
+  {
+   "code": "405500",
+   "name": "Insurance",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Verzekeringen"
+   }
+  },
+  {
+   "code": "406000",
+   "name": "Vehicle costs",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Autokosten"
+   }
+  },
+  {
+   "code": "406500",
+   "name": "Fuel",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Brandstof"
+   }
+  },
+  {
+   "code": "407000",
+   "name": "Office supplies",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Kantoorbenodigdheden"
+   }
+  },
+  {
+   "code": "407500",
+   "name": "Telephone and internet",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Telefoon en internet"
+   }
+  },
+  {
+   "code": "408000",
+   "name": "Software and subscriptions",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Software en abonnementen"
+   }
+  },
+  {
+   "code": "408500",
+   "name": "Postage and courier",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Porti en koerierskosten"
+   }
+  },
+  {
+   "code": "409000",
+   "name": "Advertising and marketing",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Reclame en marketing"
+   }
+  },
+  {
+   "code": "409500",
+   "name": "Entertainment and gifts",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Representatiekosten"
+   }
+  },
+  {
+   "code": "410000",
+   "name": "Accountancy fees",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Accountantskosten"
+   }
+  },
+  {
+   "code": "410500",
+   "name": "Legal and advisory fees",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Advieskosten"
+   }
+  },
+  {
+   "code": "411000",
+   "name": "Bank charges",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Bankkosten"
+   }
+  },
+  {
+   "code": "411500",
+   "name": "Bad debts",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Afschrijving oninbare debiteuren"
+   }
+  },
+  {
+   "code": "412000",
+   "name": "Other general expenses",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Overige algemene kosten"
+   }
+  },
+  {
+   "code": "412500",
+   "name": "Cash differences",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Kasverschillen"
+   }
+  },
+  {
+   "code": "700000",
+   "name": "Cost of goods sold",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Kostprijs van de omzet"
+   }
+  },
+  {
+   "code": "701000",
+   "name": "Purchases of goods for resale",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Inkopen handelsgoederen"
+   }
+  },
+  {
+   "code": "702000",
+   "name": "Purchases of raw materials",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Inkopen grondstoffen"
+   }
+  },
+  {
+   "code": "703000",
+   "name": "Subcontracted work",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Uitbesteed werk"
+   }
+  },
+  {
+   "code": "704000",
+   "name": "Purchase price differences",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Prijsverschillen inkoop"
+   }
+  },
+  {
+   "code": "705000",
+   "name": "Stock adjustments",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Voorraadverschillen"
+   }
+  },
+  {
+   "code": "800000",
+   "name": "Sales of goods - domestic",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Omzet goederen binnenland"
+   }
+  },
+  {
+   "code": "800100",
+   "name": "Sales of services - domestic",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Omzet diensten binnenland"
+   }
+  },
+  {
+   "code": "800500",
+   "name": "Sales - reduced rate",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Omzet laag tarief"
+   }
+  },
+  {
+   "code": "801000",
+   "name": "Sales of goods - EU",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Omzet goederen binnen de EU"
+   }
+  },
+  {
+   "code": "801100",
+   "name": "Sales of services - EU",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Omzet diensten binnen de EU"
+   }
+  },
+  {
+   "code": "802000",
+   "name": "Sales - outside the EU",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Omzet buiten de EU"
+   }
+  },
+  {
+   "code": "803000",
+   "name": "Sales exempt from VAT",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Omzet vrijgesteld van btw"
+   }
+  },
+  {
+   "code": "809000",
+   "name": "Discounts granted",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Verleende kortingen"
+   }
+  },
+  {
+   "code": "840000",
+   "name": "Other operating income",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Overige bedrijfsopbrengsten"
+   }
+  },
+  {
+   "code": "840500",
+   "name": "Cash differences (gains)",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Kasverschillen (baten)"
+   }
+  },
+  {
+   "code": "900000",
+   "name": "Interest income",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Rentebaten"
+   }
+  },
+  {
+   "code": "900500",
+   "name": "Exchange gains",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Koersverschillen (baten)"
+   }
+  },
+  {
+   "code": "901000",
+   "name": "Interest expenses",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Rentelasten"
+   }
+  },
+  {
+   "code": "901500",
+   "name": "Exchange losses",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Koersverschillen (lasten)"
+   }
+  },
+  {
+   "code": "902000",
+   "name": "Payment discounts received and granted",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Betalingskortingen"
+   }
+  },
+  {
+   "code": "910000",
+   "name": "Extraordinary income",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Buitengewone baten"
+   }
+  },
+  {
+   "code": "910500",
+   "name": "Extraordinary expenses",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Buitengewone lasten"
+   }
+  },
+  {
+   "code": "920000",
+   "name": "Corporate income tax",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Vennootschapsbelasting"
+   }
+  }
+ ],
+ "taxes": [
+  {
+   "key": "vat_sale_21",
+   "name": "21%",
+   "label": "21%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 10,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "1a_base"
+    ],
+    "refund": [
+     "1a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": [
+      "1a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": [
+      "1a_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_21_services",
+   "name": "21% D.",
+   "label": "21% D.",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 11,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "1a_base"
+    ],
+    "refund": [
+     "1a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": [
+      "1a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": [
+      "1a_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_9",
+   "name": "9%",
+   "label": "9%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 10,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "1b_base"
+    ],
+    "refund": [
+     "1b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150100",
+     "tags": [
+      "1b_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150100",
+     "tags": [
+      "1b_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_9_services",
+   "name": "9% D.",
+   "label": "9% D.",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 11,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "1b_base"
+    ],
+    "refund": [
+     "1b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150100",
+     "tags": [
+      "1b_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150100",
+     "tags": [
+      "1b_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0",
+   "name": "0%",
+   "label": "0%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 12,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "1e_base"
+    ],
+    "refund": [
+     "1e_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_exempt",
+   "name": "Vrijgesteld",
+   "label": "Vrijgesteld",
+   "description": "Exempt supply (article 11 Wet OB 1968), not reported on the return.",
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 13,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_reverse_charge",
+   "name": "0% Verlegd",
+   "label": "0% Verlegd",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 14,
+   "active": true,
+   "children": [],
+   "legal_notes": "Btw verlegd: VAT reverse-charged to the customer (article 12 Wet OB 1968).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "1e_base"
+    ],
+    "refund": [
+     "1e_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_EU_goods",
+   "name": "0% EU G",
+   "label": "0% EU G",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 20,
+   "active": true,
+   "children": [],
+   "legal_notes": "Intra-Community supply of goods exempt from VAT (Article 138 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "3b_base"
+    ],
+    "refund": [
+     "3b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_EU_services",
+   "name": "0% EU D",
+   "label": "0% EU D",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 21,
+   "active": true,
+   "children": [],
+   "legal_notes": "Reverse charge: VAT payable by the customer (Articles 44 and 196 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "3b_base"
+    ],
+    "refund": [
+     "3b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_export",
+   "name": "0% Export",
+   "label": "0% Export",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 22,
+   "active": true,
+   "children": [],
+   "legal_notes": "Export outside the European Union exempt from VAT (Article 146 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "3a_base"
+    ],
+    "refund": [
+     "3a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_export_services",
+   "name": "0% Non-EU D",
+   "label": "0% Non-EU D",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 23,
+   "active": true,
+   "children": [],
+   "legal_notes": "Service outside the scope of VAT here: place of supply is the customer's country (Article 44 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_goods",
+   "name": "21% G",
+   "label": "21% G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 30,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_services",
+   "name": "21% D",
+   "label": "21% D",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 31,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_9_goods",
+   "name": "9% G",
+   "label": "9% G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 30,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_9_services",
+   "name": "9% D",
+   "label": "9% D",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 31,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_0",
+   "name": "0%",
+   "label": "0%",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "BTW 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 33,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_EU_goods",
+   "name": "21% EU G",
+   "label": "21% EU G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 40,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4b_base"
+    ],
+    "refund": [
+     "4b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_EU_services",
+   "name": "21% EU D",
+   "label": "21% EU D",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 41,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4b_base"
+    ],
+    "refund": [
+     "4b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_non_EU_services",
+   "name": "21% Non-EU D",
+   "label": "21% Non-EU D",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 42,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4a_base"
+    ],
+    "refund": [
+     "4a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_import",
+   "name": "21% Import",
+   "label": "21% Import",
+   "description": "Import with VAT reverse-charged on the return (article 23 licence).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 43,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4a_base"
+    ],
+    "refund": [
+     "4a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_domestic_rc",
+   "name": "21% Verlegd",
+   "label": "21% Verlegd",
+   "description": "Domestic supply with VAT reverse-charged to you (verleggingsregeling binnenland).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "BTW 21%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 44,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "2a_base"
+    ],
+    "refund": [
+     "2a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "2a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "2a_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_9_EU_goods",
+   "name": "9% EU G",
+   "label": "9% EU G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 40,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4b_base"
+    ],
+    "refund": [
+     "4b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_9_EU_services",
+   "name": "9% EU D",
+   "label": "9% EU D",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 41,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4b_base"
+    ],
+    "refund": [
+     "4b_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4b_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_9_non_EU_services",
+   "name": "9% Non-EU D",
+   "label": "9% Non-EU D",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 42,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4a_base"
+    ],
+    "refund": [
+     "4a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_9_import",
+   "name": "9% Import",
+   "label": "9% Import",
+   "description": "Import with VAT reverse-charged on the return (article 23 licence).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 43,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "4a_base"
+    ],
+    "refund": [
+     "4a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "4a_tax"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_9_domestic_rc",
+   "name": "9% Verlegd",
+   "label": "9% Verlegd",
+   "description": "Domestic supply with VAT reverse-charged to you (verleggingsregeling binnenland).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 9.0,
+   "group": "BTW 9%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 44,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "2a_base"
+    ],
+    "refund": [
+     "2a_base"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "150500",
+     "tags": [
+      "5b"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "2a_tax"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "150200",
+     "tags": [
+      "2a_tax"
+     ]
+    }
+   ]
+  }
+ ],
+ "tax_regimes": [
+  {
+   "key": "domestic",
+   "name": "Domestic",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": "NL",
+   "country_group": null,
+   "sequence": 10,
+   "note": null,
+   "translations": {
+    "fr": "National",
+    "nl": "Binnenland",
+    "de": "Inland"
+   },
+   "account_map": []
+  },
+  {
+   "key": "eu_b2b",
+   "name": "Intra-Community",
+   "applies_automatically": true,
+   "requires_vat_number": true,
+   "country": null,
+   "country_group": "EU",
+   "sequence": 20,
+   "note": null,
+   "translations": {
+    "fr": "Intracommunautaire",
+    "nl": "Intracommunautair",
+    "de": "Innergemeinschaftlich"
+   },
+   "account_map": [
+    {
+     "source": "800000",
+     "target": "801000"
+    },
+    {
+     "source": "800100",
+     "target": "801100"
+    }
+   ]
+  },
+  {
+   "key": "eu_b2c",
+   "name": "EU B2C",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": "EU",
+   "sequence": 30,
+   "note": "Sales to consumers in other EU member states keep domestic VAT up to the EU-wide EUR 10,000 threshold (Article 59c of Directive 2006/112/EC); above it, charge the customer's country rate and declare it through OSS.",
+   "translations": {
+    "fr": "UE B2C (particuliers)",
+    "nl": "EU B2C (particulieren)",
+    "de": "EU B2C (Privatkunden)"
+   },
+   "account_map": []
+  },
+  {
+   "key": "non_eu",
+   "name": "Extra-Community",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": null,
+   "sequence": 40,
+   "note": null,
+   "translations": {
+    "fr": "Hors UE",
+    "nl": "Buiten de EU",
+    "de": "Drittland"
+   },
+   "account_map": [
+    {
+     "source": "800000",
+     "target": "802000"
+    },
+    {
+     "source": "800100",
+     "target": "802000"
+    }
+   ]
+  }
+ ],
+ "tax_map": [
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_21",
+   "target": "vat_sale_0_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_9",
+   "target": "vat_sale_0_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_21_services",
+   "target": "vat_sale_0_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_9_services",
+   "target": "vat_sale_0_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_21_services",
+   "target": "vat_purchase_21_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_9_services",
+   "target": "vat_purchase_9_EU_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_21",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_9",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_21_services",
+   "target": "vat_sale_0_export_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_9_services",
+   "target": "vat_sale_0_export_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_21_services",
+   "target": "vat_purchase_21_non_EU_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_9_services",
+   "target": "vat_purchase_9_non_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_21_goods",
+   "target": "vat_purchase_21_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_9_goods",
+   "target": "vat_purchase_9_EU_goods"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_21_goods",
+   "target": "vat_purchase_21_import"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_9_goods",
+   "target": "vat_purchase_9_import"
+  }
+ ],
+ "defaults": {
+  "receivable_account": "130000",
+  "payable_account": "140000",
+  "income_account": "800000",
+  "expense_account": "701000",
+  "exchange_gain_account": "900500",
+  "exchange_loss_account": "901500",
+  "suspense_account": "200000",
+  "stock_valuation_account": "330000",
+  "cash_difference_income_account": "840500",
+  "cash_difference_expense_account": "412500",
+  "bank_prefix": "110",
+  "cash_prefix": "100",
+  "sale_tax": "vat_sale_21",
+  "purchase_tax": "vat_purchase_21_goods",
+  "result_account": "004900"
+ },
+ "custom_fields": [],
+ "report_lines_source": "Besluit modellen jaarrekening: model A (balance sheet) and model E (profit and loss account, categorical), abridged for small legal entities (articles 2:396 and 2:397 BW: gross margin)",
+ "report_lines": [
+  {
+   "report": "balance_sheet",
+   "code": "vaste_activa",
+   "name": "Fixed assets",
+   "parent_code": "activa",
+   "sequence": 10,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Vaste activa"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "immateriele_vaste_activa",
+   "name": "Intangible fixed assets",
+   "parent_code": "vaste_activa",
+   "sequence": 20,
+   "account_code_prefixes": [
+    "0001",
+    "0002"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Immateriële vaste activa"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "materiele_vaste_activa",
+   "name": "Tangible fixed assets",
+   "parent_code": "vaste_activa",
+   "sequence": 30,
+   "account_code_prefixes": [
+    "001"
+   ],
+   "account_types": [
+    "fixed_asset"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Materiële vaste activa"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "financiele_vaste_activa",
+   "name": "Financial fixed assets",
+   "parent_code": "vaste_activa",
+   "sequence": 40,
+   "account_code_prefixes": [
+    "002"
+   ],
+   "account_types": [
+    "non_current_asset"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Financiële vaste activa"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "vlottende_activa",
+   "name": "Current assets",
+   "parent_code": "activa",
+   "sequence": 50,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Vlottende activa"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "voorraden",
+   "name": "Inventories",
+   "parent_code": "vlottende_activa",
+   "sequence": 60,
+   "account_code_prefixes": [
+    "3"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Voorraden"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "vorderingen",
+   "name": "Receivables",
+   "parent_code": "vlottende_activa",
+   "sequence": 70,
+   "account_code_prefixes": [
+    "13",
+    "1190",
+    "1505",
+    "2"
+   ],
+   "account_types": [
+    "receivable",
+    "current_asset",
+    "prepaid_expense"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Vorderingen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "liquide_middelen",
+   "name": "Cash and cash equivalents",
+   "parent_code": "vlottende_activa",
+   "sequence": 80,
+   "account_code_prefixes": [
+    "10",
+    "11",
+    "12"
+   ],
+   "account_types": [
+    "liquidity"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Liquide middelen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "activa",
+   "name": "Total assets",
+   "parent_code": null,
+   "sequence": 90,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Totaal activa"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "eigen_vermogen",
+   "name": "Equity",
+   "parent_code": "passiva",
+   "sequence": 100,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Eigen vermogen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "gestort_kapitaal",
+   "name": "Paid-up and called-up share capital",
+   "parent_code": "eigen_vermogen",
+   "sequence": 110,
+   "account_code_prefixes": [
+    "0040"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Gestort en opgevraagd kapitaal"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "agio",
+   "name": "Share premium",
+   "parent_code": "eigen_vermogen",
+   "sequence": 120,
+   "account_code_prefixes": [
+    "0041"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Agio"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "herwaarderingsreserve",
+   "name": "Revaluation reserve",
+   "parent_code": "eigen_vermogen",
+   "sequence": 130,
+   "account_code_prefixes": [
+    "0042"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Herwaarderingsreserve"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "wettelijke_statutaire_reserves",
+   "name": "Legal and statutory reserves",
+   "parent_code": "eigen_vermogen",
+   "sequence": 140,
+   "account_code_prefixes": [
+    "0043"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Wettelijke en statutaire reserves"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "overige_reserves",
+   "name": "Other reserves",
+   "parent_code": "eigen_vermogen",
+   "sequence": 150,
+   "account_code_prefixes": [
+    "0044",
+    "0045"
+   ],
+   "account_types": [
+    "equity"
+   ],
+   "sign": -1,
+   "translations": {
+    "nl": "Overige reserves"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "onverdeelde_winst",
+   "name": "Undistributed profit",
+   "parent_code": "eigen_vermogen",
+   "sequence": 160,
+   "account_code_prefixes": [
+    "0049"
+   ],
+   "account_types": [
+    "current_year_result"
+   ],
+   "sign": -1,
+   "translations": {
+    "nl": "Onverdeelde winst"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "voorzieningen",
+   "name": "Provisions",
+   "parent_code": "passiva",
+   "sequence": 170,
+   "account_code_prefixes": [
+    "005"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Voorzieningen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "langlopende_schulden",
+   "name": "Non-current liabilities",
+   "parent_code": "passiva",
+   "sequence": 180,
+   "account_code_prefixes": [
+    "006"
+   ],
+   "account_types": [
+    "non_current_liability"
+   ],
+   "sign": -1,
+   "translations": {
+    "nl": "Langlopende schulden"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "kortlopende_schulden",
+   "name": "Current liabilities",
+   "parent_code": "passiva",
+   "sequence": 190,
+   "account_code_prefixes": [
+    "14",
+    "15"
+   ],
+   "account_types": [
+    "payable",
+    "current_liability",
+    "credit_card"
+   ],
+   "sign": -1,
+   "translations": {
+    "nl": "Kortlopende schulden"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "passiva",
+   "name": "Total equity and liabilities",
+   "parent_code": null,
+   "sequence": 200,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Totaal passiva"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "netto_omzet",
+   "name": "Net turnover",
+   "parent_code": "brutomarge",
+   "sequence": 210,
+   "account_code_prefixes": [
+    "80"
+   ],
+   "account_types": [
+    "income"
+   ],
+   "sign": -1,
+   "translations": {
+    "nl": "Netto-omzet"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "overige_bedrijfsopbrengsten",
+   "name": "Other operating income",
+   "parent_code": "brutomarge",
+   "sequence": 220,
+   "account_code_prefixes": [
+    "84",
+    "9100"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Overige bedrijfsopbrengsten"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "kosten_grond_hulpstoffen",
+   "name": "Cost of raw materials, consumables and subcontracted work",
+   "parent_code": "brutomarge",
+   "sequence": 230,
+   "account_code_prefixes": [
+    "70"
+   ],
+   "account_types": [
+    "cost_of_sales"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Kosten van grond- en hulpstoffen en uitbesteed werk"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "brutomarge",
+   "name": "Gross margin",
+   "parent_code": "bedrijfsresultaat",
+   "sequence": 240,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Brutomarge"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "lonen_salarissen",
+   "name": "Wages and salaries",
+   "parent_code": "bedrijfsresultaat",
+   "sequence": 250,
+   "account_code_prefixes": [
+    "4000",
+    "4005"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Lonen en salarissen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "sociale_lasten",
+   "name": "Social security and pension charges",
+   "parent_code": "bedrijfsresultaat",
+   "sequence": 260,
+   "account_code_prefixes": [
+    "4010",
+    "4015"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Sociale lasten en pensioenlasten"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "afschrijvingen",
+   "name": "Depreciation and amortisation of intangible and tangible fixed assets",
+   "parent_code": "bedrijfsresultaat",
+   "sequence": 270,
+   "account_code_prefixes": [
+    "4030",
+    "4035"
+   ],
+   "account_types": [
+    "depreciation"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Afschrijvingen op immateriële en materiële vaste activa"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "overige_bedrijfskosten",
+   "name": "Other operating expenses",
+   "parent_code": "bedrijfsresultaat",
+   "sequence": 280,
+   "account_code_prefixes": [
+    "4",
+    "9105"
+   ],
+   "account_types": [
+    "expense"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Overige bedrijfskosten"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "bedrijfsresultaat",
+   "name": "Operating result",
+   "parent_code": "resultaat_voor_belastingen",
+   "sequence": 290,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Bedrijfsresultaat"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "rentebaten",
+   "name": "Interest income and similar income",
+   "parent_code": "financiele_baten_lasten",
+   "sequence": 300,
+   "account_code_prefixes": [
+    "9000",
+    "9005"
+   ],
+   "account_types": [
+    "other_income"
+   ],
+   "sign": -1,
+   "translations": {
+    "nl": "Andere rentebaten en soortgelijke opbrengsten"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "rentelasten",
+   "name": "Interest expenses and similar charges",
+   "parent_code": "financiele_baten_lasten",
+   "sequence": 310,
+   "account_code_prefixes": [
+    "9010",
+    "9015",
+    "9020"
+   ],
+   "account_types": [
+    "other_expense"
+   ],
+   "sign": 1,
+   "translations": {
+    "nl": "Rentelasten en soortgelijke kosten"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "financiele_baten_lasten",
+   "name": "Financial income and expenses",
+   "parent_code": "resultaat_voor_belastingen",
+   "sequence": 320,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Financiële baten en lasten"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "resultaat_voor_belastingen",
+   "name": "Result before taxes",
+   "parent_code": "resultaat_na_belastingen",
+   "sequence": 330,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Resultaat voor belastingen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "belastingen",
+   "name": "Taxes on the result",
+   "parent_code": "resultaat_na_belastingen",
+   "sequence": 340,
+   "account_code_prefixes": [
+    "92"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "nl": "Belastingen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "resultaat_na_belastingen",
+   "name": "Result after taxes",
+   "parent_code": null,
+   "sequence": 350,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "nl": "Resultaat na belastingen"
+   }
+  }
+ ]
+}

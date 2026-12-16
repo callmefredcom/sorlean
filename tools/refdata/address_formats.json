@@ -1,0 +1,749 @@
+{
+ "source": "Google libaddressinput 81eb9628382b testdata/countryinfo.txt, Apache-2.0",
+ "formats": {
+  "AD": {
+   "fmt": "%N%n%O%n%A%n%Z %S",
+   "region_codes": false
+  },
+  "AE": {
+   "fmt": "%N%n%O%n%A%n%C",
+   "region_codes": false
+  },
+  "AM": {
+   "fmt": "%N%n%O%n%A%n%Z%n%C%n%S",
+   "region_codes": false
+  },
+  "AR": {
+   "fmt": "%N%n%O%n%A%n%Z %C%n%S",
+   "region_codes": false
+  },
+  "AS": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "AT": {
+   "fmt": "%O%n%N%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "AU": {
+   "fmt": "%O%n%N%n%A%n%C %S %Z",
+   "region_codes": true
+  },
+  "AX": {
+   "fmt": "%O%n%N%n%A%nAX-%Z %C%nÅLAND",
+   "region_codes": false
+  },
+  "AZ": {
+   "fmt": "%N%n%O%n%A%nAZ %Z %C",
+   "region_codes": false
+  },
+  "BA": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "BD": {
+   "fmt": "%N%n%O%n%A%n%C - %Z",
+   "region_codes": false
+  },
+  "BE": {
+   "fmt": "%O%n%N%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "BF": {
+   "fmt": "%N%n%O%n%A%n%C %X",
+   "region_codes": false
+  },
+  "BG": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "BH": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "BL": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "BM": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "BN": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "BR": {
+   "fmt": "%O%n%N%n%A%n%C-%S%n%Z",
+   "region_codes": true
+  },
+  "BS": {
+   "fmt": "%N%n%O%n%A%n%C, %S",
+   "region_codes": false
+  },
+  "BY": {
+   "fmt": "%S%n%Z %C %X%n%A%n%O%n%N",
+   "region_codes": false
+  },
+  "CA": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": true
+  },
+  "CC": {
+   "fmt": "%O%n%N%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "CD": {
+   "fmt": "%N%n%O%n%A%n%C %X",
+   "region_codes": false
+  },
+  "CH": {
+   "fmt": "%O%n%N%n%A%nCH-%Z %C",
+   "region_codes": true
+  },
+  "CI": {
+   "fmt": "%N%n%O%n%X %A %C %X",
+   "region_codes": false
+  },
+  "CK": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "CL": {
+   "fmt": "%N%n%O%n%A%n%Z %C%n%S",
+   "region_codes": false
+  },
+  "CN": {
+   "fmt": "%N%n%O%n%A%n%D%n%C%n%S, %Z",
+   "region_codes": false
+  },
+  "CO": {
+   "fmt": "%N%n%O%n%A%n%C, %S",
+   "region_codes": false
+  },
+  "CR": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "CV": {
+   "fmt": "%N%n%O%n%A%n%Z %C%n%S",
+   "region_codes": false
+  },
+  "CX": {
+   "fmt": "%O%n%N%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "CY": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "CZ": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "DE": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "DK": {
+   "fmt": "%O%n%N%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "DO": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "DZ": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "EC": {
+   "fmt": "%N%n%O%n%A%n%Z%n%C",
+   "region_codes": false
+  },
+  "EE": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "EG": {
+   "fmt": "%N%n%O%n%A%n%C%n%S%n%Z",
+   "region_codes": false
+  },
+  "EH": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "ES": {
+   "fmt": "%N%n%O%n%A%n%Z %C %S",
+   "region_codes": false
+  },
+  "ET": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "FI": {
+   "fmt": "%O%n%N%n%A%nFI-%Z %C",
+   "region_codes": false
+  },
+  "FK": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%Z",
+   "region_codes": false
+  },
+  "FM": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "FO": {
+   "fmt": "%N%n%O%n%A%nFO%Z %C",
+   "region_codes": false
+  },
+  "FR": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "GB": {
+   "fmt": "%N%n%O%n%A%n%C%n%S%n%Z",
+   "region_codes": false
+  },
+  "GE": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "GF": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "GG": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%nGUERNSEY%n%Z",
+   "region_codes": false
+  },
+  "GI": {
+   "fmt": "%N%n%O%n%A",
+   "region_codes": false
+  },
+  "GL": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "GN": {
+   "fmt": "%N%n%O%n%Z %A %C",
+   "region_codes": false
+  },
+  "GP": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "GR": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "GS": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%Z",
+   "region_codes": false
+  },
+  "GT": {
+   "fmt": "%N%n%O%n%A%n%Z- %C",
+   "region_codes": false
+  },
+  "GU": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "GW": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "HK": {
+   "fmt": "%N%n%O%n%A%n%S",
+   "region_codes": false
+  },
+  "HM": {
+   "fmt": "%O%n%N%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "HN": {
+   "fmt": "%N%n%O%n%A%n%C, %S%n%Z",
+   "region_codes": false
+  },
+  "HR": {
+   "fmt": "%N%n%O%n%A%nHR-%Z %C",
+   "region_codes": false
+  },
+  "HT": {
+   "fmt": "%N%n%O%n%A%nHT%Z %C %X",
+   "region_codes": false
+  },
+  "HU": {
+   "fmt": "%N%n%O%n%C%n%A%n%Z",
+   "region_codes": false
+  },
+  "ID": {
+   "fmt": "%N%n%O%n%A%n%C%n%S %Z",
+   "region_codes": false
+  },
+  "IE": {
+   "fmt": "%N%n%O%n%A%n%C%n%S",
+   "region_codes": false
+  },
+  "IL": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "IM": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%Z",
+   "region_codes": false
+  },
+  "IN": {
+   "fmt": "%N%n%O%n%A%n%C %Z%n%S",
+   "region_codes": false
+  },
+  "IO": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%Z",
+   "region_codes": false
+  },
+  "IQ": {
+   "fmt": "%O%n%N%n%A%n%C, %S%n%Z",
+   "region_codes": false
+  },
+  "IR": {
+   "fmt": "%O%n%N%n%S%n%C, %D%n%A%n%Z",
+   "region_codes": false
+  },
+  "IS": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "IT": {
+   "fmt": "%N%n%O%n%A%n%Z %C %S",
+   "region_codes": true
+  },
+  "JE": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%nJERSEY%n%Z",
+   "region_codes": false
+  },
+  "JM": {
+   "fmt": "%N%n%O%n%A%n%C%n%S %X",
+   "region_codes": false
+  },
+  "JO": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "JP": {
+   "fmt": "%N%n%O%n%A%n%C, %S%n%Z",
+   "region_codes": false
+  },
+  "KE": {
+   "fmt": "%N%n%O%n%A%n%C%n%Z",
+   "region_codes": false
+  },
+  "KG": {
+   "fmt": "%Z %C %X%n%A%n%O%n%N",
+   "region_codes": false
+  },
+  "KH": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "KI": {
+   "fmt": "%N%n%O%n%A%n%S%n%C",
+   "region_codes": false
+  },
+  "KN": {
+   "fmt": "%N%n%O%n%A%n%C, %S",
+   "region_codes": false
+  },
+  "KR": {
+   "fmt": "%N%n%O%n%A%n%D%n%C%n%S%n%Z",
+   "region_codes": false
+  },
+  "KW": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "KY": {
+   "fmt": "%N%n%O%n%A%n%S",
+   "region_codes": false
+  },
+  "KZ": {
+   "fmt": "%Z%n%S%n%C%n%A%n%O%n%N",
+   "region_codes": false
+  },
+  "LA": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "LB": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "LI": {
+   "fmt": "%O%n%N%n%A%nFL-%Z %C",
+   "region_codes": false
+  },
+  "LK": {
+   "fmt": "%N%n%O%n%A%n%C%n%Z",
+   "region_codes": false
+  },
+  "LR": {
+   "fmt": "%N%n%O%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "LS": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "LT": {
+   "fmt": "%O%n%N%n%A%nLT-%Z %C",
+   "region_codes": false
+  },
+  "LU": {
+   "fmt": "%O%n%N%n%A%nL-%Z %C",
+   "region_codes": false
+  },
+  "LV": {
+   "fmt": "%N%n%O%n%A%n%C, %Z",
+   "region_codes": false
+  },
+  "MA": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "MC": {
+   "fmt": "%N%n%O%n%A%nMC-%Z %C %X",
+   "region_codes": false
+  },
+  "MD": {
+   "fmt": "%N%n%O%n%A%nMD-%Z %C",
+   "region_codes": false
+  },
+  "ME": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "MF": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "MG": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "MH": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "MK": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "MM": {
+   "fmt": "%N%n%O%n%A%n%C, %Z",
+   "region_codes": false
+  },
+  "MN": {
+   "fmt": "%N%n%O%n%A%n%S %C-%X%n%Z",
+   "region_codes": false
+  },
+  "MO": {
+   "fmt": "%N%n%O%n%A",
+   "region_codes": false
+  },
+  "MP": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "MQ": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "MT": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "MU": {
+   "fmt": "%N%n%O%n%A%n%Z%n%C",
+   "region_codes": false
+  },
+  "MV": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "MW": {
+   "fmt": "%N%n%O%n%A%n%C %X",
+   "region_codes": false
+  },
+  "MX": {
+   "fmt": "%N%n%O%n%A%n%D%n%Z %C, %S",
+   "region_codes": false
+  },
+  "MY": {
+   "fmt": "%N%n%O%n%A%n%D%n%Z %C%n%S",
+   "region_codes": false
+  },
+  "MZ": {
+   "fmt": "%N%n%O%n%A%n%C",
+   "region_codes": false
+  },
+  "NC": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "NE": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "NF": {
+   "fmt": "%O%n%N%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "NG": {
+   "fmt": "%N%n%O%n%A%n%C %Z%n%S",
+   "region_codes": false
+  },
+  "NI": {
+   "fmt": "%N%n%O%n%A%n%Z%n%C, %S",
+   "region_codes": false
+  },
+  "NL": {
+   "fmt": "%O%n%N%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "NO": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "NP": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "NR": {
+   "fmt": "%N%n%O%n%A%n%S",
+   "region_codes": false
+  },
+  "NZ": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "OM": {
+   "fmt": "%N%n%O%n%A%n%Z%n%C",
+   "region_codes": false
+  },
+  "PA": {
+   "fmt": "%N%n%O%n%A%n%C%n%S",
+   "region_codes": false
+  },
+  "PF": {
+   "fmt": "%N%n%O%n%A%n%Z %C %S",
+   "region_codes": false
+  },
+  "PG": {
+   "fmt": "%N%n%O%n%A%n%C %Z %S",
+   "region_codes": false
+  },
+  "PH": {
+   "fmt": "%N%n%O%n%A%n%Z %C%n%S",
+   "region_codes": false
+  },
+  "PK": {
+   "fmt": "%N%n%O%n%A%n%C-%Z",
+   "region_codes": false
+  },
+  "PL": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "PM": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "PN": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%Z",
+   "region_codes": false
+  },
+  "PR": {
+   "fmt": "%N%n%O%n%A%n%C PR %Z",
+   "region_codes": false
+  },
+  "PT": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "PW": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "PY": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "RE": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "RO": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "RS": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "RU": {
+   "fmt": "%Z %C  %n%A%n%O%n%N",
+   "region_codes": false
+  },
+  "SA": {
+   "fmt": "%N%n%O%n%A%n%C %Z",
+   "region_codes": false
+  },
+  "SC": {
+   "fmt": "%N%n%O%n%A%n%C%n%S",
+   "region_codes": false
+  },
+  "SE": {
+   "fmt": "%O%n%N%n%A%nSE-%Z %C",
+   "region_codes": false
+  },
+  "SG": {
+   "fmt": "%N%n%O%n%A%nSINGAPORE %Z",
+   "region_codes": false
+  },
+  "SH": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%Z",
+   "region_codes": false
+  },
+  "SI": {
+   "fmt": "%N%n%O%n%A%nSI- %Z %C",
+   "region_codes": false
+  },
+  "SJ": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "SK": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "SM": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "SN": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "SO": {
+   "fmt": "%N%n%O%n%A%n%C, %S %Z",
+   "region_codes": true
+  },
+  "SR": {
+   "fmt": "%N%n%O%n%A%n%C %X%n%S",
+   "region_codes": false
+  },
+  "ST": {
+   "fmt": "%N%n%O%n%A%n%C %X",
+   "region_codes": false
+  },
+  "SV": {
+   "fmt": "%N%n%O%n%A%n%Z-%C%n%S",
+   "region_codes": false
+  },
+  "SZ": {
+   "fmt": "%N%n%O%n%A%n%C%n%Z",
+   "region_codes": false
+  },
+  "TC": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%Z",
+   "region_codes": false
+  },
+  "TH": {
+   "fmt": "%N%n%O%n%A%n%D, %C%n%S %Z",
+   "region_codes": false
+  },
+  "TJ": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "TM": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "TN": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "TR": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "TV": {
+   "fmt": "%N%n%O%n%A%n%X%n%C%n%S",
+   "region_codes": false
+  },
+  "TW": {
+   "fmt": "%N%n%O%n%A%n%C, %S %Z",
+   "region_codes": false
+  },
+  "UA": {
+   "fmt": "%Z %C%n%A%n%O%n%N",
+   "region_codes": false
+  },
+  "UM": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "US": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": true
+  },
+  "UY": {
+   "fmt": "%N%n%O%n%A%n%Z %C %S",
+   "region_codes": false
+  },
+  "UZ": {
+   "fmt": "%N%n%O%n%A%n%Z %C%n%S",
+   "region_codes": false
+  },
+  "VA": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "VE": {
+   "fmt": "%N%n%O%n%A%n%C %Z, %S",
+   "region_codes": false
+  },
+  "VI": {
+   "fmt": "%N%n%O%n%A%n%C %S %Z",
+   "region_codes": false
+  },
+  "VN": {
+   "fmt": "%N%n%O%n%A%n%C%n%S",
+   "region_codes": false
+  },
+  "WF": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "XK": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "YT": {
+   "fmt": "%O%n%N%n%A%n%Z %C %X",
+   "region_codes": false
+  },
+  "ZA": {
+   "fmt": "%N%n%O%n%A%n%C%n%Z",
+   "region_codes": false
+  },
+  "ZM": {
+   "fmt": "%N%n%O%n%A%n%Z %C",
+   "region_codes": false
+  },
+  "ZZ": {
+   "fmt": "%N%n%O%n%A%n%C",
+   "region_codes": false
+  }
+ }
+}

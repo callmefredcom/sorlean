@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="LeanERP">
+  <!-- three stacked layers: the database, the API generated from it, the clients on top -->
+  <path d="M16 19 27.5 24.75 16 30.5 4.5 24.75Z" fill="#4338CA"/>
+  <path d="M4.5 24.75 16 30.5 16 33.1 4.5 27.35Z" fill="#3730A3"/>
+  <path d="M27.5 24.75 16 30.5 16 33.1 27.5 27.35Z" fill="#312E81"/>
+  <path d="M16 10 27.5 15.75 16 21.5 4.5 15.75Z" fill="#6366F1"/>
+  <path d="M4.5 15.75 16 21.5 16 24.1 4.5 18.35Z" fill="#4F46E5"/>
+  <path d="M27.5 15.75 16 21.5 16 24.1 27.5 18.35Z" fill="#4338CA"/>
+  <path d="M16 1 27.5 6.75 16 12.5 4.5 6.75Z" fill="#C7D2FE"/>
+  <path d="M4.5 6.75 16 12.5 16 15.1 4.5 9.35Z" fill="#A5B4FC"/>
+  <path d="M27.5 6.75 16 12.5 16 15.1 27.5 9.35Z" fill="#818CF8"/>
+</svg>

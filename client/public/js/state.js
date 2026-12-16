@@ -1,0 +1,99 @@
+// Who is signed in, what they may do, and small per-browser preferences.
+import { get, session } from "./api.js";
+
+export const state = {
+  me: null,          // GET /me
+  displayName: "",
+  companies: [],     // [{id, name}] the user may switch between
+  setup: null,       // {company_id, name, domains, country, currency, expires_at} when the user's company came from the setup wizard
+};
+
+// which API domains each wizard module brings into the workspace (core and comms are always there)
+export const MODULE_SCHEMAS = { contacts: ["core"], catalog: ["catalog"], people: ["hr"], hr_ops: ["hr"], inventory: ["inventory"], crm: ["crm"], sales: ["sales"],
+  purchasing: ["purchasing"], accounting: ["accounting"], project: ["project"], mfg: ["mfg"], pos: ["pos"], web: ["web"], marketing: ["marketing"], workflows: ["core"] };
+
+/** True when a domain belongs to the signed-in visitor's setup (always true for users without one, e.g. Northwind). */
+export function inSetup(schema) {
+  if (!state.setup) return true;
+  if (schema === "core" || schema === "comms") return true;
+  return state.setup.domains.some((m) => (MODULE_SCHEMAS[m] || []).includes(schema));
+}
+
+export async function loadMe() {
+  state.me = await get("/me");
+  const u = state.me.user || {};
+  state.displayName = u.login || "User";
+  try {
+    if (u.party_id) {
+      const p = await get(`/core/parties/${u.party_id}`, { fields: "id,name" });
+      if (p?.name) state.displayName = p.name;
+    }
+  } catch { /* party not visible: keep the login */ }
+  try {
+    const ids = state.me.company_ids || [];
+    const res = await get("/core/companies", { fields: "id,name", limit: 100, filter: ids.length ? { id: { in: ids } } : undefined });
+    state.companies = res.data;
+  } catch {
+    state.companies = (state.me.company_ids || []).map((id) => ({ id, name: `Company ${id}` }));
+  }
+  // Drop a stored company selection the user can no longer use.
+  const allowed = new Set(state.me.company_ids || []);
+  session.companies = session.companies.filter((c) => allowed.has(c));
+  // A company provisioned by the setup wizard carries its blueprint in settings.demo: the workspace is scoped to it.
+  state.setup = null;
+  try {
+    if (u.company_id) {
+      const c = await get(`/core/companies/${u.company_id}`, { fields: "id,name,settings" });
+      const d = c?.settings?.demo;
+      if (d && Array.isArray(d.domains)) {
+        state.setup = { company_id: c.id, name: c.name, domains: d.domains.filter((x) => typeof x === "string"), country: String(d.blueprint?.company?.country || ""),
+          currency: String(d.blueprint?.company?.currency || ""), expires_at: d.expires_at || null };
+      }
+    }
+  } catch { /* settings not visible: the full workspace */ }
+  return state.me;
+}
+
+const isSuper = () => state.me && (state.me.user?.kind === "system" || (state.me.roles || []).includes("admin"));
+const LEVELS = { read: 1, write: 2, admin: 3 };
+
+export function permission(domain) {
+  if (isSuper()) return { level: "admin", scope: "all" };
+  let best = null;
+  for (const p of state.me?.permissions || []) {
+    if (p.domain !== domain && p.domain !== "*") continue;   // "*" = every domain (e.g. the read-only agent)
+    if (!best || LEVELS[p.level] > LEVELS[best.level]) best = p;
+  }
+  return best;
+}
+export const canRead = (domain) => !!permission(domain);
+export const canWrite = (domain) => { const p = permission(domain); return !!p && LEVELS[p.level] >= 2; };
+/** Workflow designer for a domain: admin level there (core administrators everywhere) — mirrors core.workflow_designer. */
+export const isDesigner = (domain) => permission(domain)?.level === "admin";
+/** Staff (internal or system users) get the work inbox and the workflow pages; portal and public users don't. */
+export const isStaff = () => ["internal", "system"].includes(state.me?.user?.kind);
+
+export function hiddenFields(entity) {
+  return new Set(state.me?.field_restrictions?.[entity]?.hidden || []);
+}
+export function readonlyFields(entity) {
+  return new Set(state.me?.field_restrictions?.[entity]?.readonly || []);
+}
+
+// ---------------------------------------------------------------- preferences (per browser)
+export const prefs = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem("leanerp." + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+  },
+  set(key, value) {
+    try { value === undefined ? localStorage.removeItem("leanerp." + key) : localStorage.setItem("leanerp." + key, JSON.stringify(value)); } catch { /* storage blocked */ }
+  },
+};
+
+export function applyTheme(mode) {
+  // mode: "light" | "dark" | null (follow the system)
+  const dark = mode ? mode === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.classList.toggle("dark", dark);
+  try { mode ? localStorage.setItem("leanerp.theme", mode) : localStorage.removeItem("leanerp.theme"); } catch { /* ignore */ }
+}
+export const currentTheme = () => (document.documentElement.classList.contains("dark") ? "dark" : "light");

@@ -1,0 +1,3206 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — project
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: project
+  description: Projects, tasks, milestones, timesheets.
+paths:
+  /project/actions/log_time:
+    post:
+      operationId: project_log_time
+      tags:
+      - project
+      summary: Log hours on a task for an employee (default
+      description: 'Log hours on a task for an employee (default: yourself). Creates the timesheet entry at the employee''s
+        hourly cost and, for services billed on timesheets, raises the delivered quantity of the sales order line. Returns
+        the timesheet id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: project.log_time
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                task_id:
+                  type: integer
+                  format: int64
+                  description: Id of the task.
+                  x-references: project.task
+                hours:
+                  type: number
+                  description: Hours.
+                description:
+                  type: string
+                  default: /
+                  description: Description.
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                employee_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: hr.employee
+              required:
+              - task_id
+              - hours
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/actions/milestone_reach:
+    post:
+      operationId: project_milestone_reach
+      tags:
+      - project
+      summary: Mark a milestone as reached; with milestone billing this delivers its percentage of the linked sales order…
+      description: 'Mark a milestone as reached; with milestone billing this delivers its percentage of the linked sales order
+        line, making it invoiceable.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: project.milestone_reach
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                milestone_id:
+                  type: integer
+                  format: int64
+                  description: Id of the milestone.
+                  x-references: project.milestone
+              required:
+              - milestone_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/actions/project_copy:
+    post:
+      operationId: project_project_copy
+      tags:
+      - project
+      summary: Create a project from a template (or any project)
+      description: 'Create a project from a template (or any project): copies stages, tasks, sub-tasks and dependencies. Returns
+        the new project id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: project.project_copy
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                template_id:
+                  type: integer
+                  format: int64
+                  description: Id of the template.
+                name:
+                  type: string
+                  description: Name.
+                party_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.party
+              required:
+              - template_id
+              - name
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/milestones:
+    get:
+      operationId: project_milestone_list
+      tags:
+      - project
+      summary: List milestones
+      description: 'Checkpoint of a project; reaching it can deliver a share of a sales order line (milestone billing).
+
+
+        Returns a page of project.milestone rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where project_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: sales_order_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sales_order_line_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectMilestone'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: project_milestone_create
+      tags:
+      - project
+      summary: Create a milestone
+      description: Creates a project.milestone row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ProjectMilestoneInput'
+              - type: object
+                required:
+                - project_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMilestone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/milestones/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: project_milestone_get
+      tags:
+      - project
+      summary: Get a milestone
+      description: Returns one project.milestone row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMilestone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: project_milestone_update
+      tags:
+      - project
+      summary: Update a milestone
+      description: Changes the given fields of a project.milestone row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectMilestoneInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMilestone'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: project_milestone_delete
+      tags:
+      - project
+      summary: Delete a milestone
+      description: Deletes a project.milestone row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/profitabilities:
+    get:
+      operationId: project_profitability_list
+      tags:
+      - project
+      summary: List profitabilities
+      description: 'Revenue, cost and margin per project from its analytic account.
+
+
+        Returns a page of project.profitability rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectProfitability'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /project/projects:
+    get:
+      operationId: project_project_list
+      tags:
+      - project
+      summary: List projects
+      description: 'A body of work made of tasks, optionally billed to a customer. owner_id is the project manager.
+
+
+        Returns a page of project.project rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: stage_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stage_id equals this value.
+      - name: analytic_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where analytic_account_id equals this value.
+      - name: visibility
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - followers
+          - employees
+          - portal
+        description: Only rows where visibility equals this value.
+      - name: allows_timesheets
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where allows_timesheets equals this value.
+      - name: billing
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - none
+          - fixed_price
+          - timesheets
+          - milestones
+        description: Only rows where billing equals this value.
+      - name: sales_order_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sales_order_id equals this value.
+      - name: sales_order_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sales_order_line_id equals this value.
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - on_track
+          - at_risk
+          - off_track
+          - on_hold
+          - done
+          - to_define
+        description: Only rows where status equals this value.
+      - name: rating_policy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - none
+          - on_stage
+          - periodic
+        description: Only rows where rating_policy equals this value.
+      - name: is_template
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_template equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectProject'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: project_project_create
+      tags:
+      - project
+      summary: Create a project
+      description: Creates a project.project row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ProjectProjectInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectProject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/projects/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: project_project_get
+      tags:
+      - project
+      summary: Get a project
+      description: Returns one project.project row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectProject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: project_project_update
+      tags:
+      - project
+      summary: Update a project
+      description: Changes the given fields of a project.project row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectProjectInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectProject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: project_project_delete
+      tags:
+      - project
+      summary: Delete a project
+      description: Moves a project.project row to the trash (it keeps its messages and attachments and can be restored). With
+        permanent=true, deletes a row that is already in the trash for good; trashed rows are purged automatically after the
+        retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/projects/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: project_project_restore
+      tags:
+      - project
+      summary: Restore a project from the trash
+      description: Takes a project.project row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectProject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/status_updates:
+    get:
+      operationId: project_status_update_list
+      tags:
+      - project
+      summary: List status updates
+      description: 'Periodic status report of a project; the latest one sets project.status.
+
+
+        Returns a page of project.status_update rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where project_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - on_track
+          - at_risk
+          - off_track
+          - on_hold
+          - done
+        description: Only rows where status equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Only rows where date equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectStatusUpdate'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: project_status_update_create
+      tags:
+      - project
+      summary: Create a status update
+      description: Creates a project.status_update row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ProjectStatusUpdateInput'
+              - type: object
+                required:
+                - project_id
+                - name
+                - status
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStatusUpdate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/status_updates/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: project_status_update_get
+      tags:
+      - project
+      summary: Get a status update
+      description: Returns one project.status_update row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStatusUpdate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: project_status_update_update
+      tags:
+      - project
+      summary: Update a status update
+      description: Changes the given fields of a project.status_update row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStatusUpdateInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStatusUpdate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: project_status_update_delete
+      tags:
+      - project
+      summary: Delete a status update
+      description: Deletes a project.status_update row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/task_analysises:
+    get:
+      operationId: project_task_analysis_list
+      tags:
+      - project
+      summary: List task analysises
+      description: 'Tasks with progress, lead times, overdue flag and customer rating.
+
+
+        Returns a page of project.task_analysis rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: is_overdue
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_overdue equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectTaskAnalysis'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /project/task_assignees:
+    get:
+      operationId: project_task_assignee_list
+      tags:
+      - project
+      summary: List task assignees
+      description: 'Additional users assigned to a task.
+
+
+        Returns a page of project.task_assignee rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: task_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where task_id equals this value.
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where user_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectTaskAssignee'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: project_task_assignee_create
+      tags:
+      - project
+      summary: Create a task assignee
+      description: Creates a project.task_assignee row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ProjectTaskAssigneeInput'
+              - type: object
+                required:
+                - task_id
+                - user_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectTaskAssignee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: project_task_assignee_delete
+      tags:
+      - project
+      summary: Remove a task assignee
+      description: Deletes the project.task_assignee row identified by its key columns.
+      parameters:
+      - name: task_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: user_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/task_dependencies:
+    get:
+      operationId: project_task_dependency_list
+      tags:
+      - project
+      summary: List task dependencies
+      description: 'task_id cannot start before depends_on_id is done.
+
+
+        Returns a page of project.task_dependency rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: task_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where task_id equals this value.
+      - name: depends_on_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where depends_on_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectTaskDependency'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: project_task_dependency_create
+      tags:
+      - project
+      summary: Create a task dependency
+      description: Creates a project.task_dependency row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ProjectTaskDependencyInput'
+              - type: object
+                required:
+                - task_id
+                - depends_on_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectTaskDependency'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: project_task_dependency_delete
+      tags:
+      - project
+      summary: Remove a task dependency
+      description: Deletes the project.task_dependency row identified by its key columns.
+      parameters:
+      - name: task_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: depends_on_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/tasks:
+    get:
+      operationId: project_task_list
+      tags:
+      - project
+      summary: List tasks
+      description: 'Unit of work in a project (or a private to-do when project_id is NULL). Stages are core.stage rows with
+        scope project.task and scope_id = project id. Sub-tasks via parent_id.
+
+
+        Returns a page of project.task rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where project_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: stage_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stage_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - in_progress
+          - changes_requested
+          - approved
+          - waiting
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where parent_id equals this value.
+      - name: milestone_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where milestone_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: sales_order_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sales_order_line_id equals this value.
+      - name: is_template
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_template equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectTask'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: project_task_create
+      tags:
+      - project
+      summary: Create a task
+      description: Creates a project.task row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ProjectTaskInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectTask'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/tasks/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: project_task_get
+      tags:
+      - project
+      summary: Get a task
+      description: Returns one project.task row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectTask'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: project_task_update
+      tags:
+      - project
+      summary: Update a task
+      description: Changes the given fields of a project.task row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectTaskInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectTask'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: project_task_delete
+      tags:
+      - project
+      summary: Delete a task
+      description: Moves a project.task row to the trash (it keeps its messages and attachments and can be restored). With
+        permanent=true, deletes a row that is already in the trash for good; trashed rows are purged automatically after the
+        retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/tasks/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: project_task_restore
+      tags:
+      - project
+      summary: Restore a task from the trash
+      description: Takes a project.task row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectTask'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /project/timesheets:
+    get:
+      operationId: project_timesheet_list
+      tags:
+      - project
+      summary: List timesheets
+      description: 'Timesheet entries (analytic lines of category timesheet): who spent how many hours on which task, and
+        what it cost. Create them with project.log_time.
+
+
+        Returns a page of project.timesheet rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Only rows where date equals this value.
+      - name: is_validated
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_validated equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectTimesheet'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    ProjectMilestone:
+      type: object
+      description: Checkpoint of a project; reaching it can deliver a share of a sales order line (milestone billing).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        project_id:
+          type: integer
+          format: int64
+          x-references: project.project
+          description: Id of a project.project row.
+        name:
+          type: string
+          description: Display name / title.
+        deadline:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Deadline.
+        reached_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Reached timestamp.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        billing_percent:
+          type:
+          - number
+          - 'null'
+          description: Billing percent.
+    ProjectMilestoneInput:
+      type: object
+      description: Writable fields of project.milestone.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        project_id:
+          type: integer
+          format: int64
+          x-references: project.project
+          description: Id of a project.project row.
+        name:
+          type: string
+          description: Display name / title.
+        deadline:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Deadline.
+        reached_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Reached timestamp.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        billing_percent:
+          type:
+          - number
+          - 'null'
+          description: Billing percent.
+    ProjectProfitability:
+      type: object
+      description: Revenue, cost and margin per project from its analytic account.
+      properties:
+        project_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Project id.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        hours_logged:
+          type:
+          - number
+          - 'null'
+          description: Hours logged.
+          readOnly: true
+        costs:
+          type:
+          - number
+          - 'null'
+          description: Costs.
+          readOnly: true
+        revenues:
+          type:
+          - number
+          - 'null'
+          description: Revenues.
+          readOnly: true
+        margin:
+          type:
+          - number
+          - 'null'
+          description: Margin.
+          readOnly: true
+    ProjectProject:
+      type: object
+      description: A body of work made of tasks, optionally billed to a customer. owner_id is the project manager.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        analytic_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.analytic_account
+          description: Id of a accounting.analytic_account row.
+        visibility:
+          type: string
+          enum:
+          - followers
+          - employees
+          - portal
+          description: Visibility.
+          default: employees
+        allows_timesheets:
+          type: boolean
+          description: Allows timesheets.
+          default: true
+        billing:
+          type: string
+          enum:
+          - none
+          - fixed_price
+          - timesheets
+          - milestones
+          description: Billing.
+          default: none
+        sales_order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order
+          description: Id of a sales.sales_order row.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        starts_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Starts date.
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Ends date.
+        allocated_hours:
+          type: number
+          description: Allocated hours.
+          default: 0
+        status:
+          type: string
+          enum:
+          - on_track
+          - at_risk
+          - off_track
+          - on_hold
+          - done
+          - to_define
+          description: Status.
+          default: on_track
+        task_label:
+          type: string
+          description: Task label.
+          default: Tasks
+        rating_policy:
+          type: string
+          enum:
+          - none
+          - on_stage
+          - periodic
+          description: Rating policy.
+          default: none
+        is_template:
+          type: boolean
+          description: True when template.
+          default: false
+        color:
+          type: integer
+          description: Colour index (0-11) for kanban cards and tags.
+          default: 0
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the row was moved to the trash (server set). NULL = live.
+          readOnly: true
+    ProjectProjectInput:
+      type: object
+      description: Writable fields of project.project.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        analytic_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.analytic_account
+          description: Id of a accounting.analytic_account row.
+        visibility:
+          type: string
+          enum:
+          - followers
+          - employees
+          - portal
+          description: Visibility.
+          default: employees
+        allows_timesheets:
+          type: boolean
+          description: Allows timesheets.
+          default: true
+        billing:
+          type: string
+          enum:
+          - none
+          - fixed_price
+          - timesheets
+          - milestones
+          description: Billing.
+          default: none
+        sales_order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order
+          description: Id of a sales.sales_order row.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        starts_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Starts date.
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Ends date.
+        allocated_hours:
+          type: number
+          description: Allocated hours.
+          default: 0
+        status:
+          type: string
+          enum:
+          - on_track
+          - at_risk
+          - off_track
+          - on_hold
+          - done
+          - to_define
+          description: Status.
+          default: on_track
+        task_label:
+          type: string
+          description: Task label.
+          default: Tasks
+        rating_policy:
+          type: string
+          enum:
+          - none
+          - on_stage
+          - periodic
+          description: Rating policy.
+          default: none
+        is_template:
+          type: boolean
+          description: True when template.
+          default: false
+        color:
+          type: integer
+          description: Colour index (0-11) for kanban cards and tags.
+          default: 0
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    ProjectStatusUpdate:
+      type: object
+      description: Periodic status report of a project; the latest one sets project.status.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        project_id:
+          type: integer
+          format: int64
+          x-references: project.project
+          description: Id of a project.project row.
+        name:
+          type: string
+          description: Display name / title.
+        status:
+          type: string
+          enum:
+          - on_track
+          - at_risk
+          - off_track
+          - on_hold
+          - done
+          description: Status.
+        progress_percent:
+          type:
+          - integer
+          - 'null'
+          description: Progress percent.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        date:
+          type: string
+          format: date
+          description: Date of the record.
+    ProjectStatusUpdateInput:
+      type: object
+      description: Writable fields of project.status_update.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        project_id:
+          type: integer
+          format: int64
+          x-references: project.project
+          description: Id of a project.project row.
+        name:
+          type: string
+          description: Display name / title.
+        status:
+          type: string
+          enum:
+          - on_track
+          - at_risk
+          - off_track
+          - on_hold
+          - done
+          description: Status.
+        progress_percent:
+          type:
+          - integer
+          - 'null'
+          description: Progress percent.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        date:
+          type: string
+          format: date
+          description: Date of the record.
+    ProjectTask:
+      type: object
+      description: Unit of work in a project (or a private to-do when project_id is NULL). Stages are core.stage rows with
+        scope project.task and scope_id = project id. Sub-tasks via parent_id.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        project_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: project.project
+          description: Id of a project.project row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        state:
+          type: string
+          enum:
+          - in_progress
+          - changes_requested
+          - approved
+          - waiting
+          - done
+          - cancelled
+          description: in_progress, changes_requested, approved, waiting (blocked by a dependency; server set), done, cancelled.
+          readOnly: true
+        priority:
+          type: integer
+          description: Priority (higher = more urgent).
+          default: 0
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+        milestone_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: project.milestone
+          description: Id of a project.milestone row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Main assignee; further assignees in project.task_assignee. Id of a core.app_user row.
+        deadline_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Deadline.
+        planned:
+          type:
+          - object
+          - 'null'
+          description: Planned.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        allocated_hours:
+          type: number
+          description: Allocated hours.
+          default: 0
+        effective_hours:
+          type: number
+          description: Hours logged in timesheets (server computed).
+          readOnly: true
+        rrule:
+          type:
+          - string
+          - 'null'
+          description: Recurrence as an RFC 5545 RRULE.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        assigned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Assigned timestamp.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        is_template:
+          type: boolean
+          description: True when template.
+          default: false
+        color:
+          type: integer
+          description: Colour index (0-11) for kanban cards and tags.
+          default: 0
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the row was moved to the trash (server set). NULL = live.
+          readOnly: true
+    ProjectTaskAnalysis:
+      type: object
+      description: Tasks with progress, lead times, overdue flag and customer rating.
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        project_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Project id.
+          readOnly: true
+        project:
+          type:
+          - string
+          - 'null'
+          description: Project.
+          readOnly: true
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Pipeline stage (core.stage).
+          readOnly: true
+        stage:
+          type:
+          - string
+          - 'null'
+          description: Stage.
+          readOnly: true
+        state:
+          type:
+          - string
+          - 'null'
+          description: Life-cycle state.
+          readOnly: true
+        priority:
+          type:
+          - integer
+          - 'null'
+          description: Priority (higher = more urgent).
+          readOnly: true
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: User responsible for the row.
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        milestone_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Milestone id.
+          readOnly: true
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Created timestamp.
+          readOnly: true
+        assigned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Assigned timestamp.
+          readOnly: true
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+          readOnly: true
+        deadline_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Deadline.
+          readOnly: true
+        allocated_hours:
+          type:
+          - number
+          - 'null'
+          description: Allocated hours.
+          readOnly: true
+        effective_hours:
+          type:
+          - number
+          - 'null'
+          description: Effective hours.
+          readOnly: true
+        remaining_hours:
+          type:
+          - number
+          - 'null'
+          description: Remaining hours.
+          readOnly: true
+        progress_percent:
+          type:
+          - number
+          - 'null'
+          description: Progress percent.
+          readOnly: true
+        days_to_assign:
+          type:
+          - number
+          - 'null'
+          description: Days to assign.
+          readOnly: true
+        days_to_close:
+          type:
+          - number
+          - 'null'
+          description: Days to close.
+          readOnly: true
+        is_overdue:
+          type:
+          - boolean
+          - 'null'
+          description: True when overdue.
+          readOnly: true
+        rating:
+          type:
+          - number
+          - 'null'
+          description: Rating.
+          readOnly: true
+    ProjectTaskAssignee:
+      type: object
+      description: Additional users assigned to a task.
+      properties:
+        task_id:
+          type: integer
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+        user_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+    ProjectTaskAssigneeInput:
+      type: object
+      description: Writable fields of project.task_assignee.
+      properties:
+        task_id:
+          type: integer
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+        user_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+    ProjectTaskDependency:
+      type: object
+      description: task_id cannot start before depends_on_id is done.
+      properties:
+        task_id:
+          type: integer
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+        depends_on_id:
+          type: integer
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+    ProjectTaskDependencyInput:
+      type: object
+      description: Writable fields of project.task_dependency.
+      properties:
+        task_id:
+          type: integer
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+        depends_on_id:
+          type: integer
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+    ProjectTaskInput:
+      type: object
+      description: Writable fields of project.task.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        project_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: project.project
+          description: Id of a project.project row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        priority:
+          type: integer
+          description: Priority (higher = more urgent).
+          default: 0
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: project.task
+          description: Id of a project.task row.
+        milestone_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: project.milestone
+          description: Id of a project.milestone row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Main assignee; further assignees in project.task_assignee. Id of a core.app_user row.
+        deadline_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Deadline.
+        planned:
+          type:
+          - object
+          - 'null'
+          description: Planned.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        allocated_hours:
+          type: number
+          description: Allocated hours.
+          default: 0
+        rrule:
+          type:
+          - string
+          - 'null'
+          description: Recurrence as an RFC 5545 RRULE.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        assigned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Assigned timestamp.
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was closed.
+        is_template:
+          type: boolean
+          description: True when template.
+          default: false
+        color:
+          type: integer
+          description: Colour index (0-11) for kanban cards and tags.
+          default: 0
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    ProjectTimesheet:
+      type: object
+      description: 'Timesheet entries (analytic lines of category timesheet): who spent how many hours on which task, and
+        what it cost. Create them with project.log_time.'
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Date of the record.
+          readOnly: true
+        employee_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Employee id.
+          readOnly: true
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: User concerned.
+          readOnly: true
+        project_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Project id.
+          readOnly: true
+        task_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Task id.
+          readOnly: true
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+          readOnly: true
+        hours:
+          type:
+          - number
+          - 'null'
+          description: Hours.
+          readOnly: true
+        cost:
+          type:
+          - number
+          - 'null'
+          description: Cost.
+          readOnly: true
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Sales order line id.
+          readOnly: true
+        is_validated:
+          type:
+          - boolean
+          - 'null'
+          description: True when validated.
+          readOnly: true
+        analytic_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Analytic account id.
+          readOnly: true
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

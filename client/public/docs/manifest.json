@@ -1,0 +1,397 @@
+{
+  "sections": [
+    "Getting started",
+    "The product",
+    "Using LeanERP",
+    "Accounting",
+    "Developers",
+    "Reference"
+  ],
+  "pages": [
+    {
+      "slug": "start",
+      "section": "Getting started",
+      "title": "Get started",
+      "summary": "A guided, self-serve tour for newcomers: eight short steps from signing in to calling the API.",
+      "keywords": [
+        "onboarding",
+        "tour",
+        "first steps",
+        "newbie",
+        "beginner",
+        "checklist",
+        "how to begin"
+      ]
+    },
+    {
+      "slug": "tour",
+      "section": "Getting started",
+      "title": "A tour of the workspace",
+      "summary": "Every screen of the browser client and what it is for: dashboard, lists, records, boards, My work, workflows, assistant, schema, playground.",
+      "keywords": [
+        "screens",
+        "navigation",
+        "dashboard",
+        "list",
+        "record",
+        "kanban",
+        "palette",
+        "shortcuts",
+        "keyboard"
+      ]
+    },
+    {
+      "slug": "manifesto",
+      "section": "The product",
+      "title": "The approach: the ERP is the schema",
+      "summary": "Why LeanERP puts every business rule in one PostgreSQL schema and treats every client as a replaceable head.",
+      "keywords": [
+        "manifesto",
+        "philosophy",
+        "why",
+        "headless",
+        "schema-first",
+        "post-ERP",
+        "no ORM",
+        "vision"
+      ]
+    },
+    {
+      "slug": "architecture",
+      "section": "The product",
+      "title": "How it is built",
+      "summary": "The execution: SQL layers, row-level security, actions, triggers, events, the generated OpenAPI contract and the generic client.",
+      "keywords": [
+        "architecture",
+        "execution",
+        "design decisions",
+        "schema map",
+        "diagram",
+        "erd",
+        "tables",
+        "relations",
+        "rls",
+        "triggers",
+        "actions",
+        "events",
+        "openapi",
+        "stack",
+        "vanilla js"
+      ]
+    },
+    {
+      "slug": "vocabulary",
+      "section": "The product",
+      "title": "Vocabulary and naming conventions",
+      "summary": "The words LeanERP uses (party, journal entry, stock movement, tax regime...) and the naming grammar of tables, columns and actions.",
+      "keywords": [
+        "glossary",
+        "naming",
+        "conventions",
+        "party",
+        "journal entry",
+        "terms",
+        "grammar"
+      ]
+    },
+    {
+      "slug": "modules",
+      "section": "Using LeanERP",
+      "title": "The business domains",
+      "summary": "What each domain covers: contacts, CRM, sales, purchasing, inventory, manufacturing, accounting, HR, projects, POS, marketing, website.",
+      "keywords": [
+        "modules",
+        "domains",
+        "features",
+        "sales",
+        "accounting",
+        "inventory",
+        "hr",
+        "crm",
+        "pos",
+        "projects"
+      ]
+    },
+    {
+      "slug": "workflows",
+      "section": "Using LeanERP",
+      "title": "Workflows",
+      "summary": "Sequential steps on a record, manual or automated: designing them, starting them, completing tasks, approvals, waits and versions.",
+      "keywords": [
+        "workflow",
+        "approval",
+        "steps",
+        "automation",
+        "tasks",
+        "my work",
+        "designer",
+        "assignee",
+        "trigger"
+      ]
+    },
+    {
+      "slug": "assistant",
+      "section": "Using LeanERP",
+      "title": "The AI assistant",
+      "summary": "Ask questions in plain language, extract bills and purchase orders from documents, draft workflows, and see what it costs.",
+      "keywords": [
+        "ai",
+        "assistant",
+        "llm",
+        "text to sql",
+        "vision",
+        "ocr",
+        "receipt",
+        "invoice extraction",
+        "groq",
+        "cost"
+      ]
+    },
+    {
+      "slug": "localisation",
+      "section": "Using LeanERP",
+      "title": "Countries, taxes and currencies",
+      "summary": "Localisation packs, charts of accounts, VAT returns, tax regimes, multi-company and multi-currency.",
+      "keywords": [
+        "vat",
+        "tax",
+        "chart of accounts",
+        "localisation",
+        "belgium",
+        "france",
+        "uk",
+        "currency",
+        "exchange",
+        "multi-company"
+      ]
+    },
+    {
+      "slug": "security",
+      "section": "Using LeanERP",
+      "title": "Users, roles and permissions",
+      "summary": "Who sees what: roles and grants, own/party/all scopes, field rules, portal users, API keys and AI agents.",
+      "keywords": [
+        "permissions",
+        "roles",
+        "security",
+        "access",
+        "portal",
+        "rls",
+        "api key",
+        "agent",
+        "privacy"
+      ]
+    },
+    {
+      "slug": "accounting",
+      "section": "Accounting",
+      "title": "Accounting",
+      "summary": "The double-entry ledger, invoices, taxes, payments and reports, and where to find each advanced capability.",
+      "keywords": [
+        "ledger",
+        "journal",
+        "invoice",
+        "bill",
+        "general ledger",
+        "bookkeeping",
+        "accounting overview"
+      ]
+    },
+    {
+      "slug": "accounting-statements",
+      "section": "Accounting",
+      "title": "Statements and year-end closing",
+      "summary": "Statutory balance sheet and profit and loss per country, comparatives, fiscal years, closing and reopening.",
+      "keywords": [
+        "balance sheet",
+        "profit and loss",
+        "p&l",
+        "annual accounts",
+        "statement",
+        "fiscal year",
+        "closing",
+        "year end",
+        "retained earnings"
+      ]
+    },
+    {
+      "slug": "accounting-vat",
+      "section": "Accounting",
+      "title": "VAT returns and VIES checks",
+      "summary": "Official VAT return boxes, filings with a tax lock, Intervat XML and HMRC MTD exports, and VIES checks of VAT numbers.",
+      "keywords": [
+        "vat return",
+        "tax return",
+        "intervat",
+        "ca3",
+        "vat100",
+        "mtd",
+        "hmrc",
+        "vies",
+        "grids",
+        "boxes",
+        "filing"
+      ]
+    },
+    {
+      "slug": "accounting-assets",
+      "section": "Accounting",
+      "title": "Fixed assets, deferrals and budgets",
+      "summary": "Depreciation schedules, disposals, prepaid expenses and deferred revenue, and budgets against actuals.",
+      "keywords": [
+        "fixed assets",
+        "depreciation",
+        "amortisation",
+        "disposal",
+        "prepaid",
+        "deferred revenue",
+        "accruals",
+        "budget",
+        "variance"
+      ]
+    },
+    {
+      "slug": "accounting-collections",
+      "section": "Accounting",
+      "title": "Reminders, SEPA files and e-invoicing",
+      "summary": "Dunning levels, reminder letters and fees, SEPA credit transfers and direct debits, Peppol and Factur-X e-invoices.",
+      "keywords": [
+        "dunning",
+        "reminder",
+        "collections",
+        "overdue",
+        "sepa",
+        "pain.001",
+        "pain.008",
+        "direct debit",
+        "mandate",
+        "peppol",
+        "ubl",
+        "factur-x",
+        "e-invoice"
+      ]
+    },
+    {
+      "slug": "accounting-bank",
+      "section": "Accounting",
+      "title": "Bank reconciliation",
+      "summary": "Import bank statements (camt.053, CODA, MT940, OFX, CSV), match lines with explained suggestions, auto-reconcile, matching rules and PSD2 bank feeds.",
+      "keywords": [
+        "bank",
+        "reconciliation",
+        "statement",
+        "camt.053",
+        "coda",
+        "mt940",
+        "ofx",
+        "csv",
+        "matching",
+        "ogm",
+        "structured reference",
+        "bank feed",
+        "psd2",
+        "enable banking",
+        "auto-reconcile"
+      ]
+    },
+    {
+      "slug": "accounting-taxes",
+      "section": "Accounting",
+      "title": "Advanced taxes and consolidation",
+      "summary": "Cash-basis VAT, early-payment discounts, rounding, cascading taxes, cross-currency settlement, the EU One-Stop Shop and group consolidation.",
+      "keywords": [
+        "cash basis",
+        "early payment discount",
+        "rounding",
+        "oss",
+        "one-stop shop",
+        "distance sales",
+        "consolidation",
+        "group",
+        "exchange difference"
+      ]
+    },
+    {
+      "slug": "api",
+      "section": "Developers",
+      "title": "Using the API",
+      "summary": "Authentication, resources, filters, expand, pagination, actions, idempotency, errors and the OpenAPI contract.",
+      "keywords": [
+        "api",
+        "rest",
+        "http",
+        "curl",
+        "filter",
+        "pagination",
+        "cursor",
+        "expand",
+        "idempotency",
+        "errors",
+        "openapi",
+        "authentication"
+      ]
+    },
+    {
+      "slug": "api-recipes",
+      "section": "Developers",
+      "title": "API recipes",
+      "summary": "End-to-end examples with curl: quote to cash, purchase to pay, stock adjustments, workflows and documents.",
+      "keywords": [
+        "examples",
+        "recipes",
+        "curl",
+        "quote to cash",
+        "invoice",
+        "payment",
+        "pdf",
+        "tutorial"
+      ]
+    },
+    {
+      "slug": "demo",
+      "section": "Developers",
+      "title": "Run and configure the demo",
+      "summary": "Load the demo database, start the server, configure the AI providers, use the setup wizard and reset everything.",
+      "keywords": [
+        "install",
+        "setup",
+        "demo.sh",
+        "configuration",
+        "environment variables",
+        "postgres",
+        "wizard",
+        "reset",
+        "deploy"
+      ]
+    },
+    {
+      "slug": "extending",
+      "section": "Developers",
+      "title": "Extending LeanERP",
+      "summary": "Add a table, an action or a custom field the LeanERP way, regenerate the contract and test it.",
+      "keywords": [
+        "extend",
+        "customise",
+        "custom field",
+        "new table",
+        "migration",
+        "action",
+        "tests",
+        "contribute"
+      ]
+    },
+    {
+      "slug": "whats-new",
+      "section": "Reference",
+      "title": "What's new",
+      "summary": "Every feature as it ships, newest first.",
+      "keywords": [
+        "changelog",
+        "release notes",
+        "updates",
+        "new features",
+        "history"
+      ]
+    }
+  ]
+}

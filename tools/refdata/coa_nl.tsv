@@ -1,0 +1,111 @@
+code	type	reconcile	en	nl
+000100	fixed_asset	0	Goodwill	Goodwill
+000200	fixed_asset	0	Software and other intangible assets	Software en overige immateriële vaste activa
+000290	fixed_asset	0	Accumulated amortisation of intangible assets	Cumulatieve afschrijving immateriële vaste activa
+001000	fixed_asset	0	Land and buildings	Bedrijfsgebouwen en -terreinen
+001090	fixed_asset	0	Accumulated depreciation of buildings	Cumulatieve afschrijving gebouwen
+001100	fixed_asset	0	Machinery and equipment	Machines en installaties
+001190	fixed_asset	0	Accumulated depreciation of machinery	Cumulatieve afschrijving machines en installaties
+001200	fixed_asset	0	Office furniture and equipment	Inventaris
+001290	fixed_asset	0	Accumulated depreciation of office furniture and equipment	Cumulatieve afschrijving inventaris
+001300	fixed_asset	0	Computer equipment	Computerapparatuur
+001390	fixed_asset	0	Accumulated depreciation of computer equipment	Cumulatieve afschrijving computerapparatuur
+001400	fixed_asset	0	Vehicles	Vervoermiddelen
+001490	fixed_asset	0	Accumulated depreciation of vehicles	Cumulatieve afschrijving vervoermiddelen
+002000	non_current_asset	0	Participating interests	Deelnemingen
+002100	non_current_asset	0	Long-term loans granted	Langlopende vorderingen
+002200	non_current_asset	0	Deposits paid	Waarborgsommen
+004000	equity	0	Issued share capital	Geplaatst kapitaal
+004100	equity	0	Share premium	Agioreserve
+004200	equity	0	Revaluation reserve	Herwaarderingsreserve
+004300	equity	0	Statutory reserves	Wettelijke reserves
+004400	equity	0	Other reserves	Overige reserves
+004500	equity	0	Retained earnings	Onverdeelde winst
+004900	current_year_result	0	Result for the financial year	Resultaat boekjaar
+005000	non_current_liability	0	Provisions	Voorzieningen
+006000	non_current_liability	0	Long-term bank loans	Langlopende bankleningen
+006100	non_current_liability	0	Loans from shareholders	Leningen van aandeelhouders
+006200	non_current_liability	0	Other long-term debts	Overige langlopende schulden
+100000	liquidity	0	Cash	Kas
+110000	liquidity	0	Bank	Bank
+119000	current_asset	1	Bank suspense	Kruisposten bank
+120000	current_asset	1	Internal transfers	Kruisposten
+130000	receivable	1	Trade debtors	Debiteuren
+130500	current_asset	0	Provision for doubtful debts	Voorziening dubieuze debiteuren
+131000	current_asset	0	Other receivables	Overige vorderingen
+132000	prepaid_expense	0	Prepaid expenses	Vooruitbetaalde kosten
+132100	current_asset	0	Accrued income	Nog te ontvangen bedragen
+140000	payable	1	Trade creditors	Crediteuren
+140500	payable	1	Invoices to be received	Nog te ontvangen facturen
+150000	current_liability	1	VAT payable - standard rate	Af te dragen btw hoog tarief
+150100	current_liability	1	VAT payable - reduced rate	Af te dragen btw laag tarief
+150200	current_liability	1	VAT payable - reverse charge and acquisitions	Af te dragen btw verlegd en verwervingen
+150500	current_asset	1	Input VAT	Voorbelasting
+150900	current_liability	1	VAT settlement account	Betaalde btw (afdracht)
+151000	current_liability	0	Wage tax and social security payable	Af te dragen loonheffingen
+151500	current_liability	0	Corporate income tax payable	Te betalen vennootschapsbelasting
+152000	current_liability	0	Net wages payable	Te betalen nettolonen
+152500	current_liability	0	Holiday pay accrued	Reservering vakantiegeld
+153000	current_liability	0	Accrued expenses	Nog te betalen kosten
+153500	current_liability	0	Deferred income	Vooruitontvangen bedragen
+154000	current_liability	0	Short-term bank loans and overdrafts	Kortlopende bankschulden
+154500	current_liability	0	Current account shareholders	Rekening-courant aandeelhouders
+155000	current_liability	0	Other short-term debts	Overige kortlopende schulden
+156000	credit_card	0	Company credit card	Creditcard
+200000	current_asset	1	Suspense account	Vraagposten
+210000	current_asset	0	Wages clearing account	Tussenrekening lonen
+300000	current_asset	0	Raw materials and consumables	Grond- en hulpstoffen
+310000	current_asset	0	Work in progress	Onderhanden werk
+320000	current_asset	0	Finished goods	Gereed product
+330000	current_asset	0	Goods for resale	Handelsgoederen
+340000	current_asset	0	Stock received not yet invoiced	Ontvangen goederen nog niet gefactureerd
+400000	expense	0	Gross wages and salaries	Brutolonen en salarissen
+400500	expense	0	Holiday pay	Vakantiegeld
+401000	expense	0	Social security charges	Sociale lasten
+401500	expense	0	Pension charges	Pensioenlasten
+402000	expense	0	Other staff costs	Overige personeelskosten
+402500	expense	0	Travel and subsistence	Reis- en verblijfkosten
+403000	depreciation	0	Amortisation of intangible assets	Afschrijving immateriële vaste activa
+403500	depreciation	0	Depreciation of tangible fixed assets	Afschrijving materiële vaste activa
+404000	expense	0	Rent	Huur
+404500	expense	0	Energy and utilities	Energie
+405000	expense	0	Maintenance and repairs	Onderhoud en reparaties
+405500	expense	0	Insurance	Verzekeringen
+406000	expense	0	Vehicle costs	Autokosten
+406500	expense	0	Fuel	Brandstof
+407000	expense	0	Office supplies	Kantoorbenodigdheden
+407500	expense	0	Telephone and internet	Telefoon en internet
+408000	expense	0	Software and subscriptions	Software en abonnementen
+408500	expense	0	Postage and courier	Porti en koerierskosten
+409000	expense	0	Advertising and marketing	Reclame en marketing
+409500	expense	0	Entertainment and gifts	Representatiekosten
+410000	expense	0	Accountancy fees	Accountantskosten
+410500	expense	0	Legal and advisory fees	Advieskosten
+411000	expense	0	Bank charges	Bankkosten
+411500	expense	0	Bad debts	Afschrijving oninbare debiteuren
+412000	expense	0	Other general expenses	Overige algemene kosten
+412500	expense	0	Cash differences	Kasverschillen
+700000	cost_of_sales	0	Cost of goods sold	Kostprijs van de omzet
+701000	cost_of_sales	0	Purchases of goods for resale	Inkopen handelsgoederen
+702000	cost_of_sales	0	Purchases of raw materials	Inkopen grondstoffen
+703000	cost_of_sales	0	Subcontracted work	Uitbesteed werk
+704000	cost_of_sales	0	Purchase price differences	Prijsverschillen inkoop
+705000	cost_of_sales	0	Stock adjustments	Voorraadverschillen
+800000	income	0	Sales of goods - domestic	Omzet goederen binnenland
+800100	income	0	Sales of services - domestic	Omzet diensten binnenland
+800500	income	0	Sales - reduced rate	Omzet laag tarief
+801000	income	0	Sales of goods - EU	Omzet goederen binnen de EU
+801100	income	0	Sales of services - EU	Omzet diensten binnen de EU
+802000	income	0	Sales - outside the EU	Omzet buiten de EU
+803000	income	0	Sales exempt from VAT	Omzet vrijgesteld van btw
+809000	income	0	Discounts granted	Verleende kortingen
+840000	other_income	0	Other operating income	Overige bedrijfsopbrengsten
+840500	other_income	0	Cash differences (gains)	Kasverschillen (baten)
+900000	other_income	0	Interest income	Rentebaten
+900500	other_income	0	Exchange gains	Koersverschillen (baten)
+901000	other_expense	0	Interest expenses	Rentelasten
+901500	other_expense	0	Exchange losses	Koersverschillen (lasten)
+902000	other_expense	0	Payment discounts received and granted	Betalingskortingen
+910000	other_income	0	Extraordinary income	Buitengewone baten
+910500	other_expense	0	Extraordinary expenses	Buitengewone lasten
+920000	expense	0	Corporate income tax	Vennootschapsbelasting

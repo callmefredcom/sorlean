@@ -1,0 +1,92 @@
+# Users, roles and permissions
+
+Who sees what in LeanERP is decided by PostgreSQL: row-level security on every table, column privileges for restricted fields, and actions that check the caller before they act. The client, the assistant and the API all get the same answer.
+
+## Users
+
+Everyone and everything that signs in is a row of `core.app_user`, with a `kind`:
+
+| Kind | Who |
+|---|---|
+| `internal` | Staff |
+| `portal` | An external customer or supplier contact, limited to their own company's documents |
+| `public` | An anonymous website visitor |
+| `agent` | An AI agent acting through an API key |
+| `system` | The system itself (full access) |
+
+A user belongs to a home company and may work in others listed in `core.user_company`. Each request runs for one or several of those companies; asking for a company you are not a member of is refused.
+
+## Roles and grants
+
+A role (`core.role`) is a named bundle of rights; a user holds roles through `core.user_role`. A **grant** (`core.role_grant`) gives a role three things in one domain:
+
+- **Domain**: a schema name such as `sales` or `hr`, or `*` for all.
+- **Level**: `read` < `write` < `admin`. Admin adds configuration, and in a domain it makes you a workflow designer for that domain's entities.
+- **Scope**: which rows. `all` is every row of your companies; `own` is the rows you own (`owner_id`, or your own employee record and the rows linked to it, or your `user_id`), plus rows with no owner; `party` is the rows of your own company as a customer or supplier, for portal users.
+
+A role can combine grants, such as `read/all` plus `write/own` in the same domain: an employee reads every project but edits only their own. When several roles apply, the widest scope wins.
+
+LeanERP seeds these roles: `admin`, `employee`, `sales_user`, `sales_manager`, `accountant`, `billing`, `inventory_user`, `purchase_user`, `mfg_user`, `hr_officer`, `project_user`, `pos_user`, `marketing_user`, `portal`, `public` and `agent_readonly`. In the demo, Sam (`sales_user`) sees only their own and unassigned orders, while Maria (`sales_manager`) sees all of them, through the same table and the same query.
+
+## Row-level security on every table
+
+`core.apply_conventions()` enables row-level security on every table and generates its select, insert, update and delete policies from the grants. Nothing is visible by default: without a grant on a domain you see no rows, and listing that domain over the API returns 403.
+
+- **Company scoping.** A row with a `company_id` is visible only in the request's companies; rows without one are shared.
+- **Child rows** (order lines, journal lines…) are visible when their parent is.
+- **Attached rows.** Messages, attachments, tags, activities, audit entries and events hang on a record through `(entity, entity_id)` and are visible only through that record. A note on a contract is as private as the contract. An activity is the one exception: its owner always sees it, so a task can go to someone the record is hidden from.
+- **Configuration and security tables** (users, roles, grants, companies, settings, jobs, webhooks…) are written at admin level only.
+- **Reference data** (countries, currencies, units, stages, tags, custom field definitions…) is readable by every signed-in user.
+
+Each table's generated predicates are stored in `core.rls_rule`, and the schema explorer (`/app/schema`) shows them per table as "READ predicate" and "WRITE predicate".
+
+## Private tables
+
+Some tables are flagged **private**: they are read with the same scope as they are written. Employment contracts, expenses, time off, allocations, attendance, applicants, skills and résumé lines, lunch orders, activities, message deliveries, credentials and saved filters are private. An employee whose HR grant is `write/own` therefore sees only their own contracts and expenses, while an HR officer with `admin/all` sees everyone's. Confidential personal data lives apart in `hr.employee_private`, readable only at HR admin level.
+
+Even a user who may read everything, such as the read-only agent, does not see private rows it has no write scope on.
+
+## Field permissions
+
+`core.field_permission` restricts one column of one entity for a role: `can_read` false hides it, `can_update` false makes it read-only. A user is restricted only when every role that gives them access to the entity's domain restricts the field.
+
+The restriction is enforced by PostgreSQL. The API role holds no privilege on a restricted column; each request runs as a **profile role** that adds exactly the restricted columns this user may read or write, so not even a hand-written query can read the rest. The gateway also leaves hidden fields out of responses and refuses to filter or sort on them. The seeded rules include:
+
+- product costs, unit costs on order lines and stock movements, and margins hidden from portal customers, visitors and cashiers;
+- colleagues' hourly cost and timesheet costs hidden from employees;
+- win probability readable but not settable by salespeople;
+- who created, changed or handles a row (staff references) hidden from portal users and visitors.
+
+Secret columns (password and key hashes, private keys, mail server and payment provider secrets, PINs) are never granted to the API role at all and never enter the audit log. Your account menu in the client lists the field restrictions that apply to you.
+
+## Actions run with the caller's rights
+
+Business operations are `@action` SQL functions. Each one first checks the caller: `core.require(domain, level)` for a domain right, or `core.require_row(entity, id, level)`, which evaluates the very predicate of the table's RLS policy for that row. A row you cannot see answers `not_found`, the same as a missing one; a row you can see but not change answers "you can read … but not change it" (403).
+
+Having passed the check, the action works with definer rights across domains. Sam confirming an order creates and reserves the delivery without holding inventory write access, because the action, not Sam, writes the transfer. Columns tagged `[action-only]`, such as document states, can only change inside an action: a direct write fails with `action_only` and a hint naming the action.
+
+### Trusted calls
+
+When an action calls another action, it brackets the call with `core.trust_begin()` and `core.trust_end()`, and the inner action skips its own caller check. The bracket is stored in a table only definer functions can write, keyed by the current transaction, so no caller can fake it, and an error rolls it back. Event hooks and automated workflow steps run inside the same bracket, with the initiator recorded; a workflow step a person does runs with that person's rights.
+
+## API keys
+
+Every API call authenticates with a key in `Authorization: Bearer lerp_xxxxxxxx`. Keys belong to one user and act exactly as that user.
+
+- `core.api_key_create` (`POST /core/actions/api_key_create`) creates a key for yourself, or for anyone if you are an administrator. The key is shown once; only its SHA-256 hash is stored, with an optional name and expiry.
+- An unknown, expired or disabled key, or a key of an inactive user, gets 401.
+- A key may carry a scope string, which is stored but not yet enforced by the gateway; narrow an integration through its user's roles instead.
+
+The gateway itself logs in as `erp_gateway`, a role with no privileges of its own, and switches to the API role for each request, so a bug in the gateway cannot exceed what the caller's key allows. Set its password before you deploy, and run it behind a TLS-terminating proxy; the gateway has no rate limiting of its own.
+
+**Demo keys.** `./demo.sh` creates one key per demo user and writes them to `demo/.keys.json` (readable by the owner only). The sign-in screen gets them from `GET /demo/users`, which exists only when the server runs with `--demo`, and `--demo` refuses to start on anything but a loopback address.
+
+## AI agents are users
+
+An AI agent is an `app_user` of kind `agent` with its own roles and its own key. Give each agent a dedicated user with narrow roles. The demo's Robo Assistant holds `agent_readonly`: it reads orders, invoices and stock across the three companies, every action it attempts is refused, and it still cannot read employment contracts.
+
+The assistant built into the client is not a separate identity: its SQL runs as the person asking, read-only, under their row-level security and column privileges. See [The AI assistant](/docs/assistant).
+
+## The audit log
+
+Tables flagged *audited* (parties, companies, users, journal entries, orders, workflows and others) get a trigger that writes every insert, update and delete to `core.audit_log`: who, when, which row, and each changed field as `[old, new]`. Secret and `[no-audit]` columns are left out. The log is append-only and read-only over the API; administrators read all of it, and everyone else reads the entries of the records they can see, on the record's *History* tab.

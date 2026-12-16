@@ -1,0 +1,2185 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — purchasing
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: purchasing
+  description: Requests for quotation, purchase orders, vendor bills, agreements.
+paths:
+  /purchasing/actions/order_cancel:
+    post:
+      operationId: purchasing_order_cancel
+      tags:
+      - purchasing
+      summary: Cancel an RFQ or purchase order and its pending receipt
+      description: 'Cancel an RFQ or purchase order and its pending receipt. Refused once goods are received or bills posted.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: purchasing.order_cancel
+      x-when:
+        state:
+        - draft
+        - sent
+        - confirmed
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: purchasing.purchase_order
+              required:
+              - order_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/actions/order_confirm:
+    post:
+      operationId: purchasing_order_confirm
+      tags:
+      - purchasing
+      summary: Confirm an RFQ into a purchase order and create the incoming receipt for its goods
+      description: 'Confirm an RFQ into a purchase order and create the incoming receipt for its goods. Returns the order
+        number.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: purchasing.order_confirm
+      x-when:
+        state:
+        - draft
+        - sent
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: purchasing.purchase_order
+              required:
+              - order_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/actions/order_create_bill:
+    post:
+      operationId: purchasing_order_create_bill
+      tags:
+      - purchasing
+      summary: Create the vendor bill for everything currently billable on a confirmed purchase order (received or…
+      description: 'Create the vendor bill for everything currently billable on a confirmed purchase order (received or ordered
+        quantities per product policy). Returns the bill (accounting.journal_entry) id, draft unless p_post.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: purchasing.order_create_bill
+      x-when:
+        state:
+        - confirmed
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: purchasing.purchase_order
+                bill_ref:
+                  type: string
+                  description: Optional.
+                bill_date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                post:
+                  type: boolean
+                  default: false
+                  description: Post.
+              required:
+              - order_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/agreements:
+    get:
+      operationId: purchasing_agreement_list
+      tags:
+      - purchasing
+      summary: List agreements
+      description: 'Long-term purchase agreement with a vendor (blanket order with agreed prices/quantities) or a purchase
+        template. lines = [{variant_id, quantity, unit_price, unit_id}].
+
+
+        Returns a page of purchasing.agreement rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - blanket
+          - template
+          - call_for_tender
+        description: Only rows where kind equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: currency_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where currency_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PurchasingAgreement'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: purchasing_agreement_create
+      tags:
+      - purchasing
+      summary: Create a agreement
+      description: Creates a purchasing.agreement row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PurchasingAgreementInput'
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingAgreement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/agreements/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: purchasing_agreement_get
+      tags:
+      - purchasing
+      summary: Get a agreement
+      description: Returns one purchasing.agreement row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingAgreement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: purchasing_agreement_update
+      tags:
+      - purchasing
+      summary: Update a agreement
+      description: Changes the given fields of a purchasing.agreement row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchasingAgreementInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingAgreement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: purchasing_agreement_delete
+      tags:
+      - purchasing
+      summary: Delete a agreement
+      description: Deletes a purchasing.agreement row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/order_analysises:
+    get:
+      operationId: purchasing_order_analysis_list
+      tags:
+      - purchasing
+      summary: List order analysises
+      description: 'Purchase order lines flattened for analysis with amounts in company currency and vendor delivery delay.
+
+
+        Returns a page of purchasing.order_analysis rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PurchasingOrderAnalysis'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /purchasing/purchase_order_lines:
+    get:
+      operationId: purchasing_purchase_order_line_list
+      tags:
+      - purchasing
+      summary: List purchase order lines
+      description: 'Line of an RFQ / purchase order. Give variant_id and quantity; name, unit_id, unit_price (from the vendor
+        price list) and tax_ids default automatically.
+
+
+        Returns a page of purchasing.purchase_order_line rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: order_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where order_id equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - product
+          - section
+          - note
+        description: Only rows where kind equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - name: received_manually
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where received_manually equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PurchasingPurchaseOrderLine'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: purchasing_purchase_order_line_create
+      tags:
+      - purchasing
+      summary: Create a purchase order line
+      description: Creates a purchasing.purchase_order_line row. Omitted fields take their defaults; read-only fields are
+        computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PurchasingPurchaseOrderLineInput'
+              - type: object
+                required:
+                - order_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingPurchaseOrderLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/purchase_order_lines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: purchasing_purchase_order_line_get
+      tags:
+      - purchasing
+      summary: Get a purchase order line
+      description: Returns one purchasing.purchase_order_line row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingPurchaseOrderLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: purchasing_purchase_order_line_update
+      tags:
+      - purchasing
+      summary: Update a purchase order line
+      description: Changes the given fields of a purchasing.purchase_order_line row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchasingPurchaseOrderLineInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingPurchaseOrderLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: purchasing_purchase_order_line_delete
+      tags:
+      - purchasing
+      summary: Delete a purchase order line
+      description: Deletes a purchasing.purchase_order_line row. Refused with 409 while other rows reference it; documents
+        with history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/purchase_orders:
+    get:
+      operationId: purchasing_purchase_order_list
+      tags:
+      - purchasing
+      summary: List purchase orders
+      description: 'Request for quotation (draft/sent) that becomes a purchase order when confirmed; confirmation creates
+        the receipt.
+
+
+        Returns a page of purchasing.purchase_order rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - sent
+          - confirmed
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: is_locked
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_locked equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: currency_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where currency_id equals this value.
+      - name: payment_term_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where payment_term_id equals this value.
+      - name: tax_regime_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where tax_regime_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: transfer_type_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where transfer_type_id equals this value.
+      - name: dest_location_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where dest_location_id equals this value.
+      - name: dropship_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where dropship_party_id equals this value.
+      - name: agreement_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where agreement_id equals this value.
+      - name: bill_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - nothing
+          - to_bill
+          - billed
+        description: Only rows where bill_status equals this value.
+      - name: receipt_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - nothing
+          - pending
+          - partial
+          - full
+        description: Only rows where receipt_status equals this value.
+      - name: approved_by
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where approved_by equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PurchasingPurchaseOrder'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: purchasing_purchase_order_create
+      tags:
+      - purchasing
+      summary: Create a purchase order
+      description: 'Creates a purchasing.purchase_order row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `state` cannot be set here: draft -> sent -> confirmed, or cancelled. Use purchasing.order_confirm / order_cancel.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PurchasingPurchaseOrderInput'
+              - type: object
+                required:
+                - party_id
+                - currency_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingPurchaseOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/purchase_orders/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: purchasing_purchase_order_get
+      tags:
+      - purchasing
+      summary: Get a purchase order
+      description: Returns one purchasing.purchase_order row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingPurchaseOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: purchasing_purchase_order_update
+      tags:
+      - purchasing
+      summary: Update a purchase order
+      description: Changes the given fields of a purchasing.purchase_order row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchasingPurchaseOrderInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasingPurchaseOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: purchasing_purchase_order_delete
+      tags:
+      - purchasing
+      summary: Delete a purchase order
+      description: Deletes a purchasing.purchase_order row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/purchase_orders/{id}/pdf:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: purchasing_purchase_order_pdf
+      tags:
+      - purchasing
+      summary: Download a purchase order as PDF
+      description: Renders the request for quotation (state draft/sent) or purchase order as an A4 PDF, served as a download
+        named after the document number. 404 when the row does not exist or is not visible to you; 503 `pdf_unavailable` when
+        the PDF engine is missing on the server (run tools/get-typst.sh).
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: The PDF engine is not installed (code pdf_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    PurchasingAgreement:
+      type: object
+      description: Long-term purchase agreement with a vendor (blanket order with agreed prices/quantities) or a purchase
+        template. lines = [{variant_id, quantity, unit_price, unit_id}].
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - blanket
+          - template
+          - call_for_tender
+          description: Variant of the record; see the allowed values.
+          default: blanket
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        currency_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        state:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - done
+          - cancelled
+          description: Life-cycle state.
+          default: draft
+        lines:
+          description: Line items (JSON array).
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    PurchasingAgreementInput:
+      type: object
+      description: Writable fields of purchasing.agreement.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - blanket
+          - template
+          - call_for_tender
+          description: Variant of the record; see the allowed values.
+          default: blanket
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        currency_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        state:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - done
+          - cancelled
+          description: Life-cycle state.
+          default: draft
+        lines:
+          description: Line items (JSON array).
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    PurchasingOrderAnalysis:
+      type: object
+      description: Purchase order lines flattened for analysis with amounts in company currency and vendor delivery delay.
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Order id.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        state:
+          type:
+          - string
+          - 'null'
+          description: Life-cycle state.
+          readOnly: true
+        ordered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Order date.
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: User responsible for the row.
+          readOnly: true
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product variant.
+          readOnly: true
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product.
+          readOnly: true
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Category.
+          readOnly: true
+        quantity:
+          type:
+          - number
+          - 'null'
+          description: Quantity.
+          readOnly: true
+        received_qty:
+          type:
+          - number
+          - 'null'
+          description: Received qty.
+          readOnly: true
+        billed_qty:
+          type:
+          - number
+          - 'null'
+          description: Billed qty.
+          readOnly: true
+        untaxed_company:
+          type:
+          - number
+          - 'null'
+          description: Untaxed company.
+          readOnly: true
+        total_company:
+          type:
+          - number
+          - 'null'
+          description: Total company.
+          readOnly: true
+        planned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Planned timestamp.
+          readOnly: true
+        received_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Received timestamp.
+          readOnly: true
+        delay_days:
+          type:
+          - number
+          - 'null'
+          description: Delay days.
+          readOnly: true
+    PurchasingPurchaseOrder:
+      type: object
+      description: Request for quotation (draft/sent) that becomes a purchase order when confirmed; confirmation creates the
+        receipt.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        state:
+          type: string
+          enum:
+          - draft
+          - sent
+          - confirmed
+          - cancelled
+          description: draft -> sent -> confirmed, or cancelled. Use purchasing.order_confirm / order_cancel.
+          readOnly: true
+          x-changed-by: action
+        is_locked:
+          type: boolean
+          description: True when locked.
+          default: false
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        supplier_ref:
+          type:
+          - string
+          - 'null'
+          description: Supplier ref.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        currency_rate:
+          type: number
+          description: Currency rate.
+          default: 1
+        ordered_at:
+          type: string
+          format: date-time
+          description: Order date.
+        planned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Planned timestamp.
+        payment_term_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.payment_term
+          description: Id of a accounting.payment_term row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Buyer. Id of a core.app_user row.
+        transfer_type_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.transfer_type
+          description: Id of a inventory.transfer_type row.
+        dest_location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        dropship_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        agreement_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: purchasing.agreement
+          description: Id of a purchasing.agreement row.
+        origin:
+          type:
+          - string
+          - 'null'
+          description: Reference of the document that caused this one.
+        incoterm:
+          type:
+          - string
+          - 'null'
+          description: Incoterm.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        net_total:
+          type: number
+          description: Total before tax (server computed).
+          readOnly: true
+        tax_total:
+          type: number
+          description: Total tax (server computed).
+          readOnly: true
+        gross_total:
+          type: number
+          description: Total including tax (server computed).
+          readOnly: true
+        bill_status:
+          type: string
+          enum:
+          - nothing
+          - to_bill
+          - billed
+          description: 'Server computed: nothing, to_bill, billed.'
+          readOnly: true
+        receipt_status:
+          type: string
+          enum:
+          - nothing
+          - pending
+          - partial
+          - full
+          description: 'Server computed: nothing, pending, partial, full.'
+          readOnly: true
+        approved_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Approved timestamp.
+    PurchasingPurchaseOrderInput:
+      type: object
+      description: Writable fields of purchasing.purchase_order.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        is_locked:
+          type: boolean
+          description: True when locked.
+          default: false
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        supplier_ref:
+          type:
+          - string
+          - 'null'
+          description: Supplier ref.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        currency_rate:
+          type: number
+          description: Currency rate.
+          default: 1
+        ordered_at:
+          type: string
+          format: date-time
+          description: Order date.
+        planned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Planned timestamp.
+        payment_term_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.payment_term
+          description: Id of a accounting.payment_term row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Buyer. Id of a core.app_user row.
+        transfer_type_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.transfer_type
+          description: Id of a inventory.transfer_type row.
+        dest_location_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.location
+          description: Id of a inventory.location row.
+        dropship_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        agreement_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: purchasing.agreement
+          description: Id of a purchasing.agreement row.
+        origin:
+          type:
+          - string
+          - 'null'
+          description: Reference of the document that caused this one.
+        incoterm:
+          type:
+          - string
+          - 'null'
+          description: Incoterm.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        approved_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Approved timestamp.
+    PurchasingPurchaseOrderLine:
+      type: object
+      description: Line of an RFQ / purchase order. Give variant_id and quantity; name, unit_id, unit_price (from the vendor
+        price list) and tax_ids default automatically.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        order_id:
+          type: integer
+          format: int64
+          x-references: purchasing.purchase_order
+          description: Id of a purchasing.purchase_order row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        kind:
+          type: string
+          enum:
+          - product
+          - section
+          - note
+          description: Variant of the record; see the allowed values.
+          default: product
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        unit_price:
+          type:
+          - number
+          - 'null'
+          description: Unit price before discount and tax.
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        tax_ids:
+          type:
+          - array
+          - 'null'
+          items:
+            type: integer
+            format: int64
+          description: Ids of accounting.tax rows applied.
+        net_amount:
+          type: number
+          description: Amount before tax (server computed).
+          readOnly: true
+        tax_amount:
+          type: number
+          description: Tax amount (server computed).
+          readOnly: true
+        gross_amount:
+          type: number
+          description: Amount including tax (server computed).
+          readOnly: true
+        planned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Planned timestamp.
+        received_qty:
+          type: number
+          description: Received quantity from done stock movements (manual for services).
+          default: 0
+        billed_qty:
+          type: number
+          description: Quantity on non-cancelled vendor bills (server computed).
+          readOnly: true
+        received_manually:
+          type: boolean
+          description: Received manually.
+          default: false
+        analytic_distribution:
+          description: Analytic distribution.
+        group_key:
+          type:
+          - string
+          - 'null'
+          description: Replenishment group that triggered this line (to-order supply), if any.
+    PurchasingPurchaseOrderLineInput:
+      type: object
+      description: Writable fields of purchasing.purchase_order_line.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        order_id:
+          type: integer
+          format: int64
+          x-references: purchasing.purchase_order
+          description: Id of a purchasing.purchase_order row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        kind:
+          type: string
+          enum:
+          - product
+          - section
+          - note
+          description: Variant of the record; see the allowed values.
+          default: product
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        unit_price:
+          type:
+          - number
+          - 'null'
+          description: Unit price before discount and tax.
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        tax_ids:
+          type:
+          - array
+          - 'null'
+          items:
+            type: integer
+            format: int64
+          description: Ids of accounting.tax rows applied.
+        planned_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Planned timestamp.
+        received_qty:
+          type: number
+          description: Received quantity from done stock movements (manual for services).
+          default: 0
+        received_manually:
+          type: boolean
+          description: Received manually.
+          default: false
+        analytic_distribution:
+          description: Analytic distribution.
+        group_key:
+          type:
+          - string
+          - 'null'
+          description: Replenishment group that triggered this line (to-order supply), if any.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

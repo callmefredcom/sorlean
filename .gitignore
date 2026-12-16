@@ -1,0 +1,19 @@
+# local environments and binaries fetched by the build scripts
+.venv/
+.bin/
+client/.bin/
+node_modules/
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+demo/.keys.json
+
+# generated / OS noise
+__pycache__/
+*.pyc
+.DS_Store
+*.log

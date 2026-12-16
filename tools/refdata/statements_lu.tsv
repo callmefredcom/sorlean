@@ -1,0 +1,56 @@
+report	code	parent	sign	prefixes	types	en	fr
+balance_sheet	1101	201	+			A. Subscribed capital unpaid	A. Capital souscrit non versé
+balance_sheet	1103	1101	+	102		I. Subscribed capital not called	I. Capital souscrit non appelé
+balance_sheet	1105	1101	+	103		II. Subscribed capital called but unpaid	II. Capital souscrit appelé et non versé
+balance_sheet	1107	201	+	20		B. Formation expenses	B. Frais d'établissement
+balance_sheet	1109	201	+			C. Fixed assets	C. Actif immobilisé
+balance_sheet	1111	1109	+	21		I. Intangible assets	I. Immobilisations incorporelles
+balance_sheet	1125	1109	+	22		II. Tangible assets	II. Immobilisations corporelles
+balance_sheet	1135	1109	+	23		III. Financial assets	III. Immobilisations financières
+balance_sheet	1151	201	+			D. Current assets	D. Actif circulant
+balance_sheet	1153	1151	+	3		I. Stocks	I. Stocks
+balance_sheet	1163	1151	+			II. Debtors	II. Créances
+balance_sheet	1203	1163	+	401,411,421,484,44113,4413,5172		a) becoming due and payable within one year	a) dont la durée résiduelle est inférieure ou égale à un an
+balance_sheet	1205	1163	+	402,412,422,44123,4423		b) becoming due and payable after more than one year	b) dont la durée résiduelle est supérieure à un an
+balance_sheet	1189	1151	+	50		III. Investments	III. Valeurs mobilières
+balance_sheet	1197	1151	+	51		IV. Cash at bank and in hand	IV. Avoirs en banques, avoirs en compte de chèques postaux, chèques et encaisse
+balance_sheet	1199	201	+	481		E. Prepayments	E. Comptes de régularisation
+balance_sheet	201		+			TOTAL (ASSETS)	TOTAL DU BILAN (ACTIF)
+balance_sheet	1301	405	-			A. Capital and reserves	A. Capitaux propres
+balance_sheet	1303	1301	-	101,104		I. Subscribed capital	I. Capital souscrit
+balance_sheet	1305	1301	-	11		II. Share premium account	II. Primes d'émission
+balance_sheet	1307	1301	-	12		III. Revaluation reserve	III. Réserve de réévaluation
+balance_sheet	1309	1301	-	13		IV. Reserves	IV. Réserves
+balance_sheet	1319	1301	-	141		V. Profit or loss brought forward	V. Résultats reportés
+balance_sheet	1321	1301	-	142	current_year_result	VI. Profit or loss for the financial year	VI. Résultat de l'exercice
+balance_sheet	1323	1301	-	15		VII. Interim dividends	VII. Acomptes sur dividendes
+balance_sheet	1325	1301	-	16		VIII. Capital investment subsidies	VIII. Subventions d'investissement en capital
+balance_sheet	1331	405	-	18		B. Provisions	B. Provisions
+balance_sheet	1435	405	-			C. Creditors	C. Dettes
+balance_sheet	1453	1435	-	19,431,441,4421,4511,46,471,4015,5132,485		a) becoming due and payable within one year	a) dont la durée résiduelle est inférieure ou égale à un an
+balance_sheet	1455	1435	-	1912,1922,1932,1942,1952,432,4412,4422,4512,472		b) becoming due and payable after more than one year	b) dont la durée résiduelle est supérieure à un an
+balance_sheet	1403	405	-	482		D. Deferred income	D. Comptes de régularisation
+balance_sheet	405		-			TOTAL (CAPITAL, RESERVES AND LIABILITIES)	TOTAL DU BILAN (CAPITAUX PROPRES ET PASSIF)
+profit_loss	1	1-5	-	70		1. Net turnover	1. Montant net du chiffre d'affaires
+profit_loss	2	1-5	-	71		2. Variation in stocks of finished goods and in work in progress	2. Variation des stocks de produits finis et en cours de fabrication
+profit_loss	3	1-5	-	72		3. Work performed by the undertaking for its own purposes and capitalised	3. Travaux effectués par l'entreprise pour elle-même et portés à l'actif
+profit_loss	4	1-5	-	74		4. Other operating income	4. Autres produits d'exploitation
+profit_loss	5	1-5	+	60,61		5. Raw materials and consumables and other external expenses	5. Matières premières et consommables et autres charges externes
+profit_loss	1-5	16	-			1. to 5. Gross profit or loss	1. à 5. Résultat brut
+profit_loss	6a	6	+	621,622		a) Wages and salaries	a) Salaires et traitements
+profit_loss	6b	6	+	623,624		b) Social security costs	b) Charges sociales
+profit_loss	6c	6	+	6248		c) Other staff costs	c) Autres frais de personnel
+profit_loss	6	16	+			6. Staff costs	6. Frais de personnel
+profit_loss	7a	7	+	631,632,633,732,733		a) in respect of formation expenses and of tangible and intangible fixed assets	a) sur frais d'établissement et sur immobilisations corporelles et incorporelles
+profit_loss	7b	7	+	634,635,734,735		b) in respect of current assets	b) sur éléments de l'actif circulant
+profit_loss	7	16	+			7. Value adjustments	7. Corrections de valeur
+profit_loss	8	16	+	64		8. Other operating expenses	8. Autres charges d'exploitation
+profit_loss	9	16	-	751,752		9. Income from participating interests	9. Produits provenant de participations
+profit_loss	10	16	-	753,754		10. Income from other investments and loans forming part of the fixed assets	10. Produits provenant d'autres valeurs mobilières et de créances de l'actif immobilisé
+profit_loss	11	16	-	755,756,757,758,759		11. Other interest receivable and similar income	11. Autres intérêts et autres produits assimilés
+profit_loss	13	16	+	651,652,653,654		13. Value adjustments in respect of financial assets and of investments held as current assets	13. Corrections de valeur sur immobilisations financières et sur valeurs mobilières faisant partie de l'actif circulant
+profit_loss	14	16	+	655,656,657,658,659		14. Interest payable and similar expenses	14. Intérêts et autres charges assimilées
+profit_loss	15	16	+	67,77		15. Tax on profit or loss	15. Impôts sur le résultat
+profit_loss	16	18	-			16. Profit or loss after taxation	16. Résultat après impôts sur le résultat
+profit_loss	17	18	+	68,78		17. Other taxes not shown under items 1 to 16	17. Autres impôts ne figurant pas sous les postes 1. à 16.
+profit_loss	18		-			18. Profit or loss for the financial year	18. Résultat de l'exercice

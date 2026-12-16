@@ -1,0 +1,36 @@
+#!/bin/sh
+# Usage: ./demo.sh [dbname] [port] — (re)creates a database with the demo business (demo/seed.sql), gives each demo
+# user an API key and serves the API with the browser client on http://127.0.0.1:<port>/ (landing page) and /app/. Local demos only:
+# the keys are written to demo/.keys.json (mode 600) and handed out by GET /demo/users. The setup wizard (/app/setup) provisions
+# visitor companies on LEANERP_PROVISION_DSN, a privileged connection the gateway uses for nothing else (default: the database owner).
+DB=${1:-leanerp_demo}; PORT=${2:-8080}; export PGHOST=${PGHOST:-/tmp} PGUSER=${PGUSER:-postgres}
+HERE=$(cd "$(dirname "$0")" && pwd)
+cd "$HERE" || exit 1
+PY="$HERE/.venv/bin/python"; [ -x "$PY" ] || PY=python3
+
+"$HERE"/load.sh "$DB" || exit 1
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$HERE"/demo/seed.sql >/dev/null || { echo "FAILED in demo/seed.sql"; exit 1; }
+
+umask 077
+psql -AtX -v ON_ERROR_STOP=1 -d "$DB" >"$HERE"/demo/.keys.json <<'SQL' || exit 1
+select json_agg(json_build_object('login', u.login, 'name', p.name, 'kind', u.kind, 'description', d.description,
+         'roles', (select json_agg(r.code order by r.code) from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id),
+         'key', core.api_key_create(u.id, 'demo')) order by d.ord)
+  from (values ('admin',  1, 'Administrator: every company and every domain.'),
+               ('maria',  2, 'Sales manager: all leads and orders, price lists.'),
+               ('sam',    3, 'Salesperson: only their own leads and orders.'),
+               ('sue',    4, 'Salesperson: only their own leads and orders.'),
+               ('alex',   5, 'Accountant: the books, plus read access to sales and purchases.'),
+               ('hana',   6, 'HR officer: employees, contracts and salaries.'),
+               ('will',   7, 'Warehouse operator: transfers and stock.'),
+               ('robo',   8, 'AI agent: reads everything, changes nothing.'),
+               ('globex', 9, 'Portal customer: their own orders and invoices, no product costs.')) d(login, ord, description)
+  join core.app_user u on u.login = d.login join core.party p on p.id = u.party_id;
+SQL
+
+if [ ! -f "$HERE"/client/public/assets/app.css ]; then
+  "$HERE"/client/build.sh || exit 1
+fi
+echo "Demo data loaded into $DB. Open http://127.0.0.1:$PORT/ to see what to try."
+export LEANERP_PROVISION_DSN="${LEANERP_PROVISION_DSN:-host=$PGHOST dbname=$DB user=$PGUSER}"
+exec "$PY" "$HERE"/server/leanerp_api.py --port "$PORT" --dsn "${LEANERP_DSN:-host=$PGHOST dbname=$DB user=erp_gateway}" --demo "$HERE"/demo/.keys.json

@@ -1,0 +1,5 @@
+psycopg[binary,pool]>=3.2
+pyyaml>=6
+jsonschema>=4.18
+gunicorn>=22
+cryptography>=42        # RS256-signed tokens for the bank feed provider (server/bank_feeds.py)

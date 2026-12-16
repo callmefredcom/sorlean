@@ -1,0 +1,6083 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — marketing
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: marketing
+  description: Campaigns, mailing lists and mailings, tracked links, events and registrations.
+paths:
+  /marketing/actions/mailing_send:
+    post:
+      operationId: marketing_mailing_send
+      tags:
+      - marketing
+      summary: Queue a mailing
+      description: 'Queue a mailing: resolves recipients (subscribed and not blocklisted, de-duplicated by address) and creates
+        one delivery per recipient for the send workers, at scheduled_at or now. Returns the number of recipients.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.mailing_send
+      x-when:
+        state:
+        - draft
+        - scheduled
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mailing_id:
+                  type: integer
+                  format: int64
+                  description: Id of the mailing.
+                  x-references: marketing.mailing
+              required:
+              - mailing_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/registration_check_in:
+    post:
+      operationId: marketing_registration_check_in
+      tags:
+      - marketing
+      summary: Check an attendee in by scanning their badge barcode
+      description: 'Check an attendee in by scanning their badge barcode. Returns {status: checked_in | already_checked_in
+        | not_found | draft | cancelled, registration_id, name}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.registration_check_in
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                barcode:
+                  type: string
+                  description: Barcode.
+                event_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: marketing.event
+              required:
+              - barcode
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/registration_set_state:
+    post:
+      operationId: marketing_registration_set_state
+      tags:
+      - marketing
+      summary: Change a registration's state
+      description: 'Change a registration''s state: confirmed, attended, cancelled (attendees may cancel their own), or back
+        to draft.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.registration_set_state
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                registration_id:
+                  type: integer
+                  format: int64
+                  description: Id of the registration.
+                  x-references: marketing.event_registration
+                state:
+                  type: string
+                  enum:
+                  - draft
+                  - confirmed
+                  - attended
+                  - cancelled
+                  description: The states a registration can be moved to by marketing.registration_set_state.
+              required:
+              - registration_id
+              - state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/seats_available:
+    post:
+      operationId: marketing_seats_available
+      tags:
+      - marketing
+      summary: Seats still available for an event (and for one ticket type, when given); 2147483647 means unlimited
+      description: 'Seats still available for an event (and for one ticket type, when given); 2147483647 means unlimited.
+        Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: marketing.seats_available
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event_id:
+                  type: integer
+                  format: int64
+                  description: Id of the event.
+                  x-references: marketing.event
+                ticket_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: marketing.event_ticket
+              required:
+              - event_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/subscribe:
+    post:
+      operationId: marketing_subscribe
+      tags:
+      - marketing
+      summary: Subscribe an e-mail address to a public mailing list (re-subscribes if previously opted out)
+      description: 'Subscribe an e-mail address to a public mailing list (re-subscribes if previously opted out). Returns
+        the subscription id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.subscribe
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                list_id:
+                  type: integer
+                  format: int64
+                  description: Id of the list.
+                  x-references: marketing.mailing_list
+                email:
+                  type: string
+                  description: Email.
+                name:
+                  type: string
+                  description: Optional.
+              required:
+              - list_id
+              - email
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/track_click:
+    post:
+      operationId: marketing_track_click
+      tags:
+      - marketing
+      summary: Record a click on a tracked short link and return the destination URL with its UTM parameters (called by…
+      description: 'Record a click on a tracked short link and return the destination URL with its UTM parameters (called
+        by the redirect endpoint).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.track_click
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  description: Code.
+                trace_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: marketing.mailing_delivery
+                ip:
+                  type: string
+                  description: Optional.
+              required:
+              - code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/unsubscribe:
+    post:
+      operationId: marketing_unsubscribe
+      tags:
+      - marketing
+      summary: Unsubscribe an address from one list, or from everything (also adds it to the global blocklist)
+      description: 'Unsubscribe an address from one list, or from everything (also adds it to the global blocklist). Returns
+        the number of subscriptions closed.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.unsubscribe
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  description: Email.
+                list_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: marketing.mailing_list
+                reason:
+                  type: string
+                  description: Optional.
+              required:
+              - email
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/campaign_statses:
+    get:
+      operationId: marketing_campaign_stats_list
+      tags:
+      - marketing
+      summary: List campaign statses
+      description: 'Leads, won deals, orders, revenue and link clicks attributed to each campaign.
+
+
+        Returns a page of marketing.campaign_stats rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingCampaignStats'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /marketing/campaigns:
+    get:
+      operationId: marketing_campaign_list
+      tags:
+      - marketing
+      summary: List campaigns
+      description: 'Marketing campaign used for attribution: leads, orders, mailings and link clicks point to it. Source and
+        medium are core.lookup codes (scopes marketing.source, marketing.medium).
+
+
+        Returns a page of marketing.campaign rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: stage_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stage_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingCampaign'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_campaign_create
+      tags:
+      - marketing
+      summary: Create a campaign
+      description: Creates a marketing.campaign row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingCampaignInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingCampaign'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/campaigns/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_campaign_get
+      tags:
+      - marketing
+      summary: Get a campaign
+      description: Returns one marketing.campaign row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingCampaign'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_campaign_update
+      tags:
+      - marketing
+      summary: Update a campaign
+      description: Changes the given fields of a marketing.campaign row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingCampaignInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingCampaign'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_campaign_delete
+      tags:
+      - marketing
+      summary: Delete a campaign
+      description: Deletes a marketing.campaign row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/contacts:
+    get:
+      operationId: marketing_contact_list
+      tags:
+      - marketing
+      summary: List contacts
+      description: 'A newsletter contact (need not be a party).
+
+
+        Returns a page of marketing.contact rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: email
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where email equals this value.
+      - name: country_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where country_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingContact'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_contact_create
+      tags:
+      - marketing
+      summary: Create a contact
+      description: Creates a marketing.contact row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingContactInput'
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingContact'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/contacts/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_contact_get
+      tags:
+      - marketing
+      summary: Get a contact
+      description: Returns one marketing.contact row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingContact'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_contact_update
+      tags:
+      - marketing
+      summary: Update a contact
+      description: Changes the given fields of a marketing.contact row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingContactInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingContact'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_contact_delete
+      tags:
+      - marketing
+      summary: Delete a contact
+      description: Deletes a marketing.contact row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_booths:
+    get:
+      operationId: marketing_event_booth_list
+      tags:
+      - marketing
+      summary: List event booths
+      description: 'Exhibition booth of an event that can be rented.
+
+
+        Returns a page of marketing.event_booth rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: sales_order_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sales_order_line_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - available
+          - reserved
+          - rented
+        description: Only rows where state equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventBooth'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_event_booth_create
+      tags:
+      - marketing
+      summary: Create a event booth
+      description: Creates a marketing.event_booth row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventBoothInput'
+              - type: object
+                required:
+                - event_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventBooth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_booths/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_event_booth_get
+      tags:
+      - marketing
+      summary: Get a event booth
+      description: Returns one marketing.event_booth row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventBooth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_event_booth_update
+      tags:
+      - marketing
+      summary: Update a event booth
+      description: Changes the given fields of a marketing.event_booth row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingEventBoothInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventBooth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_booth_delete
+      tags:
+      - marketing
+      summary: Delete a event booth
+      description: Deletes a marketing.event_booth row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_registrations:
+    get:
+      operationId: marketing_event_registration_list
+      tags:
+      - marketing
+      summary: List event registrations
+      description: 'An attendee''s registration (one per seat). draft = awaiting payment.
+
+
+        Returns a page of marketing.event_registration rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_id equals this value.
+      - name: ticket_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where ticket_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: email
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where email equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - attended
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: barcode
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where barcode equals this value.
+      - name: sales_order_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sales_order_line_id equals this value.
+      - name: campaign_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where campaign_id equals this value.
+      - name: visitor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where visitor_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventRegistration'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_event_registration_create
+      tags:
+      - marketing
+      summary: Create a event registration
+      description: 'Creates a marketing.event_registration row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `state` cannot be set here: draft -> confirmed -> attended, or cancelled. Use marketing.registration_set_state / registration_check_in.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventRegistrationInput'
+              - type: object
+                required:
+                - event_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventRegistration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_registrations/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_event_registration_get
+      tags:
+      - marketing
+      summary: Get a event registration
+      description: Returns one marketing.event_registration row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventRegistration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_event_registration_update
+      tags:
+      - marketing
+      summary: Update a event registration
+      description: Changes the given fields of a marketing.event_registration row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingEventRegistrationInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventRegistration'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_registration_delete
+      tags:
+      - marketing
+      summary: Delete a event registration
+      description: Deletes a marketing.event_registration row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_sponsors:
+    get:
+      operationId: marketing_event_sponsor_list
+      tags:
+      - marketing
+      summary: List event sponsors
+      description: 'Sponsor or exhibitor of an event (level = gold/silver/...; exhibitor = online showroom details).
+
+
+        Returns a page of marketing.event_sponsor rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: is_exhibitor
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_exhibitor equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventSponsor'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_event_sponsor_create
+      tags:
+      - marketing
+      summary: Create a event sponsor
+      description: Creates a marketing.event_sponsor row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventSponsorInput'
+              - type: object
+                required:
+                - event_id
+                - party_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventSponsor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_sponsors/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_event_sponsor_get
+      tags:
+      - marketing
+      summary: Get a event sponsor
+      description: Returns one marketing.event_sponsor row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventSponsor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_event_sponsor_update
+      tags:
+      - marketing
+      summary: Update a event sponsor
+      description: Changes the given fields of a marketing.event_sponsor row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingEventSponsorInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventSponsor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_sponsor_delete
+      tags:
+      - marketing
+      summary: Delete a event sponsor
+      description: Deletes a marketing.event_sponsor row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_statses:
+    get:
+      operationId: marketing_event_stats_list
+      tags:
+      - marketing
+      summary: List event statses
+      description: 'Registrations, attendance, remaining seats and ticket revenue per event.
+
+
+        Returns a page of marketing.event_stats rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventStats'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /marketing/event_tickets:
+    get:
+      operationId: marketing_event_ticket_list
+      tags:
+      - marketing
+      summary: List event tickets
+      description: 'Ticket type of an event with its price, quota and sales window. variant_id is the product sold.
+
+
+        Returns a page of marketing.event_ticket rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventTicket'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_event_ticket_create
+      tags:
+      - marketing
+      summary: Create a event ticket
+      description: Creates a marketing.event_ticket row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventTicketInput'
+              - type: object
+                required:
+                - event_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventTicket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_tickets/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_event_ticket_get
+      tags:
+      - marketing
+      summary: Get a event ticket
+      description: Returns one marketing.event_ticket row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventTicket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_event_ticket_update
+      tags:
+      - marketing
+      summary: Update a event ticket
+      description: Changes the given fields of a marketing.event_ticket row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingEventTicketInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventTicket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_ticket_delete
+      tags:
+      - marketing
+      summary: Delete a event ticket
+      description: Deletes a marketing.event_ticket row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_tracks:
+    get:
+      operationId: marketing_event_track_list
+      tags:
+      - marketing
+      summary: List event tracks
+      description: 'A talk / session in an event agenda (also used for speaker proposals moving through stages).
+
+
+        Returns a page of marketing.event_track rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: speaker_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where speaker_party_id equals this value.
+      - name: stage_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stage_id equals this value.
+      - name: is_published
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_published equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventTrack'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_event_track_create
+      tags:
+      - marketing
+      summary: Create a event track
+      description: Creates a marketing.event_track row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventTrackInput'
+              - type: object
+                required:
+                - event_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventTrack'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/event_tracks/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_event_track_get
+      tags:
+      - marketing
+      summary: Get a event track
+      description: Returns one marketing.event_track row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventTrack'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_event_track_update
+      tags:
+      - marketing
+      summary: Update a event track
+      description: Changes the given fields of a marketing.event_track row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingEventTrackInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventTrack'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_track_delete
+      tags:
+      - marketing
+      summary: Delete a event track
+      description: Deletes a marketing.event_track row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/events:
+    get:
+      operationId: marketing_event_list
+      tags:
+      - marketing
+      summary: List events
+      description: 'A conference, training, webinar or other gathering. max_seats NULL = unlimited. questions = [{key, title,
+        kind, options, once_per_order}] asked at registration; reminders = [{offset, unit, when(after_registration|before_event|after_event),
+        template_code}].
+
+
+        Returns a page of marketing.event rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: stage_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stage_id equals this value.
+      - name: venue_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where venue_party_id equals this value.
+      - name: is_online
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_online equals this value.
+      - name: organizer_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where organizer_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: site_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where site_id equals this value.
+      - name: is_published
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_published equals this value.
+      - name: campaign_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where campaign_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEvent'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_event_create
+      tags:
+      - marketing
+      summary: Create a event
+      description: Creates a marketing.event row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventInput'
+              - type: object
+                required:
+                - name
+                - period
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/events/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_event_get
+      tags:
+      - marketing
+      summary: Get a event
+      description: Returns one marketing.event row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_event_update
+      tags:
+      - marketing
+      summary: Update a event
+      description: Changes the given fields of a marketing.event row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingEventInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_delete
+      tags:
+      - marketing
+      summary: Delete a event
+      description: Deletes a marketing.event row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/link_clicks:
+    get:
+      operationId: marketing_link_click_list
+      tags:
+      - marketing
+      summary: List link clicks
+      description: 'One click on a tracked link.
+
+
+        Returns a page of marketing.link_click rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: link_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where link_id equals this value.
+      - name: trace_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where trace_id equals this value.
+      - name: country_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where country_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingLinkClick'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /marketing/link_clicks/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_link_click_get
+      tags:
+      - marketing
+      summary: Get a link click
+      description: Returns one marketing.link_click row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingLinkClick'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /marketing/links:
+    get:
+      operationId: marketing_link_list
+      tags:
+      - marketing
+      summary: List links
+      description: 'Shortened, tracked link carrying campaign/source/medium attribution.
+
+
+        Returns a page of marketing.link rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: campaign_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where campaign_id equals this value.
+      - name: mailing_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where mailing_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingLink'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_link_create
+      tags:
+      - marketing
+      summary: Create a link
+      description: Creates a marketing.link row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingLinkInput'
+              - type: object
+                required:
+                - url
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/links/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_link_get
+      tags:
+      - marketing
+      summary: Get a link
+      description: Returns one marketing.link row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_link_update
+      tags:
+      - marketing
+      summary: Update a link
+      description: Changes the given fields of a marketing.link row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingLinkInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_link_delete
+      tags:
+      - marketing
+      summary: Delete a link
+      description: Deletes a marketing.link row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/mailing_deliveries:
+    get:
+      operationId: marketing_mailing_delivery_list
+      tags:
+      - marketing
+      summary: List mailing deliveries
+      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced.
+
+
+        Returns a page of marketing.mailing_delivery rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: mailing_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where mailing_id equals this value.
+      - name: contact_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where contact_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: delivery_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where delivery_id equals this value.
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - outgoing
+          - sent
+          - opened
+          - clicked
+          - replied
+          - bounced
+          - failed
+          - cancelled
+        description: Only rows where status equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingMailingDelivery'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_mailing_delivery_create
+      tags:
+      - marketing
+      summary: Create a mailing delivery
+      description: Creates a marketing.mailing_delivery row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingMailingDeliveryInput'
+              - type: object
+                required:
+                - mailing_id
+                - address
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailingDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/mailing_deliveries/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_mailing_delivery_get
+      tags:
+      - marketing
+      summary: Get a mailing delivery
+      description: Returns one marketing.mailing_delivery row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailingDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_mailing_delivery_update
+      tags:
+      - marketing
+      summary: Update a mailing delivery
+      description: Changes the given fields of a marketing.mailing_delivery row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingMailingDeliveryInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailingDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_mailing_delivery_delete
+      tags:
+      - marketing
+      summary: Delete a mailing delivery
+      description: Deletes a marketing.mailing_delivery row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/mailing_lists:
+    get:
+      operationId: marketing_mailing_list_list
+      tags:
+      - marketing
+      summary: List mailing lists
+      description: 'A list people subscribe to.
+
+
+        Returns a page of marketing.mailing_list rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: is_public
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_public equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingMailingList'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_mailing_list_create
+      tags:
+      - marketing
+      summary: Create a mailing list
+      description: Creates a marketing.mailing_list row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingMailingListInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailingList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/mailing_lists/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_mailing_list_get
+      tags:
+      - marketing
+      summary: Get a mailing list
+      description: Returns one marketing.mailing_list row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailingList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_mailing_list_update
+      tags:
+      - marketing
+      summary: Update a mailing list
+      description: Changes the given fields of a marketing.mailing_list row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingMailingListInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailingList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_mailing_list_delete
+      tags:
+      - marketing
+      summary: Delete a mailing list
+      description: Deletes a marketing.mailing_list row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/mailing_statses:
+    get:
+      operationId: marketing_mailing_stats_list
+      tags:
+      - marketing
+      summary: List mailing statses
+      description: 'Delivery, open, click, reply and bounce counts per mailing.
+
+
+        Returns a page of marketing.mailing_stats rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingMailingStats'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /marketing/mailings:
+    get:
+      operationId: marketing_mailing_list
+      tags:
+      - marketing
+      summary: List mailings
+      description: 'A mass e-mail or SMS sent to mailing lists (list_ids) or to rows of an entity matching a filter.
+
+
+        Returns a page of marketing.mailing rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - email
+          - sms
+        description: Only rows where channel equals this value.
+      - name: campaign_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where campaign_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - scheduled
+          - sending
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: mail_server_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where mail_server_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingMailing'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_mailing_create
+      tags:
+      - marketing
+      summary: Create a mailing
+      description: 'Creates a marketing.mailing row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+
+
+        `state` cannot be set here: draft -> scheduled -> sending -> done, or cancelled. Use marketing.mailing_send.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingMailingInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/mailings/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_mailing_get
+      tags:
+      - marketing
+      summary: Get a mailing
+      description: Returns one marketing.mailing row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_mailing_update
+      tags:
+      - marketing
+      summary: Update a mailing
+      description: Changes the given fields of a marketing.mailing row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingMailingInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingMailing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_mailing_delete
+      tags:
+      - marketing
+      summary: Delete a mailing
+      description: Deletes a marketing.mailing row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/subscriptions:
+    get:
+      operationId: marketing_subscription_list
+      tags:
+      - marketing
+      summary: List subscriptions
+      description: 'Membership of a contact in a mailing list; opted_out_at set = unsubscribed.
+
+
+        Returns a page of marketing.subscription rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: list_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where list_id equals this value.
+      - name: contact_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where contact_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingSubscription'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: marketing_subscription_create
+      tags:
+      - marketing
+      summary: Create a subscription
+      description: Creates a marketing.subscription row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingSubscriptionInput'
+              - type: object
+                required:
+                - list_id
+                - contact_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingSubscription'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/subscriptions/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: marketing_subscription_get
+      tags:
+      - marketing
+      summary: Get a subscription
+      description: Returns one marketing.subscription row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingSubscription'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: marketing_subscription_update
+      tags:
+      - marketing
+      summary: Update a subscription
+      description: Changes the given fields of a marketing.subscription row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingSubscriptionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingSubscription'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_subscription_delete
+      tags:
+      - marketing
+      summary: Delete a subscription
+      description: Deletes a marketing.subscription row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    MarketingCampaign:
+      type: object
+      description: 'Marketing campaign used for attribution: leads, orders, mailings and link clicks point to it. Source and
+        medium are core.lookup codes (scopes marketing.source, marketing.medium).'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        starts_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Starts date.
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Ends date.
+        budget:
+          type:
+          - number
+          - 'null'
+          description: Budget.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MarketingCampaignInput:
+      type: object
+      description: Writable fields of marketing.campaign.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        starts_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Starts date.
+        ends_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Ends date.
+        budget:
+          type:
+          - number
+          - 'null'
+          description: Budget.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MarketingCampaignStats:
+      type: object
+      description: Leads, won deals, orders, revenue and link clicks attributed to each campaign.
+      properties:
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Marketing campaign credited.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        leads:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Leads.
+          readOnly: true
+        won:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Won.
+          readOnly: true
+        orders:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Orders.
+          readOnly: true
+        revenue:
+          type:
+          - number
+          - 'null'
+          description: Revenue.
+          readOnly: true
+        clicks:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Clicks.
+          readOnly: true
+    MarketingContact:
+      type: object
+      description: A newsletter contact (need not be a party).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        email:
+          type:
+          - string
+          - 'null'
+          description: E-mail address.
+        phone:
+          type:
+          - string
+          - 'null'
+          description: Phone number.
+        company_name:
+          type:
+          - string
+          - 'null'
+          description: Company name.
+        country_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.country
+          description: Id of a core.country row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        bounce_count:
+          type: integer
+          description: Bounce count.
+          default: 0
+    MarketingContactInput:
+      type: object
+      description: Writable fields of marketing.contact.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        email:
+          type:
+          - string
+          - 'null'
+          description: E-mail address.
+        phone:
+          type:
+          - string
+          - 'null'
+          description: Phone number.
+        company_name:
+          type:
+          - string
+          - 'null'
+          description: Company name.
+        country_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.country
+          description: Id of a core.country row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        bounce_count:
+          type: integer
+          description: Bounce count.
+          default: 0
+    MarketingEvent:
+      type: object
+      description: A conference, training, webinar or other gathering. max_seats NULL = unlimited. questions = [{key, title,
+        kind, options, once_per_order}] asked at registration; reminders = [{offset, unit, when(after_registration|before_event|after_event),
+        template_code}].
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type:
+          - string
+          - 'null'
+          description: Variant of the record; see the allowed values.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        period:
+          type: object
+          description: Time period covered.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        tz:
+          type: string
+          description: IANA time zone.
+          default: UTC
+        venue_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        is_online:
+          type: boolean
+          description: True when online.
+          default: false
+        organizer_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        max_seats:
+          type:
+          - integer
+          - 'null'
+          description: Max seats.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        questions:
+          description: Questions.
+        reminders:
+          description: Reminders.
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Id of a web.site row.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: false
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        badge_template:
+          type:
+          - string
+          - 'null'
+          description: Badge template.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MarketingEventBooth:
+      type: object
+      description: Exhibition booth of an event that can be rented.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type:
+          - string
+          - 'null'
+          description: Category.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        price:
+          type: number
+          description: Price.
+          default: 0
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        state:
+          type: string
+          enum:
+          - available
+          - reserved
+          - rented
+          description: Life-cycle state.
+          default: available
+    MarketingEventBoothInput:
+      type: object
+      description: Writable fields of marketing.event_booth.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type:
+          - string
+          - 'null'
+          description: Category.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        price:
+          type: number
+          description: Price.
+          default: 0
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        state:
+          type: string
+          enum:
+          - available
+          - reserved
+          - rented
+          description: Life-cycle state.
+          default: available
+    MarketingEventInput:
+      type: object
+      description: Writable fields of marketing.event.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type:
+          - string
+          - 'null'
+          description: Variant of the record; see the allowed values.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        period:
+          type: object
+          description: Time period covered.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        tz:
+          type: string
+          description: IANA time zone.
+          default: UTC
+        venue_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        is_online:
+          type: boolean
+          description: True when online.
+          default: false
+        organizer_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        max_seats:
+          type:
+          - integer
+          - 'null'
+          description: Max seats.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        questions:
+          description: Questions.
+        reminders:
+          description: Reminders.
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Id of a web.site row.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: false
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        badge_template:
+          type:
+          - string
+          - 'null'
+          description: Badge template.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MarketingEventRegistration:
+      type: object
+      description: An attendee's registration (one per seat). draft = awaiting payment.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        ticket_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.event_ticket
+          description: Id of a marketing.event_ticket row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        email:
+          type:
+          - string
+          - 'null'
+          description: E-mail address.
+        phone:
+          type:
+          - string
+          - 'null'
+          description: Phone number.
+        company_name:
+          type:
+          - string
+          - 'null'
+          description: Company name.
+        state:
+          type: string
+          enum:
+          - draft
+          - confirmed
+          - attended
+          - cancelled
+          description: draft -> confirmed -> attended, or cancelled. Use marketing.registration_set_state / registration_check_in.
+          readOnly: true
+          x-changed-by: action
+        barcode:
+          type: string
+          description: Barcode.
+        answers:
+          description: Answers.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        attended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Attended timestamp.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: Id of a web.visitor row.
+    MarketingEventRegistrationInput:
+      type: object
+      description: Writable fields of marketing.event_registration.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        ticket_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.event_ticket
+          description: Id of a marketing.event_ticket row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        email:
+          type:
+          - string
+          - 'null'
+          description: E-mail address.
+        phone:
+          type:
+          - string
+          - 'null'
+          description: Phone number.
+        company_name:
+          type:
+          - string
+          - 'null'
+          description: Company name.
+        barcode:
+          type: string
+          description: Barcode.
+        answers:
+          description: Answers.
+        sales_order_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        attended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Attended timestamp.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: Id of a web.visitor row.
+    MarketingEventSponsor:
+      type: object
+      description: Sponsor or exhibitor of an event (level = gold/silver/...; exhibitor = online showroom details).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        level:
+          type:
+          - string
+          - 'null'
+          description: Level.
+        url:
+          type:
+          - string
+          - 'null'
+          description: URL.
+        is_exhibitor:
+          type: boolean
+          description: True when exhibitor.
+          default: false
+        exhibitor:
+          description: Exhibitor.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    MarketingEventSponsorInput:
+      type: object
+      description: Writable fields of marketing.event_sponsor.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        level:
+          type:
+          - string
+          - 'null'
+          description: Level.
+        url:
+          type:
+          - string
+          - 'null'
+          description: URL.
+        is_exhibitor:
+          type: boolean
+          description: True when exhibitor.
+          default: false
+        exhibitor:
+          description: Exhibitor.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    MarketingEventStats:
+      type: object
+      description: Registrations, attendance, remaining seats and ticket revenue per event.
+      properties:
+        event_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Event id.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Starts timestamp.
+          readOnly: true
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Ends timestamp.
+          readOnly: true
+        max_seats:
+          type:
+          - integer
+          - 'null'
+          description: Max seats.
+          readOnly: true
+        unconfirmed:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Unconfirmed.
+          readOnly: true
+        registered:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Registered.
+          readOnly: true
+        attended:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Attended.
+          readOnly: true
+        seats_left:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Seats left.
+          readOnly: true
+        revenue:
+          type:
+          - number
+          - 'null'
+          description: Revenue.
+          readOnly: true
+    MarketingEventTicket:
+      type: object
+      description: Ticket type of an event with its price, quota and sales window. variant_id is the product sold.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        price:
+          type: number
+          description: Price.
+          default: 0
+        max_seats:
+          type:
+          - integer
+          - 'null'
+          description: Max seats.
+        sales_period:
+          type: object
+          description: Sales period.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    MarketingEventTicketInput:
+      type: object
+      description: Writable fields of marketing.event_ticket.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        price:
+          type: number
+          description: Price.
+          default: 0
+        max_seats:
+          type:
+          - integer
+          - 'null'
+          description: Max seats.
+        sales_period:
+          type: object
+          description: Sales period.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    MarketingEventTrack:
+      type: object
+      description: A talk / session in an event agenda (also used for speaker proposals moving through stages).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        speaker_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        speaker_name:
+          type:
+          - string
+          - 'null'
+          description: Speaker name.
+        speaker_bio:
+          type:
+          - string
+          - 'null'
+          description: Speaker bio.
+        period:
+          type:
+          - object
+          - 'null'
+          description: Time period covered.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        location:
+          type:
+          - string
+          - 'null'
+          description: Location.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: false
+        video_url:
+          type:
+          - string
+          - 'null'
+          description: Video url.
+        quiz:
+          description: Quiz.
+    MarketingEventTrackInput:
+      type: object
+      description: Writable fields of marketing.event_track.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        event_id:
+          type: integer
+          format: int64
+          x-references: marketing.event
+          description: Id of a marketing.event row.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        speaker_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        speaker_name:
+          type:
+          - string
+          - 'null'
+          description: Speaker name.
+        speaker_bio:
+          type:
+          - string
+          - 'null'
+          description: Speaker bio.
+        period:
+          type:
+          - object
+          - 'null'
+          description: Time period covered.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            to:
+              type:
+              - string
+              - 'null'
+              format: date-time
+        location:
+          type:
+          - string
+          - 'null'
+          description: Location.
+        stage_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.stage
+          description: Id of a core.stage row.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: false
+        video_url:
+          type:
+          - string
+          - 'null'
+          description: Video url.
+        quiz:
+          description: Quiz.
+    MarketingLink:
+      type: object
+      description: Shortened, tracked link carrying campaign/source/medium attribution.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        url:
+          type: string
+          description: URL.
+        code:
+          type: string
+          description: Short unique code.
+        title:
+          type:
+          - string
+          - 'null'
+          description: Title.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        mailing_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.mailing
+          description: Id of a marketing.mailing row.
+        label:
+          type:
+          - string
+          - 'null'
+          description: Label.
+    MarketingLinkClick:
+      type: object
+      description: One click on a tracked link.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        link_id:
+          type: integer
+          format: int64
+          x-references: marketing.link
+          description: Id of a marketing.link row.
+        clicked_at:
+          type: string
+          format: date-time
+          description: Clicked timestamp.
+        trace_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.mailing_delivery
+          description: Id of a marketing.mailing_delivery row.
+        ip:
+          type:
+          - string
+          - 'null'
+          description: Ip.
+        country_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.country
+          description: Id of a core.country row.
+    MarketingLinkInput:
+      type: object
+      description: Writable fields of marketing.link.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        url:
+          type: string
+          description: URL.
+        code:
+          type: string
+          description: Short unique code.
+        title:
+          type:
+          - string
+          - 'null'
+          description: Title.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        mailing_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.mailing
+          description: Id of a marketing.mailing row.
+        label:
+          type:
+          - string
+          - 'null'
+          description: Label.
+    MarketingMailing:
+      type: object
+      description: A mass e-mail or SMS sent to mailing lists (list_ids) or to rows of an entity matching a filter.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        channel:
+          type: string
+          enum:
+          - email
+          - sms
+          description: Channel.
+          default: email
+        subject:
+          type:
+          - string
+          - 'null'
+          description: Subject.
+        preview:
+          type:
+          - string
+          - 'null'
+          description: Preview.
+        body:
+          type: string
+          description: Content.
+          default: ''
+        email_from:
+          type:
+          - string
+          - 'null'
+          description: Email from.
+        reply_to:
+          type:
+          - string
+          - 'null'
+          description: Reply to.
+        list_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: List ids.
+        target_entity:
+          type:
+          - string
+          - 'null'
+          description: Target entity.
+        target_filter:
+          description: Target filter.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        state:
+          type: string
+          enum:
+          - draft
+          - scheduled
+          - sending
+          - done
+          - cancelled
+          description: draft -> scheduled -> sending -> done, or cancelled. Use marketing.mailing_send.
+          readOnly: true
+          x-changed-by: action
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        ab_test:
+          description: Ab test.
+        mail_server_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.mail_server
+          description: Id of a comms.mail_server row.
+    MarketingMailingDelivery:
+      type: object
+      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        mailing_id:
+          type: integer
+          format: int64
+          x-references: marketing.mailing
+          description: Id of a marketing.mailing row.
+        contact_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.contact
+          description: Id of a marketing.contact row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        address:
+          type: string
+          description: Address.
+        delivery_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.delivery
+          description: Id of a comms.delivery row.
+        status:
+          type: string
+          enum:
+          - outgoing
+          - sent
+          - opened
+          - clicked
+          - replied
+          - bounced
+          - failed
+          - cancelled
+          description: Status.
+          default: outgoing
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent.
+        opened_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was opened.
+        clicked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Clicked timestamp.
+        replied_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Replied timestamp.
+        failure_reason:
+          type:
+          - string
+          - 'null'
+          description: Failure reason.
+    MarketingMailingDeliveryInput:
+      type: object
+      description: Writable fields of marketing.mailing_delivery.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        mailing_id:
+          type: integer
+          format: int64
+          x-references: marketing.mailing
+          description: Id of a marketing.mailing row.
+        contact_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.contact
+          description: Id of a marketing.contact row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        address:
+          type: string
+          description: Address.
+        delivery_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.delivery
+          description: Id of a comms.delivery row.
+        status:
+          type: string
+          enum:
+          - outgoing
+          - sent
+          - opened
+          - clicked
+          - replied
+          - bounced
+          - failed
+          - cancelled
+          description: Status.
+          default: outgoing
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent.
+        opened_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was opened.
+        clicked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Clicked timestamp.
+        replied_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Replied timestamp.
+        failure_reason:
+          type:
+          - string
+          - 'null'
+          description: Failure reason.
+    MarketingMailingInput:
+      type: object
+      description: Writable fields of marketing.mailing.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        channel:
+          type: string
+          enum:
+          - email
+          - sms
+          description: Channel.
+          default: email
+        subject:
+          type:
+          - string
+          - 'null'
+          description: Subject.
+        preview:
+          type:
+          - string
+          - 'null'
+          description: Preview.
+        body:
+          type: string
+          description: Content.
+          default: ''
+        email_from:
+          type:
+          - string
+          - 'null'
+          description: Email from.
+        reply_to:
+          type:
+          - string
+          - 'null'
+          description: Reply to.
+        list_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: List ids.
+        target_entity:
+          type:
+          - string
+          - 'null'
+          description: Target entity.
+        target_filter:
+          description: Target filter.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it is planned to happen.
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        ab_test:
+          description: Ab test.
+        mail_server_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: comms.mail_server
+          description: Id of a comms.mail_server row.
+    MarketingMailingList:
+      type: object
+      description: A list people subscribe to.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        is_public:
+          type: boolean
+          description: True when public.
+          default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MarketingMailingListInput:
+      type: object
+      description: Writable fields of marketing.mailing_list.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        is_public:
+          type: boolean
+          description: True when public.
+          default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MarketingMailingStats:
+      type: object
+      description: Delivery, open, click, reply and bounce counts per mailing.
+      properties:
+        mailing_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Mailing id.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        state:
+          type:
+          - string
+          - 'null'
+          description: Life-cycle state.
+          readOnly: true
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent.
+          readOnly: true
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Marketing campaign credited.
+          readOnly: true
+        recipients:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Recipients.
+          readOnly: true
+        delivered:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Delivered.
+          readOnly: true
+        opened:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Opened.
+          readOnly: true
+        clicked:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Clicked.
+          readOnly: true
+        replied:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Replied.
+          readOnly: true
+        bounced:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Bounced.
+          readOnly: true
+        open_rate:
+          type:
+          - number
+          - 'null'
+          description: Open rate.
+          readOnly: true
+    MarketingSubscription:
+      type: object
+      description: Membership of a contact in a mailing list; opted_out_at set = unsubscribed.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        list_id:
+          type: integer
+          format: int64
+          x-references: marketing.mailing_list
+          description: Id of a marketing.mailing_list row.
+        contact_id:
+          type: integer
+          format: int64
+          x-references: marketing.contact
+          description: Id of a marketing.contact row.
+        opted_out_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Opted out timestamp.
+        opt_out_reason:
+          type:
+          - string
+          - 'null'
+          description: Opt out reason.
+    MarketingSubscriptionInput:
+      type: object
+      description: Writable fields of marketing.subscription.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        list_id:
+          type: integer
+          format: int64
+          x-references: marketing.mailing_list
+          description: Id of a marketing.mailing_list row.
+        contact_id:
+          type: integer
+          format: int64
+          x-references: marketing.contact
+          description: Id of a marketing.contact row.
+        opted_out_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Opted out timestamp.
+        opt_out_reason:
+          type:
+          - string
+          - 'null'
+          description: Opt out reason.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

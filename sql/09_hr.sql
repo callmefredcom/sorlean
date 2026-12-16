@@ -1,0 +1,684 @@
+-- =====================================================================
+-- LeanERP · 09_hr — employees, contracts, skills, attendance, time off,
+-- expenses, recruitment, fleet, lunch.
+-- =====================================================================
+
+create table hr.department (
+  like core._base including all,
+  company_id bigint references core.company,
+  name       text not null,
+  parent_id  bigint references hr.department,
+  manager_id bigint,
+  color      smallint not null default 0,
+  active     boolean not null default true
+);
+comment on table hr.department is 'Organisational unit; manager_id is the heading employee.';
+
+create table hr.job (
+  like core._base including all,
+  company_id bigint references core.company,
+  name       text not null,
+  department_id bigint references hr.department,
+  description text,
+  requirements text,
+  required_skills jsonb not null default '[]',
+  openings   int not null default 0,
+  is_recruiting boolean not null default false,
+  is_published  boolean not null default false,
+  owner_id   bigint references core.app_user,
+  location_party_id bigint references core.party,
+  contract_kind text,
+  active     boolean not null default true
+);
+comment on table hr.job is 'Job position, and — when is_recruiting — an opening applicants can apply to. owner_id is the recruiter.';
+
+create table hr.employee (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text not null,
+  user_id    bigint references core.app_user,
+  party_id bigint references core.party,
+  resource_id bigint references core.resource,
+  department_id bigint references hr.department,
+  job_id     bigint references hr.job,
+  job_title  text,
+  manager_id bigint references hr.employee,
+  coach_id   bigint references hr.employee,
+  leave_approver_id   bigint references core.app_user,
+  expense_approver_id bigint references core.app_user,
+  work_email citext,
+  work_phone text,
+  work_location text,
+  work_location_kind text check (work_location_kind in ('office','home','other')),
+  calendar_id bigint references core.work_calendar,
+  tz         text,
+  kind       text not null default 'employee' check (kind in ('employee','worker','student','trainee','contractor','freelance')),
+  badge_code text unique,
+  pin        text,
+  hourly_cost numeric not null default 0,
+  departure_reason text,
+  departed_on date,
+  departure_note text,
+  active     boolean not null default true
+);
+comment on table hr.employee is 'A person working for the company — the public, directory part. Private details are in hr.employee_private. | flags: audited';
+comment on column hr.employee.hourly_cost is 'Internal cost per hour used to value timesheets.';
+comment on column hr.employee.pin is 'Kiosk / POS PIN; never returned by the API.';
+alter table hr.department add foreign key (manager_id) references hr.employee on delete set null;
+
+create table hr.employee_private (
+  employee_id bigint primary key references hr.employee on delete cascade,
+  birthday   date,
+  gender     text,
+  marital_status text,
+  nationality_id bigint references core.country,
+  identification_no text,
+  passport_no text,
+  work_permit_number  text,
+  permit_expires_on date,
+  private_email citext,
+  private_phone text,
+  private_address jsonb,
+  emergency_contact text,
+  emergency_phone text,
+  bank_account_id bigint references core.party_bank_account,
+  children   int,
+  education  text,
+  km_home_work int,
+  extra      jsonb not null default '{}'
+);
+comment on table hr.employee_private is 'Confidential personal data of an employee; readable only with hr admin level.';
+
+create table hr.contract (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  employee_id bigint not null references hr.employee on delete cascade,
+  name       text not null,
+  valid      daterange not null,
+  trial_ends_on date,
+  kind       text,
+  wage       numeric not null default 0,
+  wage_period text not null default 'month' check (wage_period in ('hour','day','month','year')),
+  department_id bigint references hr.department,
+  job_id     bigint references hr.job,
+  calendar_id bigint references core.work_calendar,
+  state      text not null default 'draft' check (state in ('draft','running','expired','cancelled')),
+  exclude using gist (employee_id with =, valid with &&) where (state in ('draft','running'))
+);
+comment on table hr.contract is 'Employment terms of an employee over a period (one row per version: position, schedule and wage as of valid). Periods of active contracts cannot overlap.';
+
+create table hr.skill_type (
+  like core._base including all,
+  name   text not null unique,
+  levels jsonb not null default '[{"name":"Beginner","progress":25},{"name":"Intermediate","progress":50},{"name":"Advanced","progress":75},{"name":"Expert","progress":100}]',
+  is_certification boolean not null default false
+);
+comment on table hr.skill_type is 'Family of skills (Languages, Programming ...) with its proficiency scale.';
+
+create table hr.skill (
+  like core._base including all,
+  type_id bigint not null references hr.skill_type on delete cascade,
+  name    text not null,
+  unique (type_id, name)
+);
+comment on table hr.skill is 'A skill within a type.';
+
+create table hr.person_skill (
+  like core._base including all,
+  employee_id  bigint references hr.employee on delete cascade,
+  applicant_id bigint,
+  skill_id   bigint not null references hr.skill on delete cascade,
+  progress   smallint not null check (progress between 0 and 100),
+  valid      daterange not null default daterange(current_date, null),
+  check (num_nonnulls(employee_id, applicant_id) = 1)
+);
+comment on table hr.person_skill is 'Proficiency of an employee or an applicant in a skill over a period (history kept by closing valid).';
+
+create table hr.resume_line (
+  like core._base including all,
+  employee_id bigint not null references hr.employee on delete cascade,
+  kind       text not null default 'experience' check (kind in ('experience','education','certification','internal','training')),
+  name       text not null,
+  period     daterange,
+  description text,
+  course_id  bigint
+);
+comment on table hr.resume_line is 'Entry of an employee''s résumé.';
+
+create table hr.attendance (
+  like core._base including all,
+  employee_id bigint not null references hr.employee on delete cascade,
+  checked_in_at   timestamptz not null default now(),
+  checked_out_at  timestamptz,
+  worked_hours numeric generated always as (round(extract(epoch from checked_out_at - checked_in_at)::numeric / 3600, 2)) stored,
+  overtime_hours numeric not null default 0,
+  overtime_status text not null default 'to_approve' check (overtime_status in ('to_approve','approved','refused')),
+  check_in_method    text not null default 'manual' check (check_in_method in ('kiosk','systray','manual','technical')),
+  check_out_method   text check (check_out_method in ('kiosk','systray','manual','technical','auto')),
+  location   jsonb,
+  check (checked_out_at is null or checked_out_at >= checked_in_at)
+);
+comment on table hr.attendance is 'One presence period of an employee (check-in to check-out). Use hr.attendance_toggle to clock in/out.';
+comment on column hr.attendance.overtime_hours is 'Hours beyond the scheduled working time that day (server computed at check-out).';
+create index on hr.attendance (employee_id, checked_in_at desc);
+create unique index attendance_one_open on hr.attendance (employee_id) where checked_out_at is null;
+
+create table hr.leave_type (
+  like core._base including all,
+  company_id bigint references core.company,
+  name       text not null,
+  kind       text not null default 'paid' check (kind in ('paid','unpaid','sick','compensatory','other')),
+  requires_allocation boolean not null default true,
+  approval   text not null default 'manager' check (approval in ('none','manager','hr','both')),
+  unit       text not null default 'day' check (unit in ('day','half_day','hour')),
+  allows_negative boolean not null default false,
+  max_negative numeric not null default 0,
+  color      smallint not null default 0,
+  sequence   int not null default 10,
+  active     boolean not null default true
+);
+comment on table hr.leave_type is 'Kind of absence (paid time off, sick leave ...) and its approval rules.';
+
+create table hr.accrual_plan (
+  like core._base including all,
+  name     text not null,
+  leave_type_id bigint references hr.leave_type,
+  levels   jsonb not null default '[]',
+  carryover text not null default 'all' check (carryover in ('none','all','capped')),
+  carryover_cap numeric,
+  active   boolean not null default true
+);
+comment on table hr.accrual_plan is 'Rule accruing time off periodically. levels = [{after_months, amount, unit(day|hour), frequency(daily|weekly|monthly|yearly), cap}].';
+
+create table hr.leave_allocation (
+  like core._base including all,
+  employee_id bigint not null references hr.employee on delete cascade,
+  leave_type_id bigint not null references hr.leave_type,
+  days       numeric not null check (days >= 0),
+  valid      daterange not null default daterange(date_trunc('year', current_date)::date, null),
+  state      text not null default 'approved' check (state in ('draft','approved','refused')),
+  accrual_plan_id bigint references hr.accrual_plan,
+  last_accrual_on date,
+  note       text
+);
+comment on table hr.leave_allocation is 'Entitlement: days of a leave type granted to an employee for a period.';
+
+create table hr.leave (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  employee_id bigint not null references hr.employee on delete cascade,
+  leave_type_id bigint not null references hr.leave_type,
+  period     tstzrange not null,
+  days       numeric not null default 0,
+  hours      numeric not null default 0,
+  state      text not null default 'requested' check (state in ('requested','approved_once','approved','refused','cancelled')),
+  reason     text,
+  approved_by bigint references core.app_user,
+  second_approved_by bigint references core.app_user,
+  time_off_id bigint references core.time_off on delete set null,
+  exclude using gist (employee_id with =, period with &&) where (state in ('requested','approved_once','approved'))
+);
+comment on table hr.leave is 'Time-off request of an employee. days/hours are computed from the employee''s working schedule. Overlapping active requests are rejected.';
+comment on column hr.leave.state is '[action-only] requested -> (approved_once ->) approved, or refused / cancelled. Use hr.leave_approve / leave_refuse / leave_cancel.';
+comment on column hr.leave.days is 'Working days in the period per the employee schedule (server computed).';
+comment on column hr.leave.hours is 'Working hours in the period (server computed).';
+
+create table hr.expense (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  employee_id bigint not null references hr.employee,
+  name       text not null,
+  date       date not null default current_date,
+  variant_id bigint references catalog.variant,
+  quantity   numeric not null default 1,
+  total      numeric not null check (total >= 0),
+  currency_id bigint not null references core.currency,
+  tax_ids    bigint[] not null default '{}',
+  paid_by    text not null default 'employee' check (paid_by in ('employee','company')),
+  state      text not null default 'draft' check (state in ('draft','submitted','approved','posted','paid','refused')),
+  approved_by bigint references core.app_user,
+  refuse_reason text,
+  account_id bigint references accounting.account,
+  journal_entry_id bigint references accounting.journal_entry,
+  analytic_distribution jsonb,
+  reinvoice_sales_order_id bigint references sales.sales_order,
+  note       text
+);
+comment on table hr.expense is 'Expense claim of an employee (total is tax-included). Receipts are core.attachment rows on the expense. Approved expenses are posted to accounting and reimbursed. | flags: audited';
+comment on column hr.expense.state is '[action-only] draft -> submitted -> approved -> posted -> paid, or refused. Use hr.expense_submit / expense_approve / expense_refuse / expense_post.';
+
+create table hr.applicant (
+  like core._base including all,
+  company_id bigint references core.company,
+  job_id     bigint references hr.job,
+  name       text not null,
+  email      citext,
+  phone      text,
+  linkedin   text,
+  party_id bigint references core.party,
+  stage_id   bigint references core.stage,
+  owner_id   bigint references core.app_user,
+  interviewer_ids bigint[] not null default '{}',
+  department_id bigint references hr.department,
+  priority   smallint not null default 0 check (priority between 0 and 3),
+  salary_expected numeric,
+  salary_proposed numeric,
+  available_on date,
+  degree     text,
+  source     text,
+  medium     text,
+  campaign_id bigint references marketing.campaign,
+  status     text not null default 'open' check (status in ('open','hired','refused')),
+  refuse_reason text,
+  in_talent_pool boolean not null default false,
+  employee_id bigint references hr.employee,
+  summary    text,
+  active     boolean not null default true
+);
+comment on table hr.applicant is 'Candidate for a job opening. Stages are core.stage rows with scope hr.applicant; the CV is an attachment.';
+comment on column hr.applicant.status is '[action-only] open -> hired (hr.applicant_hire) or refused (hr.applicant_refuse).';
+alter table hr.person_skill add foreign key (applicant_id) references hr.applicant on delete cascade;
+
+create table hr.vehicle (
+  like core._base including all,
+  company_id bigint references core.company,
+  name       text not null,
+  license_plate text unique,
+  vin        text,
+  brand      text,
+  model      text,
+  model_year int,
+  category   text,
+  driver_id  bigint references core.party,
+  owner_id   bigint references core.app_user,
+  state      text,
+  acquired_on date,
+  odometer   numeric not null default 0,
+  odometer_unit text not null default 'km' check (odometer_unit in ('km','mi')),
+  fuel_type  text,
+  transmission text,
+  co2        numeric,
+  horsepower int,
+  seats      int,
+  catalog_value numeric,
+  residual_value numeric,
+  active     boolean not null default true
+);
+comment on table hr.vehicle is 'Company vehicle. state is a core.lookup code (scope hr.vehicle_state).';
+
+create table hr.vehicle_log (
+  like core._base including all,
+  vehicle_id bigint not null references hr.vehicle on delete cascade,
+  kind       text not null check (kind in ('odometer','service','contract','assignment')),
+  date       date not null default current_date,
+  period     daterange,
+  odometer   numeric,
+  service_type text,
+  name       text,
+  amount     numeric,
+  recurring_amount numeric,
+  recurring_frequency text check (recurring_frequency in ('daily','weekly','monthly','yearly')),
+  vendor_id  bigint references core.party,
+  driver_id  bigint references core.party,
+  state      text not null default 'done' check (state in ('new','running','done','expired','cancelled')),
+  note       text
+);
+comment on table hr.vehicle_log is 'Everything that happens to a vehicle: odometer readings, services/repairs, contracts (lease, insurance) and driver assignments.';
+alter table inventory.batch add foreign key (vehicle_id) references hr.vehicle;
+
+create table hr.lunch_supplier (
+  like core._base including all,
+  company_id bigint references core.company,
+  party_id bigint not null references core.party,
+  name       text not null,
+  weekdays   smallint[] not null default '{1,2,3,4,5}',
+  order_deadline time,
+  delivery   text not null default 'delivery' check (delivery in ('delivery','pickup')),
+  send_by    text not null default 'phone' check (send_by in ('phone','email')),
+  toppings   jsonb not null default '[]',
+  active     boolean not null default true
+);
+comment on table hr.lunch_supplier is 'Lunch vendor with ordering days, cut-off time and optional extras (toppings).';
+
+create table hr.lunch_product (
+  like core._base including all,
+  supplier_id bigint not null references hr.lunch_supplier on delete cascade,
+  name     text not null,
+  category text,
+  price    numeric not null default 0,
+  description text,
+  active   boolean not null default true
+);
+comment on table hr.lunch_product is 'Dish offered by a lunch supplier.';
+
+create table hr.lunch_order (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  user_id    bigint not null default core.uid() references core.app_user,
+  product_id bigint not null references hr.lunch_product,
+  date       date not null default current_date,
+  quantity   numeric not null default 1,
+  toppings   jsonb not null default '[]',
+  price      numeric not null default 0,
+  state      text not null default 'new' check (state in ('new','ordered','sent','confirmed','cancelled')),
+  note       text
+);
+comment on table hr.lunch_order is 'A user''s lunch order for a day. Balance = top-ups minus confirmed orders (view hr.lunch_balance).';
+
+create table hr.lunch_topup (
+  like core._base including all,
+  user_id  bigint not null references core.app_user,
+  date     date not null default current_date,
+  amount   numeric not null,
+  description text
+);
+comment on table hr.lunch_topup is 'Money added to (or removed from) a user''s lunch wallet.';
+
+create view hr.lunch_balance with (security_invoker = true) as
+  select u.id as user_id,
+         coalesce((select sum(amount) from hr.lunch_topup t where t.user_id = u.id), 0)
+       - coalesce((select sum(price) from hr.lunch_order o where o.user_id = u.id and o.state in ('ordered','sent','confirmed')), 0) as balance
+    from core.app_user u;
+comment on view hr.lunch_balance is 'Lunch wallet balance per user.';
+
+-- =====================================================================
+create function hr.employee_before() returns trigger language plpgsql as $$
+begin
+  if new.resource_id is null then
+    insert into core.resource (name, kind, calendar_id, user_id, company_id) values (new.name, 'human', new.calendar_id, new.user_id, new.company_id)
+    returning id into new.resource_id;
+  end if;
+  if new.party_id is null and new.user_id is not null then
+    select party_id into new.party_id from core.app_user where id = new.user_id;
+  end if;
+  if new.party_id is null then
+    insert into core.party (name, kind, email, phone, is_employee, company_id) values (new.name, 'person', new.work_email, new.work_phone, true, new.company_id)
+    returning id into new.party_id;
+  end if;
+  return new;
+end $$;
+create trigger employee_before before insert on hr.employee for each row execute function hr.employee_before();
+
+create function hr.employee_created() returns trigger language plpgsql as $$
+begin
+  -- onboarding workflows start here
+  perform core.emit('hr.employee.created', 'hr.employee', new.id, jsonb_build_object('name', new.name, 'user_id', new.user_id, 'manager_id', new.manager_id, 'department_id', new.department_id), new.company_id);
+  return null;
+end $$;
+create trigger employee_created after insert on hr.employee for each row execute function hr.employee_created();
+
+create function hr.employee_calendar(p_employee_id bigint, p_on date default current_date) returns bigint language sql stable as $$
+  select coalesce((select c.calendar_id from hr.contract c where c.employee_id = e.id and c.state = 'running' and c.valid @> p_on limit 1), e.calendar_id)
+    from hr.employee e where e.id = p_employee_id
+$$;
+
+create function hr.my_employee_id() returns bigint language sql stable as
+$$ select id from hr.employee where user_id = core.uid() and active order by id limit 1 $$;
+comment on function hr.my_employee_id() is 'Employee record of the current user.';
+
+create domain hr.check_in_method as text check (value in ('kiosk', 'systray', 'manual', 'technical'));
+comment on domain hr.check_in_method is 'How an attendance was clocked.';
+
+create function hr.attendance_toggle(p_employee_id bigint default null, p_mode hr.check_in_method default 'manual') returns bigint
+language plpgsql set app.action = 'on' as $$
+declare v_emp bigint := coalesce(p_employee_id, hr.my_employee_id()); a hr.attendance; v_sched numeric; v_cal bigint; v_day numeric;
+begin
+  if v_emp is null then perform core.fail('no_employee', 'no employee is linked to the current user'); end if;
+  if v_emp is distinct from hr.my_employee_id() then perform core.require('hr', 'write'); end if;
+  select * into a from hr.attendance where employee_id = v_emp and checked_out_at is null for update;
+  if not found then
+    insert into hr.attendance (employee_id, check_in_method) values (v_emp, p_mode) returning * into a;
+    return a.id;
+  end if;
+  update hr.attendance set checked_out_at = now(), check_out_method = p_mode where id = a.id;
+  -- overtime of the day = hours worked that day beyond the schedule
+  v_cal := hr.employee_calendar(v_emp, a.checked_in_at::date);
+  if v_cal is not null then
+    v_sched := core.work_hours(v_cal, date_trunc('day', a.checked_in_at), date_trunc('day', a.checked_in_at) + interval '1 day',
+                               (select resource_id from hr.employee where id = v_emp));
+    select coalesce(sum(extract(epoch from coalesce(checked_out_at, now()) - checked_in_at) / 3600.0), 0) into v_day
+      from hr.attendance where employee_id = v_emp and checked_in_at::date = a.checked_in_at::date;
+    update hr.attendance set overtime_hours = greatest(round(v_day - v_sched, 2), 0) where id = a.id;
+  end if;
+  return a.id;
+end $$;
+comment on function hr.attendance_toggle(bigint, hr.check_in_method) is '@action Clock in if the employee is out, clock out if in (default: the current user''s employee). Computes the day''s overtime on check-out. Returns the attendance id.';
+
+create function hr.leave_before() returns trigger language plpgsql as $$
+declare v_cal bigint; e hr.employee; t hr.leave_type; v_bal numeric;
+begin
+  if tg_op = 'UPDATE' and old.state in ('approved','refused','cancelled') and not core.in_action() then
+    perform core.fail('leave_closed', 'an approved, refused or cancelled request cannot be edited');
+  end if;
+  select * into e from hr.employee where id = new.employee_id;
+  select * into t from hr.leave_type where id = new.leave_type_id;
+  new.company_id := e.company_id;
+  v_cal := hr.employee_calendar(e.id, lower(new.period)::date);
+  if v_cal is not null then
+    new.hours := round(core.work_hours(v_cal, lower(new.period), upper(new.period)), 2);
+    new.days := round(new.hours / nullif((select hours_per_day from core.work_calendar where id = v_cal), 0), 2);
+  else
+    new.days := greatest(round(extract(epoch from upper(new.period) - lower(new.period))::numeric / 86400, 2), 0.5);
+    new.hours := new.days * 8;
+  end if;
+  if new.days <= 0 then perform core.fail('leave_no_working_time', 'the requested period contains no working time'); end if;
+  if tg_op = 'INSERT' and t.requires_allocation then
+    select remaining into v_bal from hr.leave_balance where employee_id = e.id and leave_type_id = t.id;
+    if coalesce(v_bal, 0) - new.days < -(case when t.allows_negative then t.max_negative else 0 end) then
+      perform core.fail('leave_balance', format('not enough %s: %s day(s) remaining, %s requested', t.name, coalesce(v_bal, 0), new.days),
+                        'Ask HR for an allocation or pick another leave type.');
+    end if;
+  end if;
+  if tg_op = 'INSERT' and t.approval = 'none' then new.state := 'approved'; end if;
+  return new;
+end $$;
+
+create view hr.leave_balance with (security_invoker = true) as
+  select e.id as employee_id, t.id as leave_type_id, t.name as leave_type,
+         coalesce(a.days, 0) as allocated, coalesce(l.taken, 0) as taken, coalesce(l.pending, 0) as pending,
+         coalesce(a.days, 0) - coalesce(l.taken, 0) - coalesce(l.pending, 0) as remaining
+    from hr.employee e
+    cross join hr.leave_type t
+    left join lateral (select sum(days) as days from hr.leave_allocation x
+                        where x.employee_id = e.id and x.leave_type_id = t.id and x.state = 'approved' and x.valid @> current_date) a on true
+    left join lateral (select sum(days) filter (where state = 'approved') as taken, sum(days) filter (where state in ('requested','approved_once')) as pending
+                         from hr.leave x where x.employee_id = e.id and x.leave_type_id = t.id
+                          and lower(x.period) >= date_trunc('year', current_date)) l on true
+   where t.active and (t.company_id is null or t.company_id = e.company_id);
+comment on view hr.leave_balance is 'Time-off balance per employee and leave type for the current year: allocated, taken, pending, remaining (days).';
+
+create trigger leave_before before insert or update of period, employee_id, leave_type_id on hr.leave
+  for each row execute function hr.leave_before();
+
+create function hr.leave_approve(p_leave_id bigint) returns text language plpgsql set app.action = 'on' as $$
+declare l hr.leave; t hr.leave_type; e hr.employee; v_new text; v_off bigint;
+begin
+  select * into l from hr.leave where id = p_leave_id for update;
+  if not found then perform core.fail('not_found', 'time-off request not found'); end if;
+  if l.state not in ('requested','approved_once') then perform core.fail('leave_state', format('request is %s', l.state)); end if;
+  select * into t from hr.leave_type where id = l.leave_type_id;
+  select * into e from hr.employee where id = l.employee_id;
+  if e.user_id = core.uid() and core.perm_scope('hr', 'admin') is null then
+    perform core.fail('leave_self_approval', 'you cannot approve your own time off');
+  end if;
+  if not (core.uid() is not distinct from e.leave_approver_id
+          or core.uid() is not distinct from (select user_id from hr.employee where id = e.manager_id)) then
+    perform core.require('hr', 'write');
+  end if;
+  v_new := case when t.approval = 'both' and l.state = 'requested' then 'approved_once' else 'approved' end;
+  if v_new = 'approved' then
+    insert into core.time_off (resource_id, company_id, name, kind, period) values (e.resource_id, l.company_id, t.name, 'leave', l.period) returning id into v_off;
+  end if;
+  update hr.leave set state = v_new, time_off_id = v_off,
+         approved_by = case when l.state = 'requested' then core.uid() else approved_by end,
+         second_approved_by = case when l.state = 'approved_once' then core.uid() end
+   where id = l.id;
+  perform core.emit('hr.leave.' || v_new, 'hr.leave', l.id, jsonb_build_object('employee_id', l.employee_id, 'days', l.days), l.company_id);
+  return v_new;
+end $$;
+comment on function hr.leave_approve(bigint) is '@action Approve a time-off request (manager, designated approver or HR). Types with double validation need two calls. On final approval the absence is written to the employee''s calendar. Returns the new state. [when state in (requested, approved_once)]';
+
+create function hr.leave_refuse(p_leave_id bigint, p_reason text default null, p_cancel boolean default false) returns void
+language plpgsql set app.action = 'on' as $$
+declare l hr.leave;
+begin
+  select * into l from hr.leave where id = p_leave_id for update;
+  if not found then perform core.fail('not_found', 'time-off request not found'); end if;
+  if p_cancel then
+    if l.employee_id is distinct from hr.my_employee_id() then perform core.require('hr', 'write'); end if;
+    if l.state = 'approved' and lower(l.period) < now() and core.perm_scope('hr', 'write') is null then
+      perform core.fail('leave_started', 'time off that already started can only be cancelled by HR');
+    end if;
+  else
+    perform core.require('hr', 'write');
+  end if;
+  if l.state in ('refused','cancelled') then perform core.fail('leave_state', format('request is already %s', l.state)); end if;
+  delete from core.time_off where id = l.time_off_id;
+  update hr.leave set state = case when p_cancel then 'cancelled' else 'refused' end, reason = coalesce(p_reason, reason) where id = l.id;
+end $$;
+comment on function hr.leave_refuse(bigint, text, boolean) is '@action Refuse a time-off request (HR/manager), or with p_cancel cancel it (the employee themself before it starts, or HR). Frees the calendar and the balance. [when state in (requested, approved_once, approved)]';
+
+create function hr.accrue_leaves(p_on date default current_date) returns int language plpgsql as $$
+declare a record; lv jsonb; v_months int; v_add numeric; n int := 0; v_due boolean;
+begin
+  for a in select al.*, p.levels, (select min(lower(c.valid)) from hr.contract c where c.employee_id = al.employee_id) as hired
+             from hr.leave_allocation al join hr.accrual_plan p on p.id = al.accrual_plan_id and p.active
+            where al.state = 'approved' and al.valid @> p_on for update of al loop
+    v_months := (extract(year from age(p_on, coalesce(a.hired, lower(a.valid)))) * 12 + extract(month from age(p_on, coalesce(a.hired, lower(a.valid)))))::int;
+    select x into lv from jsonb_array_elements(a.levels) x where (x ->> 'after_months')::int <= v_months order by (x ->> 'after_months')::int desc limit 1;
+    continue when lv is null;
+    v_due := case lv ->> 'frequency'
+               when 'daily' then a.last_accrual_on is distinct from p_on
+               when 'weekly' then extract(isodow from p_on) = 1 and a.last_accrual_on is distinct from p_on
+               when 'yearly' then to_char(p_on, 'MM-DD') = '01-01' and a.last_accrual_on is distinct from p_on
+               else extract(day from p_on) = 1 and a.last_accrual_on is distinct from p_on end;
+    continue when not v_due;
+    v_add := (lv ->> 'amount')::numeric / case when lv ->> 'unit' = 'hour' then 8 else 1 end;
+    update hr.leave_allocation set days = least(days + v_add, coalesce((lv ->> 'cap')::numeric, days + v_add)), last_accrual_on = p_on where id = a.id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+comment on function hr.accrue_leaves(date) is 'Daily job: add accrued time off to allocations that follow an accrual plan. Returns the number of allocations credited.';
+
+-- expenses
+create function hr.expense_submit(p_expense_id bigint) returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('hr.expense', p_expense_id, 'write');
+  update hr.expense set state = 'submitted' where id = p_expense_id and state in ('draft','refused');
+  if not found then perform core.fail('expense_state', 'only draft or refused expenses can be submitted'); end if;
+  perform core.emit('hr.expense.submitted', 'hr.expense', p_expense_id, '{}', (select company_id from hr.expense where id = p_expense_id));
+end $$;
+comment on function hr.expense_submit(bigint) is '@action Submit a draft expense to the approver. [when state in (draft, refused)]';
+
+create function hr.expense_approve(p_expense_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare x hr.expense; e hr.employee;
+begin
+  select * into x from hr.expense where id = p_expense_id for update;
+  if x.state is distinct from 'submitted' then perform core.fail('expense_state', 'only submitted expenses can be approved'); end if;
+  select * into e from hr.employee where id = x.employee_id;
+  if e.user_id = core.uid() and core.perm_scope('hr', 'admin') is null then perform core.fail('expense_self_approval', 'you cannot approve your own expense'); end if;
+  if not (core.uid() is not distinct from e.expense_approver_id or core.uid() is not distinct from (select user_id from hr.employee where id = e.manager_id)) then
+    perform core.require('hr', 'write');
+  end if;
+  update hr.expense set state = 'approved', approved_by = core.uid() where id = x.id;
+  perform core.emit('hr.expense.approved', 'hr.expense', x.id, '{}', x.company_id);
+end $$;
+comment on function hr.expense_approve(bigint) is '@action Approve a submitted expense (manager, designated approver or HR). [when state in (submitted)]';
+
+create function hr.expense_refuse(p_expense_id bigint, p_reason text) returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('hr.expense', p_expense_id, 'write');
+  update hr.expense set state = 'refused', refuse_reason = p_reason where id = p_expense_id and state in ('submitted','approved');
+  if not found then perform core.fail('expense_state', 'only submitted or approved expenses can be refused'); end if;
+  perform core.emit('hr.expense.refused', 'hr.expense', p_expense_id, jsonb_build_object('reason', p_reason), (select company_id from hr.expense where id = p_expense_id));
+end $$;
+comment on function hr.expense_refuse(bigint, text) is '@action Refuse a submitted or approved expense with a reason. [when state in (submitted, approved)]';
+
+create function hr.expense_post(p_expense_id bigint) returns bigint language plpgsql set app.action = 'on' as $$
+declare x hr.expense; e hr.employee; v_entry bigint; v_journal bigint; v_acc bigint; v_tax jsonb; v_excl numeric;
+begin
+  perform core.require('accounting', 'write');
+  select * into x from hr.expense where id = p_expense_id for update;
+  if x.state is distinct from 'approved' then perform core.fail('expense_state', 'only approved expenses can be posted'); end if;
+  select * into e from hr.employee where id = x.employee_id;
+  v_journal := coalesce(accounting.setting_id(x.company_id, 'expense_journal_id'), accounting.setting_id(x.company_id, 'purchase_journal_id'));
+  v_acc := coalesce(x.account_id, accounting.product_account(x.variant_id, x.company_id, 'expense'), accounting.setting_id(x.company_id, 'expense_account_id'));
+  if v_journal is null or v_acc is null then perform core.fail('missing_account', 'expense journal or account is not configured'); end if;
+  -- total is tax-included: back out the tax, then book as a vendor bill on the employee
+  v_tax := accounting.compute_taxes(x.tax_ids, x.total, 1, x.currency_id);
+  v_excl := x.total - coalesce((select sum((t ->> 'amount')::numeric) from jsonb_array_elements(v_tax -> 'taxes') t), 0) * x.total / nullif((v_tax ->> 'total_included')::numeric, 0);
+  insert into accounting.journal_entry (company_id, journal_id, type, party_id, currency_id, invoiced_on, date, ref, origin)
+  values (x.company_id, v_journal, 'vendor_bill', e.party_id, x.currency_id, x.date, x.date, x.name, 'hr.expense:' || x.id) returning id into v_entry;
+  insert into accounting.journal_line (journal_entry_id, kind, name, account_id, variant_id, quantity, unit_price, tax_ids, analytic_distribution)
+  values (v_entry, 'product', x.name, v_acc, x.variant_id, 1, round(v_excl, 2), x.tax_ids, x.analytic_distribution);
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  update hr.expense set state = 'posted', journal_entry_id = v_entry where id = x.id;
+  perform core.emit('hr.expense.posted', 'hr.expense', x.id, jsonb_build_object('journal_entry_id', v_entry), x.company_id);
+  return v_entry;
+end $$;
+comment on function hr.expense_post(bigint) is '@action Post an approved expense to accounting as a bill payable to the employee (taxes backed out of the tax-included total). Reimburse it with accounting.register_payment. Returns the journal entry id. [when state in (approved)]';
+
+create function hr.on_journal_entry_paid(p_journal_entry_id bigint, p_payload jsonb) returns void language plpgsql set app.action = 'on' as $$
+declare x record;
+begin
+  for x in update hr.expense set state = 'paid' where journal_entry_id = p_journal_entry_id and state = 'posted' returning id, company_id loop
+    perform core.emit('hr.expense.paid', 'hr.expense', x.id, jsonb_build_object('journal_entry_id', p_journal_entry_id), x.company_id);
+  end loop;
+end $$;
+insert into core.hook (topic, handler) values ('accounting.journal_entry.paid', 'hr.on_journal_entry_paid');
+
+-- recruitment
+create function hr.applicant_hire(p_applicant_id bigint, p_start_date date default current_date, p_wage numeric default null) returns bigint
+language plpgsql set app.action = 'on' as $$
+declare a hr.applicant; v_emp bigint;
+begin
+  perform core.require_row('hr.applicant', p_applicant_id, 'write');
+  select * into a from hr.applicant where id = p_applicant_id for update;
+  if a.status is distinct from 'open' then perform core.fail('applicant_closed', 'applicant does not exist or is already hired/refused'); end if;
+  insert into hr.employee (company_id, name, party_id, department_id, job_id, job_title, work_email)
+  values (coalesce(a.company_id, core.company_id()), a.name, a.party_id, coalesce(a.department_id, (select department_id from hr.job where id = a.job_id)),
+          a.job_id, (select name from hr.job where id = a.job_id), null)
+  returning id into v_emp;
+  insert into hr.employee_private (employee_id, private_email, private_phone) values (v_emp, a.email, a.phone);
+  update hr.person_skill set employee_id = v_emp, applicant_id = null where applicant_id = a.id;
+  if coalesce(p_wage, a.salary_proposed) is not null then
+    insert into hr.contract (company_id, employee_id, name, valid, wage, job_id, department_id, state)
+    values (coalesce(a.company_id, core.company_id()), v_emp, 'Contract - ' || a.name, daterange(p_start_date, null), coalesce(p_wage, a.salary_proposed), a.job_id, a.department_id, 'draft');
+  end if;
+  update hr.applicant set status = 'hired', employee_id = v_emp,
+         stage_id = coalesce((select id from core.stage where scope = 'hr.applicant' and is_won order by sequence limit 1), stage_id) where id = a.id;
+  update hr.job set openings = greatest(openings - 1, 0) where id = a.job_id;
+  perform core.emit('hr.applicant.hired', 'hr.applicant', a.id, jsonb_build_object('employee_id', v_emp), a.company_id);
+  return v_emp;
+end $$;
+comment on function hr.applicant_hire(bigint, date, numeric) is '@action Hire an applicant: creates the employee (carrying over contact details and skills) and a draft contract when a wage is known. Returns the employee id. [when status in (open)]';
+
+create function hr.applicant_refuse(p_applicant_id bigint, p_reason text default null, p_template_code text default null) returns void
+language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('hr.applicant', p_applicant_id, 'write');
+  update hr.applicant set status = 'refused', refuse_reason = p_reason, active = false where id = p_applicant_id and status = 'open';
+  if not found then perform core.fail('applicant_closed', 'applicant does not exist or is already hired/refused'); end if;
+  if p_template_code is not null then perform core.trust_begin(); perform comms.send_template(p_template_code, p_applicant_id); perform core.trust_end(); end if;
+end $$;
+comment on function hr.applicant_refuse(bigint, text, text) is '@action Refuse an applicant with a reason code (core.lookup scope hr.refuse_reason), optionally e-mailing a template. [when status in (open)]';
+
+create function hr.employee_depart(p_employee_id bigint, p_date date, p_reason text, p_note text default null) returns void
+language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('hr.employee', p_employee_id, 'write');
+  update hr.employee set departed_on = p_date, departure_reason = p_reason, departure_note = p_note, active = (p_date > current_date) where id = p_employee_id;
+  update hr.contract set valid = daterange(lower(valid), p_date, '[]'), state = case when p_date <= current_date then 'expired' else state end
+   where employee_id = p_employee_id and state = 'running' and valid @> p_date;
+  update hr.leave_allocation set valid = daterange(lower(valid), p_date, '[]') where employee_id = p_employee_id and valid @> p_date;
+end $$;
+comment on function hr.employee_depart(bigint, date, text, text) is '@action Register an employee''s departure: sets the departure date and reason (core.lookup scope hr.departure_reason), ends the running contract and allocations, archives the employee once the date has passed.';
+
+create view hr.org_chart with (security_invoker = true) as
+  with recursive t as (
+    select id, name, manager_id, department_id, job_title, 0 as depth, array[id] as path from hr.employee where manager_id is null and active
+    union all
+    select e.id, e.name, e.manager_id, e.department_id, e.job_title, t.depth + 1, t.path || e.id from hr.employee e join t on e.manager_id = t.id where e.active and not e.id = any(t.path))
+  select * from t;
+comment on view hr.org_chart is 'Reporting hierarchy of active employees with depth and path from the top.';

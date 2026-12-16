@@ -1,0 +1,6974 @@
+{
+ "code": "be",
+ "name": "Belgium (companies)",
+ "country": "BE",
+ "code_digits": 6,
+ "source": "PCMN annex 1 to the Royal Decree of 21 October 2018 (as amended 29 April 2019); SPF Finances VAT return grids; EU Directive 2006/112/EC",
+ "country_groups": {
+  "EU": [
+   "AT",
+   "BE",
+   "BG",
+   "CY",
+   "CZ",
+   "DE",
+   "DK",
+   "EE",
+   "ES",
+   "FI",
+   "FR",
+   "GR",
+   "HR",
+   "HU",
+   "IE",
+   "IT",
+   "LT",
+   "LU",
+   "LV",
+   "MT",
+   "NL",
+   "PL",
+   "PT",
+   "RO",
+   "SE",
+   "SI",
+   "SK"
+  ],
+  "SEPA": [
+   "AD",
+   "AL",
+   "AT",
+   "AX",
+   "BE",
+   "BG",
+   "BL",
+   "CH",
+   "CY",
+   "CZ",
+   "DE",
+   "DK",
+   "EE",
+   "ES",
+   "FI",
+   "FR",
+   "GB",
+   "GF",
+   "GG",
+   "GI",
+   "GP",
+   "GR",
+   "HR",
+   "HU",
+   "IE",
+   "IM",
+   "IS",
+   "IT",
+   "JE",
+   "LI",
+   "LT",
+   "LU",
+   "LV",
+   "MC",
+   "MD",
+   "ME",
+   "MF",
+   "MK",
+   "MQ",
+   "MT",
+   "NL",
+   "NO",
+   "PL",
+   "PM",
+   "PT",
+   "RE",
+   "RO",
+   "RS",
+   "SE",
+   "SI",
+   "SK",
+   "SM",
+   "VA",
+   "YT"
+  ]
+ },
+ "accounts": [
+  {
+   "code": "000000",
+   "name": "Creditors holding guarantees given by third parties",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créanciers de l'entreprise, bénéficiaires de garanties de tiers",
+    "nl": "Crediteuren van de onderneming, houders van door derden gestelde zekerheden",
+    "de": "Gläubiger des Unternehmens, zu deren Gunsten Sicherheiten von Dritten gestellt wurden"
+   }
+  },
+  {
+   "code": "001000",
+   "name": "Third parties providing guarantees on behalf of the enterprise",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Tiers constituants de garanties pour compte de l’entreprise",
+    "nl": "Derden, stellers van zekerheden gesteld voor rekening van de onderneming",
+    "de": "Dritte, die Sicherheiten für Rechnung des Unternehmens gestellt haben"
+   }
+  },
+  {
+   "code": "020000",
+   "name": "Creditors holding real guarantees on own assets",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créanciers de l'entreprise, bénéficiaires de garanties réelles",
+    "nl": "Crediteuren van de onderneming, houders van zakelijke zekerheden",
+    "de": "Gläubiger des Unternehmens, zu deren Gunsten dingliche Sicherheiten gestellt wurden"
+   }
+  },
+  {
+   "code": "021000",
+   "name": "Real guarantees given on own account",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Garanties réelles constituées pour compte propre",
+    "nl": "Zakelijke zekerheden gesteld voor eigen rekening",
+    "de": "Für eigene Rechnung gestellte dingliche Sicherheiten"
+   }
+  },
+  {
+   "code": "050000",
+   "name": "Commitments to acquire fixed assets",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Engagements d'acquisition",
+    "nl": "Verplichtingen tot aankoop",
+    "de": "Erwerbsverpflichtungen"
+   }
+  },
+  {
+   "code": "051000",
+   "name": "Creditors under commitments to acquire",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créanciers d'engagements d'acquisition",
+    "nl": "Crediteuren wegens verplichtingen tot aankoop",
+    "de": "Gläubiger von Erwerbsverpflichtungen"
+   }
+  },
+  {
+   "code": "072000",
+   "name": "Third-party goods held on deposit, consignment or for processing",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Biens et valeurs de tiers reçus en dépôt, en consignation ou à façon",
+    "nl": "Goederen en waarden door derden in bewaring, in consignatie of in bewerking gegeven",
+    "de": "Gegenstände und Werte Dritter, die zur Verwahrung, Konsignation, Be- oder Verarbeitung erhalten wurden"
+   }
+  },
+  {
+   "code": "073000",
+   "name": "Principals and depositors of goods and values",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Commettants et déposants de biens et de valeurs",
+    "nl": "Committenten en deponenten van goederen en waarden",
+    "de": "Kommittenten und Deponenten von Gegenständen und Werten"
+   }
+  },
+  {
+   "code": "090000",
+   "name": "Other rights and commitments",
+   "type": "memorandum",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Droits et engagements divers",
+    "nl": "Diverse rechten en verplichtingen",
+    "de": "Übrige Rechte und Verpflichtungen"
+   }
+  },
+  {
+   "code": "100000",
+   "name": "Issued capital",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Capital souscrit",
+    "nl": "Geplaatst kapitaal",
+    "de": "Gezeichnetes Kapital"
+   }
+  },
+  {
+   "code": "101000",
+   "name": "Uncalled capital (-)",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Capital non appelé (–)",
+    "nl": "Niet opgevraagd kapitaal (–)",
+    "de": "Nicht eingefordertes Kapital (–)"
+   }
+  },
+  {
+   "code": "110000",
+   "name": "Available contribution outside capital - share premium",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Apport disponible hors capital - Prime d'émission",
+    "nl": "Beschikbare inbreng buiten kapitaal - Uitgiftepremie",
+    "de": "Verfügbare Einlage außerhalb des Kapitals - Agio"
+   }
+  },
+  {
+   "code": "110900",
+   "name": "Available contribution outside capital - other",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Apport disponible hors capital - Autres",
+    "nl": "Beschikbare inbreng buiten kapitaal - Andere",
+    "de": "Verfügbare Einlage außerhalb des Kapitals - Sonstige"
+   }
+  },
+  {
+   "code": "111000",
+   "name": "Unavailable contribution outside capital - share premium",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Apport indisponible hors capital - Prime d'émission",
+    "nl": "Onbeschikbare inbreng buiten kapitaal - Uitgiftepremie",
+    "de": "Nicht verfügbare Einlage außerhalb des Kapitals - Agio"
+   }
+  },
+  {
+   "code": "111900",
+   "name": "Unavailable contribution outside capital - other",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Apport indisponible hors capital - Autres",
+    "nl": "Onbeschikbare inbreng buiten kapitaal - Andere",
+    "de": "Nicht verfügbare Einlage außerhalb des Kapitals - Sonstige"
+   }
+  },
+  {
+   "code": "120000",
+   "name": "Revaluation surplus on intangible assets",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values de réévaluation sur immobilisations incorporelles",
+    "nl": "Herwaarderingsmeerwaarden op immateriële vaste activa",
+    "de": "Neubewertungsrücklagen auf immaterielle Anlagewerte"
+   }
+  },
+  {
+   "code": "121000",
+   "name": "Revaluation surplus on tangible assets",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values de réévaluation sur immobilisations corporelles",
+    "nl": "Herwaarderingsmeerwaarden op materiële vaste activa",
+    "de": "Neubewertungsrücklagen auf Sachanlagen"
+   }
+  },
+  {
+   "code": "122000",
+   "name": "Revaluation surplus on financial assets",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values de réévaluation sur immobilisations financières",
+    "nl": "Herwaarderingsmeerwaarden op financiële vaste activa",
+    "de": "Neubewertungsrücklagen auf Finanzanlagen"
+   }
+  },
+  {
+   "code": "123000",
+   "name": "Revaluation surplus on inventories",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values de réévaluation sur stocks",
+    "nl": "Herwaarderingsmeerwaarden op voorraden",
+    "de": "Neubewertungsrücklagen auf Vorräte"
+   }
+  },
+  {
+   "code": "124000",
+   "name": "Reversal of write-downs on short-term investments",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Reprises de réductions de valeur sur placements de trésorerie",
+    "nl": "Terugneming van waardeverminderingen op geldbeleggingen",
+    "de": "Rücknahmen von Wertminderungen auf Geldanlagen"
+   }
+  },
+  {
+   "code": "130000",
+   "name": "Legal reserve",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réserves légales",
+    "nl": "Wettelijke reserves",
+    "de": "Gesetzliche Rücklage"
+   }
+  },
+  {
+   "code": "131100",
+   "name": "Reserves unavailable under the articles",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réserves statutairement indisponibles",
+    "nl": "Statutair onbeschikbare reserves",
+    "de": "Satzungsmäßige nicht verfügbare Rücklagen"
+   }
+  },
+  {
+   "code": "131200",
+   "name": "Reserve for own shares",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réserve pour actions propres",
+    "nl": "Reserve voor eigen aandelen",
+    "de": "Rücklagen für eigene Aktien oder Anteile"
+   }
+  },
+  {
+   "code": "131300",
+   "name": "Reserve for financial assistance",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Soutien financier",
+    "nl": "Financiële steunverlening",
+    "de": "Finanzielle Unterstützung"
+   }
+  },
+  {
+   "code": "131900",
+   "name": "Other unavailable reserves",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres réserves indisponibles - Autres",
+    "nl": "Andere onbeschikbare reserves - Overige",
+    "de": "Sonstige nicht verfügbare Rücklagen - Sonstiges"
+   }
+  },
+  {
+   "code": "132000",
+   "name": "Untaxed reserves",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réserves immunisées",
+    "nl": "Belastingvrije reserves",
+    "de": "Steuerfreie Rücklagen"
+   }
+  },
+  {
+   "code": "133000",
+   "name": "Available reserves",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réserves disponibles",
+    "nl": "Beschikbare reserves",
+    "de": "Verfügbare Rücklagen"
+   }
+  },
+  {
+   "code": "140000",
+   "name": "Profit carried forward",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Bénéfice reporté",
+    "nl": "Overgedragen winst",
+    "de": "Gewinnvortrag"
+   }
+  },
+  {
+   "code": "141000",
+   "name": "Loss carried forward (-)",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Perte reportée (–)",
+    "nl": "Overgedragen verlies (–)",
+    "de": "Verlustvortrag (–)"
+   }
+  },
+  {
+   "code": "150000",
+   "name": "Capital grants",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Subsides en capital",
+    "nl": "Kapitaalsubsidies",
+    "de": "Kapitalsubventionen"
+   }
+  },
+  {
+   "code": "160000",
+   "name": "Provisions for pensions and similar obligations",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour pensions et obligations similaires",
+    "nl": "Voorzieningen voor pensioenen en soortgelijke verplichtingen",
+    "de": "Rückstellungen für Pensionen und ähnliche Verpflichtungen"
+   }
+  },
+  {
+   "code": "161000",
+   "name": "Provisions for taxation",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour charges fiscales",
+    "nl": "Voorzieningen voor belastingen",
+    "de": "Rückstellungen für Steuern"
+   }
+  },
+  {
+   "code": "162000",
+   "name": "Provisions for major repairs and maintenance",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour grosses réparations et gros entretien",
+    "nl": "Voorzieningen voor grote herstellingswerken en grote onderhoudswerken",
+    "de": "Rückstellungen für große Reparaturen und Instandhaltungsarbeiten"
+   }
+  },
+  {
+   "code": "163000",
+   "name": "Provisions for environmental obligations",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour obligations environnementales",
+    "nl": "Voorzieningen voor milieuverplichtingen",
+    "de": "Rückstellungen für Umweltschutzverpflichtungen"
+   }
+  },
+  {
+   "code": "164000",
+   "name": "Provisions for other liabilities and charges",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour autres risques et charges",
+    "nl": "Voorzieningen voor overige risico's en kosten",
+    "de": "Rückstellungen für sonstige Risiken und Aufwendungen"
+   }
+  },
+  {
+   "code": "168000",
+   "name": "Deferred taxes",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts différés",
+    "nl": "Uitgestelde belastingen",
+    "de": "Aufgeschobene Steuern"
+   }
+  },
+  {
+   "code": "170000",
+   "name": "Subordinated loans (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Emprunts subordonnés",
+    "nl": "Achtergestelde leningen",
+    "de": "Nachrangige Anleihen"
+   }
+  },
+  {
+   "code": "171000",
+   "name": "Unsubordinated debentures (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Emprunts obligataires non subordonnés",
+    "nl": "Niet-achtergestelde obligatieleningen",
+    "de": "Nicht nachrangige Schuldverschreibungsanleihen"
+   }
+  },
+  {
+   "code": "172000",
+   "name": "Leasing and similar obligations (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dettes de location-financement et assimilées",
+    "nl": "Leasingschulden en soortgelijke schulden",
+    "de": "Verbindlichkeiten aufgrund von Leasing und ähnlichen Verträgen"
+   }
+  },
+  {
+   "code": "173000",
+   "name": "Credit institutions - loans (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Établissements de crédit",
+    "nl": "Kredietinstellingen",
+    "de": "Kreditinstitute"
+   }
+  },
+  {
+   "code": "174000",
+   "name": "Other loans (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres emprunts",
+    "nl": "Overige leningen",
+    "de": "Sonstige Anleihen"
+   }
+  },
+  {
+   "code": "175000",
+   "name": "Trade debts (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dettes commerciales",
+    "nl": "Handelsschulden",
+    "de": "Verbindlichkeiten aus Lieferungen und Leistungen"
+   }
+  },
+  {
+   "code": "176000",
+   "name": "Advances received on orders (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Acomptes sur commandes",
+    "nl": "Vooruitbetalingen op bestellingen",
+    "de": "Erhaltene Anzahlungen auf Bestellungen"
+   }
+  },
+  {
+   "code": "178000",
+   "name": "Cash guarantees received (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Cautionnements reçus en numéraire",
+    "nl": "Borgtochten ontvangen in contanten",
+    "de": "In Geldmittel erhaltene Kautionen"
+   }
+  },
+  {
+   "code": "179000",
+   "name": "Other debts (over one year)",
+   "type": "non_current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dettes diverses",
+    "nl": "Overige schulden",
+    "de": "Sonstige Verbindlichkeiten"
+   }
+  },
+  {
+   "code": "190000",
+   "name": "Advance to shareholders on distribution of net assets (-)",
+   "type": "equity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Acompte aux associés sur le partage de l'actif net (-)",
+    "nl": "Voorschot aan de vennoten op de verdeling van het netto-actief (-)",
+    "de": "Vorschuss an die Gesellschafter auf der Verteilung des Nettoaktiva (–)"
+   }
+  },
+  {
+   "code": "200000",
+   "name": "Formation and capital increase expenses",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais de constitution, d'augmentation de capital ou d'augmentation de l'apport",
+    "nl": "Kosten van oprichting, kapitaalverhoging of verhoging van de inbreng",
+    "de": "Errichtungsaufwendungen und Kapital– und Einlagenerhöhungskosten"
+   }
+  },
+  {
+   "code": "201000",
+   "name": "Loan issue expenses",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais d'émission d'emprunts",
+    "nl": "Kosten bij uitgifte van leningen",
+    "de": "Kosten der Emission von Anleihen"
+   }
+  },
+  {
+   "code": "202000",
+   "name": "Other formation expenses",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres frais d'établissement",
+    "nl": "Overige oprichtingskosten",
+    "de": "Andere Errichtungs und Erweiterungsaufwendungen"
+   }
+  },
+  {
+   "code": "204000",
+   "name": "Restructuring costs",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais de restructuration",
+    "nl": "Herstructureringskosten",
+    "de": "Restrukturierungskosten"
+   }
+  },
+  {
+   "code": "210000",
+   "name": "Research and development costs - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais de recherche et de développement - Valeur d'acquisition",
+    "nl": "Kosten van onderzoek en ontwikkeling - Aanschaffingswaarde",
+    "de": "Forschungs- und Entwicklungskosten - Anschaffungswert"
+   }
+  },
+  {
+   "code": "210900",
+   "name": "Research and development costs - accumulated amortisation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais de recherche et de développement - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Kosten van onderzoek en ontwikkeling - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Forschungs- und Entwicklungskosten - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "211000",
+   "name": "Concessions, patents, licences and similar rights - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Concessions, brevets, licences, savoir-faire, marques et droits similaires - Valeur d'acquisition",
+    "nl": "Concessies, octrooien, licenties, know-how, merken en soortgelijke rechten - Aanschaffingswaarde",
+    "de": "Konzessionen, Patente, Lizenzen, Know-how, Warenzeichen und ähnliche Rechte - Anschaffungswert"
+   }
+  },
+  {
+   "code": "211900",
+   "name": "Concessions, patents, licences and similar rights - accumulated amortisation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Concessions, brevets, licences, savoir-faire, marques et droits similaires - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Concessies, octrooien, licenties, know-how, merken en soortgelijke rechten - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Konzessionen, Patente, Lizenzen, Know-how, Warenzeichen und ähnliche Rechte - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "212000",
+   "name": "Goodwill - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Goodwill - Valeur d'acquisition",
+    "nl": "Goodwill - Aanschaffingswaarde",
+    "de": "Goodwill - Anschaffungswert"
+   }
+  },
+  {
+   "code": "212900",
+   "name": "Goodwill - accumulated amortisation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Goodwill - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Goodwill - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Goodwill - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "213000",
+   "name": "Advance payments on intangible assets",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Immobilisations incorporelles - Acomptes versés",
+    "nl": "Immateriële vaste activa - Vooruitbetalingen",
+    "de": "Immaterielle Anlagewerte - Geleistete Anzahlungen"
+   }
+  },
+  {
+   "code": "220000",
+   "name": "Land",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Terrains - Valeur d'acquisition",
+    "nl": "Terreinen - Aanschaffingswaarde",
+    "de": "Grundstücke - Anschaffungswert"
+   }
+  },
+  {
+   "code": "221000",
+   "name": "Buildings - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Constructions - Valeur d'acquisition",
+    "nl": "Gebouwen - Aanschaffingswaarde",
+    "de": "Bauten - Anschaffungswert"
+   }
+  },
+  {
+   "code": "221900",
+   "name": "Buildings - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Constructions - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Gebouwen - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Bauten - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "222000",
+   "name": "Built-on land - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Terrains bâtis - Valeur d'acquisition",
+    "nl": "Bebouwde terreinen - Aanschaffingswaarde",
+    "de": "Bebaute Grundstücke - Anschaffungswert"
+   }
+  },
+  {
+   "code": "222900",
+   "name": "Built-on land - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Terrains bâtis - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Bebouwde terreinen - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Bebaute Grundstücke - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "223000",
+   "name": "Other rights in rem on real estate",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres droits réels sur des immeubles",
+    "nl": "Overige zakelijke rechten op onroerende goederen",
+    "de": "Sonstige dingliche Rechte an unbeweglichen Gütern"
+   }
+  },
+  {
+   "code": "230000",
+   "name": "Plant, machinery and equipment - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Installations, machines et outillage - Valeur d'acquisition",
+    "nl": "Installaties, machines en uitrusting - Aanschaffingswaarde",
+    "de": "Anlagen, Maschinen und Betriebsausstattung - Anschaffungswert"
+   }
+  },
+  {
+   "code": "230900",
+   "name": "Plant, machinery and equipment - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Installations, machines et outillage - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Installaties, machines en uitrusting - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Anlagen, Maschinen und Betriebsausstattung - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "240000",
+   "name": "Furniture and vehicles - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Mobilier et matériel roulant - Valeur d'acquisition",
+    "nl": "Meubilair en rollend materieel - Aanschaffingswaarde",
+    "de": "Geschäftsausstattung und Fuhrpark - Anschaffungswert"
+   }
+  },
+  {
+   "code": "240900",
+   "name": "Furniture and vehicles - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Mobilier et matériel roulant - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Meubilair en rollend materieel - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Geschäftsausstattung und Fuhrpark - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "250000",
+   "name": "Leased land and buildings - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Terrains et constructions - Valeur d'acquisition",
+    "nl": "Terreinen en gebouwen - Aanschaffingswaarde",
+    "de": "Grundstücke und Bauten - Anschaffungswert"
+   }
+  },
+  {
+   "code": "250900",
+   "name": "Leased land and buildings - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Terrains et constructions - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Terreinen en gebouwen - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Grundstücke und Bauten - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "251000",
+   "name": "Leased plant, machinery and equipment - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Installations, machines et outillage - Valeur d'acquisition",
+    "nl": "Installaties, machines en uitrusting - Aanschaffingswaarde",
+    "de": "Anlagen, Maschinen und Betriebsausstattung - Anschaffungswert"
+   }
+  },
+  {
+   "code": "251900",
+   "name": "Leased plant, machinery and equipment - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Installations, machines et outillage - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Installaties, machines en uitrusting - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Anlagen, Maschinen und Betriebsausstattung - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "252000",
+   "name": "Leased furniture and vehicles - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Mobilier et matériel roulant - Valeur d'acquisition",
+    "nl": "Meubilair en rollend materieel - Aanschaffingswaarde",
+    "de": "Geschäftsausstattung und Fuhrpark - Anschaffungswert"
+   }
+  },
+  {
+   "code": "252900",
+   "name": "Leased furniture and vehicles - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Mobilier et matériel roulant - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Meubilair en rollend materieel - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Geschäftsausstattung und Fuhrpark - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "260000",
+   "name": "Other tangible fixed assets - cost",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres immobilisations corporelles - Valeur d'acquisition",
+    "nl": "Overige materiële vaste activa - Aanschaffingswaarde",
+    "de": "Sonstige Sachanlagen - Anschaffungswert"
+   }
+  },
+  {
+   "code": "260900",
+   "name": "Other tangible fixed assets - accumulated depreciation",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres immobilisations corporelles - Amortissements ou réductions de valeur actés (–)",
+    "nl": "Overige materiële vaste activa - Geboekte afschrijvingen of waardeverminderingen (–)",
+    "de": "Sonstige Sachanlagen - Gebuchte Abschreibungen oder Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "270000",
+   "name": "Assets under construction and advance payments",
+   "type": "fixed_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Immobilisations corporelles en cours et acomptes versés",
+    "nl": "Vaste activa in aanbouw en vooruitbetalingen",
+    "de": "Anlagen im Bau und geleistete Anzahlungen"
+   }
+  },
+  {
+   "code": "280000",
+   "name": "Participating interests in affiliated enterprises",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Participations dans des entreprises liées",
+    "nl": "Deelnemingen in verbonden ondernemingen",
+    "de": "Beteiligungen an verbundenen Unternehmen"
+   }
+  },
+  {
+   "code": "281000",
+   "name": "Amounts receivable from affiliated enterprises",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créances sur des entreprises liées",
+    "nl": "Vorderingen op verbonden ondernemingen",
+    "de": "Forderungen gegen verbundene Unternehmen"
+   }
+  },
+  {
+   "code": "282000",
+   "name": "Participating interests in associated enterprises",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Participations dans des entreprises avec lesquelles il existe un lien de participation",
+    "nl": "Deelnemingen in ondernemingen waarmee een deelnemingsverhouding bestaat",
+    "de": "Beteiligungen an Unternehmen, mit denen ein Beteiligungsverhältnis besteht"
+   }
+  },
+  {
+   "code": "283000",
+   "name": "Amounts receivable from associated enterprises",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créances sur des entreprises avec lesquelles il existe un lien de participation",
+    "nl": "Vorderingen op ondernemingen waarmee een deelnemingsverhouding bestaat",
+    "de": "Forderungen an Unternehmen, mit denen ein Beteiligungsverhältnis besteht"
+   }
+  },
+  {
+   "code": "284000",
+   "name": "Other shares",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres actions et parts",
+    "nl": "Andere aandelen",
+    "de": "Sonstige Aktien oder Anteile"
+   }
+  },
+  {
+   "code": "285000",
+   "name": "Other financial receivables",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres créances",
+    "nl": "Overige vorderingen",
+    "de": "Sonstige Forderungen"
+   }
+  },
+  {
+   "code": "288000",
+   "name": "Cash guarantees paid",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Cautionnements versés en numéraire",
+    "nl": "Borgtochten betaald in contanten",
+    "de": "Gezahlte Kautionen"
+   }
+  },
+  {
+   "code": "290000",
+   "name": "Trade receivables (over one year)",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créances commerciales",
+    "nl": "Handelsvorderingen",
+    "de": "Forderungen aus Lieferungen und Leistungen"
+   }
+  },
+  {
+   "code": "291000",
+   "name": "Other receivables (over one year)",
+   "type": "non_current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres créances",
+    "nl": "Overige vorderingen",
+    "de": "Sonstige Forderungen"
+   }
+  },
+  {
+   "code": "300000",
+   "name": "Raw materials - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Matières premières - Valeur d'acquisition",
+    "nl": "Grondstoffen - Aanschaffingswaarde",
+    "de": "Rohstoffe - Anschaffungswert"
+   }
+  },
+  {
+   "code": "309000",
+   "name": "Raw materials - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Matières premières - Réductions de valeur actées (–)",
+    "nl": "Grondstoffen - Geboekte waardeverminderingen (-)",
+    "de": "Rohstoffe - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "310000",
+   "name": "Consumables - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Approvisionnements et fournitures - Valeur d'acquisition",
+    "nl": "Hulpstoffen - Aanschaffingswaarde",
+    "de": "Hilfs- und Betriebsstoffe - Anschaffungswert"
+   }
+  },
+  {
+   "code": "319000",
+   "name": "Consumables - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Approvisionnements et fournitures - Réductions de valeur actées (–)",
+    "nl": "Hulpstoffen - Geboekte waarde verminderingen (–)",
+    "de": "Hilfs- und Betriebsstoffe - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "320000",
+   "name": "Work in progress - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "En-cours de fabrication - Valeur d'acquisition",
+    "nl": "Goederen in bewerking - Aanschaffingswaarde",
+    "de": "Unfertige Erzeugnisse - Anschaffungswert"
+   }
+  },
+  {
+   "code": "329000",
+   "name": "Work in progress - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "En-cours de fabrication - Réductions de valeur actées (–)",
+    "nl": "Goederen in bewerking - Geboekte waardeverminderingen (–)",
+    "de": "Unfertige Erzeugnisse - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "330000",
+   "name": "Finished goods - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits finis - Valeur d'acquisition",
+    "nl": "Gereed product - Aanschaffingswaarde",
+    "de": "Fertige Erzeugnisse - Anschaffungswert"
+   }
+  },
+  {
+   "code": "339000",
+   "name": "Finished goods - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits finis - Réductions de valeur actées (–)",
+    "nl": "Gereed product - Geboekte waardeverminderingen (–)",
+    "de": "Fertige Erzeugnisse - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "340000",
+   "name": "Goods purchased for resale - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Marchandises - Valeur d'acquisition",
+    "nl": "Handelsgoederen - Aanschaffingswaarde",
+    "de": "Waren - Anschaffungswert"
+   }
+  },
+  {
+   "code": "349000",
+   "name": "Goods purchased for resale - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Marchandises - Réductions de valeur actées (–)",
+    "nl": "Handelsgoederen - Geboekte waardeverminderingen (–)",
+    "de": "Waren - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "350000",
+   "name": "Real estate held for sale - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Immeubles destinés à la vente - Valeur d'acquisition",
+    "nl": "Onroerende goederen bestemd voor verkoop - Aanschaffingswaarde",
+    "de": "Zum Verkauf bestimmte unbewegliche Gegenstände - Anschaffungswert"
+   }
+  },
+  {
+   "code": "359000",
+   "name": "Real estate held for sale - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Immeubles destinés à la vente - Réductions de valeur actées (–)",
+    "nl": "Onroerende goederen bestemd voor verkoop - Geboekte waardeverminderingen (–)",
+    "de": "Zum Verkauf bestimmte unbewegliche Gegenstände - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "360000",
+   "name": "Advance payments on inventory purchases",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Acomptes versés sur achats pour stocks",
+    "nl": "Vooruitbetalingen op voorraadinkopen",
+    "de": "Geleistete Anzahlungen auf Vorräte"
+   }
+  },
+  {
+   "code": "370000",
+   "name": "Contracts in progress - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Commandes en cours d'exécution - Valeur d'acquisition",
+    "nl": "Bestellingen in uitvoering - Aanschaffingswaarde",
+    "de": "In Ausführung befindliche Bestellungen - Anschaffungswert"
+   }
+  },
+  {
+   "code": "371000",
+   "name": "Contracts in progress - recognised profit",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Commandes en cours d'exécution - Bénéfice pris en compte",
+    "nl": "Bestellingen in uitvoering - Toegerekende winst",
+    "de": "In Ausführung befindliche Bestellungen - Zugewiesener Gewinn"
+   }
+  },
+  {
+   "code": "379000",
+   "name": "Contracts in progress - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Commandes en cours d'exécution - Réductions de valeur actées (–)",
+    "nl": "Bestellingen in uitvoering - Geboekte waardeverminderingen (–)",
+    "de": "In Ausführung befindliche Bestellungen - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "400000",
+   "name": "Trade debtors",
+   "type": "receivable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Clients",
+    "nl": "Handelsdebiteuren",
+    "de": "Kunden"
+   }
+  },
+  {
+   "code": "401000",
+   "name": "Bills receivable",
+   "type": "receivable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Effets à recevoir",
+    "nl": "Te innen wissels",
+    "de": "Besitzwechsel"
+   }
+  },
+  {
+   "code": "404000",
+   "name": "Income receivable",
+   "type": "receivable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Produits à recevoir",
+    "nl": "Te innen opbrengsten",
+    "de": "Zu erhaltende Erträge"
+   }
+  },
+  {
+   "code": "406000",
+   "name": "Advance payments made",
+   "type": "receivable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Acomptes versés",
+    "nl": "Vooruitbetalingen",
+    "de": "Geleistete Anzahlungen"
+   }
+  },
+  {
+   "code": "407000",
+   "name": "Doubtful debtors",
+   "type": "receivable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Créances douteuses",
+    "nl": "Dubieuze debiteuren",
+    "de": "Zweifelhafte Forderungen"
+   }
+  },
+  {
+   "code": "409000",
+   "name": "Write-downs on trade debtors (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur actées (-)",
+    "nl": "Geboekte waardeverminderingen (–)",
+    "de": "Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "410000",
+   "name": "Called-up capital or contribution unpaid",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Capital ou apport appelé, non versé",
+    "nl": "Opgevraagd, niet gestort kapitaal of inbreng",
+    "de": "Eingefordertes, noch nicht eingezahltes Kapital oder Einlagen"
+   }
+  },
+  {
+   "code": "411000",
+   "name": "VAT recoverable",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "TVA à récupérer",
+    "nl": "Terug te vorderen btw",
+    "de": "Zurück zu erhaltende Mehrwertsteuer"
+   }
+  },
+  {
+   "code": "412000",
+   "name": "Taxes and withholdings recoverable",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts et précomptes à récupérer",
+    "nl": "Terug te vorderen belastingen en voorheffingen",
+    "de": "Zurück zu erhaltende Steuern und Steuervorabzüge"
+   }
+  },
+  {
+   "code": "414000",
+   "name": "Other income receivable",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits à recevoir",
+    "nl": "Te innen opbrengsten",
+    "de": "Zu erhaltende Erträge"
+   }
+  },
+  {
+   "code": "416000",
+   "name": "Other amounts receivable",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créances diverses",
+    "nl": "Diverse vorderingen",
+    "de": "Sonstige Forderungen"
+   }
+  },
+  {
+   "code": "417000",
+   "name": "Other doubtful receivables",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Créances douteuses",
+    "nl": "Dubieuze debiteuren",
+    "de": "Zweifelhafte Forderungen"
+   }
+  },
+  {
+   "code": "418000",
+   "name": "Cash guarantees paid (current)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Cautionnements versés en numéraire",
+    "nl": "Borgtochten betaald in contanten",
+    "de": "Gezahlte Kautionen"
+   }
+  },
+  {
+   "code": "419000",
+   "name": "Write-downs on other receivables (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur actées (–)",
+    "nl": "Geboekte waardeverminderingen (–)",
+    "de": "Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "420000",
+   "name": "Long-term debts falling due within one year",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dettes à plus d'un an échéant dans l'année",
+    "nl": "Schulden op meer dan één jaar die binnen het jaar vervallen",
+    "de": "Innerhalb eines Jahres fällig werdende Verbindlichkeiten mit einer ursprünglichen Laufzeit von mehr als einem Jahr"
+   }
+  },
+  {
+   "code": "430000",
+   "name": "Credit institutions - fixed-term loans",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Établissements de crédit - Emprunts en compte à terme fixe",
+    "nl": "Kredietinstellingen - Leningen op rekening met vaste termijn",
+    "de": "Kreditinstitute - Kontokredite mit fester Laufzeit"
+   }
+  },
+  {
+   "code": "431000",
+   "name": "Credit institutions - promissory notes",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Établissements de crédit - Promesses",
+    "nl": "Kredietinstellingen - Promessen",
+    "de": "Kreditinstitute - Solawechsel"
+   }
+  },
+  {
+   "code": "432000",
+   "name": "Credit institutions - acceptance credits",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Établissements de crédit - Crédits d'acceptation",
+    "nl": "Kredietinstellingen - Acceptkredieten",
+    "de": "Kreditinstitute - Akzeptkredite"
+   }
+  },
+  {
+   "code": "433000",
+   "name": "Credit institutions - overdrafts",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Établissements de crédit - Dettes en compte courant",
+    "nl": "Kredietinstellingen - Schulden in rekening-courant",
+    "de": "Kreditinstitute - Kontokorrentverbindlichkeiten"
+   }
+  },
+  {
+   "code": "439000",
+   "name": "Other short-term loans",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres emprunts",
+    "nl": "Overige leningen",
+    "de": "Sonstige Anleihen"
+   }
+  },
+  {
+   "code": "440000",
+   "name": "Trade creditors",
+   "type": "payable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Fournisseurs",
+    "nl": "Leveranciers",
+    "de": "Lieferanten"
+   }
+  },
+  {
+   "code": "441000",
+   "name": "Bills payable",
+   "type": "payable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Effets à payer",
+    "nl": "Te betalen wissels",
+    "de": "Verbindlichkeiten aus Wechseln"
+   }
+  },
+  {
+   "code": "444000",
+   "name": "Invoices to receive",
+   "type": "payable",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Factures à recevoir",
+    "nl": "Te ontvangen facturen",
+    "de": "Zu erhaltende Rechnungen"
+   }
+  },
+  {
+   "code": "450000",
+   "name": "Estimated tax liabilities",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dettes fiscales estimées",
+    "nl": "Geraamd bedrag der belastingschulden",
+    "de": "Geschätzte Steuerschulden"
+   }
+  },
+  {
+   "code": "451000",
+   "name": "VAT payable",
+   "type": "current_liability",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "TVA à payer",
+    "nl": "Te betalen btw",
+    "de": "Zu zahlende Mehrwertsteuer"
+   }
+  },
+  {
+   "code": "452000",
+   "name": "Other taxes payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts et taxes à payer",
+    "nl": "Te betalen belastingen en taksen",
+    "de": "Zu zahlende Steuern und Abgaben"
+   }
+  },
+  {
+   "code": "453000",
+   "name": "Withholding taxes deducted",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Précomptes retenus",
+    "nl": "Ingehouden voorheffingen",
+    "de": "Einbehaltene Steuervorabzüge"
+   }
+  },
+  {
+   "code": "454000",
+   "name": "National Social Security Office (ONSS/RSZ)",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Office national de la Sécurité sociale",
+    "nl": "Rijksdienst voor Sociale Zekerheid",
+    "de": "Landesamt für soziale Sicherheit"
+   }
+  },
+  {
+   "code": "455000",
+   "name": "Remuneration payable",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunérations",
+    "nl": "Bezoldigingen",
+    "de": "Arbeitsentgelte"
+   }
+  },
+  {
+   "code": "456000",
+   "name": "Holiday pay",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Pécules de vacances",
+    "nl": "Vakantiegeld",
+    "de": "Urlaubsgeld"
+   }
+  },
+  {
+   "code": "459000",
+   "name": "Other social liabilities",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres dettes sociales",
+    "nl": "Andere sociale schulden",
+    "de": "Sonstige Soziallasten"
+   }
+  },
+  {
+   "code": "460000",
+   "name": "Advances received on orders",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Acomptes sur commandes",
+    "nl": "Vooruitbetalingen op bestellingen",
+    "de": "Erhaltene Anzahlungen auf Bestellungen"
+   }
+  },
+  {
+   "code": "470000",
+   "name": "Dividends and directors' fees of prior years",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dividendes et tantièmes d'exercices antérieurs",
+    "nl": "Dividenden en tantièmes over vorige boekjaren",
+    "de": "Dividenden und Tantiemen vorhergehender Geschäftsjahre"
+   }
+  },
+  {
+   "code": "471000",
+   "name": "Dividends for the year",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dividendes de l’exercice",
+    "nl": "Dividenden over het boekjaar",
+    "de": "Dividenden des Geschäftsjahres"
+   }
+  },
+  {
+   "code": "472000",
+   "name": "Directors' fees for the year",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Tantièmes de l'exercice",
+    "nl": "Tantièmes over het boekjaar",
+    "de": "Tantiemen des Geschäftsjahres"
+   }
+  },
+  {
+   "code": "473000",
+   "name": "Other beneficiaries of profit appropriation",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres allocataires",
+    "nl": "Andere rechthebbenden",
+    "de": "Sonstige Berechtigte"
+   }
+  },
+  {
+   "code": "480000",
+   "name": "Matured bonds and coupons",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Obligations et coupons échus",
+    "nl": "Vervallen obligaties en coupons",
+    "de": "Fällige Schuldverschreibungen und Kupons"
+   }
+  },
+  {
+   "code": "488000",
+   "name": "Cash guarantees received",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Cautionnements reçus en numéraire",
+    "nl": "Borgtochten ontvangen in contanten",
+    "de": "In Geldmitteln erhaltene Kautionen"
+   }
+  },
+  {
+   "code": "489000",
+   "name": "Other sundry debts",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres dettes diverses",
+    "nl": "Andere diverse schulden",
+    "de": "Sonstige Verbindlichkeiten"
+   }
+  },
+  {
+   "code": "490000",
+   "name": "Deferred charges",
+   "type": "prepaid_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges à reporter",
+    "nl": "Over te dragen kosten",
+    "de": "Vorzutragende Aufwendungen"
+   }
+  },
+  {
+   "code": "491000",
+   "name": "Accrued income",
+   "type": "prepaid_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits acquis",
+    "nl": "Verkregen opbrengsten",
+    "de": "Erworbene Erträge"
+   }
+  },
+  {
+   "code": "492000",
+   "name": "Accrued charges",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges à imputer",
+    "nl": "Toe te rekenen kosten",
+    "de": "Anzurechnende Aufwendungen"
+   }
+  },
+  {
+   "code": "493000",
+   "name": "Deferred income",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits à reporter",
+    "nl": "Over te dragen opbrengsten",
+    "de": "Vorzutragende Erträge"
+   }
+  },
+  {
+   "code": "499000",
+   "name": "Suspense account",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Comptes d'attente",
+    "nl": "Wachtrekeningen",
+    "de": "Wartekonten"
+   }
+  },
+  {
+   "code": "500000",
+   "name": "Own shares",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Actions propres",
+    "nl": "Eigen aandelen",
+    "de": "Eigene Anteile"
+   }
+  },
+  {
+   "code": "510000",
+   "name": "Shares and other short-term investments - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Actions, parts et placements de trésorerie autres que placements à revenu fixe - Valeur d'acquisition",
+    "nl": "Aandelen en geldbeleggingen andere dan vastrentende beleggingen - Aanschaffingswaarde",
+    "de": "Aktien, Anteile und Geldanlagen außer festverzinsliche Geldanlagen - Anschaffungswert"
+   }
+  },
+  {
+   "code": "519000",
+   "name": "Shares and other short-term investments - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Actions, parts et placements de trésorerie autres que placements à revenu fixe - Réductions de valeur actées (-)",
+    "nl": "Aandelen en geldbeleggingen andere dan vastrentende beleggingen - Geboekte waardeverminderingen (-)",
+    "de": "Aktien, Anteile und Geldanlagen außer festverzinsliche Geldanlagen - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "520000",
+   "name": "Fixed-income securities - cost",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Titres à revenu fixe - Valeur d'acquisition",
+    "nl": "Vastrentende effecten - Aanschaffingswaarde",
+    "de": "Festverzinsliche Wertpapiere - Anschaffungswert"
+   }
+  },
+  {
+   "code": "529000",
+   "name": "Fixed-income securities - write-downs (-)",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Titres à revenu fixe - Réductions de valeur actées (–)",
+    "nl": "Vastrentende effecten - Geboekte waardeverminderingen (–)",
+    "de": "Festverzinsliche Wertpapiere - Gebuchte Wertminderungen (–)"
+   }
+  },
+  {
+   "code": "530000",
+   "name": "Term deposits over one year",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dépôts à terme - De plus d'un an",
+    "nl": "Termijndeposito's - Op meer dan een jaar",
+    "de": "Terminkonten - Mehr als ein Jahr"
+   }
+  },
+  {
+   "code": "531000",
+   "name": "Term deposits over one month and up to one year",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dépôts à terme - De plus d'un mois et à un an au plus",
+    "nl": "Termijndeposito's - Op meer dan een maand en op ten hoogste een jaar",
+    "de": "Terminkonten - Mehr als ein Monat und höchstens ein Jahr"
+   }
+  },
+  {
+   "code": "532000",
+   "name": "Term deposits up to one month",
+   "type": "current_asset",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dépôts à terme - D'un mois au plus",
+    "nl": "Termijndeposito's - Op ten hoogste een maand",
+    "de": "Terminkonten - Höchstens ein Monat"
+   }
+  },
+  {
+   "code": "540000",
+   "name": "Matured items for collection",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Valeurs échues à l'encaissement",
+    "nl": "Te incasseren vervallen waarden",
+    "de": "Inkassowerte"
+   }
+  },
+  {
+   "code": "550000",
+   "name": "Bank - current account",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Établissements de crédit - Comptes courants",
+    "nl": "Kredietinstellingen - Rekening-courant",
+    "de": "Kreditinstitute - Kontokorrentkonten"
+   }
+  },
+  {
+   "code": "550100",
+   "name": "Bank - cheques issued (-)",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Établissements de crédit - Chèques émis (–)",
+    "nl": "Kredietinstellingen - Uitgeschreven cheques (–)",
+    "de": "Kreditinstitute - Ausgestellte Schecks (–)"
+   }
+  },
+  {
+   "code": "570000",
+   "name": "Cash",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Caisses-espèces",
+    "nl": "Kassen-contanten",
+    "de": "Kassenbestand – Bargeld"
+   }
+  },
+  {
+   "code": "578000",
+   "name": "Stamps",
+   "type": "liquidity",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Caisses-timbres",
+    "nl": "Kassen-zegels",
+    "de": "Kassenbestand: Wertmarken"
+   }
+  },
+  {
+   "code": "580000",
+   "name": "Internal transfers",
+   "type": "current_asset",
+   "is_reconcilable": true,
+   "tags": [],
+   "translations": {
+    "fr": "Virements internes",
+    "nl": "Interne overboekingen",
+    "de": "Interne Geldtransferkonten"
+   }
+  },
+  {
+   "code": "600000",
+   "name": "Purchases of raw materials",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Achats de matières premières",
+    "nl": "Aankopen van grondstoffen",
+    "de": "Käufe von Rohstoffen"
+   }
+  },
+  {
+   "code": "601000",
+   "name": "Purchases of consumables",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Achats de fournitures",
+    "nl": "Aankopen van hulpstoffen",
+    "de": "Käufe von Hilfs- und Betriebsstoffen"
+   }
+  },
+  {
+   "code": "602000",
+   "name": "Purchases of services, works and studies",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Achats de services, travaux et études",
+    "nl": "Aankopen van diensten, werk en studies",
+    "de": "Käufe von Dienstleistungen, Arbeiten und Studien"
+   }
+  },
+  {
+   "code": "603000",
+   "name": "General subcontracting",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Sous-traitances générales",
+    "nl": "Algemene onderaannemingen",
+    "de": "Einsätze von Unterlieferanten"
+   }
+  },
+  {
+   "code": "604000",
+   "name": "Purchases of goods for resale",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Achats de marchandises",
+    "nl": "Aankopen van handelsgoederen",
+    "de": "Kauf von Waren"
+   }
+  },
+  {
+   "code": "605000",
+   "name": "Purchases of real estate held for sale",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Achats d'immeubles destinés à la vente",
+    "nl": "Aankopen van onroerende goederen bestemd voor verkoop",
+    "de": "Kauf von für den Verkauf bestimmten unbeweglichen Gütern"
+   }
+  },
+  {
+   "code": "608000",
+   "name": "Discounts, rebates and allowances received (-)",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Remises, ristournes et rabais (–)",
+    "nl": "Ontvangen kortingen, ristorno's en rabatten (–)",
+    "de": "Erhaltene Preisnachlässe, Rückvergütungen und Rabatte (–)"
+   }
+  },
+  {
+   "code": "609000",
+   "name": "Change in inventories of raw materials",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variations des stocks - de matières premières",
+    "nl": "Voorraadwijzigingen - van grondstoffen",
+    "de": "Bestandsveränderungen - der Rohstoffe"
+   }
+  },
+  {
+   "code": "609100",
+   "name": "Change in inventories of consumables",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variations des stocks - de fournitures",
+    "nl": "Voorraadwijzigingen - van hulpstoffen",
+    "de": "Bestandsveränderungen - der Hilfs- und Betriebsstoffe"
+   }
+  },
+  {
+   "code": "609400",
+   "name": "Change in inventories of goods for resale",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variations des stocks - de marchandises",
+    "nl": "Voorraadwijzigingen - van handelsgoederen",
+    "de": "Bestandsveränderungen - der Waren"
+   }
+  },
+  {
+   "code": "609500",
+   "name": "Change in inventories of real estate held for sale",
+   "type": "cost_of_sales",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variations des stocks - d'immeubles achetés destinés à la vente",
+    "nl": "Voorraadwijzigingen - van gekochte onroerende goederen bestemd voor verkoop",
+    "de": "Bestandsveränderungen - der zum Verkauf bestimmten gekauften unbeweglichen Güter"
+   }
+  },
+  {
+   "code": "610000",
+   "name": "Services and other goods",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Services et biens divers",
+    "nl": "Diensten en diverse goederen",
+    "de": "Übrige Lieferungen und Leistungen"
+   }
+  },
+  {
+   "code": "611000",
+   "name": "Rent and rental charges",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Loyers et charges locatives",
+    "nl": "Huur en huurlasten",
+    "de": "Mieten und Mietnebenkosten"
+   }
+  },
+  {
+   "code": "611500",
+   "name": "Maintenance and repairs",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Entretien et réparations",
+    "nl": "Onderhoud en herstellingen",
+    "de": "Instandhaltung und Reparaturen"
+   }
+  },
+  {
+   "code": "612000",
+   "name": "Water, gas and electricity",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Eau, gaz et électricité",
+    "nl": "Water, gas en elektriciteit",
+    "de": "Wasser, Gas und Strom"
+   }
+  },
+  {
+   "code": "612500",
+   "name": "Office supplies",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Fournitures de bureau",
+    "nl": "Kantoorbenodigdheden",
+    "de": "Büromaterial"
+   }
+  },
+  {
+   "code": "613000",
+   "name": "Professional fees",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Honoraires",
+    "nl": "Erelonen",
+    "de": "Honorare"
+   }
+  },
+  {
+   "code": "613500",
+   "name": "IT and software costs",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais informatiques et logiciels",
+    "nl": "Informatica- en softwarekosten",
+    "de": "EDV- und Softwarekosten"
+   }
+  },
+  {
+   "code": "614000",
+   "name": "Advertising",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Publicité et annonces",
+    "nl": "Publiciteit en advertenties",
+    "de": "Werbung und Anzeigen"
+   }
+  },
+  {
+   "code": "614500",
+   "name": "Travel expenses",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais de déplacement",
+    "nl": "Reiskosten",
+    "de": "Reisekosten"
+   }
+  },
+  {
+   "code": "615000",
+   "name": "Vehicle expenses",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais de véhicules",
+    "nl": "Voertuigkosten",
+    "de": "Fahrzeugkosten"
+   }
+  },
+  {
+   "code": "615500",
+   "name": "Telecommunications and postage",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Télécommunications et frais postaux",
+    "nl": "Telecommunicatie en portkosten",
+    "de": "Telekommunikation und Porto"
+   }
+  },
+  {
+   "code": "616000",
+   "name": "Insurance",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Assurances",
+    "nl": "Verzekeringen",
+    "de": "Versicherungen"
+   }
+  },
+  {
+   "code": "616500",
+   "name": "Entertainment and reception expenses",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Frais de représentation et de réception",
+    "nl": "Representatie- en receptiekosten",
+    "de": "Repräsentations- und Bewirtungskosten"
+   }
+  },
+  {
+   "code": "617000",
+   "name": "Temporary staff and persons placed at the disposal of the enterprise",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Personnel intérimaire et personnes mises à la disposition de l'entreprise",
+    "nl": "Uitzendkrachten en personen ter beschikking gesteld van de onderneming",
+    "de": "Zeitarbeitspersonal und dem Unternehmen zur Verfügung gestellte Personen"
+   }
+  },
+  {
+   "code": "618000",
+   "name": "Remuneration of directors and managers not under an employment contract",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunérations, primes pour assurances extralégales, pensions de retraite et de survie des administrateurs, gérants et associés actifs qui ne sont pas attribuées en vertu d'un contrat de travail",
+    "nl": "Bezoldigingen, premies voor buitenwettelijke verzekeringen, ouderdoms- en overlevingspensioenen van bestuurders, zaakvoerders en werkende vennoten, die niet worden toegekend uit hoofde van een arbeidsovereenkomst",
+    "de": "Arbeitsentgelte, Prämien für außergesetzliche Versicherungen, Ruhestands- und Hinterbliebenenpensionen der Verwalter, Geschäftsführer und aktiven Gesellschafter, die nicht aufgrund eines Arbeitsvertrags zuerkannt werden"
+   }
+  },
+  {
+   "code": "620000",
+   "name": "Remuneration and direct social benefits",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunérations et avantages sociaux directs",
+    "nl": "Bezoldigingen en rechtstreekse sociale voordelen",
+    "de": "Arbeitsentgelte und direkte soziale Vorteile"
+   }
+  },
+  {
+   "code": "620100",
+   "name": "Remuneration - management staff",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunérations et avantages sociaux directs - Personnel de direction",
+    "nl": "Bezoldigingen en rechtstreekse sociale voordelen - Directiepersoneel",
+    "de": "Arbeitsentgelte und direkte soziale Vorteile - Führungskräfte"
+   }
+  },
+  {
+   "code": "620200",
+   "name": "Remuneration - employees",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunérations et avantages sociaux directs - Employés",
+    "nl": "Bezoldigingen en rechtstreekse sociale voordelen - Bedienden",
+    "de": "Arbeitsentgelte und direkte soziale Vorteile - Angestellte"
+   }
+  },
+  {
+   "code": "620300",
+   "name": "Remuneration - workers",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunérations et avantages sociaux directs - Ouvriers",
+    "nl": "Bezoldigingen en rechtstreekse sociale voordelen - Arbeiders",
+    "de": "Arbeitsentgelte und direkte soziale Vorteile - Arbeiter"
+   }
+  },
+  {
+   "code": "620400",
+   "name": "Remuneration - other staff",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunérations et avantages sociaux directs - Autres membres du personnel",
+    "nl": "Bezoldigingen en rechtstreekse sociale voordelen - Andere personeelsleden",
+    "de": "Arbeitsentgelte und direkte soziale Vorteile - Sonstige Personalmitglieder"
+   }
+  },
+  {
+   "code": "621000",
+   "name": "Employer social security contributions",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Cotisations patronales pour assurances sociales",
+    "nl": "Werkgeversbijdragen voor sociale verzekeringen",
+    "de": "Arbeitgeberbeiträge zur Sozialversicherung"
+   }
+  },
+  {
+   "code": "622000",
+   "name": "Employer premiums for extra-statutory insurance",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Primes patronales pour assurances extra-légales",
+    "nl": "Werkgeverspremies voor bovenwettelijke verzekeringen",
+    "de": "Arbeitgeberprämien für außergesetzliche Versicherungen"
+   }
+  },
+  {
+   "code": "623000",
+   "name": "Other personnel costs",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres frais du personnel",
+    "nl": "Andere personeelskosten",
+    "de": "Sonstige Personalaufwendungen"
+   }
+  },
+  {
+   "code": "624000",
+   "name": "Retirement and survivors' pensions",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Pensions de retraite et de survie",
+    "nl": "Ouderdoms- en overlevingspensioenen",
+    "de": "Ruhestands- und Hinterbliebenenpensionen"
+   }
+  },
+  {
+   "code": "630000",
+   "name": "Depreciation and write-downs on fixed assets",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dotations aux amortissements et aux réductions de valeur sur immobilisations",
+    "nl": "Afschrijvingen en waardeverminderingen op vaste activa-toevoeging",
+    "de": "Abschreibungen und Wertminderungen auf Gegenstände des Anlagevermögens – Zuführungen"
+   }
+  },
+  {
+   "code": "630100",
+   "name": "Amortisation of intangible assets",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dotation aux amortissements sur immobilisations incorporelles",
+    "nl": "Afschrijvingen op immateriële vaste activa",
+    "de": "Abschreibungen auf immaterielle Anlagewerte"
+   }
+  },
+  {
+   "code": "630200",
+   "name": "Depreciation of tangible assets",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dotation aux amortissements sur immobilisations corporelles",
+    "nl": "Afschrijvingen op materiële vaste activa",
+    "de": "Abschreibungen auf Sachanlagen"
+   }
+  },
+  {
+   "code": "630800",
+   "name": "Write-downs on intangible assets",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dotation aux réductions de valeur sur immobilisations incorporelles",
+    "nl": "Waardeverminderingen op immateriële vaste activa",
+    "de": "Wertminderungen auf immaterielle Anlagewerte"
+   }
+  },
+  {
+   "code": "630900",
+   "name": "Write-downs on tangible assets",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dotation aux réductions de valeur sur immobilisations corporelles",
+    "nl": "Waardeverminderingen op materiële vaste activa",
+    "de": "Wertminderungen auf Sachanlagen"
+   }
+  },
+  {
+   "code": "631000",
+   "name": "Write-downs on inventories - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur stocks - Dotations",
+    "nl": "Waardeverminderingen op voorraden - Toevoeging",
+    "de": "Wertminderungen auf Vorräte - Zuführungen"
+   }
+  },
+  {
+   "code": "631100",
+   "name": "Write-downs on inventories - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur stocks - Reprises (–)",
+    "nl": "Waardeverminderingen op voorraden - Terugneming (–)",
+    "de": "Wertminderungen auf Vorräte - Rücknahmen (–)"
+   }
+  },
+  {
+   "code": "632000",
+   "name": "Write-downs on contracts in progress - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur commandes en cours d'exécution - Dotations",
+    "nl": "Waardeverminderingen op bestellingen in uitvoering - Toevoeging",
+    "de": "Wertminderungen von in Ausführung befindlichen Bestellungen - Zuführungen"
+   }
+  },
+  {
+   "code": "632100",
+   "name": "Write-downs on contracts in progress - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur commandes en cours d'exécution - Reprises (–)",
+    "nl": "Waardeverminderingen op bestellingen in uitvoering - Terugneming (–)",
+    "de": "Wertminderungen von in Ausführung befindlichen Bestellungen - Rücknahmen (–)"
+   }
+  },
+  {
+   "code": "633000",
+   "name": "Write-downs on trade receivables over one year - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur créances commerciales à plus d'un an - Dotations",
+    "nl": "Waardeverminderingen op handelsvorderingen op meer dan een jaar - Toevoeging",
+    "de": "Wertminderungen von Forderungen aus Lieferungen und Leistungen mit einer Restlaufzeit von mehr als einem Jahr - Zuführungen"
+   }
+  },
+  {
+   "code": "633100",
+   "name": "Write-downs on trade receivables over one year - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur créances commerciales à plus d'un an - Reprises (–)",
+    "nl": "Waardeverminderingen op handelsvorderingen op meer dan een jaar - Terugneming (–)",
+    "de": "Wertminderungen von Forderungen aus Lieferungen und Leistungen mit einer Restlaufzeit von mehr als einem Jahr - Rücknahmen (–)"
+   }
+  },
+  {
+   "code": "634000",
+   "name": "Write-downs on trade receivables within one year - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur créances à un an au plus - Dotations",
+    "nl": "Waardeverminderingen op handelsvorderingen op ten hoogste één jaar - Toevoeging",
+    "de": "Wertminderungen von Forderungen aus Lieferungen und Leistungen mit einer Restlaufzeit von höchstens einem Jahr - Zuführungen"
+   }
+  },
+  {
+   "code": "634100",
+   "name": "Write-downs on trade receivables within one year - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur créances à un an au plus - Reprises (–)",
+    "nl": "Waardeverminderingen op handelsvorderingen op ten hoogste één jaar - Terugneming (–)",
+    "de": "Wertminderungen von Forderungen aus Lieferungen und Leistungen mit einer Restlaufzeit von höchstens einem Jahr - Rücknahmen (–)"
+   }
+  },
+  {
+   "code": "635000",
+   "name": "Provisions for pensions - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour pensions et obligations similaires - Dotations",
+    "nl": "Voorzieningen voor pensioenen en soortgelijke verplichtingen - Toevoeging",
+    "de": "Rückstellungen für Pensionen und ähnliche Verpflichtungen - Zuführungen"
+   }
+  },
+  {
+   "code": "635100",
+   "name": "Provisions for pensions - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour pensions et obligations similaires - Utilisations et reprises (–)",
+    "nl": "Voorzieningen voor pensioenen en soortgelijke verplichtingen - Besteding en terugneming (–)",
+    "de": "Rückstellungen für Pensionen und ähnliche Verpflichtungen - Verbrauch und Auflösungen (–)"
+   }
+  },
+  {
+   "code": "636000",
+   "name": "Provisions for major repairs and maintenance - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour grosses réparations et gros entretiens - Dotations",
+    "nl": "Voorzieningen voor grote herstellingswerken en grote onderhoudswerken - Toevoeging",
+    "de": "Rückstellungen für große Reparaturen und große Instandhaltungsarbeiten - Zuführungen"
+   }
+  },
+  {
+   "code": "636100",
+   "name": "Provisions for major repairs and maintenance - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour grosses réparations et gros entretiens - Utilisations et reprises (–)",
+    "nl": "Voorzieningen voor grote herstellingswerken en grote onderhoudswerken - Besteding en terugneming (–)",
+    "de": "Rückstellungen für große Reparaturen und große Instandhaltungsarbeiten - Verbrauch und Auflösungen (–)"
+   }
+  },
+  {
+   "code": "637000",
+   "name": "Provisions for environmental obligations - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour obligations environnementales - Dotations",
+    "nl": "Voorzieningen voor milieuverplichtingen - Toevoeging",
+    "de": "Rückstellungen für Umweltschutzverpflichtungen - Zuführungen"
+   }
+  },
+  {
+   "code": "637100",
+   "name": "Provisions for environmental obligations - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour obligations environnementales - Utilisations et reprises (–)",
+    "nl": "Voorzieningen voor milieuverplichtingen - Besteding en terugneming (–)",
+    "de": "Rückstellungen für Umweltschutzverpflichtungen - Verbrauch und Auflösungen (–)"
+   }
+  },
+  {
+   "code": "638000",
+   "name": "Provisions for other liabilities and charges - additions",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour autres risques et charges - Dotations",
+    "nl": "Voorzieningen voor andere risico's en kosten - Toevoeging",
+    "de": "Rückstellungen für sonstige Risiken und Aufwendungen - Zuführungen"
+   }
+  },
+  {
+   "code": "638100",
+   "name": "Provisions for other liabilities and charges - reversals (-)",
+   "type": "depreciation",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour autres risques et charges - Utilisations et reprises (–)",
+    "nl": "Voorzieningen voor andere risico's en kosten - Besteding en terugneming (-)",
+    "de": "Rückstellungen für sonstige Risiken und Aufwendungen - Verbrauch und Auflösungen (–)"
+   }
+  },
+  {
+   "code": "640000",
+   "name": "Operating taxes",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges fiscales d’exploitation",
+    "nl": "Bedrijfsbelastingen",
+    "de": "Betriebliche Steueraufwendungen"
+   }
+  },
+  {
+   "code": "641000",
+   "name": "Losses on ordinary disposal of tangible fixed assets",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Moins-values sur réalisations courantes d'immobilisations corporelles",
+    "nl": "Minderwaarden op de courante realisatie van vaste activa",
+    "de": "Verluste aus dem normalen Abgang von Sachanlagen"
+   }
+  },
+  {
+   "code": "642000",
+   "name": "Losses on disposal of trade receivables",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Moins-values sur réalisations de créances commerciales",
+    "nl": "Minderwaarden op de realisatie van handelsvorderingen",
+    "de": "Wertminderungen bei Realisierung von Forderungen aus Lieferungen und Leistungen"
+   }
+  },
+  {
+   "code": "643000",
+   "name": "Other operating charges",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges d'exploitations diverses",
+    "nl": "Diverse bedrijfskosten",
+    "de": "Sonstige betriebliche Aufwendungen"
+   }
+  },
+  {
+   "code": "649000",
+   "name": "Operating charges capitalised as restructuring costs (-)",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges d'exploitation portées à l'actif au titre de frais de restructuration (–)",
+    "nl": "Als herstructureringskosten geactiveerde bedrijfskosten (–)",
+    "de": "Betriebliche Aufwendungen, die als Restrukturierungskosten aktiviert wurden (–)"
+   }
+  },
+  {
+   "code": "650000",
+   "name": "Interest, commissions and charges on debts",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Intérêts, commissions et frais afférents aux dettes",
+    "nl": "Rente, commissies en kosten verbonden aan schulden",
+    "de": "Zinsen, Provisionen und Kosten der Verbindlichkeiten"
+   }
+  },
+  {
+   "code": "650100",
+   "name": "Amortisation of loan issue expenses",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Amortissements des frais d'émission d'emprunts",
+    "nl": "Afschrijving van kosten bij uitgifte van leningen",
+    "de": "Abschreibungen auf Kosten von Emissionen von Anleihen"
+   }
+  },
+  {
+   "code": "650200",
+   "name": "Capitalised interest (-)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Intérêts intercalaires portés à l'actif (–)",
+    "nl": "Geactiveerde intercalaire interesten (–)",
+    "de": "Aktivierte Fremdkapitalzinsen (–)"
+   }
+  },
+  {
+   "code": "651000",
+   "name": "Write-downs on current assets - additions",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur actifs circulants - Dotations",
+    "nl": "Waardeverminderingen op vlottende activa - Toevoeging",
+    "de": "Wertminderungen von Gegenständen des Umlaufvermögens - Zuführungen"
+   }
+  },
+  {
+   "code": "651100",
+   "name": "Write-downs on current assets - reversals (-)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réductions de valeur sur actifs circulants - Reprises (–)",
+    "nl": "Waardeverminderingen op vlottende activa - Terugneming (–)",
+    "de": "Wertminderungen von Gegenständen des Umlaufvermögens - Rücknahmen (–)"
+   }
+  },
+  {
+   "code": "652000",
+   "name": "Losses on disposal of current assets",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Moins-values sur réalisation d'actifs circulants",
+    "nl": "Minderwaarden op de realisatie van vlottende activa",
+    "de": "Verluste aus dem Abgang von Gegenständen des Umlaufvermögens"
+   }
+  },
+  {
+   "code": "653000",
+   "name": "Discount charges on receivables",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges d'escompte de créances",
+    "nl": "Discontokosten op vorderingen",
+    "de": "Skontoaufwand aus Forderungen"
+   }
+  },
+  {
+   "code": "654000",
+   "name": "Exchange differences (losses)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Différences de change",
+    "nl": "Wisselresultaten",
+    "de": "Wechselkursdifferenzen"
+   }
+  },
+  {
+   "code": "655000",
+   "name": "Currency translation differences (losses)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Écarts de conversion des devises",
+    "nl": "Resultaten uit de omrekening van vreemde valuta",
+    "de": "Differenzen aus der Umrechnung von Fremdwährungen"
+   }
+  },
+  {
+   "code": "656000",
+   "name": "Financial provisions - additions",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions à caractère financier - Dotations",
+    "nl": "Voorzieningen met financieel karakter - Toevoegingen",
+    "de": "Rückstellungen mit finanziellem Charakter - Zuführungen"
+   }
+  },
+  {
+   "code": "656100",
+   "name": "Financial provisions - uses and reversals (-)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions à caractère financier - Utilisations et reprises (–)",
+    "nl": "Voorzieningen met financieel karakter - Bestedingen en terugnemingen (–)",
+    "de": "Rückstellungen mit finanziellem Charakter - Verbrauch und Auflösungen (–)"
+   }
+  },
+  {
+   "code": "657000",
+   "name": "Other financial charges (incl. bank charges)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges financières diverses",
+    "nl": "Diverse financiële kosten",
+    "de": "Übrige Finanzaufwendungen"
+   }
+  },
+  {
+   "code": "659000",
+   "name": "Financial charges capitalised as restructuring costs (-)",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges financières portées à l'actif au titre de frais de restructuration (-)",
+    "nl": "Als herstructureringskosten geactiveerde financiële kosten (-)",
+    "de": "Finanzaufwendungen, die als Restrukturierungskosten aktiviert wurden (–)"
+   }
+  },
+  {
+   "code": "660000",
+   "name": "Non-recurring depreciation and write-downs",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Amortissements et réductions de valeur non récurrents (dotations)",
+    "nl": "Niet-recurrente afschrijvingen en waardeverminderingen (toevoeging)",
+    "de": "Nicht wiederkehrende Abschreibungen und Wertminderungen (Zuführungen)"
+   }
+  },
+  {
+   "code": "660100",
+   "name": "Non-recurring write-downs on intangible assets",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Amortissements et réductions de valeur non récurrents (dotations) - sur immobilisations incorporelles",
+    "nl": "Niet-recurrente afschrijvingen en waardeverminderingen (toevoeging) - op immateriële vaste activa",
+    "de": "Nicht wiederkehrende Abschreibungen und Wertminderungen (Zuführungen) - Auf immaterielle Anlagewerte"
+   }
+  },
+  {
+   "code": "660200",
+   "name": "Non-recurring write-downs on tangible assets",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Amortissements et réductions de valeur non récurrents (dotations) - sur immobilisations corporelles",
+    "nl": "Niet-recurrente afschrijvingen en waardeverminderingen (toevoeging) - op materiële vaste activa",
+    "de": "Nicht wiederkehrende Abschreibungen und Wertminderungen (Zuführungen) - Auf Sachanlagen"
+   }
+  },
+  {
+   "code": "661000",
+   "name": "Write-downs on financial fixed assets",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Réduction de valeur sur immobilisations financières (dotation)",
+    "nl": "Waardeverminderingen op financiële vaste activa (toevoeging)",
+    "de": "Wertminderungen auf Finanzanlagen (Zuführungen)"
+   }
+  },
+  {
+   "code": "662000",
+   "name": "Provisions for non-recurring liabilities and charges",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Provisions pour risques et charges non récurrents",
+    "nl": "Voorzieningen voor niet-recurrente risico's en kosten",
+    "de": "Rückstellungen für nicht wiederkehrende Risiken und Aufwendungen"
+   }
+  },
+  {
+   "code": "663000",
+   "name": "Losses on disposal of intangible and tangible fixed assets",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Moins-values sur réalisation d'immobilisations incorporelles et corporelles",
+    "nl": "Minderwaarde op de realisatie van immateriële en materiële vaste activa",
+    "de": "Verluste aus dem Abgang von immateriellen Anlagewerten und Sachanlagen"
+   }
+  },
+  {
+   "code": "663100",
+   "name": "Losses on disposal of financial fixed assets",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Moins-values sur réalisation d'immobilisations financières",
+    "nl": "Minderwaarde op de realisatie van financiële vaste activa",
+    "de": "Verluste aus dem Abgang von Gegenständen der Finanzanlagen"
+   }
+  },
+  {
+   "code": "664000",
+   "name": "Other non-recurring operating charges",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres charges d'exploitation non récurrentes",
+    "nl": "Andere niet-recurrente bedrijfskosten",
+    "de": "Sonstige nicht wiederkehrende betriebliche Aufwendungen"
+   }
+  },
+  {
+   "code": "668000",
+   "name": "Other non-recurring financial charges",
+   "type": "other_expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres charges financières non récurrentes",
+    "nl": "Andere niet-recurrente financiële kosten",
+    "de": "Sonstige nicht wiederkehrende Finanzaufwendungen"
+   }
+  },
+  {
+   "code": "670000",
+   "name": "Belgian income taxes for the year - due or paid",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts belges sur le résultat de l’exercice - Impôts et précomptes dus ou versés",
+    "nl": "Belgische belastingen op het resultaat van het boekjaar - Verschuldigde of gestorte belastingen en voorheffingen",
+    "de": "Belgische Steuern auf das Ergebnis des Geschäftsjahres - Geschuldete oder gezahlte Steuern und Steuervorabzüge"
+   }
+  },
+  {
+   "code": "670100",
+   "name": "Excess tax payments capitalised (-)",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Excédent de versements d'impôts et de précomptes porté à l’actif (–)",
+    "nl": "Geactiveerde overschotten van betaalde belastingen en voorheffingen (–)",
+    "de": "Aktivierte Überschüsse von gezahlten Steuern und Steuervorabzügen (–)"
+   }
+  },
+  {
+   "code": "670200",
+   "name": "Estimated income taxes",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Charges fiscales estimées",
+    "nl": "Geraamde belastingen",
+    "de": "Geschätzte Steuern"
+   }
+  },
+  {
+   "code": "671000",
+   "name": "Belgian income taxes of prior years - additional taxes due or paid",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts belges sur le résultat d'exercices antérieurs - Suppléments d'impôts dus ou versés",
+    "nl": "Belgische belastingen op het resultaat van vorige boekjaren - Verschuldigde of gestorte belastingsupplementen",
+    "de": "Belgische Steuern auf das Ergebnis vorhergehender Geschäftsjahre - Geschuldete oder gezahlte Steuernachforderungen"
+   }
+  },
+  {
+   "code": "671100",
+   "name": "Belgian income taxes of prior years - estimated additional taxes",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts belges sur le résultat d'exercices antérieurs - Suppléments d'impôts estimés",
+    "nl": "Belgische belastingen op het resultaat van vorige boekjaren - Geraamde belastingsupplementen",
+    "de": "Belgische Steuern auf das Ergebnis vorhergehender Geschäftsjahre - Geschätzte Steuernachforderungen"
+   }
+  },
+  {
+   "code": "671200",
+   "name": "Belgian income taxes of prior years - tax provisions",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts belges sur le résultat d'exercices antérieurs - Provisions fiscales constituées",
+    "nl": "Belgische belastingen op het resultaat van vorige boekjaren - Gevormde fiscale voorzieningen",
+    "de": "Belgische Steuern auf das Ergebnis vorhergehender Geschäftsjahre - Gebildete Steuerrückstellungen"
+   }
+  },
+  {
+   "code": "672000",
+   "name": "Foreign income taxes for the year",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts étrangers sur le résultat de l’exercice",
+    "nl": "Buitenlandse belastingen op het resultaat van het boekjaar",
+    "de": "Ausländische Steuern auf das Ergebnis des Geschäftsjahres"
+   }
+  },
+  {
+   "code": "673000",
+   "name": "Foreign income taxes of prior years",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts étrangers sur le résultat d'exercices antérieurs",
+    "nl": "Buitenlandse belastingen op het resultaat van vorige boekjaren",
+    "de": "Ausländische Steuern auf das Ergebnis vorhergehender Geschäftsjahre"
+   }
+  },
+  {
+   "code": "680000",
+   "name": "Transfer to deferred taxes",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Transferts aux impôts différés",
+    "nl": "Overboeking naar de uitgestelde belastingen",
+    "de": "Zuführung zu den aufgeschobenen Steuern"
+   }
+  },
+  {
+   "code": "689000",
+   "name": "Transfer to untaxed reserves",
+   "type": "expense",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Transferts aux réserves immunisées",
+    "nl": "Overboeking naar de belastingvrije reserves",
+    "de": "Einstellung in die steuerfreien Rücklagen"
+   }
+  },
+  {
+   "code": "690000",
+   "name": "Loss brought forward from previous year",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Perte reportée de l'exercice précédent",
+    "nl": "Overgedragen verlies van het vorige boekjaar",
+    "de": "Verlustvortrag aus dem Vorjahr"
+   }
+  },
+  {
+   "code": "691000",
+   "name": "Appropriation to contribution",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Affectations à l'apport",
+    "nl": "Toevoeging aan de inbreng",
+    "de": "Zuweisungen an die Einlagen"
+   }
+  },
+  {
+   "code": "692000",
+   "name": "Appropriation to legal reserve",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dotation aux réserves - Dotation à la réserve légale",
+    "nl": "Toevoeging aan de reserves - Toevoeging aan de wettelijke reserve",
+    "de": "Zuweisungen an die Rücklagen - Zuweisungen an die gesetzliche Rücklage"
+   }
+  },
+  {
+   "code": "692100",
+   "name": "Appropriation to other reserves",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Dotation aux réserves - Dotation aux autres réserves",
+    "nl": "Toevoeging aan de reserves - Toevoeging aan de overige reserves",
+    "de": "Zuweisungen an die Rücklagen - Zuweisungen an die sonstigen Rücklagen"
+   }
+  },
+  {
+   "code": "693000",
+   "name": "Profit to be carried forward",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Bénéfices à reporter",
+    "nl": "Over te dragen winst",
+    "de": "Gewinnvortrag auf neue Rechnung"
+   }
+  },
+  {
+   "code": "694000",
+   "name": "Return on contribution (dividends)",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Rémunération de l'apport",
+    "nl": "Vergoeding van de inbreng",
+    "de": "Vergütung der Einlage"
+   }
+  },
+  {
+   "code": "695000",
+   "name": "Profit share for directors or managers",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Affectations et prélèvements - Administrateurs ou gérants",
+    "nl": "Resultatenverwerking - Bestuurders of zaakvoerders",
+    "de": "Ergebnisverwendung - Verwalter oder Geschäftsführer"
+   }
+  },
+  {
+   "code": "696000",
+   "name": "Profit share for employees",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Affectations et prélèvements - Employés",
+    "nl": "Resultatenverwerking - Werknemers",
+    "de": "Ergebnisverwendung - Arbeitnehmer"
+   }
+  },
+  {
+   "code": "697000",
+   "name": "Other beneficiaries",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Affectations et prélèvements - Autres applications",
+    "nl": "Resultatenverwerking - Andere rechthebbenden",
+    "de": "Ergebnisverwendung - Andere Berechtigte"
+   }
+  },
+  {
+   "code": "700000",
+   "name": "Sales of goods",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Ventes",
+    "nl": "Verkopen",
+    "de": "Verkäufe"
+   }
+  },
+  {
+   "code": "705000",
+   "name": "Sales of services",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Prestations de services",
+    "nl": "Dienstprestaties",
+    "de": "Dienstleistungen"
+   }
+  },
+  {
+   "code": "708000",
+   "name": "Discounts, rebates and allowances granted (-)",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Remises, ristournes et rabais accordés (–)",
+    "nl": "Toegekende kortingen, ristorno's en rabatten (–)",
+    "de": "Gewährte Preisnachlässe, Rückvergütungen und Rabatte (–)"
+   }
+  },
+  {
+   "code": "712000",
+   "name": "Change in work in progress",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variation des stocks et des commandes en cours d’exécution - des en-cours de fabrication",
+    "nl": "Wijzigingen in de voorraden en in de bestellingen in uitvoering - in de voorraad goederen in bewerking",
+    "de": "Bestandsveränderung der Vorräte und der in Ausführung befindlichen Bestellungen - An unfertigen Erzeugnissen"
+   }
+  },
+  {
+   "code": "713000",
+   "name": "Change in finished goods",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variation des stocks et des commandes en cours d’exécution - des produits finis",
+    "nl": "Wijzigingen in de voorraden en in de bestellingen in uitvoering - in de voorraad gereed product",
+    "de": "Bestandsveränderung der Vorräte und der in Ausführung befindlichen Bestellungen - An fertigen Erzeugnissen"
+   }
+  },
+  {
+   "code": "715000",
+   "name": "Change in real estate held for sale",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variation des stocks et des commandes en cours d’exécution - des immeubles construits destinés à la vente",
+    "nl": "Wijzigingen in de voorraden en in de bestellingen in uitvoering - in de voorraad onroerende goederen bestemd voor verkoop",
+    "de": "Bestandsveränderung der Vorräte und der in Ausführung befindlichen Bestellungen - An zum Verkauf bestimmten unbeweglichen Gegenständen"
+   }
+  },
+  {
+   "code": "717000",
+   "name": "Change in contracts in progress - cost",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variation des stocks et des commandes en cours d’exécution - des commandes en cours d'exécution - Valeur d'acquisition",
+    "nl": "Wijzigingen in de voorraden en in de bestellingen in uitvoering - in de bestellingen in uitvoering - Aanschaffingswaarde",
+    "de": "Bestandsveränderung der Vorräte und der in Ausführung befindlichen Bestellungen - An in Ausführung befindlichen Bestellungen - Anschaffungswert"
+   }
+  },
+  {
+   "code": "717100",
+   "name": "Change in contracts in progress - recognised profit",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Variation des stocks et des commandes en cours d’exécution - des commandes en cours d'exécution - Bénéfice pris en compte",
+    "nl": "Wijzigingen in de voorraden en in de bestellingen in uitvoering - in de bestellingen in uitvoering - Toegerekende winst",
+    "de": "Bestandsveränderung der Vorräte und der in Ausführung befindlichen Bestellungen - An in Ausführung befindlichen Bestellungen - Zugewiesener Gewinn"
+   }
+  },
+  {
+   "code": "720000",
+   "name": "Own work capitalised",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Production immobilisée",
+    "nl": "Geproduceerde vaste activa",
+    "de": "Andere aktivierte Eigenleistungen"
+   }
+  },
+  {
+   "code": "740000",
+   "name": "Operating subsidies and compensatory amounts",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Subsides d'exploitation et montants compensatoires",
+    "nl": "Bedrijfssubsidies en compenserende bedragen",
+    "de": "Betriebssubventionen und Ausgleichszahlungen"
+   }
+  },
+  {
+   "code": "741000",
+   "name": "Gains on ordinary disposal of tangible fixed assets",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values sur réalisations courantes d'immobilisations corporelles",
+    "nl": "Meerwaarden op de courante realisatie van materiële vaste activa",
+    "de": "Erträge aus dem normalen Abgang von Sachanlagen"
+   }
+  },
+  {
+   "code": "742000",
+   "name": "Gains on disposal of trade receivables",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values sur réalisations de créances commerciales",
+    "nl": "Meerwaarden op de realisatie van handelsvorderingen",
+    "de": "Mehrwerte bei Realisierung von Forderungen aus Lieferungen und Leistungen"
+   }
+  },
+  {
+   "code": "743000",
+   "name": "Other operating income",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits d'exploitation divers",
+    "nl": "Diverse bedrijfsopbrengsten",
+    "de": "Sonstige betriebliche Erträge"
+   }
+  },
+  {
+   "code": "750000",
+   "name": "Income from financial fixed assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits des immobilisations financières",
+    "nl": "Opbrengsten uit financiële vaste activa",
+    "de": "Erträge aus Finanzanlagen"
+   }
+  },
+  {
+   "code": "751000",
+   "name": "Income from current assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits des actifs circulants",
+    "nl": "Opbrengsten uit vlottende activa",
+    "de": "Erträge aus Gegenständen des Umlaufvermögens"
+   }
+  },
+  {
+   "code": "752000",
+   "name": "Gains on disposal of current assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values sur réalisation d'actifs circulants",
+    "nl": "Meerwaarden op de realisatie van vlottende activa",
+    "de": "Erträge aus dem Abgang von Gegenständen des Umlaufvermögens"
+   }
+  },
+  {
+   "code": "753000",
+   "name": "Capital and interest subsidies",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Subsides en capital et en intérêts",
+    "nl": "Kapitaal- en interestsubsidies",
+    "de": "Kapital- und Zinssubventionen"
+   }
+  },
+  {
+   "code": "754000",
+   "name": "Exchange differences (gains)",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Différences de change",
+    "nl": "Wisselresultaten",
+    "de": "Wechselkursdifferenzen"
+   }
+  },
+  {
+   "code": "755000",
+   "name": "Currency translation differences (gains)",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Écarts de conversion des devises",
+    "nl": "Resultaten uit de omrekening van vreemde valuta",
+    "de": "Differenzen aus der Umrechnung von Fremdwährungen"
+   }
+  },
+  {
+   "code": "756000",
+   "name": "Other financial income",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Produits financiers divers",
+    "nl": "Diverse financiële opbrengsten",
+    "de": "Sonstige Finanzerträge"
+   }
+  },
+  {
+   "code": "760000",
+   "name": "Reversal of depreciation on intangible assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Reprises d'amortissements et de réductions de valeur - sur immobilisations incorporelles",
+    "nl": "Terugneming van afschrijvingen en waardeverminderingen - op immateriële vaste activa",
+    "de": "Rücknahme von Abschreibungen und Wertminderungen - Auf immaterielle Anlagewerte"
+   }
+  },
+  {
+   "code": "760100",
+   "name": "Reversal of depreciation on tangible assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Reprises d'amortissements et de réductions de valeur - sur immobilisations corporelles",
+    "nl": "Terugneming van afschrijvingen en waardeverminderingen - op materiële vaste activa",
+    "de": "Rücknahme von Abschreibungen und Wertminderungen - Auf Sachanlagen"
+   }
+  },
+  {
+   "code": "761000",
+   "name": "Reversal of write-downs on financial fixed assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Reprises de réductions de valeur sur immobilisations financières",
+    "nl": "Terugneming van waardeverminderingen op financiële vaste activa",
+    "de": "Rücknahme von Wertminderungen auf Finanzanlagen"
+   }
+  },
+  {
+   "code": "762000",
+   "name": "Reversal of provisions for non-recurring operating liabilities",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Reprises de provisions pour risques et charges d’exploitation non récurrents",
+    "nl": "Terugneming van voorzieningen voor niet-recurrente bedrijfsrisico's en -kosten",
+    "de": "Auflösung von Rückstellungen für nicht wiederkehrende Betriebsrisiken und Aufwendungen"
+   }
+  },
+  {
+   "code": "762100",
+   "name": "Reversal of provisions for non-recurring financial liabilities",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Reprises de provisions pour risques et charges financiers non récurrents",
+    "nl": "Terugneming van voorzieningen voor niet-recurrente financiële risico's en kosten",
+    "de": "Auflösung von Rückstellungen für nicht wiederkehrende finanzielle Risiken und Aufwendungen"
+   }
+  },
+  {
+   "code": "763000",
+   "name": "Gains on disposal of intangible and tangible fixed assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values sur réalisation d'immobilisations incorporelles et corporelles",
+    "nl": "Meerwaarde op de realisatie van immateriële en materiële vaste activa",
+    "de": "Mehrwerte aus dem Abgang von immateriellen Anlagewerten und Sachanlagen"
+   }
+  },
+  {
+   "code": "763100",
+   "name": "Gains on disposal of financial fixed assets",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Plus-values sur réalisation d'immobilisations financières",
+    "nl": "Meerwaarde op de realisatie van financiële vaste activa",
+    "de": "Mehrwerte aus dem Abgang von Finanzanlagen"
+   }
+  },
+  {
+   "code": "764000",
+   "name": "Other non-recurring operating income",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres bénéfices d'exploitation non récurrents",
+    "nl": "Andere niet-recurrente bedrijfsopbrengsten",
+    "de": "Sonstige nicht wiederkehrende betriebliche Erträge"
+   }
+  },
+  {
+   "code": "769000",
+   "name": "Other non-recurring financial income",
+   "type": "other_income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Autres produits financiers non récurrents",
+    "nl": "Andere niet-recurrente financiële opbrengsten",
+    "de": "Sonstige nicht wiederkehrende Finanzerträge"
+   }
+  },
+  {
+   "code": "771000",
+   "name": "Belgian income taxes - adjustment of taxes due or paid",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts belges sur le résultat - Régularisation d'impôts dus ou versés",
+    "nl": "Belgische belastingen op het resultaat - Regularisering van verschuldigde of betaalde belastingen",
+    "de": "Belgische Ertragssteuern - Erstattung geschuldeter oder gezahlter Ertragssteuern"
+   }
+  },
+  {
+   "code": "771100",
+   "name": "Belgian income taxes - adjustment of estimated taxes",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts belges sur le résultat - Régularisation d'impôts estimés",
+    "nl": "Belgische belastingen op het resultaat - Regularisering van geraamde belastingen",
+    "de": "Belgische Ertragssteuern - Erstattung geschätzter Steuern"
+   }
+  },
+  {
+   "code": "771200",
+   "name": "Belgian income taxes - reversal of tax provisions",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts belges sur le résultat - Reprises de provisions fiscales",
+    "nl": "Belgische belastingen op het resultaat - Terugneming van fiscale voorzieningen",
+    "de": "Belgische Ertragssteuern - Auflösung von Steuerrückstellungen"
+   }
+  },
+  {
+   "code": "773000",
+   "name": "Foreign income taxes - adjustments",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Impôts étrangers sur le résultat",
+    "nl": "Buitenlandse belastingen op het resultaat",
+    "de": "Ausländische Ertragssteuern"
+   }
+  },
+  {
+   "code": "780000",
+   "name": "Transfer from deferred taxes",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Prélèvements sur les impôts différés",
+    "nl": "Onttrekkingen aan de uitgestelde belastingen",
+    "de": "Auflösung von aufgeschobenen Steuern"
+   }
+  },
+  {
+   "code": "789000",
+   "name": "Transfer from untaxed reserves",
+   "type": "income",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Prélèvement sur les réserves immunisées",
+    "nl": "Onttrekkingen aan de belastingvrije reserves",
+    "de": "Entnahmen aus den steuerfreien Rücklagen"
+   }
+  },
+  {
+   "code": "790000",
+   "name": "Profit brought forward from previous year",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Bénéfice reporté de l'exercice précédent",
+    "nl": "Overgedragen winst van het vorige boekjaar",
+    "de": "Gewinnvortrag aus dem Vorjahr"
+   }
+  },
+  {
+   "code": "791000",
+   "name": "Withdrawal from contribution",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Prélèvements sur l'apport",
+    "nl": "Onttrekking aan de inbreng",
+    "de": "Entnahmen aus der Einlage"
+   }
+  },
+  {
+   "code": "792000",
+   "name": "Withdrawal from reserves",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Prélèvements sur les réserves",
+    "nl": "Onttrekking aan de reserves",
+    "de": "Entnahmen aus den Rücklagen"
+   }
+  },
+  {
+   "code": "793000",
+   "name": "Loss to be carried forward",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Perte à reporter",
+    "nl": "Over te dragen verlies",
+    "de": "Verlustvortrag auf neue Rechnung"
+   }
+  },
+  {
+   "code": "794000",
+   "name": "Shareholders' (or owner's) contribution to the loss",
+   "type": "current_year_result",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Intervention d'associés (ou du propriétaire) dans la perte",
+    "nl": "Tussenkomst van vennoten (of van de eigenaar) in het verlies",
+    "de": "Teilnahme der Gesellschafter (oder des Eigentümers) am Verlust"
+   }
+  }
+ ],
+ "taxes": [
+  {
+   "key": "vat_sale_21",
+   "name": "21%",
+   "label": "21%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 10,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "03"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "54"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_21_services",
+   "name": "21% S.",
+   "label": "21% S.",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 11,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "03"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "54"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_12",
+   "name": "12%",
+   "label": "12%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 10,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "02"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "54"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_12_services",
+   "name": "12% S.",
+   "label": "12% S.",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 11,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "02"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "54"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_6",
+   "name": "6%",
+   "label": "6%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 10,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "01"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "54"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_6_services",
+   "name": "6% S.",
+   "label": "6% S.",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 11,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "01"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "54"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0",
+   "name": "0%",
+   "label": "0%",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 12,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "00"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_exempt",
+   "name": "Exempt",
+   "label": "Exempt",
+   "description": "Exempt supply under Article 44 of the Belgian VAT Code without right of deduction: grid 00 for a mixed or partial taxpayer (Intervat, frame II).",
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT exempt",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 13,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "00"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_cocontractant",
+   "name": "0% Cocontr.",
+   "label": "0% Cocontr.",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 14,
+   "active": true,
+   "children": [],
+   "legal_notes": "Autoliquidation / Verlegging van heffing: VAT due by the customer (Article 51 §2, 5° of the Belgian VAT Code).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "45"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_EU_goods",
+   "name": "0% EU G",
+   "label": "0% EU G",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 20,
+   "active": true,
+   "children": [],
+   "legal_notes": "Intra-Community supply of goods exempt from VAT (Article 138 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "46"
+    ],
+    "refund": [
+     "48"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_EU_services",
+   "name": "0% EU S",
+   "label": "0% EU S",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 21,
+   "active": true,
+   "children": [],
+   "legal_notes": "Reverse charge: VAT payable by the customer (Articles 44 and 196 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "44"
+    ],
+    "refund": [
+     "48"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_export",
+   "name": "0% Export",
+   "label": "0% Export",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 22,
+   "active": true,
+   "children": [],
+   "legal_notes": "Export outside the European Union exempt from VAT (Article 146 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "47"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_sale_0_export_services",
+   "name": "0% Non-EU S",
+   "label": "0% Non-EU S",
+   "description": null,
+   "usage": "sale",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 23,
+   "active": true,
+   "children": [],
+   "legal_notes": "Service outside the scope of VAT here: place of supply is the customer's country (Article 44 of Directive 2006/112/EC).",
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "47"
+    ],
+    "refund": [
+     "49"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "451000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_goods",
+   "name": "21% G",
+   "label": "21% G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 30,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "81"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_services",
+   "name": "21% S",
+   "label": "21% S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 31,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "82"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_capital",
+   "name": "21% Cap.",
+   "label": "21% Cap.",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 32,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "83"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_goods",
+   "name": "12% G",
+   "label": "12% G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 30,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "81"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_services",
+   "name": "12% S",
+   "label": "12% S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 31,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "82"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_capital",
+   "name": "12% Cap.",
+   "label": "12% Cap.",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 32,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "83"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_goods",
+   "name": "6% G",
+   "label": "6% G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 30,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "81"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_services",
+   "name": "6% S",
+   "label": "6% S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 31,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "82"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_capital",
+   "name": "6% Cap.",
+   "label": "6% Cap.",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 32,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "83"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_0",
+   "name": "0%",
+   "label": "0%",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 33,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "82"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_0_import",
+   "name": "0% Import",
+   "label": "0% Import",
+   "description": "Supplier invoice for imported goods: the import VAT is paid at customs and booked on the customs document.",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 0.0,
+   "group": "VAT 0%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 34,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [],
+    "refund": []
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": []
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": []
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_EU_goods",
+   "name": "21% EU G",
+   "label": "21% EU G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 40,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "86"
+    ],
+    "refund": [
+     "84"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "55"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_EU_services",
+   "name": "21% EU S",
+   "label": "21% EU S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 41,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "88"
+    ],
+    "refund": [
+     "84"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "55"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_non_EU_services",
+   "name": "21% Non-EU S",
+   "label": "21% Non-EU S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 42,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "56"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_cocontractant",
+   "name": "21% Cocontr.",
+   "label": "21% Cocontr.",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 43,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "56"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_21_import_deferred",
+   "name": "21% Import ET14000",
+   "label": "21% Import ET14000",
+   "description": "Import with deferred payment of VAT (ET 14.000 licence).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 21.0,
+   "group": "VAT 21%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 44,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "57"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_EU_goods",
+   "name": "12% EU G",
+   "label": "12% EU G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 40,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "86"
+    ],
+    "refund": [
+     "84"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "55"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_EU_services",
+   "name": "12% EU S",
+   "label": "12% EU S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 41,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "88"
+    ],
+    "refund": [
+     "84"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "55"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_non_EU_services",
+   "name": "12% Non-EU S",
+   "label": "12% Non-EU S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 42,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "56"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_cocontractant",
+   "name": "12% Cocontr.",
+   "label": "12% Cocontr.",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 43,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "56"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_12_import_deferred",
+   "name": "12% Import ET14000",
+   "label": "12% Import ET14000",
+   "description": "Import with deferred payment of VAT (ET 14.000 licence).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 12.0,
+   "group": "VAT 12%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 44,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "57"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_EU_goods",
+   "name": "6% EU G",
+   "label": "6% EU G",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 40,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "86"
+    ],
+    "refund": [
+     "84"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "55"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_EU_services",
+   "name": "6% EU S",
+   "label": "6% EU S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 41,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "88"
+    ],
+    "refund": [
+     "84"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "55"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_non_EU_services",
+   "name": "6% Non-EU S",
+   "label": "6% Non-EU S",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": "service",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 42,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "56"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_cocontractant",
+   "name": "6% Cocontr.",
+   "label": "6% Cocontr.",
+   "description": null,
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": null,
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 43,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "56"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "vat_purchase_6_import_deferred",
+   "name": "6% Import ET14000",
+   "label": "6% Import ET14000",
+   "description": "Import with deferred payment of VAT (ET 14.000 licence).",
+   "usage": "purchase",
+   "computation": "percent",
+   "amount": 6.0,
+   "group": "VAT 6%",
+   "scope": "goods",
+   "tax_included": false,
+   "affects_later_taxes": false,
+   "affected_by_earlier_taxes": true,
+   "tax_point": "invoice",
+   "sequence": 44,
+   "active": true,
+   "children": [],
+   "legal_notes": null,
+   "translations": {},
+   "base_tags": {
+    "invoice": [
+     "87"
+    ],
+    "refund": [
+     "85"
+    ]
+   },
+   "distribution": [
+    {
+     "document_type": "invoice",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "59"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": 100,
+     "account": "411000",
+     "tags": [
+      "63"
+     ]
+    },
+    {
+     "document_type": "invoice",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "57"
+     ]
+    },
+    {
+     "document_type": "refund",
+     "factor_percent": -100,
+     "account": "451000",
+     "tags": [
+      "64"
+     ]
+    }
+   ]
+  }
+ ],
+ "tax_regimes": [
+  {
+   "key": "domestic",
+   "name": "Domestic",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": "BE",
+   "country_group": null,
+   "sequence": 10,
+   "note": null,
+   "translations": {
+    "fr": "National",
+    "nl": "Binnenland",
+    "de": "Inland"
+   },
+   "account_map": []
+  },
+  {
+   "key": "eu_b2b",
+   "name": "Intra-Community",
+   "applies_automatically": true,
+   "requires_vat_number": true,
+   "country": null,
+   "country_group": "EU",
+   "sequence": 20,
+   "note": null,
+   "translations": {
+    "fr": "Intracommunautaire",
+    "nl": "Intracommunautair",
+    "de": "Innergemeinschaftlich"
+   },
+   "account_map": []
+  },
+  {
+   "key": "eu_b2c",
+   "name": "EU B2C",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": "EU",
+   "sequence": 30,
+   "note": "Sales to consumers in other EU member states keep domestic VAT up to the EU-wide EUR 10,000 threshold (Article 59c of Directive 2006/112/EC); above it, charge the customer's country rate and declare it through OSS.",
+   "translations": {
+    "fr": "UE B2C (particuliers)",
+    "nl": "EU B2C (particulieren)",
+    "de": "EU B2C (Privatkunden)"
+   },
+   "account_map": []
+  },
+  {
+   "key": "non_eu",
+   "name": "Extra-Community",
+   "applies_automatically": true,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": null,
+   "sequence": 40,
+   "note": null,
+   "translations": {
+    "fr": "Hors UE",
+    "nl": "Buiten de EU",
+    "de": "Drittland"
+   },
+   "account_map": []
+  },
+  {
+   "key": "cocontractant",
+   "name": "Domestic reverse charge (contractor)",
+   "applies_automatically": false,
+   "requires_vat_number": false,
+   "country": null,
+   "country_group": null,
+   "sequence": 50,
+   "note": "Works on immovable property for a VAT-registered customer filing periodic returns: VAT due by the customer.",
+   "translations": {
+    "fr": "Cocontractant",
+    "nl": "Medecontractant",
+    "de": "Vertragspartner"
+   },
+   "account_map": []
+  }
+ ],
+ "tax_map": [
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_21",
+   "target": "vat_sale_0_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_12",
+   "target": "vat_sale_0_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_6",
+   "target": "vat_sale_0_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_21_services",
+   "target": "vat_sale_0_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_12_services",
+   "target": "vat_sale_0_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_sale_6_services",
+   "target": "vat_sale_0_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_21_goods",
+   "target": "vat_purchase_21_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_21_capital",
+   "target": "vat_purchase_21_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_12_goods",
+   "target": "vat_purchase_12_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_12_capital",
+   "target": "vat_purchase_12_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_6_goods",
+   "target": "vat_purchase_6_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_6_capital",
+   "target": "vat_purchase_6_EU_goods"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_21_services",
+   "target": "vat_purchase_21_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_12_services",
+   "target": "vat_purchase_12_EU_services"
+  },
+  {
+   "tax_regime": "eu_b2b",
+   "source": "vat_purchase_6_services",
+   "target": "vat_purchase_6_EU_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_21",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_12",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_6",
+   "target": "vat_sale_0_export"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_21_services",
+   "target": "vat_sale_0_export_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_12_services",
+   "target": "vat_sale_0_export_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_sale_6_services",
+   "target": "vat_sale_0_export_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_21_goods",
+   "target": "vat_purchase_0_import"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_21_capital",
+   "target": "vat_purchase_0_import"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_12_goods",
+   "target": "vat_purchase_0_import"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_12_capital",
+   "target": "vat_purchase_0_import"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_6_goods",
+   "target": "vat_purchase_0_import"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_6_capital",
+   "target": "vat_purchase_0_import"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_21_services",
+   "target": "vat_purchase_21_non_EU_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_12_services",
+   "target": "vat_purchase_12_non_EU_services"
+  },
+  {
+   "tax_regime": "non_eu",
+   "source": "vat_purchase_6_services",
+   "target": "vat_purchase_6_non_EU_services"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_sale_21",
+   "target": "vat_sale_0_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_sale_12",
+   "target": "vat_sale_0_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_sale_6",
+   "target": "vat_sale_0_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_sale_21_services",
+   "target": "vat_sale_0_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_sale_12_services",
+   "target": "vat_sale_0_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_sale_6_services",
+   "target": "vat_sale_0_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_21_goods",
+   "target": "vat_purchase_21_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_21_capital",
+   "target": "vat_purchase_21_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_12_goods",
+   "target": "vat_purchase_12_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_12_capital",
+   "target": "vat_purchase_12_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_6_goods",
+   "target": "vat_purchase_6_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_6_capital",
+   "target": "vat_purchase_6_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_21_services",
+   "target": "vat_purchase_21_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_12_services",
+   "target": "vat_purchase_12_cocontractant"
+  },
+  {
+   "tax_regime": "cocontractant",
+   "source": "vat_purchase_6_services",
+   "target": "vat_purchase_6_cocontractant"
+  }
+ ],
+ "defaults": {
+  "receivable_account": "400000",
+  "payable_account": "440000",
+  "income_account": "700000",
+  "expense_account": "604000",
+  "exchange_gain_account": "754000",
+  "exchange_loss_account": "654000",
+  "suspense_account": "499000",
+  "stock_valuation_account": "340000",
+  "cash_difference_income_account": "743000",
+  "cash_difference_expense_account": "643000",
+  "bank_prefix": "550",
+  "cash_prefix": "570",
+  "sale_tax": "vat_sale_21",
+  "purchase_tax": "vat_purchase_21_goods",
+  "result_account": "140000",
+  "result_loss_account": "141000"
+ },
+ "custom_fields": [],
+ "report_lines_source": "Abbreviated model of the annual accounts (schéma abrégé / verkort schema) of the Royal Decree of 29 April 2019 implementing the Code of companies and associations, as published in the NBB/CBN filing models (codes 20/58, 10/49, 9900-9905)",
+ "report_lines": [
+  {
+   "report": "balance_sheet",
+   "code": "20/28",
+   "name": "Fixed assets",
+   "parent_code": "20/58",
+   "sequence": 10,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "ACTIFS IMMOBILISÉS",
+    "nl": "VASTE ACTIVA",
+    "de": "ANLAGEVERMÖGEN"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "20",
+   "name": "Formation expenses",
+   "parent_code": "20/28",
+   "sequence": 20,
+   "account_code_prefixes": [
+    "20"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Frais d'établissement",
+    "nl": "Oprichtingskosten",
+    "de": "Gründungskosten"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "21",
+   "name": "Intangible fixed assets",
+   "parent_code": "20/28",
+   "sequence": 30,
+   "account_code_prefixes": [
+    "21"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Immobilisations incorporelles",
+    "nl": "Immateriële vaste activa",
+    "de": "Immaterielle Anlagen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "22/27",
+   "name": "Tangible fixed assets",
+   "parent_code": "20/28",
+   "sequence": 40,
+   "account_code_prefixes": [
+    "22",
+    "23",
+    "24",
+    "25",
+    "26",
+    "27"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Immobilisations corporelles",
+    "nl": "Materiële vaste activa",
+    "de": "Sachanlagen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "28",
+   "name": "Financial fixed assets",
+   "parent_code": "20/28",
+   "sequence": 50,
+   "account_code_prefixes": [
+    "28"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Immobilisations financières",
+    "nl": "Financiële vaste activa",
+    "de": "Finanzanlagen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "29/58",
+   "name": "Current assets",
+   "parent_code": "20/58",
+   "sequence": 60,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "ACTIFS CIRCULANTS",
+    "nl": "VLOTTENDE ACTIVA",
+    "de": "UMLAUFVERMÖGEN"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "29",
+   "name": "Amounts receivable after more than one year",
+   "parent_code": "29/58",
+   "sequence": 70,
+   "account_code_prefixes": [
+    "29"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Créances à plus d'un an",
+    "nl": "Vorderingen op meer dan één jaar",
+    "de": "Forderungen mit einer Restlaufzeit von mehr als einem Jahr"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "3",
+   "name": "Stocks and contracts in progress",
+   "parent_code": "29/58",
+   "sequence": 80,
+   "account_code_prefixes": [
+    "3"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Stocks et commandes en cours d'exécution",
+    "nl": "Voorraden en bestellingen in uitvoering",
+    "de": "Vorräte und in Ausführung befindliche Bestellungen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "40/41",
+   "name": "Amounts receivable within one year",
+   "parent_code": "29/58",
+   "sequence": 90,
+   "account_code_prefixes": [
+    "40",
+    "41",
+    "499"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Créances à un an au plus",
+    "nl": "Vorderingen op ten hoogste één jaar",
+    "de": "Forderungen mit einer Restlaufzeit von höchstens einem Jahr"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "50/53",
+   "name": "Current investments",
+   "parent_code": "29/58",
+   "sequence": 100,
+   "account_code_prefixes": [
+    "50",
+    "51",
+    "52",
+    "53"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Placements de trésorerie",
+    "nl": "Geldbeleggingen",
+    "de": "Geldanlagen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "54/58",
+   "name": "Cash at bank and in hand",
+   "parent_code": "29/58",
+   "sequence": 110,
+   "account_code_prefixes": [
+    "54",
+    "55",
+    "56",
+    "57",
+    "58"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Valeurs disponibles",
+    "nl": "Liquide middelen",
+    "de": "Flüssige Mittel"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "490/1",
+   "name": "Deferred charges and accrued income",
+   "parent_code": "29/58",
+   "sequence": 120,
+   "account_code_prefixes": [
+    "490",
+    "491"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Comptes de régularisation",
+    "nl": "Overlopende rekeningen",
+    "de": "Rechnungsabgrenzungsposten"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "20/58",
+   "name": "TOTAL ASSETS",
+   "parent_code": null,
+   "sequence": 130,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "TOTAL DE L'ACTIF",
+    "nl": "TOTAAL DER ACTIVA",
+    "de": "SUMME DER AKTIVA"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "10/15",
+   "name": "Equity",
+   "parent_code": "10/49",
+   "sequence": 140,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "CAPITAUX PROPRES",
+    "nl": "EIGEN VERMOGEN",
+    "de": "EIGENKAPITAL"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "10/11",
+   "name": "Contribution",
+   "parent_code": "10/15",
+   "sequence": 150,
+   "account_code_prefixes": [
+    "10",
+    "11"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Apport",
+    "nl": "Inbreng",
+    "de": "Einlage"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "12",
+   "name": "Revaluation surpluses",
+   "parent_code": "10/15",
+   "sequence": 160,
+   "account_code_prefixes": [
+    "12"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Plus-values de réévaluation",
+    "nl": "Herwaarderingsmeerwaarden",
+    "de": "Neubewertungsmehrwerte"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "13",
+   "name": "Reserves",
+   "parent_code": "10/15",
+   "sequence": 170,
+   "account_code_prefixes": [
+    "13"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Réserves",
+    "nl": "Reserves",
+    "de": "Rücklagen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "14",
+   "name": "Accumulated profits (losses)",
+   "parent_code": "10/15",
+   "sequence": 180,
+   "account_code_prefixes": [
+    "14"
+   ],
+   "account_types": [
+    "current_year_result"
+   ],
+   "sign": -1,
+   "translations": {
+    "fr": "Bénéfice (Perte) reporté(e)",
+    "nl": "Overgedragen winst (verlies)",
+    "de": "Gewinnvortrag (Verlustvortrag)"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "15",
+   "name": "Investment grants",
+   "parent_code": "10/15",
+   "sequence": 190,
+   "account_code_prefixes": [
+    "15"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Subsides en capital",
+    "nl": "Kapitaalsubsidies",
+    "de": "Kapitalsubventionen"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "19",
+   "name": "Advance to associates on the sharing out of the net assets",
+   "parent_code": "10/49",
+   "sequence": 200,
+   "account_code_prefixes": [
+    "19"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Avance aux associés sur la répartition de l'actif net",
+    "nl": "Voorschot aan de vennoten op de verdeling van het netto-actief",
+    "de": "Vorschuss an die Gesellschafter auf die Verteilung des Nettoaktivvermögens"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "16",
+   "name": "PROVISIONS AND DEFERRED TAXES",
+   "parent_code": "10/49",
+   "sequence": 210,
+   "account_code_prefixes": [
+    "16"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "PROVISIONS ET IMPÔTS DIFFÉRÉS",
+    "nl": "VOORZIENINGEN EN UITGESTELDE BELASTINGEN",
+    "de": "RÜCKSTELLUNGEN UND AUFGESCHOBENE STEUERN"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "17/49",
+   "name": "AMOUNTS PAYABLE",
+   "parent_code": "10/49",
+   "sequence": 220,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "DETTES",
+    "nl": "SCHULDEN",
+    "de": "VERBINDLICHKEITEN"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "17",
+   "name": "Amounts payable after more than one year",
+   "parent_code": "17/49",
+   "sequence": 230,
+   "account_code_prefixes": [
+    "17"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Dettes à plus d'un an",
+    "nl": "Schulden op meer dan één jaar",
+    "de": "Verbindlichkeiten mit einer Restlaufzeit von mehr als einem Jahr"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "42/48",
+   "name": "Amounts payable within one year",
+   "parent_code": "17/49",
+   "sequence": 240,
+   "account_code_prefixes": [
+    "42",
+    "43",
+    "44",
+    "45",
+    "46",
+    "47",
+    "48"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Dettes à un an au plus",
+    "nl": "Schulden op ten hoogste één jaar",
+    "de": "Verbindlichkeiten mit einer Restlaufzeit von höchstens einem Jahr"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "492/3",
+   "name": "Accrued charges and deferred income",
+   "parent_code": "17/49",
+   "sequence": 250,
+   "account_code_prefixes": [
+    "492",
+    "493"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Comptes de régularisation",
+    "nl": "Overlopende rekeningen",
+    "de": "Rechnungsabgrenzungsposten"
+   }
+  },
+  {
+   "report": "balance_sheet",
+   "code": "10/49",
+   "name": "TOTAL LIABILITIES",
+   "parent_code": null,
+   "sequence": 260,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "TOTAL DU PASSIF",
+    "nl": "TOTAAL DER PASSIVA",
+    "de": "SUMME DER PASSIVA"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "70",
+   "name": "Turnover",
+   "parent_code": "9900",
+   "sequence": 270,
+   "account_code_prefixes": [
+    "70"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Chiffre d'affaires",
+    "nl": "Omzet",
+    "de": "Umsatz"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "71/74",
+   "name": "Other operating income",
+   "parent_code": "9900",
+   "sequence": 280,
+   "account_code_prefixes": [
+    "71",
+    "72",
+    "73",
+    "74"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Autres produits d'exploitation",
+    "nl": "Andere bedrijfsopbrengsten",
+    "de": "Sonstige betriebliche Erträge"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "76A",
+   "name": "Non-recurring operating income",
+   "parent_code": "9900",
+   "sequence": 290,
+   "account_code_prefixes": [
+    "760",
+    "7620",
+    "7630",
+    "764",
+    "765",
+    "766",
+    "767",
+    "768"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Produits d'exploitation non récurrents",
+    "nl": "Niet-recurrente bedrijfsopbrengsten",
+    "de": "Nicht wiederkehrende betriebliche Erträge"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "60/61",
+   "name": "Raw materials, consumables, services and other goods",
+   "parent_code": "9900",
+   "sequence": 300,
+   "account_code_prefixes": [
+    "60",
+    "61"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Approvisionnements, marchandises, services et biens divers",
+    "nl": "Handelsgoederen, grond- en hulpstoffen, diensten en diverse goederen",
+    "de": "Waren, Roh- und Hilfsstoffe, Dienstleistungen und sonstige Güter"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "9900",
+   "name": "Gross operating margin",
+   "parent_code": "9901",
+   "sequence": 310,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Marge brute d'exploitation",
+    "nl": "Brutomarge",
+    "de": "Bruttobetriebsmarge"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "62",
+   "name": "Remuneration, social security costs and pensions",
+   "parent_code": "9901",
+   "sequence": 320,
+   "account_code_prefixes": [
+    "62"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Rémunérations, charges sociales et pensions",
+    "nl": "Bezoldigingen, sociale lasten en pensioenen",
+    "de": "Bezüge, Soziallasten und Pensionen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "630",
+   "name": "Depreciation of and amounts written down on formation expenses, intangible and tangible fixed assets",
+   "parent_code": "9901",
+   "sequence": 330,
+   "account_code_prefixes": [
+    "630"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Amortissements et réductions de valeur sur frais d'établissement, sur immobilisations incorporelles et corporelles",
+    "nl": "Afschrijvingen en waardeverminderingen op oprichtingskosten, op immateriële en materiële vaste activa",
+    "de": "Abschreibungen und Wertminderungen auf Gründungskosten, immaterielle Anlagen und Sachanlagen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "631/4",
+   "name": "Amounts written off stocks, contracts in progress and trade debtors: appropriations (write-backs)",
+   "parent_code": "9901",
+   "sequence": 340,
+   "account_code_prefixes": [
+    "631",
+    "632",
+    "633",
+    "634"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Réductions de valeur sur stocks, sur commandes en cours d'exécution et sur créances commerciales : dotations (reprises)",
+    "nl": "Waardeverminderingen op voorraden, op bestellingen in uitvoering en op handelsvorderingen: toevoegingen (terugnemingen)",
+    "de": "Wertminderungen auf Vorräte, in Ausführung befindliche Bestellungen und Handelsforderungen: Zuführungen (Rücknahmen)"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "635/8",
+   "name": "Provisions for liabilities and charges: appropriations (uses and write-backs)",
+   "parent_code": "9901",
+   "sequence": 350,
+   "account_code_prefixes": [
+    "635",
+    "636",
+    "637",
+    "638"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Provisions pour risques et charges : dotations (utilisations et reprises)",
+    "nl": "Voorzieningen voor risico's en kosten: toevoegingen (bestedingen en terugnemingen)",
+    "de": "Rückstellungen für Risiken und Aufwendungen: Zuführungen (Verwendungen und Rücknahmen)"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "640/8",
+   "name": "Other operating charges",
+   "parent_code": "9901",
+   "sequence": 360,
+   "account_code_prefixes": [
+    "640",
+    "641",
+    "642",
+    "643",
+    "644",
+    "645",
+    "646",
+    "647",
+    "648"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Autres charges d'exploitation",
+    "nl": "Andere bedrijfskosten",
+    "de": "Sonstige betriebliche Aufwendungen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "649",
+   "name": "Operating charges carried to assets as restructuring costs (-)",
+   "parent_code": "9901",
+   "sequence": 370,
+   "account_code_prefixes": [
+    "649"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Charges d'exploitation portées à l'actif au titre de frais de restructuration (-)",
+    "nl": "Als herstructureringskosten geactiveerde bedrijfskosten (-)",
+    "de": "Als Restrukturierungskosten aktivierte betriebliche Aufwendungen (-)"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "66A",
+   "name": "Non-recurring operating charges",
+   "parent_code": "9901",
+   "sequence": 380,
+   "account_code_prefixes": [
+    "660",
+    "6620",
+    "6630",
+    "664",
+    "665",
+    "666",
+    "667"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Charges d'exploitation non récurrentes",
+    "nl": "Niet-recurrente bedrijfskosten",
+    "de": "Nicht wiederkehrende betriebliche Aufwendungen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "9901",
+   "name": "Operating profit (loss)",
+   "parent_code": "9903",
+   "sequence": 390,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Bénéfice (Perte) d'exploitation",
+    "nl": "Bedrijfswinst (Bedrijfsverlies)",
+    "de": "Betriebsgewinn (Betriebsverlust)"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "75/76B",
+   "name": "Financial income",
+   "parent_code": "9903",
+   "sequence": 400,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Produits financiers",
+    "nl": "Financiële opbrengsten",
+    "de": "Finanzerträge"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "75",
+   "name": "Recurring financial income",
+   "parent_code": "75/76B",
+   "sequence": 410,
+   "account_code_prefixes": [
+    "75"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Produits financiers récurrents",
+    "nl": "Recurrente financiële opbrengsten",
+    "de": "Wiederkehrende Finanzerträge"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "76B",
+   "name": "Non-recurring financial income",
+   "parent_code": "75/76B",
+   "sequence": 420,
+   "account_code_prefixes": [
+    "761",
+    "7621",
+    "7631",
+    "769"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Produits financiers non récurrents",
+    "nl": "Niet-recurrente financiële opbrengsten",
+    "de": "Nicht wiederkehrende Finanzerträge"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "65/66B",
+   "name": "Financial charges",
+   "parent_code": "9903",
+   "sequence": 430,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Charges financières",
+    "nl": "Financiële kosten",
+    "de": "Finanzaufwendungen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "65",
+   "name": "Recurring financial charges",
+   "parent_code": "65/66B",
+   "sequence": 440,
+   "account_code_prefixes": [
+    "65"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Charges financières récurrentes",
+    "nl": "Recurrente financiële kosten",
+    "de": "Wiederkehrende Finanzaufwendungen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "66B",
+   "name": "Non-recurring financial charges",
+   "parent_code": "65/66B",
+   "sequence": 450,
+   "account_code_prefixes": [
+    "661",
+    "6621",
+    "6631",
+    "668",
+    "669"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Charges financières non récurrentes",
+    "nl": "Niet-recurrente financiële kosten",
+    "de": "Nicht wiederkehrende Finanzaufwendungen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "9903",
+   "name": "Profit (loss) for the period before taxes",
+   "parent_code": "9904",
+   "sequence": 460,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Bénéfice (Perte) de l'exercice avant impôts",
+    "nl": "Winst (Verlies) van het boekjaar vóór belasting",
+    "de": "Gewinn (Verlust) des Geschäftsjahres vor Steuern"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "780",
+   "name": "Transfer from deferred taxes",
+   "parent_code": "9904",
+   "sequence": 470,
+   "account_code_prefixes": [
+    "780"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Prélèvements sur les impôts différés",
+    "nl": "Onttrekking aan de uitgestelde belastingen",
+    "de": "Entnahmen aus den aufgeschobenen Steuern"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "680",
+   "name": "Transfer to deferred taxes",
+   "parent_code": "9904",
+   "sequence": 480,
+   "account_code_prefixes": [
+    "680"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Transfert aux impôts différés",
+    "nl": "Overboeking naar de uitgestelde belastingen",
+    "de": "Übertragung auf die aufgeschobenen Steuern"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "67/77",
+   "name": "Income taxes",
+   "parent_code": "9904",
+   "sequence": 490,
+   "account_code_prefixes": [
+    "67",
+    "77"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Impôts sur le résultat",
+    "nl": "Belastingen op het resultaat",
+    "de": "Steuern auf das Ergebnis"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "9904",
+   "name": "Profit (loss) for the period",
+   "parent_code": "9905",
+   "sequence": 500,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Bénéfice (Perte) de l'exercice",
+    "nl": "Winst (Verlies) van het boekjaar",
+    "de": "Gewinn (Verlust) des Geschäftsjahres"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "789",
+   "name": "Transfer from untaxed reserves",
+   "parent_code": "9905",
+   "sequence": 510,
+   "account_code_prefixes": [
+    "789"
+   ],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Prélèvements sur les réserves immunisées",
+    "nl": "Onttrekking aan de belastingvrije reserves",
+    "de": "Entnahmen aus den steuerfreien Rücklagen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "689",
+   "name": "Transfer to untaxed reserves",
+   "parent_code": "9905",
+   "sequence": 520,
+   "account_code_prefixes": [
+    "689"
+   ],
+   "account_types": [],
+   "sign": 1,
+   "translations": {
+    "fr": "Transfert aux réserves immunisées",
+    "nl": "Overboeking naar de belastingvrije reserves",
+    "de": "Übertragung auf die steuerfreien Rücklagen"
+   }
+  },
+  {
+   "report": "profit_loss",
+   "code": "9905",
+   "name": "Profit (loss) for the period available for appropriation",
+   "parent_code": null,
+   "sequence": 530,
+   "account_code_prefixes": [],
+   "account_types": [],
+   "sign": -1,
+   "translations": {
+    "fr": "Bénéfice (Perte) de l'exercice à affecter",
+    "nl": "Te bestemmen winst (verlies) van het boekjaar",
+    "de": "Zu verwendender Gewinn (Verlust) des Geschäftsjahres"
+   }
+  }
+ ]
+}

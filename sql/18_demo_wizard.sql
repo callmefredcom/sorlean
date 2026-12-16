@@ -1,0 +1,131 @@
+-- =====================================================================
+-- LeanERP · 18_demo_wizard — what the setup wizard needs beyond the seed
+-- library: visitor companies (core.company.settings -> 'demo' holds the
+-- blueprint and an expires_at) are purged once expired. demo.purge_company
+-- deletes a company's rows table by table (children first, through the
+-- foreign-key graph) in maintenance mode, so soft-delete and action guards
+-- are skipped but referential integrity is kept. Whatever cannot be
+-- deleted cleanly leaves the company and its users deactivated (their keys
+-- stop authenticating), and the report says so.
+-- =====================================================================
+
+-- rows of tables without company_id that hang off a parent row by foreign key: deleted before the parent.
+-- p_rows is a query selecting the ids of the parent rows about to go.
+create function demo.purge_children(p_table regclass, p_rows text, p_depth int default 0) returns int language plpgsql as $$
+declare c record; n int := 0; v_n int; v_rows text;
+begin
+  if p_depth > 6 then return 0; end if;
+  for c in select k.conrelid::regclass as child, a.attname as col,
+                  exists (select 1 from pg_attribute x where x.attrelid = k.conrelid and x.attname = 'id' and not x.attisdropped) as has_id
+             from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+            where k.contype = 'f' and k.confrelid = p_table and array_length(k.conkey, 1) = 1 and k.confdeltype <> 'c'
+              and not exists (select 1 from pg_attribute x where x.attrelid = k.conrelid and x.attname = 'company_id' and not x.attisdropped)
+              and k.conrelid <> p_table loop
+    v_rows := format('select id from %s where %I in (%s)', c.child, c.col, p_rows);
+    -- the child's own children first (work orders under production orders, time logs under work orders ...)
+    if c.has_id then n := n + demo.purge_children(c.child, v_rows, p_depth + 1); end if;
+    execute format('delete from %s where %I in (%s)', c.child, c.col, p_rows);
+    get diagnostics v_n = row_count; n := n + v_n;
+  end loop;
+  return n;
+end $$;
+comment on function demo.purge_children(regclass, text, int) is 'demo.purge_company helper: deletes the rows of company-less child tables that reference the p_table rows selected by the p_rows query.';
+
+-- a reference cycle between two company tables (party.owner_id -> app_user, app_user.party_id -> party):
+-- nullable foreign keys of the company's rows that point at p_table are cleared so one side can go first
+create function demo.purge_unlink(p_table regclass, p_company bigint) returns int language plpgsql as $$
+declare c record; n int := 0; v_n int;
+begin
+  for c in select k.conrelid::regclass as child, a.attname as col
+             from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+            where k.contype = 'f' and k.confrelid = p_table and array_length(k.conkey, 1) = 1 and not a.attnotnull
+              and exists (select 1 from pg_attribute x where x.attrelid = k.conrelid and x.attname = 'company_id' and not x.attisdropped) loop
+    execute format('update %s set %I = null where company_id = $1 and %I in (select id from %s where company_id = $1)', c.child, c.col, c.col, p_table) using p_company;
+    get diagnostics v_n = row_count; n := n + v_n;
+  end loop;
+  return n;
+end $$;
+comment on function demo.purge_unlink(regclass, bigint) is 'demo.purge_company helper: clears the nullable foreign keys of a company''s rows that still point at p_table, breaking reference cycles.';
+
+create function demo.purge_company(p_company bigint) returns jsonb language plpgsql as $$
+declare
+  c_schemas constant text[] := array['core','comms','catalog','crm','sales','accounting','inventory','purchasing','mfg','hr','project','pos','web','marketing','demo'];
+  t record; v_pass int; v_n int; v_deleted bigint := 0; v_failed text[]; v_party bigint; v_name text; v_users int; v_err text;
+begin
+  select name, party_id into v_name, v_party from core.company where id = p_company;
+  if v_name is null then return jsonb_build_object('company_id', p_company, 'status', 'missing'); end if;
+  -- maintenance mode: no application user, so soft delete, action-only and permission guards step aside; FKs still hold.
+  -- The whole deletion is one block: if anything in it fails, nothing of it stays and the company is deactivated instead.
+  begin
+    perform set_config('app.user_id', '', true), set_config('app.company_ids', p_company::text, true), set_config('client_min_messages', 'warning', true),
+            set_config('app.action', 'on', true);
+    -- posted entries are frozen by design; a company that no longer exists has no books to protect
+    alter table accounting.journal_entry disable trigger journal_entry_before;
+    alter table accounting.journal_line disable trigger journal_line_before;
+    -- workflow runs first (step runs cascade; their tasks are activities a guard protects while the run is live), then the
+    -- definitions (steps cascade) — the run -> workflow foreign key does not cascade, and neither table may hold up the rest
+    delete from core.workflow_run where company_id = p_company;
+    get diagnostics v_n = row_count; v_deleted := v_deleted + v_n;
+    delete from core.workflow where company_id = p_company;
+    get diagnostics v_n = row_count; v_deleted := v_deleted + v_n;
+    -- company rows, a few passes so parents referenced from other company rows go once their dependants are gone
+    for v_pass in 1..8 loop
+      v_failed := '{}';
+      for t in select c.oid::regclass as tbl from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                where c.relkind = 'r' and n.nspname = any(c_schemas) and c.relname <> 'company'
+                  and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped)
+                order by n.nspname desc, c.relname loop
+        begin
+          v_deleted := v_deleted + demo.purge_children(t.tbl, format('select id from %s where company_id = %s', t.tbl, p_company));
+          if t.tbl = 'core.party'::regclass then   -- the legal entity's own party goes with the company row
+            execute 'delete from core.party where company_id = $1 and id <> $2' using p_company, v_party;
+          else
+            execute format('delete from %s where company_id = $1', t.tbl) using p_company;
+          end if;
+          get diagnostics v_n = row_count; v_deleted := v_deleted + v_n;
+        exception when foreign_key_violation or restrict_violation then
+          v_failed := array_append(v_failed, t.tbl::text);
+        end;
+      end loop;
+      exit when cardinality(v_failed) = 0;
+      if v_pass >= 3 then perform demo.purge_unlink(f::regclass, p_company) from unnest(v_failed) f; end if;
+    end loop;
+    if cardinality(v_failed) > 0 then raise exception 'rows left in %', array_to_string(v_failed, ', '); end if;
+    -- taggings and followers point at rows by (entity, entity_id): drop the ones left dangling
+    for t in select distinct entity from core.tagging where to_regclass(entity) is not null loop
+      execute format('delete from core.tagging where entity = $1 and not exists (select 1 from %s x where x.id = core.tagging.entity_id)', t.entity) using t.entity;
+    end loop;
+    for t in select distinct entity from comms.follower where to_regclass(entity) is not null loop
+      execute format('delete from comms.follower where entity = $1 and not exists (select 1 from %s x where x.id = comms.follower.entity_id)', t.entity) using t.entity;
+    end loop;
+    -- the legal entity itself (user_company rows cascade), then its party
+    delete from core.company where id = p_company;
+    delete from core.party where id = v_party;
+    -- the deferred balance check on journal lines queued an event per deleted line; run them now (the lines are gone,
+    -- so they pass), or the triggers cannot be switched back on in this transaction
+    set constraints all immediate;
+    alter table accounting.journal_entry enable trigger journal_entry_before;
+    alter table accounting.journal_line enable trigger journal_line_before;
+  exception when others then
+    v_err := sqlerrm;   -- the block's changes are rolled back, the triggers are back on
+    update core.company set active = false where id = p_company;
+    update core.app_user set active = false where company_id = p_company and kind <> 'public';
+    get diagnostics v_users = row_count;
+    update core.credential set expires_at = least(coalesce(expires_at, now()), now()) where user_id in (select id from core.app_user where company_id = p_company);
+    return jsonb_build_object('company_id', p_company, 'name', v_name, 'status', 'deactivated', 'users_deactivated', v_users, 'error', left(v_err, 300));
+  end;
+  return jsonb_build_object('company_id', p_company, 'name', v_name, 'status', 'deleted', 'rows_deleted', v_deleted);
+end $$;
+comment on function demo.purge_company(bigint) is 'Removes a demo company and everything it owns, children before parents through the foreign keys, all or nothing. If something cannot be deleted the company and its users are deactivated instead (API keys die). Returns a report.';
+
+create function demo.purge_expired() returns jsonb language plpgsql as $$
+declare r record; v_out jsonb := '[]';
+begin
+  for r in select id from core.company where (settings #>> '{demo,expires_at}')::timestamptz < now() order by id loop
+    v_out := v_out || demo.purge_company(r.id);
+  end loop;
+  return v_out;
+end $$;
+comment on function demo.purge_expired() is 'Purges the visitor companies created by the setup wizard once their settings.demo.expires_at has passed (core.job demo.purge_expired, daily).';
+
+insert into core.job (name, command, schedule) values ('demo.purge_expired', 'select demo.purge_expired()', '1 day');

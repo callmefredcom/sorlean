@@ -1,0 +1,5153 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — catalog
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: catalog
+  description: Products, variants, attributes, price lists, vendor prices.
+paths:
+  /catalog/actions/generate_variants:
+    post:
+      operationId: catalog_generate_variants
+      tags:
+      - catalog
+      summary: Create the missing variants for every combination of the product's attribute values (attributes with…
+      description: 'Create the missing variants for every combination of the product''s attribute values (attributes with
+        variant_policy = always). Returns the number of variants created.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: catalog.generate_variants
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product_id:
+                  type: integer
+                  format: int64
+                  description: Id of the product.
+                  x-references: catalog.product
+              required:
+              - product_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/actions/price:
+    post:
+      operationId: catalog_price
+      tags:
+      - catalog
+      summary: Unit sales price of a variant for a quantity under a price list on a date, in the price list's currency…
+      description: 'Unit sales price of a variant for a quantity under a price list on a date, in the price list''s currency
+        (company currency without a price list). List price plus attribute extras when no rule matches. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: catalog.price
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                variant_id:
+                  type: integer
+                  format: int64
+                  description: Id of the variant.
+                  x-references: catalog.variant
+                qty:
+                  type: number
+                  default: 1
+                  description: Qty.
+                price_list_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: catalog.price_list
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - variant_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - number
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/attribute_values:
+    get:
+      operationId: catalog_attribute_value_list
+      tags:
+      - catalog
+      summary: List attribute values
+      description: 'Possible value of an attribute (e.g. Red).
+
+
+        Returns a page of catalog.attribute_value rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: attribute_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where attribute_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: is_custom
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_custom equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogAttributeValue'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_attribute_value_create
+      tags:
+      - catalog
+      summary: Create a attribute value
+      description: Creates a catalog.attribute_value row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogAttributeValueInput'
+              - type: object
+                required:
+                - attribute_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAttributeValue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/attribute_values/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_attribute_value_get
+      tags:
+      - catalog
+      summary: Get a attribute value
+      description: Returns one catalog.attribute_value row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAttributeValue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_attribute_value_update
+      tags:
+      - catalog
+      summary: Update a attribute value
+      description: Changes the given fields of a catalog.attribute_value row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogAttributeValueInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAttributeValue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_attribute_value_delete
+      tags:
+      - catalog
+      summary: Delete a attribute value
+      description: Deletes a catalog.attribute_value row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/attributes:
+    get:
+      operationId: catalog_attribute_list
+      tags:
+      - catalog
+      summary: List attributes
+      description: 'Product characteristic such as Size or Colour. variant_policy never = option recorded on the order line
+        only.
+
+
+        Returns a page of catalog.attribute rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: display
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - radio
+          - pills
+          - select
+          - color
+          - multi
+          - image
+        description: Only rows where display equals this value.
+      - name: variant_policy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - always
+          - dynamic
+          - never
+        description: Only rows where variant_policy equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogAttribute'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_attribute_create
+      tags:
+      - catalog
+      summary: Create a attribute
+      description: Creates a catalog.attribute row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogAttributeInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAttribute'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/attributes/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_attribute_get
+      tags:
+      - catalog
+      summary: Get a attribute
+      description: Returns one catalog.attribute row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAttribute'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_attribute_update
+      tags:
+      - catalog
+      summary: Update a attribute
+      description: Changes the given fields of a catalog.attribute row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogAttributeInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAttribute'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_attribute_delete
+      tags:
+      - catalog
+      summary: Delete a attribute
+      description: Deletes a catalog.attribute row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/categories:
+    get:
+      operationId: catalog_category_list
+      tags:
+      - catalog
+      summary: List categories
+      description: 'Internal product category driving costing, inventory valuation and default accounts (see accounting.category_account).
+
+
+        Returns a page of catalog.category rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where parent_id equals this value.
+      - name: costing_method
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - standard
+          - average
+          - fifo
+        description: Only rows where costing_method equals this value.
+      - name: valuation
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - periodic
+          - perpetual
+        description: Only rows where valuation equals this value.
+      - name: removal_strategy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fifo
+          - lifo
+          - fefo
+          - closest
+          - least_packages
+        description: Only rows where removal_strategy equals this value.
+      - name: package_reservation
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - full
+          - partial
+        description: Only rows where package_reservation equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogCategory'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_category_create
+      tags:
+      - catalog
+      summary: Create a category
+      description: Creates a catalog.category row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogCategoryInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/categories/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_category_get
+      tags:
+      - catalog
+      summary: Get a category
+      description: Returns one catalog.category row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_category_update
+      tags:
+      - catalog
+      summary: Update a category
+      description: Changes the given fields of a catalog.category row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogCategoryInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_category_delete
+      tags:
+      - catalog
+      summary: Delete a category
+      description: Deletes a catalog.category row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/combo_items:
+    get:
+      operationId: catalog_combo_item_list
+      tags:
+      - catalog
+      summary: List combo items
+      description: 'Selectable variant within a combo choice.
+
+
+        Returns a page of catalog.combo_item rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: combo_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where combo_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogComboItem'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_combo_item_create
+      tags:
+      - catalog
+      summary: Create a combo item
+      description: Creates a catalog.combo_item row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogComboItemInput'
+              - type: object
+                required:
+                - combo_id
+                - variant_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogComboItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/combo_items/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_combo_item_get
+      tags:
+      - catalog
+      summary: Get a combo item
+      description: Returns one catalog.combo_item row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogComboItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_combo_item_update
+      tags:
+      - catalog
+      summary: Update a combo item
+      description: Changes the given fields of a catalog.combo_item row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogComboItemInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogComboItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_combo_item_delete
+      tags:
+      - catalog
+      summary: Delete a combo item
+      description: Deletes a catalog.combo_item row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/combos:
+    get:
+      operationId: catalog_combo_list
+      tags:
+      - catalog
+      summary: List combos
+      description: 'A choice group inside a combo product ("pick one drink").
+
+
+        Returns a page of catalog.combo rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogCombo'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_combo_create
+      tags:
+      - catalog
+      summary: Create a combo
+      description: Creates a catalog.combo row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogComboInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCombo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/combos/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_combo_get
+      tags:
+      - catalog
+      summary: Get a combo
+      description: Returns one catalog.combo row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCombo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_combo_update
+      tags:
+      - catalog
+      summary: Update a combo
+      description: Changes the given fields of a catalog.combo row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogComboInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCombo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_combo_delete
+      tags:
+      - catalog
+      summary: Delete a combo
+      description: Deletes a catalog.combo row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/price_lists:
+    get:
+      operationId: catalog_price_list_list
+      tags:
+      - catalog
+      summary: List price lists
+      description: 'Set of pricing rules in one currency, assigned to customers, websites or POS.
+
+
+        Returns a page of catalog.price_list rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: currency_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where currency_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: is_selectable_online
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_selectable_online equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogPriceList'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_price_list_create
+      tags:
+      - catalog
+      summary: Create a price list
+      description: Creates a catalog.price_list row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogPriceListInput'
+              - type: object
+                required:
+                - name
+                - currency_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogPriceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/price_lists/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_price_list_get
+      tags:
+      - catalog
+      summary: Get a price list
+      description: Returns one catalog.price_list row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogPriceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_price_list_update
+      tags:
+      - catalog
+      summary: Update a price list
+      description: Changes the given fields of a catalog.price_list row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogPriceListInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogPriceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_price_list_delete
+      tags:
+      - catalog
+      summary: Delete a price list
+      description: Deletes a catalog.price_list row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/price_rules:
+    get:
+      operationId: catalog_price_rule_list
+      tags:
+      - catalog
+      summary: List price rules
+      description: 'One pricing rule; the most specific matching rule wins (variant > product > category > all, then highest
+        min_qty). discount/formula: price = base x (1 - percent/100) + surcharge, rounded, clamped to margins over cost.
+
+
+        Returns a page of catalog.price_rule rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: price_list_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where price_list_id equals this value.
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where product_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: category_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where category_id equals this value.
+      - name: method
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fixed
+          - discount
+          - formula
+        description: Only rows where method equals this value.
+      - name: base
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - sales_price
+          - cost
+          - price_list
+        description: Only rows where base equals this value.
+      - name: base_price_list_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where base_price_list_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogPriceRule'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_price_rule_create
+      tags:
+      - catalog
+      summary: Create a price rule
+      description: Creates a catalog.price_rule row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogPriceRuleInput'
+              - type: object
+                required:
+                - price_list_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogPriceRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/price_rules/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_price_rule_get
+      tags:
+      - catalog
+      summary: Get a price rule
+      description: Returns one catalog.price_rule row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogPriceRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_price_rule_update
+      tags:
+      - catalog
+      summary: Update a price rule
+      description: Changes the given fields of a catalog.price_rule row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogPriceRuleInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogPriceRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_price_rule_delete
+      tags:
+      - catalog
+      summary: Delete a price rule
+      description: Deletes a catalog.price_rule row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/product_combos:
+    get:
+      operationId: catalog_product_combo_list
+      tags:
+      - catalog
+      summary: List product combos
+      description: 'Choice groups that make up a combo product.
+
+
+        Returns a page of catalog.product_combo rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where product_id equals this value.
+      - name: combo_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where combo_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogProductCombo'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_product_combo_create
+      tags:
+      - catalog
+      summary: Create a product combo
+      description: Creates a catalog.product_combo row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogProductComboInput'
+              - type: object
+                required:
+                - product_id
+                - combo_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProductCombo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_product_combo_delete
+      tags:
+      - catalog
+      summary: Remove a product combo
+      description: Deletes the catalog.product_combo row identified by its key columns.
+      parameters:
+      - name: product_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: combo_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/product_options:
+    get:
+      operationId: catalog_product_option_list
+      tags:
+      - catalog
+      summary: List product options
+      description: 'Attribute value offered on a product, with its price surcharge and incompatible values.
+
+
+        Returns a page of catalog.product_option rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where product_id equals this value.
+      - name: attribute_value_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where attribute_value_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogProductOption'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_product_option_create
+      tags:
+      - catalog
+      summary: Create a product option
+      description: Creates a catalog.product_option row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogProductOptionInput'
+              - type: object
+                required:
+                - product_id
+                - attribute_value_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProductOption'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/product_options/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_product_option_get
+      tags:
+      - catalog
+      summary: Get a product option
+      description: Returns one catalog.product_option row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProductOption'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_product_option_update
+      tags:
+      - catalog
+      summary: Update a product option
+      description: Changes the given fields of a catalog.product_option row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogProductOptionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProductOption'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_product_option_delete
+      tags:
+      - catalog
+      summary: Delete a product option
+      description: Deletes a catalog.product_option row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/product_units:
+    get:
+      operationId: catalog_product_unit_list
+      tags:
+      - catalog
+      summary: List product units
+      description: 'Additional unit or packaging a product may be sold/bought in (box of 6, pallet) with its own barcode.
+
+
+        Returns a page of catalog.product_unit rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where product_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - name: barcode
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where barcode equals this value.
+      - name: can_sell
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where can_sell equals this value.
+      - name: can_purchase
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where can_purchase equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogProductUnit'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_product_unit_create
+      tags:
+      - catalog
+      summary: Create a product unit
+      description: Creates a catalog.product_unit row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogProductUnitInput'
+              - type: object
+                required:
+                - product_id
+                - unit_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProductUnit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/product_units/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_product_unit_get
+      tags:
+      - catalog
+      summary: Get a product unit
+      description: Returns one catalog.product_unit row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProductUnit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_product_unit_update
+      tags:
+      - catalog
+      summary: Update a product unit
+      description: Changes the given fields of a catalog.product_unit row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogProductUnitInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProductUnit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_product_unit_delete
+      tags:
+      - catalog
+      summary: Delete a product unit
+      description: Deletes a catalog.product_unit row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/products:
+    get:
+      operationId: catalog_product_list
+      tags:
+      - catalog
+      summary: List products
+      description: 'Sellable/purchasable item as presented to users; stock and pricing details live on its variants.
+
+
+        Returns a page of catalog.product rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - goods
+          - service
+          - combo
+        description: Only rows where kind equals this value.
+      - name: is_stocked
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_stocked equals this value.
+      - name: tracking
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - none
+          - lot
+          - serial
+        description: Only rows where tracking equals this value.
+      - name: category_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where category_id equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - name: purchase_unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where purchase_unit_id equals this value.
+      - name: can_sell
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where can_sell equals this value.
+      - name: can_purchase
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where can_purchase equals this value.
+      - name: can_expense
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where can_expense equals this value.
+      - name: can_rent
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where can_rent equals this value.
+      - name: invoicing_basis
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - order
+          - delivery
+        description: Only rows where invoicing_basis equals this value.
+      - name: billing_basis
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - purchase
+          - receipt
+        description: Only rows where billing_basis equals this value.
+      - name: service_creates
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - nothing
+          - task
+          - project
+          - task_in_new_project
+          - event_registration
+          - course_access
+          - membership
+        description: Only rows where service_creates equals this value.
+      - name: country_of_origin_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where country_of_origin_id equals this value.
+      - name: is_pos_available
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_pos_available equals this value.
+      - name: is_published
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_published equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogProduct'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_product_create
+      tags:
+      - catalog
+      summary: Create a product
+      description: Creates a catalog.product row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogProductInput'
+              - type: object
+                required:
+                - name
+                - unit_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/products/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_product_get
+      tags:
+      - catalog
+      summary: Get a product
+      description: Returns one catalog.product row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_product_update
+      tags:
+      - catalog
+      summary: Update a product
+      description: Changes the given fields of a catalog.product row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogProductInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_product_delete
+      tags:
+      - catalog
+      summary: Delete a product
+      description: Moves a catalog.product row to the trash (it keeps its messages and attachments and can be restored). With
+        permanent=true, deletes a row that is already in the trash for good; trashed rows are purged automatically after the
+        retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/products/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: catalog_product_restore
+      tags:
+      - catalog
+      summary: Restore a product from the trash
+      description: Takes a catalog.product row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogProduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/supplier_prices:
+    get:
+      operationId: catalog_supplier_price_list
+      tags:
+      - catalog
+      summary: List supplier prices
+      description: 'Vendor price list entry: who sells the product, at what price, minimum quantity and lead time. First match
+        by sequence is the default vendor.
+
+
+        Returns a page of catalog.supplier_price rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where product_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: currency_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where currency_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogSupplierPrice'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_supplier_price_create
+      tags:
+      - catalog
+      summary: Create a supplier price
+      description: Creates a catalog.supplier_price row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogSupplierPriceInput'
+              - type: object
+                required:
+                - party_id
+                - product_id
+                - currency_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogSupplierPrice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/supplier_prices/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_supplier_price_get
+      tags:
+      - catalog
+      summary: Get a supplier price
+      description: Returns one catalog.supplier_price row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogSupplierPrice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_supplier_price_update
+      tags:
+      - catalog
+      summary: Update a supplier price
+      description: Changes the given fields of a catalog.supplier_price row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogSupplierPriceInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogSupplierPrice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_supplier_price_delete
+      tags:
+      - catalog
+      summary: Delete a supplier price
+      description: Deletes a catalog.supplier_price row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/variant_attribute_values:
+    get:
+      operationId: catalog_variant_attribute_value_list
+      tags:
+      - catalog
+      summary: List variant attribute values
+      description: 'Attribute values that define a variant.
+
+
+        Returns a page of catalog.variant_attribute_value rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: attribute_value_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where attribute_value_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogVariantAttributeValue'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_variant_attribute_value_create
+      tags:
+      - catalog
+      summary: Create a variant attribute value
+      description: Creates a catalog.variant_attribute_value row. Omitted fields take their defaults; read-only fields are
+        computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogVariantAttributeValueInput'
+              - type: object
+                required:
+                - variant_id
+                - attribute_value_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogVariantAttributeValue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_variant_attribute_value_delete
+      tags:
+      - catalog
+      summary: Remove a variant attribute value
+      description: Deletes the catalog.variant_attribute_value row identified by its key columns.
+      parameters:
+      - name: variant_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: attribute_value_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/variants:
+    get:
+      operationId: catalog_variant_list
+      tags:
+      - catalog
+      summary: List variants
+      description: 'Concrete stock-keeping unit of a product (one per attribute combination; every product has at least one).
+        This is what order lines and stock movements reference.
+
+
+        Returns a page of catalog.variant rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: product_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where product_id equals this value.
+      - name: sku
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where sku equals this value.
+      - name: barcode
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where barcode equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogVariant'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: catalog_variant_create
+      tags:
+      - catalog
+      summary: Create a variant
+      description: Creates a catalog.variant row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CatalogVariantInput'
+              - type: object
+                required:
+                - product_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogVariant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/variants/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: catalog_variant_get
+      tags:
+      - catalog
+      summary: Get a variant
+      description: Returns one catalog.variant row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogVariant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: catalog_variant_update
+      tags:
+      - catalog
+      summary: Update a variant
+      description: Changes the given fields of a catalog.variant row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogVariantInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogVariant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: catalog_variant_delete
+      tags:
+      - catalog
+      summary: Delete a variant
+      description: Deletes a catalog.variant row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    CatalogAttribute:
+      type: object
+      description: Product characteristic such as Size or Colour. variant_policy never = option recorded on the order line
+        only.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        display:
+          type: string
+          enum:
+          - radio
+          - pills
+          - select
+          - color
+          - multi
+          - image
+          description: Display.
+          default: radio
+        variant_policy:
+          type: string
+          enum:
+          - always
+          - dynamic
+          - never
+          description: Variant policy.
+          default: always
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    CatalogAttributeInput:
+      type: object
+      description: Writable fields of catalog.attribute.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        display:
+          type: string
+          enum:
+          - radio
+          - pills
+          - select
+          - color
+          - multi
+          - image
+          description: Display.
+          default: radio
+        variant_policy:
+          type: string
+          enum:
+          - always
+          - dynamic
+          - never
+          description: Variant policy.
+          default: always
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    CatalogAttributeValue:
+      type: object
+      description: Possible value of an attribute (e.g. Red).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        attribute_id:
+          type: integer
+          format: int64
+          x-references: catalog.attribute
+          description: Id of a catalog.attribute row.
+        name:
+          type: string
+          description: Display name / title.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        html_color:
+          type:
+          - string
+          - 'null'
+          description: Html color.
+        is_custom:
+          type: boolean
+          description: True when custom.
+          default: false
+        default_price_extra:
+          type: number
+          description: Default price extra.
+          default: 0
+    CatalogAttributeValueInput:
+      type: object
+      description: Writable fields of catalog.attribute_value.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        attribute_id:
+          type: integer
+          format: int64
+          x-references: catalog.attribute
+          description: Id of a catalog.attribute row.
+        name:
+          type: string
+          description: Display name / title.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        html_color:
+          type:
+          - string
+          - 'null'
+          description: Html color.
+        is_custom:
+          type: boolean
+          description: True when custom.
+          default: false
+        default_price_extra:
+          type: number
+          description: Default price extra.
+          default: 0
+    CatalogCategory:
+      type: object
+      description: Internal product category driving costing, inventory valuation and default accounts (see accounting.category_account).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        costing_method:
+          type: string
+          enum:
+          - standard
+          - average
+          - fifo
+          description: Costing method.
+          default: standard
+        valuation:
+          type: string
+          enum:
+          - periodic
+          - perpetual
+          description: Valuation.
+          default: periodic
+        removal_strategy:
+          type: string
+          enum:
+          - fifo
+          - lifo
+          - fefo
+          - closest
+          - least_packages
+          description: Removal strategy.
+          default: fifo
+        package_reservation:
+          type: string
+          enum:
+          - full
+          - partial
+          description: Package reservation.
+          default: partial
+    CatalogCategoryInput:
+      type: object
+      description: Writable fields of catalog.category.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        costing_method:
+          type: string
+          enum:
+          - standard
+          - average
+          - fifo
+          description: Costing method.
+          default: standard
+        valuation:
+          type: string
+          enum:
+          - periodic
+          - perpetual
+          description: Valuation.
+          default: periodic
+        removal_strategy:
+          type: string
+          enum:
+          - fifo
+          - lifo
+          - fefo
+          - closest
+          - least_packages
+          description: Removal strategy.
+          default: fifo
+        package_reservation:
+          type: string
+          enum:
+          - full
+          - partial
+          description: Package reservation.
+          default: partial
+    CatalogCombo:
+      type: object
+      description: A choice group inside a combo product ("pick one drink").
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+    CatalogComboInput:
+      type: object
+      description: Writable fields of catalog.combo.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+    CatalogComboItem:
+      type: object
+      description: Selectable variant within a combo choice.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        combo_id:
+          type: integer
+          format: int64
+          x-references: catalog.combo
+          description: Id of a catalog.combo row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        extra_price:
+          type: number
+          description: Extra price.
+          default: 0
+    CatalogComboItemInput:
+      type: object
+      description: Writable fields of catalog.combo_item.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        combo_id:
+          type: integer
+          format: int64
+          x-references: catalog.combo
+          description: Id of a catalog.combo row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        extra_price:
+          type: number
+          description: Extra price.
+          default: 0
+    CatalogPriceList:
+      type: object
+      description: Set of pricing rules in one currency, assigned to customers, websites or POS.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        country_groups:
+          type: array
+          items:
+            type: string
+          description: Country groups.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        is_selectable_online:
+          type: boolean
+          description: True when selectable online.
+          default: false
+        promo_code:
+          type:
+          - string
+          - 'null'
+          description: Promo code.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CatalogPriceListInput:
+      type: object
+      description: Writable fields of catalog.price_list.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        country_groups:
+          type: array
+          items:
+            type: string
+          description: Country groups.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        is_selectable_online:
+          type: boolean
+          description: True when selectable online.
+          default: false
+        promo_code:
+          type:
+          - string
+          - 'null'
+          description: Promo code.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CatalogPriceRule:
+      type: object
+      description: 'One pricing rule; the most specific matching rule wins (variant > product > category > all, then highest
+        min_qty). discount/formula: price = base x (1 - percent/100) + surcharge, rounded, clamped to margins over cost.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        price_list_id:
+          type: integer
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        min_qty:
+          type: number
+          description: Min qty.
+          default: 0
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        method:
+          type: string
+          enum:
+          - fixed
+          - discount
+          - formula
+          description: Method.
+          default: fixed
+        base:
+          type: string
+          enum:
+          - sales_price
+          - cost
+          - price_list
+          description: Base.
+          default: sales_price
+        base_price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        fixed_price:
+          type:
+          - number
+          - 'null'
+          description: Fixed price.
+        percent:
+          type: number
+          description: Percent.
+          default: 0
+        surcharge:
+          type: number
+          description: Surcharge.
+          default: 0
+        rounding:
+          type:
+          - number
+          - 'null'
+          description: Rounding.
+        min_margin:
+          type:
+          - number
+          - 'null'
+          description: Min margin.
+        max_margin:
+          type:
+          - number
+          - 'null'
+          description: Max margin.
+    CatalogPriceRuleInput:
+      type: object
+      description: Writable fields of catalog.price_rule.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        price_list_id:
+          type: integer
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        min_qty:
+          type: number
+          description: Min qty.
+          default: 0
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        method:
+          type: string
+          enum:
+          - fixed
+          - discount
+          - formula
+          description: Method.
+          default: fixed
+        base:
+          type: string
+          enum:
+          - sales_price
+          - cost
+          - price_list
+          description: Base.
+          default: sales_price
+        base_price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        fixed_price:
+          type:
+          - number
+          - 'null'
+          description: Fixed price.
+        percent:
+          type: number
+          description: Percent.
+          default: 0
+        surcharge:
+          type: number
+          description: Surcharge.
+          default: 0
+        rounding:
+          type:
+          - number
+          - 'null'
+          description: Rounding.
+        min_margin:
+          type:
+          - number
+          - 'null'
+          description: Min margin.
+        max_margin:
+          type:
+          - number
+          - 'null'
+          description: Max margin.
+    CatalogProduct:
+      type: object
+      description: Sellable/purchasable item as presented to users; stock and pricing details live on its variants.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - goods
+          - service
+          - combo
+          description: goods = physical; service = intangible; combo = bundle chosen from catalog.combo.
+          default: goods
+        is_stocked:
+          type: boolean
+          description: Track on-hand quantity in inventory (goods only).
+          default: false
+        tracking:
+          type: string
+          enum:
+          - none
+          - lot
+          - serial
+          description: Tracking.
+          default: none
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        purchase_unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        sales_price:
+          type: number
+          description: Sales price.
+          default: 0
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        sales_description:
+          type:
+          - string
+          - 'null'
+          description: Sales description.
+        purchase_description:
+          type:
+          - string
+          - 'null'
+          description: Purchase description.
+        can_sell:
+          type: boolean
+          description: Can sell.
+          default: true
+        can_purchase:
+          type: boolean
+          description: Can purchase.
+          default: true
+        can_expense:
+          type: boolean
+          description: Can expense.
+          default: false
+        can_rent:
+          type: boolean
+          description: Can rent.
+          default: false
+        invoicing_basis:
+          type: string
+          enum:
+          - order
+          - delivery
+          description: Invoicing basis.
+          default: order
+        billing_basis:
+          type: string
+          enum:
+          - purchase
+          - receipt
+          description: Billing basis.
+          default: receipt
+        service_creates:
+          type: string
+          enum:
+          - nothing
+          - task
+          - project
+          - task_in_new_project
+          - event_registration
+          - course_access
+          - membership
+          description: What confirming a sale of this service creates automatically.
+          default: nothing
+        delivery_lead_days:
+          type: number
+          description: Delivery lead days.
+          default: 0
+        weight:
+          type:
+          - number
+          - 'null'
+          description: Weight.
+        volume:
+          type:
+          - number
+          - 'null'
+          description: Volume.
+        hs_code:
+          type:
+          - string
+          - 'null'
+          description: Hs code.
+        country_of_origin_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.country
+          description: Id of a core.country row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        is_pos_available:
+          type: boolean
+          description: True when pos available.
+          default: false
+        pos_category_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Pos category ids.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: false
+        web_description:
+          type:
+          - string
+          - 'null'
+          description: Web description.
+        web_slug:
+          type:
+          - string
+          - 'null'
+          description: Web slug.
+        ribbon:
+          type:
+          - string
+          - 'null'
+          description: Ribbon.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the row was moved to the trash (server set). NULL = live.
+          readOnly: true
+    CatalogProductCombo:
+      type: object
+      description: Choice groups that make up a combo product.
+      properties:
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        combo_id:
+          type: integer
+          format: int64
+          x-references: catalog.combo
+          description: Id of a catalog.combo row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    CatalogProductComboInput:
+      type: object
+      description: Writable fields of catalog.product_combo.
+      properties:
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        combo_id:
+          type: integer
+          format: int64
+          x-references: catalog.combo
+          description: Id of a catalog.combo row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+    CatalogProductInput:
+      type: object
+      description: Writable fields of catalog.product.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type: string
+          enum:
+          - goods
+          - service
+          - combo
+          description: goods = physical; service = intangible; combo = bundle chosen from catalog.combo.
+          default: goods
+        is_stocked:
+          type: boolean
+          description: Track on-hand quantity in inventory (goods only).
+          default: false
+        tracking:
+          type: string
+          enum:
+          - none
+          - lot
+          - serial
+          description: Tracking.
+          default: none
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        purchase_unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        sales_price:
+          type: number
+          description: Sales price.
+          default: 0
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+        sales_description:
+          type:
+          - string
+          - 'null'
+          description: Sales description.
+        purchase_description:
+          type:
+          - string
+          - 'null'
+          description: Purchase description.
+        can_sell:
+          type: boolean
+          description: Can sell.
+          default: true
+        can_purchase:
+          type: boolean
+          description: Can purchase.
+          default: true
+        can_expense:
+          type: boolean
+          description: Can expense.
+          default: false
+        can_rent:
+          type: boolean
+          description: Can rent.
+          default: false
+        invoicing_basis:
+          type: string
+          enum:
+          - order
+          - delivery
+          description: Invoicing basis.
+          default: order
+        billing_basis:
+          type: string
+          enum:
+          - purchase
+          - receipt
+          description: Billing basis.
+          default: receipt
+        service_creates:
+          type: string
+          enum:
+          - nothing
+          - task
+          - project
+          - task_in_new_project
+          - event_registration
+          - course_access
+          - membership
+          description: What confirming a sale of this service creates automatically.
+          default: nothing
+        delivery_lead_days:
+          type: number
+          description: Delivery lead days.
+          default: 0
+        weight:
+          type:
+          - number
+          - 'null'
+          description: Weight.
+        volume:
+          type:
+          - number
+          - 'null'
+          description: Volume.
+        hs_code:
+          type:
+          - string
+          - 'null'
+          description: Hs code.
+        country_of_origin_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.country
+          description: Id of a core.country row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        is_pos_available:
+          type: boolean
+          description: True when pos available.
+          default: false
+        pos_category_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Pos category ids.
+        is_published:
+          type: boolean
+          description: Visible on the website.
+          default: false
+        web_description:
+          type:
+          - string
+          - 'null'
+          description: Web description.
+        web_slug:
+          type:
+          - string
+          - 'null'
+          description: Web slug.
+        ribbon:
+          type:
+          - string
+          - 'null'
+          description: Ribbon.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CatalogProductOption:
+      type: object
+      description: Attribute value offered on a product, with its price surcharge and incompatible values.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        attribute_value_id:
+          type: integer
+          format: int64
+          x-references: catalog.attribute_value
+          description: Id of a catalog.attribute_value row.
+        extra_price:
+          type: number
+          description: Extra price.
+          default: 0
+        excluded_with:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Excluded with.
+    CatalogProductOptionInput:
+      type: object
+      description: Writable fields of catalog.product_option.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        attribute_value_id:
+          type: integer
+          format: int64
+          x-references: catalog.attribute_value
+          description: Id of a catalog.attribute_value row.
+        extra_price:
+          type: number
+          description: Extra price.
+          default: 0
+        excluded_with:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Excluded with.
+    CatalogProductUnit:
+      type: object
+      description: Additional unit or packaging a product may be sold/bought in (box of 6, pallet) with its own barcode.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        barcode:
+          type:
+          - string
+          - 'null'
+          description: Barcode.
+        can_sell:
+          type: boolean
+          description: Can sell.
+          default: true
+        can_purchase:
+          type: boolean
+          description: Can purchase.
+          default: true
+    CatalogProductUnitInput:
+      type: object
+      description: Writable fields of catalog.product_unit.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        unit_id:
+          type: integer
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        barcode:
+          type:
+          - string
+          - 'null'
+          description: Barcode.
+        can_sell:
+          type: boolean
+          description: Can sell.
+          default: true
+        can_purchase:
+          type: boolean
+          description: Can purchase.
+          default: true
+    CatalogSupplierPrice:
+      type: object
+      description: 'Vendor price list entry: who sells the product, at what price, minimum quantity and lead time. First match
+        by sequence is the default vendor.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        supplier_sku:
+          type:
+          - string
+          - 'null'
+          description: Supplier sku.
+        supplier_name:
+          type:
+          - string
+          - 'null'
+          description: Supplier name.
+        min_qty:
+          type: number
+          description: Minimum quantity (product unit) from which this price applies.
+          default: 0
+        price:
+          type: number
+          description: Vendor price per product unit of measure (catalog.product.unit_id), in currency_id.
+          default: 0
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        lead_days:
+          type: integer
+          description: Lead days.
+          default: 1
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+    CatalogSupplierPriceInput:
+      type: object
+      description: Writable fields of catalog.supplier_price.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        supplier_sku:
+          type:
+          - string
+          - 'null'
+          description: Supplier sku.
+        supplier_name:
+          type:
+          - string
+          - 'null'
+          description: Supplier name.
+        min_qty:
+          type: number
+          description: Minimum quantity (product unit) from which this price applies.
+          default: 0
+        price:
+          type: number
+          description: Vendor price per product unit of measure (catalog.product.unit_id), in currency_id.
+          default: 0
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        lead_days:
+          type: integer
+          description: Lead days.
+          default: 1
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+    CatalogVariant:
+      type: object
+      description: Concrete stock-keeping unit of a product (one per attribute combination; every product has at least one).
+        This is what order lines and stock movements reference.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        sku:
+          type:
+          - string
+          - 'null'
+          description: Sku.
+        barcode:
+          type:
+          - string
+          - 'null'
+          description: Barcode.
+        cost:
+          type: number
+          description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO.'
+          default: 0
+        extra_price:
+          type: number
+          description: Extra price.
+          default: 0
+        weight:
+          type:
+          - number
+          - 'null'
+          description: Weight.
+        volume:
+          type:
+          - number
+          - 'null'
+          description: Volume.
+        combination:
+          type: string
+          description: Sorted comma-separated attribute value ids; empty for a single-variant product.
+          default: ''
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CatalogVariantAttributeValue:
+      type: object
+      description: Attribute values that define a variant.
+      properties:
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        attribute_value_id:
+          type: integer
+          format: int64
+          x-references: catalog.attribute_value
+          description: Id of a catalog.attribute_value row.
+    CatalogVariantAttributeValueInput:
+      type: object
+      description: Writable fields of catalog.variant_attribute_value.
+      properties:
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        attribute_value_id:
+          type: integer
+          format: int64
+          x-references: catalog.attribute_value
+          description: Id of a catalog.attribute_value row.
+    CatalogVariantInput:
+      type: object
+      description: Writable fields of catalog.variant.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        product_id:
+          type: integer
+          format: int64
+          x-references: catalog.product
+          description: Id of a catalog.product row.
+        sku:
+          type:
+          - string
+          - 'null'
+          description: Sku.
+        barcode:
+          type:
+          - string
+          - 'null'
+          description: Barcode.
+        cost:
+          type: number
+          description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO.'
+          default: 0
+        extra_price:
+          type: number
+          description: Extra price.
+          default: 0
+        weight:
+          type:
+          - number
+          - 'null'
+          description: Weight.
+        volume:
+          type:
+          - number
+          - 'null'
+          description: Volume.
+        combination:
+          type: string
+          description: Sorted comma-separated attribute value ids; empty for a single-variant product.
+          default: ''
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

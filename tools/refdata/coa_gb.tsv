@@ -1,0 +1,104 @@
+code	type	reconcile	en
+010000	fixed_asset	0	Freehold property
+010900	fixed_asset	0	Freehold property - accumulated depreciation
+011000	fixed_asset	0	Leasehold improvements
+011900	fixed_asset	0	Leasehold improvements - accumulated depreciation
+012000	fixed_asset	0	Plant and machinery
+012900	fixed_asset	0	Plant and machinery - accumulated depreciation
+013000	fixed_asset	0	Office equipment
+013900	fixed_asset	0	Office equipment - accumulated depreciation
+014000	fixed_asset	0	Computer equipment
+014900	fixed_asset	0	Computer equipment - accumulated depreciation
+015000	fixed_asset	0	Motor vehicles
+015900	fixed_asset	0	Motor vehicles - accumulated depreciation
+016000	fixed_asset	0	Goodwill
+016900	fixed_asset	0	Goodwill - accumulated amortisation
+017000	fixed_asset	0	Software and other intangible assets
+017900	fixed_asset	0	Software and other intangible assets - accumulated amortisation
+018000	non_current_asset	0	Investments
+100000	current_asset	0	Stock - raw materials
+100100	current_asset	0	Stock - finished goods and goods for resale
+100200	current_asset	0	Work in progress
+110000	receivable	1	Trade debtors
+110500	current_asset	0	Provision for doubtful debts
+111000	current_asset	0	Other debtors
+112000	prepaid_expense	0	Prepayments
+112500	current_asset	0	Accrued income
+113000	current_asset	0	Directors' loan account (asset)
+120000	liquidity	0	Bank current account
+120100	liquidity	0	Bank deposit account
+121000	liquidity	0	Petty cash
+122000	current_asset	1	Bank suspense
+123000	current_asset	1	Internal transfers
+210000	payable	1	Trade creditors
+210500	payable	1	Purchases received not invoiced
+211000	current_liability	0	Other creditors
+212000	current_liability	0	Accruals
+212500	current_liability	0	Deferred income
+220000	current_liability	1	VAT on sales (output tax)
+220100	current_asset	1	VAT on purchases (input tax)
+220200	current_liability	1	VAT liability (control account)
+221000	current_liability	0	PAYE and National Insurance payable
+221500	current_liability	0	Workplace pension contributions payable
+222000	current_liability	0	Net wages payable
+223000	current_liability	0	Corporation tax payable
+224000	current_liability	0	Bank overdraft and short-term loans
+225000	credit_card	0	Company credit card
+226000	current_liability	0	Directors' loan account (liability)
+230000	non_current_liability	0	Bank loans due after one year
+231000	non_current_liability	0	Hire purchase and lease liabilities
+232000	non_current_liability	0	Provisions for liabilities
+300000	equity	0	Ordinary share capital
+300500	equity	0	Share premium
+301000	equity	0	Retained earnings (profit and loss reserve)
+301500	equity	0	Dividends paid
+302000	current_year_result	0	Profit or loss for the year
+400000	income	0	Sales - goods
+400100	income	0	Sales - services
+400200	income	0	Sales - exports
+400300	income	0	Sales - zero-rated and exempt
+400900	income	0	Discounts allowed
+401000	other_income	0	Other operating income
+401500	other_income	0	Interest received
+402000	other_income	0	Foreign exchange gains
+402500	other_income	0	Cash over
+500000	cost_of_sales	0	Purchases - goods for resale
+500100	cost_of_sales	0	Purchases - raw materials
+500200	cost_of_sales	0	Subcontractors
+500300	cost_of_sales	0	Carriage inwards and import duty
+500400	cost_of_sales	0	Stock adjustments
+500900	cost_of_sales	0	Discounts received
+600000	expense	0	Salaries and wages
+600100	expense	0	Employer's National Insurance
+600200	expense	0	Employer's pension contributions
+600300	expense	0	Directors' remuneration
+600400	expense	0	Staff training and welfare
+610000	expense	0	Rent
+610100	expense	0	Business rates
+610200	expense	0	Light, heat and power
+610300	expense	0	Repairs and maintenance
+610400	expense	0	Cleaning
+610500	expense	0	Insurance
+620000	expense	0	Motor expenses
+620100	expense	0	Travel and subsistence
+620200	expense	0	Entertainment (non-deductible)
+630000	expense	0	Advertising and marketing
+640000	expense	0	Telephone and internet
+640100	expense	0	Software and IT services
+640200	expense	0	Postage and courier
+640300	expense	0	Printing and stationery
+640400	expense	0	Subscriptions
+650000	expense	0	Accountancy fees
+650100	expense	0	Legal and professional fees
+650200	expense	0	Bank charges
+650300	expense	0	Bad debts written off
+650400	expense	0	General expenses
+650500	expense	0	Cash short
+660000	depreciation	0	Depreciation
+660100	depreciation	0	Amortisation
+700000	other_expense	0	Bank loan interest
+700100	other_expense	0	Other interest payable
+700200	other_expense	0	Foreign exchange losses
+700300	other_expense	0	Penalties and fines (non-deductible)
+800000	expense	0	Corporation tax
+900000	current_asset	1	Suspense account

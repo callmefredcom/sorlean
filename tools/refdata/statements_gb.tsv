@@ -1,0 +1,31 @@
+report	code	parent	sign	prefixes	types	en
+balance_sheet	B	G	+			B. Fixed assets
+balance_sheet	B.I	B	+	016,017		I. Intangible assets
+balance_sheet	B.II	B	+	010,011,012,013,014,015	fixed_asset	II. Tangible assets
+balance_sheet	B.III	B	+	018	non_current_asset	III. Investments
+balance_sheet	C	F	+			C. Current assets
+balance_sheet	C.I	C	+	100		I. Stocks
+balance_sheet	C.II	C	+	110,111,113,122,2201,900	receivable,current_asset	II. Debtors
+balance_sheet	C.IV	C	+	120,121,123	liquidity	IV. Cash at bank and in hand
+balance_sheet	D	F	+	112	prepaid_expense	D. Prepayments and accrued income
+balance_sheet	E	F	-	21,22	payable,current_liability,credit_card	E. Creditors: amounts falling due within one year
+balance_sheet	F	G	+			F. Net current assets (liabilities)
+balance_sheet	G	net_assets	+			G. Total assets less current liabilities
+balance_sheet	H	net_assets	-	230,231	non_current_liability	H. Creditors: amounts falling due after more than one year
+balance_sheet	I	net_assets	-	232		I. Provisions for liabilities
+balance_sheet	J	net_assets	-	2120,2125		J. Accruals and deferred income
+balance_sheet	net_assets		+			Net assets
+balance_sheet	K.I	K	-	3000		I. Called up share capital
+balance_sheet	K.II	K	-	3005		II. Share premium account
+balance_sheet	K.V	K	-	3010,3015,302	equity,current_year_result	V. Profit and loss account
+balance_sheet	K		-			K. Capital and reserves
+profit_loss	1	3	-	400	income	1. Turnover
+profit_loss	2	3	+	500	cost_of_sales	2. Cost of sales
+profit_loss	3	14	-			3. Gross profit or loss
+profit_loss	5	14	+	6,7002,7003	expense,depreciation	5. Administrative expenses
+profit_loss	6	14	-	4010,4020,4025		6. Other operating income
+profit_loss	10	14	-	4015	other_income	10. Other interest receivable and similar income
+profit_loss	12	14	+	7000,7001	other_expense	12. Interest payable and similar expenses
+profit_loss	13	14	+	800		13. Tax on profit or loss
+profit_loss	14	16	-			14. Profit or loss after taxation
+profit_loss	16		-			16. Profit or loss for the financial year

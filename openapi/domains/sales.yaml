@@ -1,0 +1,4612 @@
+openapi: 3.1.0
+info:
+  title: LeanERP API — sales
+  version: 0.1.0
+  description: "REST API over the LeanERP PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+    \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
+    \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
+    \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
+    2. **You enter facts, the server derives the rest.** Fields marked read-only (totals, taxes, document numbers, stock\n\
+    \   quantities, statuses) are computed. Create a sales order with a party, add lines with a variant and a quantity,\n\
+    \   and prices, taxes and totals fill in.\n3. **State is changed only by actions.** A field such as `state` is read-only;\
+    \ its description names the action that\n   moves it (`sales_order_confirm`, `accounting_journal_entry_post`, ...). Writing\
+    \ it directly returns 422 `action_only`.\n4. **Errors tell you what to do.** Every error is `application/problem+json`\
+    \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
+    \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
+    \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
+    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
+    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
+    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
+    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
+    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
+    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
+    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
+    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
+    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
+    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
+    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
+    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
+    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
+    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
+    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
+    \ name an action.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
+    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
+    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
+    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
+    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
+    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
+    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
+    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
+    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
+    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
+    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
+    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
+    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
+    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+- url: https://erp.example.com/api/v1
+  description: Replace with your deployment.
+security:
+- apiKey: []
+tags:
+- name: sales
+  description: Quotations, sales orders, invoicing from orders, loyalty and coupons.
+paths:
+  /sales/actions/apply_code:
+    post:
+      operationId: sales_apply_code
+      tags:
+      - sales
+      summary: Apply a promo code, coupon, loyalty card or gift card to a quotation
+      description: 'Apply a promo code, coupon, loyalty card or gift card to a quotation: adds the reward line (discount,
+        free product or gift-card payment) and debits the card. Returns the id of the line added.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.apply_code
+      x-when:
+        state:
+        - draft
+        - sent
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+                code:
+                  type: string
+                  description: Code.
+              required:
+              - order_id
+              - code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/actions/order_cancel:
+    post:
+      operationId: sales_order_cancel
+      tags:
+      - sales
+      summary: Cancel a quotation or order
+      description: 'Cancel a quotation or order: cancels open deliveries and draft invoices. Refused once goods are delivered
+        or invoices posted.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.order_cancel
+      x-when:
+        state:
+        - draft
+        - sent
+        - confirmed
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+              required:
+              - order_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/actions/order_confirm:
+    post:
+      operationId: sales_order_confirm
+      tags:
+      - sales
+      summary: Confirm a quotation into a sales order
+      description: 'Confirm a quotation into a sales order: checks credit limit and signature, creates and reserves the delivery
+        for goods, marks the linked opportunity won. Returns the order number.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.order_confirm
+      x-when:
+        state:
+        - draft
+        - sent
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+              required:
+              - order_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/actions/order_create_invoice:
+    post:
+      operationId: sales_order_create_invoice
+      tags:
+      - sales
+      summary: Create a customer invoice for everything currently invoiceable on a confirmed order (ordered or delivered…
+      description: 'Create a customer invoice for everything currently invoiceable on a confirmed order (ordered or delivered
+        quantities per product policy), deducting earlier down payments. With p_downpayment_percent, create a down-payment
+        invoice instead. Returns the invoice (accounting.journal_entry) id, draft unless p_post.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.order_create_invoice
+      x-when:
+        state:
+        - confirmed
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+                downpayment_percent:
+                  type: number
+                  description: Optional.
+                post:
+                  type: boolean
+                  default: false
+                  description: Post.
+              required:
+              - order_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/actions/order_reset_to_draft:
+    post:
+      operationId: sales_order_reset_to_draft
+      tags:
+      - sales
+      summary: Turn a cancelled or sent quotation back into a draft
+      description: 'Turn a cancelled or sent quotation back into a draft.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.order_reset_to_draft
+      x-when:
+        state:
+        - cancelled
+        - sent
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+              required:
+              - order_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/actions/order_send:
+    post:
+      operationId: sales_order_send
+      tags:
+      - sales
+      summary: Mark a quotation as sent and e-mail it to the customer using a message template (if the template exists)
+      description: 'Mark a quotation as sent and e-mail it to the customer using a message template (if the template exists).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.order_send
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+                template_code:
+                  type: string
+                  default: sales.quotation
+                  description: Template code.
+              required:
+              - order_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/actions/order_set_delivery:
+    post:
+      operationId: sales_order_set_delivery
+      tags:
+      - sales
+      summary: Choose the shipping method of an order
+      description: 'Choose the shipping method of an order: computes the price from the carrier''s rules and adds (or replaces)
+        the delivery line. Returns the shipping price in company currency.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.order_set_delivery
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+                carrier_id:
+                  type: integer
+                  format: int64
+                  description: Id of the carrier.
+                  x-references: inventory.carrier
+              required:
+              - order_id
+              - carrier_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - number
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/actions/order_set_locked:
+    post:
+      operationId: sales_order_set_locked
+      tags:
+      - sales
+      summary: Lock a confirmed order against changes, or unlock it
+      description: 'Lock a confirmed order against changes, or unlock it.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: sales.order_set_locked
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: sales.sales_order
+                locked:
+                  type: boolean
+                  default: true
+                  description: Locked.
+              required:
+              - order_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_cards:
+    get:
+      operationId: sales_loyalty_card_list
+      tags:
+      - sales
+      summary: List loyalty cards
+      description: 'A customer''s balance in a program: loyalty card, single coupon, gift card or e-wallet (points = money
+        for the last two).
+
+
+        Returns a page of sales.loyalty_card rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: program_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where program_id equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesLoyaltyCard'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_loyalty_card_create
+      tags:
+      - sales
+      summary: Create a loyalty card
+      description: Creates a sales.loyalty_card row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesLoyaltyCardInput'
+              - type: object
+                required:
+                - program_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_cards/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_loyalty_card_get
+      tags:
+      - sales
+      summary: Get a loyalty card
+      description: Returns one sales.loyalty_card row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_loyalty_card_update
+      tags:
+      - sales
+      summary: Update a loyalty card
+      description: Changes the given fields of a sales.loyalty_card row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesLoyaltyCardInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_loyalty_card_delete
+      tags:
+      - sales
+      summary: Delete a loyalty card
+      description: Deletes a sales.loyalty_card row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_histories:
+    get:
+      operationId: sales_loyalty_history_list
+      tags:
+      - sales
+      summary: List loyalty histories
+      description: 'Ledger of points earned and spent on a card, per source document.
+
+
+        Returns a page of sales.loyalty_history rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: card_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where card_id equals this value.
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where entity_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesLoyaltyHistory'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_loyalty_history_create
+      tags:
+      - sales
+      summary: Create a loyalty history
+      description: Creates a sales.loyalty_history row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesLoyaltyHistoryInput'
+              - type: object
+                required:
+                - card_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_histories/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_loyalty_history_get
+      tags:
+      - sales
+      summary: Get a loyalty history
+      description: Returns one sales.loyalty_history row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_loyalty_history_update
+      tags:
+      - sales
+      summary: Update a loyalty history
+      description: Changes the given fields of a sales.loyalty_history row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesLoyaltyHistoryInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_loyalty_history_delete
+      tags:
+      - sales
+      summary: Delete a loyalty history
+      description: Deletes a sales.loyalty_history row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_programs:
+    get:
+      operationId: sales_loyalty_program_list
+      tags:
+      - sales
+      summary: List loyalty programs
+      description: 'Promotion engine program: loyalty points, coupons, promo codes, automatic promotions, gift cards, e-wallets.
+        Rules say how points are earned; rewards say what points buy.
+
+
+        Returns a page of sales.loyalty_program rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - loyalty
+          - coupon
+          - promotion
+          - promo_code
+          - gift_card
+          - ewallet
+          - buy_x_get_y
+          - next_order_coupon
+        description: Only rows where type equals this value.
+      - name: trigger
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - auto
+          - with_code
+        description: Only rows where trigger equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: currency_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where currency_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesLoyaltyProgram'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_loyalty_program_create
+      tags:
+      - sales
+      summary: Create a loyalty program
+      description: Creates a sales.loyalty_program row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesLoyaltyProgramInput'
+              - type: object
+                required:
+                - name
+                - type
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyProgram'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_programs/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_loyalty_program_get
+      tags:
+      - sales
+      summary: Get a loyalty program
+      description: Returns one sales.loyalty_program row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyProgram'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_loyalty_program_update
+      tags:
+      - sales
+      summary: Update a loyalty program
+      description: Changes the given fields of a sales.loyalty_program row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesLoyaltyProgramInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyProgram'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_loyalty_program_delete
+      tags:
+      - sales
+      summary: Delete a loyalty program
+      description: Deletes a sales.loyalty_program row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_rewards:
+    get:
+      operationId: sales_loyalty_reward_list
+      tags:
+      - sales
+      summary: List loyalty rewards
+      description: 'What points can be exchanged for: a discount, a free product or free shipping. line_variant_id is the
+        service product used for the discount line.
+
+
+        Returns a page of sales.loyalty_reward rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: program_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where program_id equals this value.
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - discount
+          - product
+          - shipping
+        description: Only rows where type equals this value.
+      - name: discount_mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - percent
+          - per_point
+          - per_order
+        description: Only rows where discount_mode equals this value.
+      - name: discount_scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - order
+          - cheapest
+          - specific
+        description: Only rows where discount_scope equals this value.
+      - name: reward_variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where reward_variant_id equals this value.
+      - name: line_variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where line_variant_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesLoyaltyReward'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_loyalty_reward_create
+      tags:
+      - sales
+      summary: Create a loyalty reward
+      description: Creates a sales.loyalty_reward row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesLoyaltyRewardInput'
+              - type: object
+                required:
+                - program_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyReward'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_rewards/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_loyalty_reward_get
+      tags:
+      - sales
+      summary: Get a loyalty reward
+      description: Returns one sales.loyalty_reward row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyReward'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_loyalty_reward_update
+      tags:
+      - sales
+      summary: Update a loyalty reward
+      description: Changes the given fields of a sales.loyalty_reward row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesLoyaltyRewardInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyReward'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_loyalty_reward_delete
+      tags:
+      - sales
+      summary: Delete a loyalty reward
+      description: Deletes a sales.loyalty_reward row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_rules:
+    get:
+      operationId: sales_loyalty_rule_list
+      tags:
+      - sales
+      summary: List loyalty rules
+      description: 'Earning condition: when the order meets the minimums on matching products (optionally unlocked by a promo
+        code), grant points.
+
+
+        Returns a page of sales.loyalty_rule rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: program_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where program_id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: category_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where category_id equals this value.
+      - name: points_mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - per_order
+          - per_money
+          - per_unit
+        description: Only rows where points_mode equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesLoyaltyRule'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_loyalty_rule_create
+      tags:
+      - sales
+      summary: Create a loyalty rule
+      description: Creates a sales.loyalty_rule row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesLoyaltyRuleInput'
+              - type: object
+                required:
+                - program_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/loyalty_rules/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_loyalty_rule_get
+      tags:
+      - sales
+      summary: Get a loyalty rule
+      description: Returns one sales.loyalty_rule row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_loyalty_rule_update
+      tags:
+      - sales
+      summary: Update a loyalty rule
+      description: Changes the given fields of a sales.loyalty_rule row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesLoyaltyRuleInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLoyaltyRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_loyalty_rule_delete
+      tags:
+      - sales
+      summary: Delete a loyalty rule
+      description: Deletes a sales.loyalty_rule row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/order_analysises:
+    get:
+      operationId: sales_order_analysis_list
+      tags:
+      - sales
+      summary: List order analysises
+      description: 'Sales order lines flattened for analysis, amounts in company currency with margin and amount still to
+        invoice.
+
+
+        Returns a page of sales.order_analysis rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesOrderAnalysis'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /sales/quote_templates:
+    get:
+      operationId: sales_quote_template_list
+      tags:
+      - sales
+      summary: List quote templates
+      description: 'Reusable quotation skeleton. lines = [{variant_id, quantity, name, is_optional}] copied onto a new quotation.
+
+
+        Returns a page of sales.quote_template rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: requires_signature
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where requires_signature equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesQuoteTemplate'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_quote_template_create
+      tags:
+      - sales
+      summary: Create a quote template
+      description: Creates a sales.quote_template row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesQuoteTemplateInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesQuoteTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/quote_templates/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_quote_template_get
+      tags:
+      - sales
+      summary: Get a quote template
+      description: Returns one sales.quote_template row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesQuoteTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_quote_template_update
+      tags:
+      - sales
+      summary: Update a quote template
+      description: Changes the given fields of a sales.quote_template row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesQuoteTemplateInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesQuoteTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_quote_template_delete
+      tags:
+      - sales
+      summary: Delete a quote template
+      description: Deletes a sales.quote_template row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/sales_order_lines:
+    get:
+      operationId: sales_sales_order_line_list
+      tags:
+      - sales
+      summary: List sales order lines
+      description: 'Line of a quotation / sales order. Give variant_id and quantity; name, unit_id, unit_price (from the price
+        list) and tax_ids (from the product and tax regime) default automatically when omitted.
+
+
+        Returns a page of sales.sales_order_line rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: order_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where order_id equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - product
+          - section
+          - note
+        description: Only rows where kind equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: unit_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where unit_id equals this value.
+      - name: delivered_manually
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where delivered_manually equals this value.
+      - name: is_downpayment
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_downpayment equals this value.
+      - name: is_delivery
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_delivery equals this value.
+      - name: is_optional
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_optional equals this value.
+      - name: is_reward
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_reward equals this value.
+      - name: linked_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where linked_line_id equals this value.
+      - name: event_ticket_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_ticket_id equals this value.
+      - name: event_booth_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_booth_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesSalesOrderLine'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_sales_order_line_create
+      tags:
+      - sales
+      summary: Create a sales order line
+      description: Creates a sales.sales_order_line row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesSalesOrderLineInput'
+              - type: object
+                required:
+                - order_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSalesOrderLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/sales_order_lines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_sales_order_line_get
+      tags:
+      - sales
+      summary: Get a sales order line
+      description: Returns one sales.sales_order_line row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSalesOrderLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_sales_order_line_update
+      tags:
+      - sales
+      summary: Update a sales order line
+      description: Changes the given fields of a sales.sales_order_line row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesSalesOrderLineInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSalesOrderLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_sales_order_line_delete
+      tags:
+      - sales
+      summary: Delete a sales order line
+      description: Deletes a sales.sales_order_line row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/sales_orders:
+    get:
+      operationId: sales_sales_order_list
+      tags:
+      - sales
+      summary: List sales orders
+      description: 'Quotation (state draft/sent) that becomes a sales order when confirmed. Confirmation reserves and ships
+        storable goods and creates tasks for services.
+
+
+        Returns a page of sales.sales_order rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - sent
+          - confirmed
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: is_locked
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_locked equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: invoice_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where invoice_party_id equals this value.
+      - name: shipping_party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where shipping_party_id equals this value.
+      - name: price_list_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where price_list_id equals this value.
+      - name: currency_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where currency_id equals this value.
+      - name: payment_term_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where payment_term_id equals this value.
+      - name: tax_regime_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where tax_regime_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - name: team_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where team_id equals this value.
+      - name: lead_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where lead_id equals this value.
+      - name: campaign_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where campaign_id equals this value.
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where warehouse_id equals this value.
+      - name: ship_policy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - partial
+          - complete
+        description: Only rows where ship_policy equals this value.
+      - name: carrier_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where carrier_id equals this value.
+      - name: template_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where template_id equals this value.
+      - name: requires_signature
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where requires_signature equals this value.
+      - name: analytic_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where analytic_account_id equals this value.
+      - name: invoicing_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - nothing
+          - to_invoice
+          - invoiced
+          - upsell
+        description: Only rows where invoicing_status equals this value.
+      - name: delivery_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - nothing
+          - pending
+          - partial
+          - full
+        description: Only rows where delivery_status equals this value.
+      - name: site_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where site_id equals this value.
+      - name: visitor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where visitor_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesSalesOrder'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: sales_sales_order_create
+      tags:
+      - sales
+      summary: Create a sales order
+      description: 'Creates a sales.sales_order row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+
+
+        `state` cannot be set here: draft -> sent -> confirmed, or cancelled. Use sales.order_confirm / order_cancel / order_send.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/SalesSalesOrderInput'
+              - type: object
+                required:
+                - party_id
+                - currency_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSalesOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/sales_orders/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_sales_order_get
+      tags:
+      - sales
+      summary: Get a sales order
+      description: Returns one sales.sales_order row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSalesOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: sales_sales_order_update
+      tags:
+      - sales
+      summary: Update a sales order
+      description: Changes the given fields of a sales.sales_order row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesSalesOrderInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSalesOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: sales_sales_order_delete
+      tags:
+      - sales
+      summary: Delete a sales order
+      description: Deletes a sales.sales_order row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /sales/sales_orders/{id}/pdf:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: sales_sales_order_pdf
+      tags:
+      - sales
+      summary: Download a sales order as PDF
+      description: Renders the quotation (state draft/sent) or order confirmation as an A4 PDF, served as a download named
+        after the document number. 404 when the row does not exist or is not visible to you; 503 `pdf_unavailable` when the
+        PDF engine is missing on the server (run tools/get-typst.sh).
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: The PDF engine is not installed (code pdf_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: API key of a user (core.credential kind api_key). Agents should use a dedicated user of kind `agent` with
+        the narrowest roles that do the job.
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      description: RFC 9457 problem details. `code` is stable and machine-readable; `hint` says how to recover.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code, e.g. entry_unbalanced, credit_limit, not_found, action_only, permission_denied,
+            validation_failed, conflict.
+          examples:
+          - order_not_quotation
+        detail:
+          type: string
+          description: Human-readable explanation.
+        hint:
+          type: string
+          description: What to do next, when the server knows.
+        field:
+          type: string
+          description: Offending field for validation errors.
+    Filter:
+      type: object
+      description: 'Conditions combined with AND. Key = column name. Value = a literal (equals) or an object with one operator:
+        eq, ne, gt, gte, lt, lte, in (array), like, ilike (SQL patterns with %), is_null (boolean), contains (array or JSON
+        containment, e.g. on `extra`), overlaps (ranges and arrays). Combine with the keys `or` and `and` (arrays of Filter
+        objects) and `not` (a Filter object); they nest.'
+      additionalProperties: true
+      examples:
+      - state: confirmed
+        gross_total:
+          gte: 1000
+        party_id:
+          in:
+          - 10
+          - 12
+      - or:
+        - email:
+            ilike: '%@acme.com'
+        - name:
+            ilike: acme%
+      - not:
+          state:
+            in:
+            - cancelled
+            - done
+        extra:
+          contains:
+            customer_tier: gold
+    SalesLoyaltyCard:
+      type: object
+      description: 'A customer''s balance in a program: loyalty card, single coupon, gift card or e-wallet (points = money
+        for the last two).'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        program_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_program
+          description: Id of a sales.loyalty_program row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        code:
+          type: string
+          description: Short unique code.
+        points:
+          type: number
+          description: Points.
+          default: 0
+        expires_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Expires date.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    SalesLoyaltyCardInput:
+      type: object
+      description: Writable fields of sales.loyalty_card.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        program_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_program
+          description: Id of a sales.loyalty_program row.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        code:
+          type: string
+          description: Short unique code.
+        points:
+          type: number
+          description: Points.
+          default: 0
+        expires_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Expires date.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    SalesLoyaltyHistory:
+      type: object
+      description: Ledger of points earned and spent on a card, per source document.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        card_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_card
+          description: Id of a sales.loyalty_card row.
+        entity:
+          type:
+          - string
+          - 'null'
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Id of the row this is attached to.
+        issued:
+          type: number
+          description: Issued.
+          default: 0
+        used:
+          type: number
+          description: Used.
+          default: 0
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+    SalesLoyaltyHistoryInput:
+      type: object
+      description: Writable fields of sales.loyalty_history.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        card_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_card
+          description: Id of a sales.loyalty_card row.
+        entity:
+          type:
+          - string
+          - 'null'
+          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+        entity_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Id of the row this is attached to.
+        issued:
+          type: number
+          description: Issued.
+          default: 0
+        used:
+          type: number
+          description: Used.
+          default: 0
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+    SalesLoyaltyProgram:
+      type: object
+      description: 'Promotion engine program: loyalty points, coupons, promo codes, automatic promotions, gift cards, e-wallets.
+        Rules say how points are earned; rewards say what points buy.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        type:
+          type: string
+          enum:
+          - loyalty
+          - coupon
+          - promotion
+          - promo_code
+          - gift_card
+          - ewallet
+          - buy_x_get_y
+          - next_order_coupon
+          description: Type; see the allowed values.
+        trigger:
+          type: string
+          enum:
+          - auto
+          - with_code
+          description: Trigger.
+          default: auto
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        currency_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        max_usage:
+          type:
+          - integer
+          - 'null'
+          description: Max usage.
+        usage_count:
+          type: integer
+          description: Usage count.
+          default: 0
+        channels:
+          type: array
+          items:
+            type: string
+          description: Channels.
+        price_list_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Price list ids.
+        points_label:
+          type: string
+          description: Points label.
+          default: points
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    SalesLoyaltyProgramInput:
+      type: object
+      description: Writable fields of sales.loyalty_program.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        type:
+          type: string
+          enum:
+          - loyalty
+          - coupon
+          - promotion
+          - promo_code
+          - gift_card
+          - ewallet
+          - buy_x_get_y
+          - next_order_coupon
+          description: Type; see the allowed values.
+        trigger:
+          type: string
+          enum:
+          - auto
+          - with_code
+          description: Trigger.
+          default: auto
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        currency_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        valid:
+          type: object
+          description: Period during which the row applies.
+          properties:
+            from:
+              type:
+              - string
+              - 'null'
+              format: date
+            to:
+              type:
+              - string
+              - 'null'
+              format: date
+        max_usage:
+          type:
+          - integer
+          - 'null'
+          description: Max usage.
+        usage_count:
+          type: integer
+          description: Usage count.
+          default: 0
+        channels:
+          type: array
+          items:
+            type: string
+          description: Channels.
+        price_list_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Price list ids.
+        points_label:
+          type: string
+          description: Points label.
+          default: points
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    SalesLoyaltyReward:
+      type: object
+      description: 'What points can be exchanged for: a discount, a free product or free shipping. line_variant_id is the
+        service product used for the discount line.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        program_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_program
+          description: Id of a sales.loyalty_program row.
+        type:
+          type: string
+          enum:
+          - discount
+          - product
+          - shipping
+          description: Type; see the allowed values.
+          default: discount
+        required_points:
+          type: number
+          description: Required points.
+          default: 1
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        discount_mode:
+          type: string
+          enum:
+          - percent
+          - per_point
+          - per_order
+          description: Discount mode.
+          default: percent
+        discount_scope:
+          type: string
+          enum:
+          - order
+          - cheapest
+          - specific
+          description: Discount scope.
+          default: order
+        discount_product_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Discount product ids.
+        max_discount:
+          type:
+          - number
+          - 'null'
+          description: Max discount.
+        reward_variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        reward_qty:
+          type: number
+          description: Reward qty.
+          default: 1
+        line_variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+    SalesLoyaltyRewardInput:
+      type: object
+      description: Writable fields of sales.loyalty_reward.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        program_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_program
+          description: Id of a sales.loyalty_program row.
+        type:
+          type: string
+          enum:
+          - discount
+          - product
+          - shipping
+          description: Type; see the allowed values.
+          default: discount
+        required_points:
+          type: number
+          description: Required points.
+          default: 1
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        discount_mode:
+          type: string
+          enum:
+          - percent
+          - per_point
+          - per_order
+          description: Discount mode.
+          default: percent
+        discount_scope:
+          type: string
+          enum:
+          - order
+          - cheapest
+          - specific
+          description: Discount scope.
+          default: order
+        discount_product_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Discount product ids.
+        max_discount:
+          type:
+          - number
+          - 'null'
+          description: Max discount.
+        reward_variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        reward_qty:
+          type: number
+          description: Reward qty.
+          default: 1
+        line_variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+    SalesLoyaltyRule:
+      type: object
+      description: 'Earning condition: when the order meets the minimums on matching products (optionally unlocked by a promo
+        code), grant points.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        program_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_program
+          description: Id of a sales.loyalty_program row.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        min_qty:
+          type: number
+          description: Min qty.
+          default: 1
+        min_amount:
+          type: number
+          description: Min amount.
+          default: 0
+        product_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Product ids.
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        points_mode:
+          type: string
+          enum:
+          - per_order
+          - per_money
+          - per_unit
+          description: Points mode.
+          default: per_order
+        points:
+          type: number
+          description: Points.
+          default: 1
+    SalesLoyaltyRuleInput:
+      type: object
+      description: Writable fields of sales.loyalty_rule.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        program_id:
+          type: integer
+          format: int64
+          x-references: sales.loyalty_program
+          description: Id of a sales.loyalty_program row.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        min_qty:
+          type: number
+          description: Min qty.
+          default: 1
+        min_amount:
+          type: number
+          description: Min amount.
+          default: 0
+        product_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Product ids.
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.category
+          description: Id of a catalog.category row.
+        points_mode:
+          type: string
+          enum:
+          - per_order
+          - per_money
+          - per_unit
+          description: Points mode.
+          default: per_order
+        points:
+          type: number
+          description: Points.
+          default: 1
+    SalesOrderAnalysis:
+      type: object
+      description: Sales order lines flattened for analysis, amounts in company currency with margin and amount still to invoice.
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Order id.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        state:
+          type:
+          - string
+          - 'null'
+          description: Life-cycle state.
+          readOnly: true
+        ordered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Order date.
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        account_holder_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Account holder id.
+          readOnly: true
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: User responsible for the row.
+          readOnly: true
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Team id.
+          readOnly: true
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Marketing campaign credited.
+          readOnly: true
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+          readOnly: true
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+          readOnly: true
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Warehouse id.
+          readOnly: true
+        country_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Country id.
+          readOnly: true
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product variant.
+          readOnly: true
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product.
+          readOnly: true
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Category.
+          readOnly: true
+        quantity:
+          type:
+          - number
+          - 'null'
+          description: Quantity.
+          readOnly: true
+        delivered_qty:
+          type:
+          - number
+          - 'null'
+          description: Delivered qty.
+          readOnly: true
+        invoiced_qty:
+          type:
+          - number
+          - 'null'
+          description: Invoiced qty.
+          readOnly: true
+        untaxed_company:
+          type:
+          - number
+          - 'null'
+          description: Untaxed company.
+          readOnly: true
+        total_company:
+          type:
+          - number
+          - 'null'
+          description: Total company.
+          readOnly: true
+        margin_company:
+          type:
+          - number
+          - 'null'
+          description: Margin company.
+          readOnly: true
+        untaxed_to_invoice_company:
+          type:
+          - number
+          - 'null'
+          description: Untaxed to invoice company.
+          readOnly: true
+    SalesQuoteTemplate:
+      type: object
+      description: Reusable quotation skeleton. lines = [{variant_id, quantity, name, is_optional}] copied onto a new quotation.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        validity_days:
+          type:
+          - integer
+          - 'null'
+          description: Validity days.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        requires_signature:
+          type: boolean
+          description: Requires signature.
+          default: false
+        prepayment_percent:
+          type:
+          - number
+          - 'null'
+          description: Prepayment percent.
+        lines:
+          description: Line items (JSON array).
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    SalesQuoteTemplateInput:
+      type: object
+      description: Writable fields of sales.quote_template.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Display name / title.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        validity_days:
+          type:
+          - integer
+          - 'null'
+          description: Validity days.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        requires_signature:
+          type: boolean
+          description: Requires signature.
+          default: false
+        prepayment_percent:
+          type:
+          - number
+          - 'null'
+          description: Prepayment percent.
+        lines:
+          description: Line items (JSON array).
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    SalesSalesOrder:
+      type: object
+      description: Quotation (state draft/sent) that becomes a sales order when confirmed. Confirmation reserves and ships
+        storable goods and creates tasks for services.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Order number, assigned on creation.
+        state:
+          type: string
+          enum:
+          - draft
+          - sent
+          - confirmed
+          - cancelled
+          description: draft -> sent -> confirmed, or cancelled. Use sales.order_confirm / order_cancel / order_send.
+          readOnly: true
+          x-changed-by: action
+        is_locked:
+          type: boolean
+          description: Locked orders cannot be modified.
+          default: false
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        invoice_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        shipping_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        ordered_at:
+          type: string
+          format: date-time
+          description: Order date.
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Valid until.
+        promised_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Promised timestamp.
+        price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        currency_rate:
+          type: number
+          description: Currency rate.
+          default: 1
+        payment_term_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.payment_term
+          description: Id of a accounting.payment_term row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Salesperson. Id of a core.app_user row.
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        lead_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.lead
+          description: Id of a crm.lead row.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: Id of a inventory.warehouse row.
+        ship_policy:
+          type: string
+          enum:
+          - partial
+          - complete
+          description: Ship policy.
+          default: partial
+        carrier_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.carrier
+          description: Id of a inventory.carrier row.
+        client_ref:
+          type:
+          - string
+          - 'null'
+          description: Client ref.
+        origin:
+          type:
+          - string
+          - 'null'
+          description: Reference of the document that caused this one.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        template_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.quote_template
+          description: Id of a sales.quote_template row.
+        requires_signature:
+          type: boolean
+          description: Requires signature.
+          default: false
+        signed_by:
+          type:
+          - string
+          - 'null'
+          description: Signed by.
+        signed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Signed timestamp.
+        prepayment_percent:
+          type:
+          - number
+          - 'null'
+          description: Prepayment percent.
+        analytic_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.analytic_account
+          description: Id of a accounting.analytic_account row.
+        net_total:
+          type: number
+          description: Total before tax (server computed).
+          readOnly: true
+        tax_total:
+          type: number
+          description: Total tax (server computed).
+          readOnly: true
+        gross_total:
+          type: number
+          description: Total including tax (server computed).
+          readOnly: true
+        invoicing_status:
+          type: string
+          enum:
+          - nothing
+          - to_invoice
+          - invoiced
+          - upsell
+          description: 'Server computed: nothing, to_invoice, invoiced, upsell (delivered more than ordered).'
+          readOnly: true
+        delivery_status:
+          type: string
+          enum:
+          - nothing
+          - pending
+          - partial
+          - full
+          description: 'Server computed: nothing, pending, partial, full.'
+          readOnly: true
+        access_token:
+          type:
+          - string
+          - 'null'
+          description: Secret token giving link-based access to this row.
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Website the order was placed on; a draft order with site_id is a shopping cart. Id of a web.site row.
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: Id of a web.visitor row.
+        cart_reminder_sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Cart reminder sent timestamp.
+    SalesSalesOrderInput:
+      type: object
+      description: Writable fields of sales.sales_order.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Order number, assigned on creation.
+        is_locked:
+          type: boolean
+          description: Locked orders cannot be modified.
+          default: false
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        invoice_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        shipping_party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        ordered_at:
+          type: string
+          format: date-time
+          description: Order date.
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Valid until.
+        promised_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Promised timestamp.
+        price_list_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.price_list
+          description: Id of a catalog.price_list row.
+        currency_id:
+          type: integer
+          format: int64
+          x-references: core.currency
+          description: Id of a core.currency row.
+        currency_rate:
+          type: number
+          description: Currency rate.
+          default: 1
+        payment_term_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.payment_term
+          description: Id of a accounting.payment_term row.
+        tax_regime_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax_regime
+          description: Id of a accounting.tax_regime row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Salesperson. Id of a core.app_user row.
+        team_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.team
+          description: Id of a crm.team row.
+        lead_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: crm.lead
+          description: Id of a crm.lead row.
+        campaign_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.campaign
+          description: Id of a marketing.campaign row.
+        source:
+          type:
+          - string
+          - 'null'
+          description: Attribution source (core.lookup code, scope marketing.source).
+        medium:
+          type:
+          - string
+          - 'null'
+          description: Attribution medium (core.lookup code, scope marketing.medium).
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: Id of a inventory.warehouse row.
+        ship_policy:
+          type: string
+          enum:
+          - partial
+          - complete
+          description: Ship policy.
+          default: partial
+        carrier_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.carrier
+          description: Id of a inventory.carrier row.
+        client_ref:
+          type:
+          - string
+          - 'null'
+          description: Client ref.
+        origin:
+          type:
+          - string
+          - 'null'
+          description: Reference of the document that caused this one.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+        template_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.quote_template
+          description: Id of a sales.quote_template row.
+        requires_signature:
+          type: boolean
+          description: Requires signature.
+          default: false
+        signed_by:
+          type:
+          - string
+          - 'null'
+          description: Signed by.
+        signed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Signed timestamp.
+        prepayment_percent:
+          type:
+          - number
+          - 'null'
+          description: Prepayment percent.
+        analytic_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.analytic_account
+          description: Id of a accounting.analytic_account row.
+        access_token:
+          type:
+          - string
+          - 'null'
+          description: Secret token giving link-based access to this row.
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.site
+          description: Website the order was placed on; a draft order with site_id is a shopping cart. Id of a web.site row.
+        visitor_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.visitor
+          description: Id of a web.visitor row.
+        cart_reminder_sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Cart reminder sent timestamp.
+    SalesSalesOrderLine:
+      type: object
+      description: Line of a quotation / sales order. Give variant_id and quantity; name, unit_id, unit_price (from the price
+        list) and tax_ids (from the product and tax regime) default automatically when omitted.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        order_id:
+          type: integer
+          format: int64
+          x-references: sales.sales_order
+          description: Id of a sales.sales_order row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        kind:
+          type: string
+          enum:
+          - product
+          - section
+          - note
+          description: Variant of the record; see the allowed values.
+          default: product
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        unit_price:
+          type:
+          - number
+          - 'null'
+          description: Unit price in order currency; defaults from the order price list.
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        tax_ids:
+          type:
+          - array
+          - 'null'
+          items:
+            type: integer
+            format: int64
+          description: accounting.tax ids; default from the product's customer taxes.
+        net_amount:
+          type: number
+          description: Amount before tax (server computed).
+          readOnly: true
+        tax_amount:
+          type: number
+          description: Tax amount (server computed).
+          readOnly: true
+        gross_amount:
+          type: number
+          description: Amount including tax (server computed).
+          readOnly: true
+        unit_cost:
+          type:
+          - number
+          - 'null'
+          description: Cost at the time of sale, for margin.
+        lead_days:
+          type: number
+          description: Lead days.
+          default: 0
+        delivered_qty:
+          type: number
+          description: 'Delivered quantity: from done stock movements for goods, from timesheets/milestones or manual for
+            services.'
+          default: 0
+        invoiced_qty:
+          type: number
+          description: Quantity on non-cancelled invoices (server computed).
+          readOnly: true
+        delivered_manually:
+          type: boolean
+          description: Delivered manually.
+          default: false
+        is_downpayment:
+          type: boolean
+          description: True when downpayment.
+          default: false
+        is_delivery:
+          type: boolean
+          description: True when delivery.
+          default: false
+        is_optional:
+          type: boolean
+          description: True when optional.
+          default: false
+        is_reward:
+          type: boolean
+          description: True when reward.
+          default: false
+        linked_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        route_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Route ids.
+        analytic_distribution:
+          description: Analytic distribution.
+        event_ticket_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.event_ticket
+          description: Event ticket sold by this line; confirming the order registers one attendee per unit. Id of a marketing.event_ticket
+            row.
+        event_booth_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.event_booth
+          description: Id of a marketing.event_booth row.
+    SalesSalesOrderLineInput:
+      type: object
+      description: Writable fields of sales.sales_order_line.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        order_id:
+          type: integer
+          format: int64
+          x-references: sales.sales_order
+          description: Id of a sales.sales_order row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        kind:
+          type: string
+          enum:
+          - product
+          - section
+          - note
+          description: Variant of the record; see the allowed values.
+          default: product
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        quantity:
+          type: number
+          description: Quantity.
+          default: 1
+        unit_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.unit
+          description: Id of a core.unit row.
+        unit_price:
+          type:
+          - number
+          - 'null'
+          description: Unit price in order currency; defaults from the order price list.
+        discount:
+          type: number
+          description: Discount in percent (0-100).
+          default: 0
+        tax_ids:
+          type:
+          - array
+          - 'null'
+          items:
+            type: integer
+            format: int64
+          description: accounting.tax ids; default from the product's customer taxes.
+        unit_cost:
+          type:
+          - number
+          - 'null'
+          description: Cost at the time of sale, for margin.
+        lead_days:
+          type: number
+          description: Lead days.
+          default: 0
+        delivered_qty:
+          type: number
+          description: 'Delivered quantity: from done stock movements for goods, from timesheets/milestones or manual for
+            services.'
+          default: 0
+        delivered_manually:
+          type: boolean
+          description: Delivered manually.
+          default: false
+        is_downpayment:
+          type: boolean
+          description: True when downpayment.
+          default: false
+        is_delivery:
+          type: boolean
+          description: True when delivery.
+          default: false
+        is_optional:
+          type: boolean
+          description: True when optional.
+          default: false
+        is_reward:
+          type: boolean
+          description: True when reward.
+          default: false
+        linked_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: sales.sales_order_line
+          description: Id of a sales.sales_order_line row.
+        route_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Route ids.
+        analytic_distribution:
+          description: Analytic distribution.
+        event_ticket_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.event_ticket
+          description: Event ticket sold by this line; confirming the order registers one attendee per unit. Id of a marketing.event_ticket
+            row.
+        event_booth_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: marketing.event_booth
+          description: Id of a marketing.event_booth row.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Primary key of the row.
+    Filter:
+      name: filter
+      in: query
+      required: false
+      description: Structured filter as URL-encoded JSON, for anything the simple equality parameters cannot express.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Filter'
+    Search:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Full-text search: every word must match the start of a word in the row''s search fields (name, references,
+        e-mails, phones ...; see core.search_fields), ignoring case and accents. `acme bru` finds Acme Brussels.'
+    TextSearch:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive substring search on the row's name / code / reference columns.
+    Expand:
+      name: expand
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated reference columns (up to 10) to embed: `expand=party_id` adds `party` with the referenced
+        row as you may see it (null when hidden).'
+    Count:
+      name: count
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Also return `total`, the number of matching rows.
+    Trash:
+      name: trash
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - exclude
+        - only
+        - include
+        default: exclude
+      description: Rows in the trash (deleted_at set) are left out by default; `only` lists the trash.
+    Permanent:
+      name: permanent
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Delete a row that is already in the trash for good.
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        default: id
+      description: 'Comma-separated columns; prefix with - for descending. Example: -created_at,id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Page size.
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque cursor from `next_cursor` of the previous page, used with the same `order`. Pages are keyed on the
+        last row (rows inserted meanwhile are not skipped or repeated).
+    Fields:
+      name: fields
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 'Comma-separated columns to return (default: all). Use it to keep responses small.'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: Any unique string. Retrying a request with the same key returns the first response instead of repeating
+        the change, even when the retries run concurrently; reusing a key for a different request returns 422 `idempotency_key_reused`.
+        Send it on every create, delete and action call.
+    Companies:
+      name: X-Company-Ids
+      in: header
+      required: false
+      schema:
+        type: string
+        examples:
+        - '1'
+        - 1,3
+      description: 'Comma-separated company ids to work in (must be among the user''s companies); the first is the active
+        company used for new records. Default: the user''s own company.'
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, unknown column, bad filter).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The user's roles do not allow this (code permission_denied).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such row, or it is not visible to this user (code not_found).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflicts with the current state: duplicate key, row still referenced, concurrent change (code conflict).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: A business rule or validation refused the request. `code` names the rule and `hint` the remedy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""End-to-end test of the reference API gateway, acting as AI agents with API keys.
+
+Loads a fresh database, starts server/leanerp_api.py as the unprivileged erp_gateway role and
+drives quote-to-cash over HTTP. Every response is validated against openapi/leanerp.yaml.
+
+    PGHOST=/tmp PGUSER=postgres python3 tests/e2e_api.py [dbname]
+"""
+import json, os, re, subprocess, sys, time, urllib.request, urllib.parse, urllib.error
+import yaml
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB = sys.argv[1] if len(sys.argv) > 1 else "leanerp_e2e"
+PORT = 8765
+BASE = f"http://127.0.0.1:{PORT}"
+SPEC = yaml.safe_load(open(os.path.join(ROOT, "openapi", "leanerp.yaml")))
+REG = Registry().with_resource("urn:spec", Resource(contents=SPEC, specification=DRAFT202012))
+OPS = {}
+for path, item in SPEC["paths"].items():
+    for m, op in item.items():
+        if m in ("get", "post", "patch", "put", "delete"):
+            OPS[(m.upper(), path)] = op
+passed = 0
+
+
+def psql(sql_text):
+    r = subprocess.run(["psql", "-d", DB, "-AtX", "-v", "ON_ERROR_STOP=1", "-c", sql_text], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(r.stderr)
+    return r.stdout.strip()
+
+
+def ok(cond, msg):
+    global passed
+    if not cond:
+        raise AssertionError(msg)
+    passed += 1
+    print("ok  " + msg)
+
+
+def match_op(method, path):
+    parts = path.strip("/").split("/")
+    for (m, tpl), op in OPS.items():
+        tp = tpl.strip("/").split("/")
+        if m == method and len(tp) == len(parts) and all(a == b or a.startswith("{") for a, b in zip(tp, parts)):
+            return op
+    return None
+
+
+def call(key, method, path, body=None, query=None, headers=None, expect=None):
+    url = BASE + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, method=method, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req) as resp:
+            status, raw, ctype = resp.status, resp.read(), resp.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as e:
+        status, raw, ctype = e.code, e.read(), e.headers.get("Content-Type", "")
+    out = json.loads(raw) if raw and "json" in ctype else None
+    # contract check: the operation exists, the status is documented, the body matches its schema
+    op = match_op(method, path)
+    assert op is not None, f"{method} {path} is not in the OpenAPI spec"
+    resp_spec = op["responses"].get(str(status))
+    assert resp_spec is not None, f"{method} {path} returned undocumented status {status}: {out}"
+    if "$ref" in resp_spec:
+        resp_spec = SPEC["components"]["responses"][resp_spec["$ref"].split("/")[-1]]
+    for ct, media in (resp_spec.get("content") or {}).items():
+        if "json" in ct and out is not None:
+            schema = json.loads(json.dumps(media["schema"]).replace('"#/', '"urn:spec#/'))
+            errs = list(Draft202012Validator(schema, registry=REG).iter_errors(out))
+            assert not errs, f"{method} {path} response does not match the spec: {errs[0].message} at {list(errs[0].path)}"
+    if expect is not None:
+        assert status == expect, f"{method} {path}: expected {expect}, got {status}: {out}"
+    return status, out
+
+
+def main():
+    env = {**os.environ}
+    subprocess.run([os.path.join(ROOT, "load.sh"), DB], check=True, env=env, stdout=subprocess.DEVNULL)
+    subprocess.run(["psql", "-q", "-d", DB, "-v", "ON_ERROR_STOP=1", "-f", os.path.join(ROOT, "tests", "01_setup.sql")], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # a warehouse with stock, an agent with sales + warehouse + billing roles, a read-only agent, a portal customer
+    keys = json.loads(psql("""
+      select set_config('app.user_id','1',false), set_config('app.company_ids','1',false);
+      insert into inventory.warehouse (name, code) values ('Main', 'WH');
+      select inventory.adjust((select id from catalog.variant where product_id = 1), (select stock_location_id from inventory.warehouse where code = 'WH'), 100);
+      insert into core.party (id, name, kind) overriding system value values (701,'Sales Agent','person'),(702,'Audit Agent','person');
+      insert into core.party (id, name, kind) overriding system value values (704,'Admin Agent','person');
+      insert into core.app_user (id, login, party_id, kind, company_id) overriding system value values (701,'agent.sales',701,'agent',1),(702,'agent.audit',702,'agent',1),(703,'hank',12,'portal',1),(704,'agent.admin',704,'agent',1);
+      insert into core.user_role select u.id, r.id from core.app_user u join core.role r on
+        (u.id = 701 and r.code in ('employee','sales_manager','inventory_user','billing')) or (u.id = 702 and r.code = 'agent_readonly') or (u.id = 703 and r.code = 'portal') or (u.id = 704 and r.code = 'admin');
+      select json_build_object('sales', core.api_key_create(701, 'e2e'), 'audit', core.api_key_create(702, 'e2e'), 'portal', core.api_key_create(703, 'e2e'), 'admin', core.api_key_create(704, 'e2e'));
+    """).splitlines()[-1])
+    psql("alter role erp_gateway password 'e2e'")
+    # --demo (with an empty key list) switches the setup wizard on; it provisions on its own connection as the database owner
+    demo_keys = os.path.join(ROOT, "tests", ".e2e_keys.json")
+    with open(demo_keys, "w") as f:
+        f.write("[]")
+    env["LEANERP_PROVISION_DSN"] = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}"
+    srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "leanerp_api.py"), "--port", str(PORT),
+                            "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e", "--demo", demo_keys],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    try:
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(BASE + "/health"); break
+            except Exception:
+                time.sleep(0.2)
+        else:
+            sys.exit("server did not start: " + (srv.stdout.read() if srv.poll() is not None else ""))
+        K = keys["sales"]
+
+        st, me = call(K, "GET", "/me", expect=200)
+        ok(me["user"]["login"] == "agent.sales" and "sales_manager" in me["roles"], "whoami returns the agent, its roles and permissions")
+        st, _ = call("wrong-key", "GET", "/me"); ok(st == 401, "unknown API key is rejected (401)")
+
+        # discover a product and a customer
+        st, prods = call(K, "GET", "/catalog/products", query={"q": "widget", "fields": "id,name,sales_price"}, expect=200)
+        ok(len(prods["data"]) == 1 and prods["data"][0]["sales_price"] == 100, "search products by text, with field selection")
+        st, variants = call(K, "GET", "/catalog/variants", query={"product_id": prods["data"][0]["id"]}, expect=200)
+        variant = variants["data"][0]["id"]
+        st, avail = call(K, "POST", "/inventory/actions/available", {"variant_id": variant}, expect=200)
+        ok(avail["result"][0]["available"] == 100, "read-only action: stock availability")
+        st, cust = call(K, "POST", "/core/parties", {"name": "Wayne Enterprises", "is_customer": True, "vat": "BE0477472701",
+                                                      "country_id": int(psql("select id from core.country where code='BE'"))}, expect=201)
+        st, bad = call(K, "POST", "/core/parties", {"name": "Bad", "vat": "BE0000000001"})
+        ok(st == 422 and bad["code"] == "vat_invalid" and "hint" in bad, "business rule violation -> 422 with code and hint (invalid VAT)")
+
+        # quotation: enter facts, the server derives the rest
+        hdr = {"Idempotency-Key": "order-1"}
+        st, order = call(K, "POST", "/sales/sales_orders", {"party_id": cust["id"]}, headers=hdr, expect=201)
+        st, again = call(K, "POST", "/sales/sales_orders", {"party_id": cust["id"]}, headers=hdr, expect=201)
+        ok(again["id"] == order["id"], "idempotent retry returns the same order instead of creating a second one")
+        st, line = call(K, "POST", "/sales/sales_order_lines", {"order_id": order["id"], "variant_id": variant, "quantity": 5}, expect=201)
+        ok(line["unit_price"] == 100 and line["gross_amount"] == 605, "line price and taxes filled in by the server (5 x 100 + 21%)")
+        st, order = call(K, "GET", f"/sales/sales_orders/{order['id']}", expect=200)
+        ok(order["gross_total"] == 605 and order["state"] == "draft" and order["name"].startswith("S"), "order totals and number computed")
+        st, err = call(K, "PATCH", f"/sales/sales_orders/{order['id']}", {"state": "confirmed"})
+        ok(st == 422 and err["code"] == "action_only" and "sales.order_confirm" in err["hint"], "writing state directly -> 422 action_only, hint names the action")
+        st, err = call(K, "PATCH", f"/sales/sales_orders/{order['id']}", {"gross_total": 1})
+        ok(st == 422 and err["code"] == "read_only_field", "computed fields are refused")
+        st, err = call(K, "PATCH", f"/sales/sales_orders/{order['id']}", {"nonsense": 1})
+        ok(st == 400 and err["code"] == "unknown_field" and err["field"] == "nonsense", "unknown field -> 400 naming the field")
+        st, order = call(K, "PATCH", f"/sales/sales_orders/{order['id']}", {"client_ref": "PO-7781", "valid_until": "2027-01-31"}, expect=200)
+        ok(order["client_ref"] == "PO-7781", "partial update")
+
+        # confirm -> deliver -> invoice -> pay
+        st, res = call(K, "POST", "/sales/actions/order_confirm", {"order_id": order["id"]}, headers={"Idempotency-Key": "confirm-1"}, expect=200)
+        ok(res["result"] == order["name"], "action: confirm the order")
+        st, err = call(K, "POST", "/sales/actions/order_confirm", {"order_id": order["id"]})
+        ok(st == 422 and err["code"] == "order_not_quotation", "confirming twice -> 422 order_not_quotation")
+        st, res2 = call(K, "POST", "/sales/actions/order_confirm", {"order_id": order["id"]}, headers={"Idempotency-Key": "confirm-1"}, expect=200)
+        ok(res2 == res, "...but a retry with the same Idempotency-Key replays the first answer")
+        st, tr = call(K, "GET", "/inventory/transfers", query={"group_key": f"sales.sales_order:{order['id']}"}, expect=200)
+        ok(len(tr["data"]) == 1 and tr["data"][0]["state"] == "ready", "delivery created and stock reserved")
+        call(K, "POST", "/inventory/actions/transfer_validate", {"transfer_id": tr["data"][0]["id"]}, expect=200)
+        order_id = order["id"]
+        st, order = call(K, "GET", f"/sales/sales_orders/{order_id}", query={"fields": "delivery_status,invoicing_status"}, expect=200)
+        ok(order == {"delivery_status": "full", "invoicing_status": "to_invoice"}, "order shows delivered / to invoice")
+        st, inv = call(K, "POST", "/sales/actions/order_create_invoice", {"order_id": order_id}, expect=200)
+        call(K, "POST", "/accounting/actions/journal_entry_post", {"journal_entry_id": inv["result"]}, expect=200)
+        st, invoice = call(K, "GET", f"/accounting/journal_entries/{inv['result']}", expect=200)
+        ok(invoice["state"] == "posted" and invoice["gross_total"] == 605 and invoice["name"].startswith("INV/"), "invoice posted with its number")
+        st, lines = call(K, "GET", "/accounting/journal_lines", query={"journal_entry_id": inv["result"], "order": "-debit"}, expect=200)
+        ok(sum(l["debit"] for l in lines["data"]) == sum(l["credit"] for l in lines["data"]) == 605, "journal lines balance (derived tax and receivable lines)")
+        st, pay = call(K, "POST", "/accounting/actions/register_payment", {"journal_entry_ids": [inv["result"]], "journal_id": 3}, expect=200)
+        st, invoice = call(K, "GET", f"/accounting/journal_entries/{inv['result']}", query={"fields": "payment_status,balance_due"}, expect=200)
+        ok(invoice == {"payment_status": "paid", "balance_due": 0}, "invoice paid")
+
+        # the invoice prints as a PDF (typst binary pinned by tools/get-typst.sh, fetched on first use)
+        bin_dir = os.path.join(ROOT, ".bin")
+        if not (os.path.isdir(bin_dir) and any(p.startswith("typst-") for p in os.listdir(bin_dir))):
+            subprocess.run([os.path.join(ROOT, "tools", "get-typst.sh")], check=True, stdout=subprocess.DEVNULL)
+        r = urllib.request.urlopen(urllib.request.Request(BASE + f"/accounting/journal_entries/{inv['result']}/pdf",
+                                                          headers={"Authorization": f"Bearer {K}"}))
+        pdf = r.read()
+        ok(r.headers.get("Content-Type") == "application/pdf" and pdf.startswith(b"%PDF") and len(pdf) > 10240
+           and r.headers.get("Content-Disposition", "").endswith('.pdf"'), "invoice downloads as a PDF named after its number")
+        st, err = call(keys["portal"], "GET", f"/accounting/journal_entries/{inv['result']}/pdf")
+        ok(st == 404 and err["code"] == "not_found", "portal customer of another company gets 404 for that invoice's PDF")
+
+        # filters, pagination, events
+        st, page = call(K, "GET", "/accounting/accounts", query={"limit": 5, "order": "code"}, expect=200)
+        st, page2 = call(K, "GET", "/accounting/accounts", query={"limit": 5, "order": "code", "cursor": page["next_cursor"]}, expect=200)
+        ok(len(page["data"]) == 5 and page2["data"][0]["code"] > page["data"][-1]["code"], "cursor pagination")
+        st, f = call(K, "GET", "/sales/sales_orders", query={"filter": json.dumps({"gross_total": {"gte": 600}, "state": {"in": ["confirmed"]}})}, expect=200)
+        ok([o["id"] for o in f["data"]] == [int(psql("select max(id) from sales.sales_order"))], "structured JSON filter")
+        st, ev = call(K, "GET", "/core/events", query={"filter": json.dumps({"topic": {"like": "sales.%"}})}, expect=200)
+        ok(any(e["topic"] == "sales.sales_order.confirmed" for e in ev["data"]), "business events are readable")
+        st, msg = call(K, "POST", "/comms/actions/post_message", {"entity": "sales.sales_order", "entity_id": f["data"][0]["id"], "body": "Shipped today.", "kind": "note"}, expect=200)
+        st, tb = call(K, "POST", "/accounting/actions/trial_balance", {"company_id": 1, "from": "2026-01-01", "to": "2027-12-31"}, expect=200)
+        ok(round(sum(r["debit"] - r["credit"] for r in tb["result"]), 2) == 0, "table-returning action: trial balance")
+
+        # other identities
+        A = keys["audit"]
+        st, o = call(A, "GET", f"/sales/sales_orders/{f['data'][0]['id']}", expect=200)
+        st, err = call(A, "POST", "/sales/actions/order_cancel", {"order_id": o["id"]})
+        ok(st == 403 and err["code"] == "permission_denied", "read-only agent can read but not act (403)")
+        st, err = call(A, "POST", "/crm/leads", {"name": "x"}); ok(st == 403, "read-only agent cannot create (403)")
+        st, users = call(A, "GET", "/core/app_users", query={"limit": 1}, expect=200)
+        ok("password_hash" not in users["data"][0], "secret columns never appear")
+        P = keys["portal"]
+        st, mine = call(P, "GET", "/sales/sales_orders", expect=200)
+        ok(mine["data"] == [], "portal customer of another company sees none of these orders")
+        st, err = call(P, "GET", f"/sales/sales_orders/{o['id']}"); ok(st == 404, "and gets 404 for an order that is not theirs")
+        st, err = call(K, "GET", "/sales/sales_orders", headers={"X-Company-Ids": "999"}); ok(st == 403, "cannot switch to a company you are not a member of")
+        st, err = call(K, "GET", "/sales/sales_orders/999999"); ok(st == 404 and err["code"] == "not_found", "missing row -> 404 not_found")
+        # an administrator agent opens a French company, installs the French pack and invoices across the border
+        ADM = keys["admin"]
+        st, co = call(ADM, "POST", "/core/actions/company_open", {"name": "Acme France SAS", "country_code": "FR", "vat": "FR40303265045"}, expect=200)
+        fr = co["result"]
+        pack = json.load(open(os.path.join(ROOT, "packs", "fr.json")))
+        H = {"X-Company-Ids": str(fr)}
+        st, res = call(ADM, "POST", "/accounting/actions/load_pack", {"company_id": fr, "pack": pack}, headers=H, expect=200)
+        ok(res["result"]["accounts"] > 300 and res["result"]["taxes"] == len(pack["taxes"]), "French chart of accounts and taxes installed over the API")
+        st, err = call(ADM, "POST", "/accounting/actions/load_pack", {"company_id": fr, "pack": pack}, headers=H)
+        ok(st == 422 and err["code"] == "pack_loaded", "a company takes one pack (422 pack_loaded)")
+        call(ADM, "POST", "/core/actions/set_rates", {"rates": {"USD": 1.1, "GBP": 0.85}, "company_id": fr}, headers=H, expect=200)
+        st, fp = call(ADM, "POST", "/accounting/actions/detect_tax_regime", {"company_id": fr, "party_id": cust["id"]}, headers=H, expect=200)
+        st, fpos = call(ADM, "GET", f"/accounting/tax_regimes/{fp['result']}", headers=H, expect=200)
+        ok(fpos["name"] == "Intra-Community", "French company -> Belgian business customer: intra-EU B2B detected")
+        st, jr = call(ADM, "GET", "/accounting/journals", query={"code": "INV"}, headers=H, expect=200)
+        ok(len(jr["data"]) == 1 and jr["data"][0]["company_id"] == fr, "company header scopes what is visible")
+        st, eur = call(ADM, "GET", "/core/currencies", query={"code": "EUR"}, expect=200)
+        st, inv2 = call(ADM, "POST", "/accounting/journal_entries", {"type": "customer_invoice", "journal_id": jr["data"][0]["id"], "party_id": cust["id"],
+                                                            "currency_id": eur["data"][0]["id"], "invoiced_on": "2027-02-01"}, headers=H, expect=201)
+        ok(inv2["company_id"] == fr and inv2["tax_regime_id"] == fp["result"], "invoice created in the French company with the tax regime applied")
+        call(ADM, "POST", "/accounting/journal_lines", {"journal_entry_id": inv2["id"], "kind": "product", "name": "Conseil", "quantity": 2, "unit_price": 500}, headers=H, expect=201)
+        st, inv2 = call(ADM, "GET", f"/accounting/journal_entries/{inv2['id']}", headers=H, expect=200)
+        ok(inv2["net_total"] == 1000 and inv2["tax_total"] == 0, "default French VAT replaced by the 0% intra-EU tax")
+        st, addr = call(ADM, "POST", "/core/actions/format_address", {"party_id": cust["id"]}, expect=200)
+        ok(addr["result"].startswith("Wayne Enterprises"), "address formatted per country")
+
+        # concurrent retries with one Idempotency-Key create one row; reusing the key for another body is refused
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as ex:
+            got = list(ex.map(lambda _: call(K, "POST", "/crm/leads", {"name": "Race lead"}, headers={"Idempotency-Key": "race-1"}), range(8)))
+        ok(all(s == 201 for s, _ in got) and len({b["id"] for _, b in got}) == 1 and psql("select count(*) from crm.lead where name = 'Race lead'") == "1",
+           "8 concurrent retries with the same Idempotency-Key create exactly one lead")
+        st, err = call(K, "POST", "/crm/leads", {"name": "Other lead"}, headers={"Idempotency-Key": "race-1"})
+        ok(st == 422 and err["code"] == "idempotency_key_reused", "same key with a different body -> 422 idempotency_key_reused")
+
+        # keyset pagination: no row skipped or repeated on duplicate sort values, nor when rows arrive between pages
+        for i in range(7):
+            call(K, "POST", "/core/parties", {"name": "Dup Co", "email": f"dup{i}@dup.example"}, expect=201)
+        seen, cur = [], None
+        while True:
+            st, pg = call(K, "GET", "/core/parties", query={"q": "dup", "order": "name", "limit": 3, "count": "true", **({"cursor": cur} if cur else {})}, expect=200)
+            seen += [p["id"] for p in pg["data"]]
+            if len(seen) == 3:
+                call(K, "POST", "/core/parties", {"name": "Dup Co", "email": "late@dup.example"}, expect=201)
+            cur = pg["next_cursor"]
+            if not cur:
+                break
+        ok(len(seen) == len(set(seen)) == 8 and pg["total"] == 8, "pages keyed on the last row: duplicates and late inserts neither skipped nor repeated")
+        st, f = call(K, "GET", "/core/parties", query={"filter": json.dumps({"and": [{"name": "Dup Co"}, {"not": {"email": {"ilike": "dup0%"}}}]}), "count": "true"}, expect=200)
+        ok(f["total"] == 7, "filters nest with and / not")
+
+        # full-text search, expansion of references
+        st, s = call(K, "GET", "/core/parties", query={"q": "wayne ent"}, expect=200)
+        ok([p["id"] for p in s["data"]] == [cust["id"]], "q is full-text and prefix-matching")
+        st, s = call(K, "POST", "/core/actions/search", {"query": "dup.example"}, expect=200)
+        ok(len(s["result"]) == 8 and all(r["entity"] == "core.party" for r in s["result"]), "cross-entity search action")
+        st, o = call(K, "GET", f"/sales/sales_orders/{order_id}", query={"expand": "party_id,currency_id", "fields": "id,party_id"}, expect=200)
+        ok(o["party"]["name"] == "Wayne Enterprises" and o["currency"]["code"] == "EUR", "expand embeds referenced rows")
+        st, err = call(K, "GET", "/sales/sales_orders", query={"expand": "name"}); ok(st == 400 and err["code"] == "bad_expand", "only references expand")
+
+        # soft delete
+        st, tmp = call(K, "POST", "/core/parties", {"name": "Short-lived Ltd"}, expect=201)
+        st, err = call(K, "DELETE", f"/core/parties/{tmp['id']}", query={"permanent": "true"})
+        ok(st == 422 and err["code"] == "not_in_trash", "permanent delete needs the row in the trash first")
+        call(K, "DELETE", f"/core/parties/{tmp['id']}", expect=204)
+        st, live = call(K, "GET", "/core/parties", query={"name": "Short-lived Ltd"}, expect=200)
+        st, trash = call(K, "GET", "/core/parties", query={"name": "Short-lived Ltd", "trash": "only"}, expect=200)
+        ok(live["data"] == [] and trash["data"][0]["deleted_at"], "deleted row leaves the list and shows in the trash")
+        st, back = call(K, "POST", f"/core/parties/{tmp['id']}/restore", expect=200)
+        ok(back["deleted_at"] is None, "restored from the trash")
+        call(K, "DELETE", f"/core/parties/{tmp['id']}", expect=204)
+        call(K, "DELETE", f"/core/parties/{tmp['id']}", query={"permanent": "true"}, expect=204)
+        ok(psql(f"select count(*) from core.party where id = {tmp['id']}") == "0", "then deleted for good")
+
+        # custom fields: declared, typed, merged, promoted
+        call(ADM, "POST", "/core/custom_fields", {"entity": "core.party", "key": "tier", "label": "Tier", "data_type": "select", "options": ["bronze", "silver", "gold"]}, expect=201)
+        call(ADM, "POST", "/core/custom_fields", {"entity": "core.party", "key": "linkedin", "label": "LinkedIn", "data_type": "text"}, expect=201)
+        st, err = call(K, "PATCH", f"/core/parties/{cust['id']}", {"extra": {"tier": "platinum"}})
+        ok(st == 422 and err["code"] == "invalid_custom_value" and "gold" in err["hint"] and err["field"] == "extra.tier",
+           "custom value outside its options -> 422 naming the field, with the allowed values")
+        st, att = call(K, "POST", "/core/attachments", {"name": "terms.txt", "mime_type": "text/plain", "entity": "core.party", "entity_id": cust["id"]}, expect=201)
+        st, err = call(K, "GET", f"/core/attachments/{att['id']}/content")
+        ok(st == 409 and err["code"] == "not_uploaded", "an attachment can be created first, its content uploaded next")
+        st, err = call(K, "PATCH", f"/core/parties/{cust['id']}", {"extra": {"twitter": "@wayne"}})
+        ok(st == 422 and err["code"] == "unknown_custom_field", "undeclared custom field -> 422")
+        call(K, "PATCH", f"/core/parties/{cust['id']}", {"extra": {"tier": "gold"}}, expect=200)
+        st, p = call(K, "PATCH", f"/core/parties/{cust['id']}", {"extra": {"linkedin": "https://linkedin.example/wayne"}}, expect=200)
+        ok(p["extra"] == {"tier": "gold", "linkedin": "https://linkedin.example/wayne"}, "PATCH merges extra key by key")
+        st, p = call(K, "PATCH", f"/core/parties/{cust['id']}", {"extra": {"linkedin": None}}, expect=200)
+        ok(p["extra"] == {"tier": "gold"}, "a null removes a custom key")
+        st, f = call(K, "GET", "/core/parties", query={"filter": json.dumps({"extra": {"contains": {"tier": "gold"}}})}, expect=200)
+        ok([x["id"] for x in f["data"]] == [cust["id"]], "filter on a custom field")
+        st, res = call(ADM, "POST", "/core/actions/custom_field_promote", {"entity": "core.party", "key": "tier"}, expect=200)
+        r = urllib.request.urlopen(urllib.request.Request(BASE + f"/core/parties/{cust['id']}", headers={"Authorization": f"Bearer {K}"}))
+        p = json.loads(r.read())
+        ok(res["result"]["rows_migrated"] == 1 and p["tier"] == "gold" and "tier" not in p["extra"], "custom field promoted to a real column, served at once")
+
+        # field permissions: a portal customer never sees product costs
+        st, v = call(P, "GET", "/catalog/variants", query={"limit": 1}, expect=200)
+        ok(v["data"] and "cost" not in v["data"][0], "hidden field left out of responses")
+        st, err = call(P, "GET", "/catalog/variants", query={"order": "-cost"}); ok(st == 400 and err["field"] == "cost", "and cannot be sorted on")
+        st, me = call(P, "GET", "/me", expect=200)
+        ok("cost" in me["field_restrictions"]["catalog.variant"]["hidden"], "/me lists the caller's field restrictions")
+        st, v = call(K, "GET", "/catalog/variants", query={"limit": 1, "fields": "id,cost"}, expect=200)
+        ok("cost" in v["data"][0], "a role that is not restricted still sees it")
+        st, mine = call(P, "GET", "/sales/sales_orders", query={"limit": 1}, expect=200)
+        st, lines = call(P, "GET", "/sales/sales_order_lines", query={"limit": 1}, expect=200)
+        ok(all(k not in row for row in mine["data"] + lines["data"] for k in ("owner_id", "created_by", "updated_by", "unit_cost")),
+           "portal customer sees no staff references and no cost copies")
+        st, err = call(P, "GET", "/crm/leads")
+        ok(st == 403 and err["code"] == "permission_denied" and "Domains you can read" in err["hint"], "listing a domain you cannot read -> 403, not an empty list")
+        st, cur = call(P, "GET", "/core/currencies", query={"limit": 1}, expect=200)
+        ok(len(cur["data"]) == 1, "reference data stays readable by everyone")
+        st, err = call(K, "POST", "/core/parties", {"name": "Bad Mail", "email": "not-an-address"})
+        ok(st == 422 and err["code"] == "invalid_format" and err["field"] == "email", "malformed e-mail -> 422 invalid_format naming the field")
+
+        # assistant configuration: which models serve which role, by name only (not in the spec: a gateway route)
+        raw = urllib.request.urlopen(urllib.request.Request(BASE + "/assistant/config", headers={"Authorization": f"Bearer {K}"})).read().decode()
+        cfg = json.loads(raw)
+        dotenv = {}
+        if os.path.exists(os.path.join(ROOT, ".env")):
+            for ln in open(os.path.join(ROOT, ".env")):
+                if "=" in ln and not ln.lstrip().startswith("#"):
+                    k, v = ln.split("=", 1)
+                    dotenv[k.strip()] = v.strip().strip("'\"")
+        secrets = [v for k, v in {**dotenv, **os.environ}.items() if k.endswith("_API_KEY") and len(v) >= 8]
+        ok(cfg["text"]["provider"] == "groq" and cfg["vision"]["provider"] == "huggingface"
+           and cfg["text"]["model"] == (os.environ.get("GROQ_TEXT_MODEL") or dotenv.get("GROQ_TEXT_MODEL") or None)
+           and cfg["vision"]["model"] == (os.environ.get("HF_VISION_MODEL") or dotenv.get("HF_VISION_MODEL") or None)
+           and set(cfg["configured"]) == {"text", "vision"}
+           and not re.search(r"(gsk|hf)_[A-Za-z0-9]{8,}|bearer|api_?key", raw, re.I) and not any(v in raw for v in secrets),
+           "/assistant/config names the models and returns no key material")
+        try:
+            urllib.request.urlopen(BASE + "/assistant/config"); st = 200
+        except urllib.error.HTTPError as e:
+            st = e.code
+        ok(st == 401, "/assistant/config needs an API key")
+
+        # setup wizard (demo-only gateway routes, kept out of the spec): a tiny visitor company next to Acme, step by step,
+        # and row-level security between the two
+        def demo(method, path, body=None):
+            req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req) as r:
+                    return r.status, json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read())
+        st, job = demo("POST", "/demo/provision", {"blueprint": {"company": {"name": "E2E Visitor", "country": "BE"}, "domains": ["crm"], "scale": "small"}})
+        assert st == 202, f"provision: {st} {job}"
+        for _ in range(240):
+            st, prog = demo("GET", f"/demo/provision/{job['job_id']}")
+            if prog["status"] != "running":
+                break
+            time.sleep(0.5)
+        ok(prog["status"] == "done" and len(prog["steps"]) >= 4 and all(s["done"] and isinstance(s["ms"], int) and isinstance(s["count"], int) for s in prog["steps"])
+           and {"contacts", "crm"} <= set(prog["result"]["domains"]) and prog["result"]["company_id"] != 1,
+           "the setup wizard provisions a visitor company in its own transactions, with real per-step counts and timings")
+        visitor = prog["result"]
+        VK = next(u["key"] for u in visitor["users"] if "sales_user" in u["roles"])
+        st, vo = call(VK, "GET", "/sales/sales_orders", query={"count": "true", "limit": 1}, expect=200)
+        st, al = call(K, "GET", "/crm/leads", query={"count": "true", "limit": 500}, expect=200)
+        st, vme = call(VK, "GET", "/me", expect=200)
+        ok(vo["total"] == 0 and all(l["company_id"] != visitor["company_id"] for l in al["data"]) and vme["company_ids"] == [visitor["company_id"]],
+           "a visitor's salesperson sees 0 of Acme's orders and Acme's agent none of the visitor's leads (row-level security across companies)")
+        # workflows: an administrator defines one over the API, a salesperson starts it on an order, works the task from
+        # the work list, and the database runs the automated step (trusted) before closing the run
+        def raw_call(key, method, path, body=None):
+            req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), method=method,
+                                         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req) as r:
+                    return r.status, json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read())
+        st, roles = call(ADM, "GET", "/core/roles", query={"code": "sales_manager"}, expect=200)
+        st, wf = call(ADM, "POST", "/core/workflows", {"entity": "sales.sales_order", "name": "E2E order review", "description": "A manual review, then a note"}, expect=201)
+        ok(wf["manual_start"] is True and wf["version"] == 1 and wf["family_id"] == wf["id"] and wf["trigger_topic"] is None,
+           "workflow definition created over the API (version 1 of its own family, manual start)")
+        st, err = call(ADM, "POST", "/core/workflows", {"entity": "sales.sales_order", "name": "Bad topic", "trigger_topic": "sales.sales_order.confirm"})
+        ok(st == 422 and err["code"] == "unknown_topic" and "sales.sales_order.confirmed" in err["hint"], "an unknown trigger topic -> 422 unknown_topic with the closest topics in the hint")
+        st, s1 = call(ADM, "POST", "/core/workflow_steps", {"workflow_id": wf["id"], "sequence": 10, "label": "Review the order", "mode": "manual", "assignee_kind": "role",
+                                                             "assignee_role_id": roles["data"][0]["id"], "due_days": 2, "instructions": "Check the margin."}, expect=201)
+        st, s2 = call(ADM, "POST", "/core/workflow_steps", {"workflow_id": wf["id"], "sequence": 20, "label": "Note on the order", "mode": "automated", "action": "comms.post_message",
+                                                             "action_args": {"p_entity": "sales.sales_order", "p_body": "Reviewed by the workflow.", "p_kind": "note"}}, expect=201)
+        st, err = call(ADM, "POST", "/core/workflow_steps", {"workflow_id": wf["id"], "sequence": 30, "label": "Bad", "mode": "automated", "action": "sales.nonsense"})
+        ok(st == 422 and err["code"] == "unknown_action" and err["field"] == "action", "a step naming a function that is not an action -> 422 unknown_action")
+        st, err = call(A, "POST", "/core/workflow_steps", {"workflow_id": wf["id"], "sequence": 30, "label": "Mine", "mode": "manual", "assignee_kind": "initiator"})
+        ok(st in (403, 404), "a read-only agent is no designer: cannot add steps (a sales manager is: admin level in sales)")
+        st, run = call(K, "POST", "/core/actions/workflow_start", {"workflow_id": wf["id"], "entity_id": order_id}, expect=200)
+        run_id = run["result"]
+        st, err = call(K, "POST", "/core/actions/workflow_start", {"workflow_id": wf["id"], "entity_id": order_id})
+        ok(st == 422 and err["code"] == "workflow_already_running", "starting it twice on the same record -> 422 workflow_already_running")
+        st, tasks = call(K, "GET", "/core/workflow_tasks", query={"filter": json.dumps({"owner_id": 701, "state": "planned"})}, expect=200)
+        task = next((t for t in tasks["data"] if t["run_id"] == run_id), None)
+        ok(task is not None and task["step_label"] == "Review the order" and task["mode"] == "manual" and task["step_count"] == 2 and task["steps_done"] == 0
+           and task["due_on"] > time.strftime("%Y-%m-%d") and task["run_status"] == "running" and task["instructions"] == "Check the margin.",
+           "the salesperson's work list shows the task with its step context (step 1 of 2, due in working days)")
+        st, err = call(K, "POST", "/comms/actions/activity_done", {"activity_id": task["activity_id"]})
+        ok(st == 422 and err["code"] == "workflow_task", "a workflow task cannot be closed as a plain activity (422 workflow_task)")
+        st, res = call(K, "POST", "/core/actions/workflow_step_complete", {"step_run_id": task["id"]}, headers={"Idempotency-Key": "wf-step-1"}, expect=200)
+        ok(res["result"] == run_id, "the assignee completes the manual step")
+        st, run = call(K, "GET", f"/core/workflow_runs/{run_id}", query={"expand": "workflow_id"}, expect=200)
+        st, msgs = call(K, "GET", "/comms/messages", query={"entity": "sales.sales_order", "entity_id": order_id, "filter": json.dumps({"body": {"like": "Reviewed by the workflow%"}})}, expect=200)
+        ok(run["status"] == "done" and run["outcome"] == "done" and run["finished_at"] and run["workflow"]["name"] == "E2E order review" and len(msgs["data"]) == 1,
+           "the automated step posted its note and the run is done")
+        st, srs = call(K, "GET", "/core/workflow_step_runs", query={"run_id": run_id, "order": "sequence"}, expect=200)
+        ok([x["status"] for x in srs["data"]] == ["done", "done"] and srs["data"][0]["done_by"] == 701 and srs["data"][1]["result"]["actor"] == "workflow",
+           "step runs record who did what (the person, then the workflow)")
+        st, err = raw_call(ADM, "PATCH", f"/core/workflow_runs/{run_id}", {"status": "cancelled"})
+        ok(st == 403 and err["code"] == "read_only_resource", "runs are read-only resources: PATCH -> 403 read_only_resource (no such operation in the spec)")
+        st, err = raw_call(K, "POST", "/assistant/workflow_draft", {})
+        ok(st == 400 and err["code"] == "bad_request" and err["field"] == "text", "/assistant/workflow_draft without text -> 400 naming the field")
+        st, err = raw_call(K, "POST", "/assistant/workflow_draft", {"text": "x", "entity": "sales.nonsense"})
+        ok(st == 400 and err["field"] == "entity", "...and an unknown entity hint -> 400 naming the field")
+
+        print(f"\n{passed} API checks passed; every response matched the OpenAPI spec.")
+    finally:
+        srv.terminate()
+        os.remove(demo_keys)
+
+
+if __name__ == "__main__":
+    main()

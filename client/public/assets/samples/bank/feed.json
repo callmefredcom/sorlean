@@ -1,0 +1,92 @@
+{
+  "account": {
+    "iban": "BE16999000010174",
+    "currency": "EUR"
+  },
+  "statement": {
+    "reference": "2026-12-15-287",
+    "date": "2026-12-15",
+    "opening_balance": 48215.37,
+    "closing_balance": 51989.47
+  },
+  "transactions": [
+    {
+      "external_id": "LERP26120100001",
+      "booking_date": "2026-12-01",
+      "value_date": "2026-12-01",
+      "amount": 1512.5,
+      "currency": "EUR",
+      "label": "+++202/6000/01206+++",
+      "counterparty_name": "GLOBEX CORPORATION",
+      "counterparty_account": "BE78999000040486",
+      "structured_reference": "202600001206",
+      "details": {
+        "bank_transaction_code": "PMNT-RCDT-ESCT"
+      }
+    },
+    {
+      "external_id": "LERP26120200002",
+      "booking_date": "2026-12-02",
+      "value_date": "2026-12-02",
+      "amount": -2840.0,
+      "currency": "EUR",
+      "label": "Bill KSW-2026-0458",
+      "counterparty_name": "Kempen Steel Works",
+      "counterparty_account": "BE13999050010139",
+      "details": {
+        "bank_transaction_code": "PMNT-ICDT-ESCT"
+      }
+    },
+    {
+      "external_id": "LERP26120400003",
+      "booking_date": "2026-12-04",
+      "value_date": "2026-12-04",
+      "amount": 726.0,
+      "currency": "EUR",
+      "label": "RF42INV202600031",
+      "counterparty_name": "Brouwerij De Klok",
+      "counterparty_account": "BE22999040010247",
+      "structured_reference": "RF42INV202600031",
+      "details": {
+        "bank_transaction_code": "PMNT-RCDT-ESCT"
+      }
+    },
+    {
+      "external_id": "LERP26120800004",
+      "booking_date": "2026-12-08",
+      "value_date": "2026-12-08",
+      "amount": 1000.0,
+      "currency": "EUR",
+      "label": "Part payment INV/2026/00027",
+      "counterparty_name": "Atelier Lumière SRL",
+      "counterparty_account": "BE97999040010449",
+      "details": {
+        "bank_transaction_code": "PMNT-RCDT-ESCT"
+      }
+    },
+    {
+      "external_id": "LERP26121000005",
+      "booking_date": "2026-12-10",
+      "value_date": "2026-12-10",
+      "amount": 3388.0,
+      "currency": "EUR",
+      "label": "Payment Vandenberghe Logistics",
+      "counterparty_name": "VANDENBERGHE LOGISTICS",
+      "counterparty_account": "BE11999040010348",
+      "details": {
+        "bank_transaction_code": "PMNT-RCDT-ESCT"
+      }
+    },
+    {
+      "external_id": "LERP26121500006",
+      "booking_date": "2026-12-15",
+      "value_date": "2026-12-15",
+      "amount": -12.4,
+      "currency": "EUR",
+      "label": "Account management fees 12/2026",
+      "details": {
+        "bank_transaction_code": "ACMT-MDOP-CHRG"
+      }
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictitious sample statement for LeanERP: bank code 999 and BIC LERPBEB0 are not assigned; IBANs and references carry valid check digits. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>LERP-CAMT-20261215-0001</MsgId>
+      <CreDtTm>2026-12-15T21:04:11</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>2026-12-15-287</Id>
+      <ElctrncSeqNb>287</ElctrncSeqNb>
+      <CreDtTm>2026-12-15T21:04:11</CreDtTm>
+      <FrToDt><FrDtTm>2026-12-01T00:00:00</FrDtTm><ToDtTm>2026-12-15T23:59:59</ToDtTm></FrToDt>
+      <Acct>
+        <Id><IBAN>BE16999000010174</IBAN></Id>
+        <Ccy>EUR</Ccy>
+        <Ownr><Nm>Northwind Trading</Nm></Ownr>
+        <Svcr><FinInstnId><BIC>LERPBEB0</BIC></FinInstnId></Svcr>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">48215.37</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-11-30</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">51989.47</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-12-15</Dt></Dt>
+      </Bal>
+      <Ntry>
+        <NtryRef>1</NtryRef>
+        <Amt Ccy="EUR">1512.50</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-01</Dt></BookgDt>
+        <ValDt><Dt>2026-12-01</Dt></ValDt>
+        <AcctSvcrRef>LERP26120100001</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>LERP26120100001</AcctSvcrRef><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">1512.50</Amt></TxAmt></AmtDtls>
+            <RltdPties><Dbtr><Nm>GLOBEX CORPORATION</Nm></Dbtr><DbtrAcct><Id><IBAN>BE78999000040486</IBAN></Id></DbtrAcct></RltdPties>
+            <RmtInf><Strd><CdtrRefInf><Tp><CdOrPrtry><Cd>SCOR</Cd></CdOrPrtry><Issr>BBA</Issr></Tp><Ref>202600001206</Ref></CdtrRefInf></Strd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>2</NtryRef>
+        <Amt Ccy="EUR">2840.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-02</Dt></BookgDt>
+        <ValDt><Dt>2026-12-02</Dt></ValDt>
+        <AcctSvcrRef>LERP26120200002</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>ICDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>LERP26120200002</AcctSvcrRef><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">2840.00</Amt></TxAmt></AmtDtls>
+            <RltdPties><Cdtr><Nm>Kempen Steel Works</Nm></Cdtr><CdtrAcct><Id><IBAN>BE13999050010139</IBAN></Id></CdtrAcct></RltdPties>
+            <RmtInf><Ustrd>Bill KSW-2026-0458</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>3</NtryRef>
+        <Amt Ccy="EUR">726.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-04</Dt></BookgDt>
+        <ValDt><Dt>2026-12-04</Dt></ValDt>
+        <AcctSvcrRef>LERP26120400003</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>LERP26120400003</AcctSvcrRef><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">726.00</Amt></TxAmt></AmtDtls>
+            <RltdPties><Dbtr><Nm>Brouwerij De Klok</Nm></Dbtr><DbtrAcct><Id><IBAN>BE22999040010247</IBAN></Id></DbtrAcct></RltdPties>
+            <RmtInf><Strd><CdtrRefInf><Tp><CdOrPrtry><Cd>SCOR</Cd></CdOrPrtry><Issr>ISO</Issr></Tp><Ref>RF42INV202600031</Ref></CdtrRefInf></Strd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>4</NtryRef>
+        <Amt Ccy="EUR">1000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-08</Dt></BookgDt>
+        <ValDt><Dt>2026-12-08</Dt></ValDt>
+        <AcctSvcrRef>LERP26120800004</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>LERP26120800004</AcctSvcrRef><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">1000.00</Amt></TxAmt></AmtDtls>
+            <RltdPties><Dbtr><Nm>Atelier Lumière SRL</Nm></Dbtr><DbtrAcct><Id><IBAN>BE97999040010449</IBAN></Id></DbtrAcct></RltdPties>
+            <RmtInf><Ustrd>Part payment INV/2026/00027</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>5</NtryRef>
+        <Amt Ccy="EUR">3388.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-10</Dt></BookgDt>
+        <ValDt><Dt>2026-12-10</Dt></ValDt>
+        <AcctSvcrRef>LERP26121000005</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>LERP26121000005</AcctSvcrRef><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">3388.00</Amt></TxAmt></AmtDtls>
+            <RltdPties><Dbtr><Nm>VANDENBERGHE LOGISTICS</Nm></Dbtr><DbtrAcct><Id><IBAN>BE11999040010348</IBAN></Id></DbtrAcct></RltdPties>
+            <RmtInf><Ustrd>Payment Vandenberghe Logistics</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>6</NtryRef>
+        <Amt Ccy="EUR">12.40</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-15</Dt></BookgDt>
+        <ValDt><Dt>2026-12-15</Dt></ValDt>
+        <AcctSvcrRef>LERP26121500006</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>ACMT</Cd><Fmly><Cd>MDOP</Cd><SubFmlyCd>CHRG</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>LERP26121500006</AcctSvcrRef><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">12.40</Amt></TxAmt></AmtDtls>
+            
+            <RmtInf><Ustrd>Account management fees 12/2026</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>
