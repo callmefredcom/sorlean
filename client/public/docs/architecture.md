@@ -49,8 +49,8 @@ Every table and view of the default schema, grouped by domain. Drag to pan, scro
 | `09_hr.sql` | Employees, contracts, time off, attendance, expenses, recruitment, fleet, lunch |
 | `10_project.sql` | Projects, milestones, tasks, timesheets |
 | `11_pos.sql` | Registers, sessions, sales and payments, restaurant floors |
-| `12_web.sql` | Sites, pages, shop, blog, forum, courses, surveys |
-| `13_marketing.sql` | Campaigns, mailing lists and mailings, tracked links, events |
+| `12_web.sql` | Sites and pages (draft/publish, versions, scheduled publishing), visitor tracking, shop with cart checkout and reminders, blog, forum with enforced karma, courses, surveys |
+| `13_marketing.sql` | Campaigns, mailing lists, mailings with A/B subject tests and proofs, tracked links, events with configurable reminders |
 | `14_localisation.sql` | Localisation packs, tax regime detection, VAT checks, address formats, API keys, request setup, idempotency |
 | `15_reports.sql` | One read-only data function per printable document |
 | `16_llm.sql` | Language-model prices and the usage log |

@@ -59,6 +59,56 @@ tags:
 - name: marketing
   description: Campaigns, mailing lists and mailings, tracked links, events and registrations.
 paths:
+  /marketing/actions/event_remind:
+    post:
+      operationId: marketing_event_remind
+      tags:
+      - marketing
+      summary: Send the due event reminders configured on each event (before or after the event, or after registering),…
+      description: 'Send the due event reminders configured on each event (before or after the event, or after registering),
+        each at most once per registration, through their comms templates. Registered as a daily job. Returns the number queued.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.event_remind
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /marketing/actions/mailing_send:
     post:
       operationId: marketing_mailing_send
@@ -66,7 +116,9 @@ paths:
       - marketing
       summary: Queue a mailing
       description: 'Queue a mailing: resolves recipients (subscribed and not blocklisted, de-duplicated by address) and creates
-        one delivery per recipient for the send workers, at scheduled_at or now. Returns the number of recipients.
+        one delivery per recipient for the send workers, at scheduled_at or now. With ab_test set, only the sample is queued
+        (half subject, half subject_b) and the mailing waits in ab_testing for marketing.mailing_send_winner. Returns the
+        number of recipients queued.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -106,6 +158,125 @@ paths:
                     type:
                     - integer
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/mailing_send_winner:
+    post:
+      operationId: marketing_mailing_send_winner
+      tags:
+      - marketing
+      summary: Close an A/B test
+      description: 'Close an A/B test: compares the open rates of the two subjects and queues the rest of the recipients with
+        the better one. Returns {winner, open_rate_a, open_rate_b, recipients}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.mailing_send_winner
+      x-when:
+        state:
+        - ab_testing
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mailing_id:
+                  type: integer
+                  format: int64
+                  description: Id of the mailing.
+                  x-references: marketing.mailing
+              required:
+              - mailing_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/mailing_test:
+    post:
+      operationId: marketing_mailing_test
+      tags:
+      - marketing
+      summary: Queue one proof of the mailing to a single address (subject prefixed with [test]; recipients and state…
+      description: 'Queue one proof of the mailing to a single address (subject prefixed with [test]; recipients and state
+        untouched), so the rendering can be checked before sending.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.mailing_test
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mailing_id:
+                  type: integer
+                  format: int64
+                  description: Id of the mailing.
+                  x-references: marketing.mailing
+                address:
+                  type: string
+                  description: Address.
+              required:
+              - mailing_id
+              - address
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1492,6 +1663,141 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /marketing/event_reminder_sents:
+    get:
+      operationId: marketing_event_reminder_sent_list
+      tags:
+      - marketing
+      summary: List event reminder sents
+      description: 'Which configured reminder each registration already received, so the daily job never sends one twice.
+
+
+        Returns a page of marketing.event_reminder_sent rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: registration_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where registration_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventReminderSent'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: marketing_event_reminder_sent_create
+      tags:
+      - marketing
+      summary: Create a event reminder sent
+      description: Creates a marketing.event_reminder_sent row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventReminderSentInput'
+              - type: object
+                required:
+                - registration_id
+                - reminder_key
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventReminderSent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_reminder_sent_delete
+      tags:
+      - marketing
+      summary: Remove a event reminder sent
+      description: Deletes the marketing.event_reminder_sent row identified by its key columns.
+      parameters:
+      - name: registration_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: reminder_key
+        in: query
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /marketing/event_sponsors:
     get:
       operationId: marketing_event_sponsor_list
@@ -2792,7 +3098,8 @@ paths:
       tags:
       - marketing
       summary: List mailing deliveries
-      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced.
+      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced. variant marks which subject
+        an A/B test recipient received.
 
 
         Returns a page of marketing.mailing_delivery rows (table), filtered by the query parameters, restricted to what the
@@ -2848,6 +3155,15 @@ paths:
           - failed
           - cancelled
         description: Only rows where status equals this value.
+      - name: variant
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - a
+          - b
+        description: Only rows where variant equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -3351,6 +3667,7 @@ paths:
           - draft
           - scheduled
           - sending
+          - ab_testing
           - done
           - cancelled
         description: Only rows where state equals this value.
@@ -3416,7 +3733,8 @@ paths:
         the server.
 
 
-        `state` cannot be set here: draft -> scheduled -> sending -> done, or cancelled. Use marketing.mailing_send.'
+        `state` cannot be set here: draft -> scheduled -> sending -> done (A/B tests pause in ab_testing until marketing.mailing_send_winner),
+        or cancelled. Use marketing.mailing_send.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -3544,6 +3862,63 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /marketing/registration_answers:
+    get:
+      operationId: marketing_registration_answer_list
+      tags:
+      - marketing
+      summary: List registration answers
+      description: 'Registration answers unpivoted to one row per registration and question, for analysis (the questions live
+        on the event, the answers on the registration).
+
+
+        Returns a page of marketing.registration_answer rows (view (read-only, derived)), filtered by the query parameters,
+        restricted to what the user may see.'
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingRegistrationAnswer'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /marketing/subscriptions:
     get:
       operationId: marketing_subscription_list
@@ -4734,6 +5109,38 @@ components:
           format: int64
           x-references: web.visitor
           description: Id of a web.visitor row.
+    MarketingEventReminderSent:
+      type: object
+      description: Which configured reminder each registration already received, so the daily job never sends one twice.
+      properties:
+        registration_id:
+          type: integer
+          format: int64
+          x-references: marketing.event_registration
+          description: Id of a marketing.event_registration row.
+        reminder_key:
+          type: string
+          description: Reminder key.
+        sent_at:
+          type: string
+          format: date-time
+          description: When it was sent.
+    MarketingEventReminderSentInput:
+      type: object
+      description: Writable fields of marketing.event_reminder_sent.
+      properties:
+        registration_id:
+          type: integer
+          format: int64
+          x-references: marketing.event_registration
+          description: Id of a marketing.event_registration row.
+        reminder_key:
+          type: string
+          description: Reminder key.
+        sent_at:
+          type: string
+          format: date-time
+          description: When it was sent.
     MarketingEventSponsor:
       type: object
       description: Sponsor or exhibitor of an event (level = gold/silver/...; exhibitor = online showroom details).
@@ -5507,9 +5914,11 @@ components:
           - draft
           - scheduled
           - sending
+          - ab_testing
           - done
           - cancelled
-          description: draft -> scheduled -> sending -> done, or cancelled. Use marketing.mailing_send.
+          description: draft -> scheduled -> sending -> done (A/B tests pause in ab_testing until marketing.mailing_send_winner),
+            or cancelled. Use marketing.mailing_send.
           readOnly: true
           x-changed-by: action
         scheduled_at:
@@ -5532,7 +5941,8 @@ components:
           x-references: core.app_user
           description: Id of a core.app_user row.
         ab_test:
-          description: Ab test.
+          description: 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of
+            the recipients each; marketing.mailing_send_winner mails the rest with the better opener.'
         mail_server_id:
           type:
           - integer
@@ -5542,7 +5952,8 @@ components:
           description: Id of a comms.mail_server row.
     MarketingMailingDelivery:
       type: object
-      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced.'
+      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced. variant marks which subject
+        an A/B test recipient received.'
       properties:
         id:
           type: integer
@@ -5648,6 +6059,15 @@ components:
           - string
           - 'null'
           description: Failure reason.
+        variant:
+          type:
+          - string
+          - 'null'
+          enum:
+          - a
+          - b
+          - null
+          description: Variant.
     MarketingMailingDeliveryInput:
       type: object
       description: Writable fields of marketing.mailing_delivery.
@@ -5725,6 +6145,15 @@ components:
           - string
           - 'null'
           description: Failure reason.
+        variant:
+          type:
+          - string
+          - 'null'
+          enum:
+          - a
+          - b
+          - null
+          description: Variant.
     MarketingMailingInput:
       type: object
       description: Writable fields of marketing.mailing.
@@ -5822,7 +6251,8 @@ components:
           x-references: core.app_user
           description: Id of a core.app_user row.
         ab_test:
-          description: Ab test.
+          description: 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of
+            the recipients each; marketing.mailing_send_winner mails the rest with the better opener.'
         mail_server_id:
           type:
           - integer
@@ -5993,6 +6423,53 @@ components:
           - number
           - 'null'
           description: Open rate.
+          readOnly: true
+    MarketingRegistrationAnswer:
+      type: object
+      description: Registration answers unpivoted to one row per registration and question, for analysis (the questions live
+        on the event, the answers on the registration).
+      properties:
+        registration_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Registration id.
+          readOnly: true
+        event_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Event id.
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        question_key:
+          type:
+          - string
+          - 'null'
+          description: Question key.
+          readOnly: true
+        question:
+          type:
+          - string
+          - 'null'
+          description: Question.
+          readOnly: true
+        answer:
+          description: Answer.
           readOnly: true
     MarketingSubscription:
       type: object

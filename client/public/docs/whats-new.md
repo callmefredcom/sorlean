@@ -2,6 +2,14 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — a granular web and marketing layer
+
+- **Pages now work the headless-CMS way.** A page's `content` is the draft; `web.page_publish` freezes it as a numbered version — at once or at a scheduled time — and `web.live_page` is exactly what a public site should render. Any version restores into the draft, and `web.page_unpublish` takes a page offline. Pages carry a locale. See [The business domains](/docs/modules#website).
+- **The shop closes the loop.** `web.visit` records visitors and page views (new visit after 30 idle minutes), `web.cart_checkout` turns an anonymous cart into a real customer (find-or-create by e-mail, address completed, lines repriced), and identified carts left idle get one reminder e-mail through the `web.cart_reminder` template (daily job, never twice).
+- **Forum karma is enforced, not just stored.** Asking and answering check the forum's thresholds, and `web.forum_post_moderate` closes, flags or reopens posts under the `close_others` / `moderate` rules.
+- **Mailings: proofs and A/B subject tests.** `marketing.mailing_test` sends one `[test]` proof. With `ab_test` set, `marketing.mailing_send` mails the two subjects to a sample, the mailing waits in `ab_testing`, and `marketing.mailing_send_winner` sends the rest with the better opener, recording both open rates.
+- **Event reminders run themselves.** The reminder plan on each event (before or after the event, or after registering) is sent by a daily job through comms templates, once per registration; answers to registration questions unpivot through `marketing.registration_answer`.
+
 ## 16 December 2026 — magic-link sign-in and hardened headers
 
 - **Sign in by magic link.** Enter your e-mail on the sign-in page and click the link that arrives: no password, no key to paste. Links work once, expire in 15 minutes, are stored only as hashes, and a confirmation click keeps mail scanners from eating them. Unknown addresses get the same answer as known ones. See [Magic-link sign-in](/docs/api#magic-link-sign-in).

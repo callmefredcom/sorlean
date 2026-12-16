@@ -48185,6 +48185,56 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/event_remind:
+    post:
+      operationId: marketing_event_remind
+      tags:
+      - marketing
+      summary: Send the due event reminders configured on each event (before or after the event, or after registering),…
+      description: 'Send the due event reminders configured on each event (before or after the event, or after registering),
+        each at most once per registration, through their comms templates. Registered as a daily job. Returns the number queued.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.event_remind
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /marketing/actions/mailing_send:
     post:
       operationId: marketing_mailing_send
@@ -48192,7 +48242,9 @@ paths:
       - marketing
       summary: Queue a mailing
       description: 'Queue a mailing: resolves recipients (subscribed and not blocklisted, de-duplicated by address) and creates
-        one delivery per recipient for the send workers, at scheduled_at or now. Returns the number of recipients.
+        one delivery per recipient for the send workers, at scheduled_at or now. With ab_test set, only the sample is queued
+        (half subject, half subject_b) and the mailing waits in ab_testing for marketing.mailing_send_winner. Returns the
+        number of recipients queued.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -48232,6 +48284,125 @@ paths:
                     type:
                     - integer
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/mailing_send_winner:
+    post:
+      operationId: marketing_mailing_send_winner
+      tags:
+      - marketing
+      summary: Close an A/B test
+      description: 'Close an A/B test: compares the open rates of the two subjects and queues the rest of the recipients with
+        the better one. Returns {winner, open_rate_a, open_rate_b, recipients}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.mailing_send_winner
+      x-when:
+        state:
+        - ab_testing
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mailing_id:
+                  type: integer
+                  format: int64
+                  description: Id of the mailing.
+                  x-references: marketing.mailing
+              required:
+              - mailing_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /marketing/actions/mailing_test:
+    post:
+      operationId: marketing_mailing_test
+      tags:
+      - marketing
+      summary: Queue one proof of the mailing to a single address (subject prefixed with [test]; recipients and state…
+      description: 'Queue one proof of the mailing to a single address (subject prefixed with [test]; recipients and state
+        untouched), so the rendering can be checked before sending.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: marketing.mailing_test
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mailing_id:
+                  type: integer
+                  format: int64
+                  description: Id of the mailing.
+                  x-references: marketing.mailing
+                address:
+                  type: string
+                  description: Address.
+              required:
+              - mailing_id
+              - address
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -49618,6 +49789,141 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /marketing/event_reminder_sents:
+    get:
+      operationId: marketing_event_reminder_sent_list
+      tags:
+      - marketing
+      summary: List event reminder sents
+      description: 'Which configured reminder each registration already received, so the daily job never sends one twice.
+
+
+        Returns a page of marketing.event_reminder_sent rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: registration_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where registration_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingEventReminderSent'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: marketing_event_reminder_sent_create
+      tags:
+      - marketing
+      summary: Create a event reminder sent
+      description: Creates a marketing.event_reminder_sent row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MarketingEventReminderSentInput'
+              - type: object
+                required:
+                - registration_id
+                - reminder_key
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingEventReminderSent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: marketing_event_reminder_sent_delete
+      tags:
+      - marketing
+      summary: Remove a event reminder sent
+      description: Deletes the marketing.event_reminder_sent row identified by its key columns.
+      parameters:
+      - name: registration_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: reminder_key
+        in: query
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /marketing/event_sponsors:
     get:
       operationId: marketing_event_sponsor_list
@@ -50918,7 +51224,8 @@ paths:
       tags:
       - marketing
       summary: List mailing deliveries
-      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced.
+      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced. variant marks which subject
+        an A/B test recipient received.
 
 
         Returns a page of marketing.mailing_delivery rows (table), filtered by the query parameters, restricted to what the
@@ -50974,6 +51281,15 @@ paths:
           - failed
           - cancelled
         description: Only rows where status equals this value.
+      - name: variant
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - a
+          - b
+        description: Only rows where variant equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -51477,6 +51793,7 @@ paths:
           - draft
           - scheduled
           - sending
+          - ab_testing
           - done
           - cancelled
         description: Only rows where state equals this value.
@@ -51542,7 +51859,8 @@ paths:
         the server.
 
 
-        `state` cannot be set here: draft -> scheduled -> sending -> done, or cancelled. Use marketing.mailing_send.'
+        `state` cannot be set here: draft -> scheduled -> sending -> done (A/B tests pause in ab_testing until marketing.mailing_send_winner),
+        or cancelled. Use marketing.mailing_send.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -51670,6 +51988,63 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /marketing/registration_answers:
+    get:
+      operationId: marketing_registration_answer_list
+      tags:
+      - marketing
+      summary: List registration answers
+      description: 'Registration answers unpivoted to one row per registration and question, for analysis (the questions live
+        on the event, the answers on the registration).
+
+
+        Returns a page of marketing.registration_answer rows (view (read-only, derived)), filtered by the query parameters,
+        restricted to what the user may see.'
+      parameters:
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MarketingRegistrationAnswer'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /marketing/subscriptions:
     get:
       operationId: marketing_subscription_list
@@ -63338,6 +63713,148 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/actions/cart_checkout:
+    post:
+      operationId: web_cart_checkout
+      tags:
+      - web
+      summary: Identify the customer of a shopping cart before payment
+      description: 'Identify the customer of a shopping cart before payment: finds or creates the party by e-mail, moves the
+        cart off the anonymous public party, completes the address and reprices the lines for that customer. The caller must
+        hold the cart''s visitor token (or be its signed-in customer, or sales staff). Returns the party id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.cart_checkout
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                email:
+                  type: string
+                  description: Email.
+                name:
+                  type: string
+                  description: Optional.
+                phone:
+                  type: string
+                  description: Optional.
+                street:
+                  type: string
+                  description: Optional.
+                zip:
+                  type: string
+                  description: Optional.
+                city:
+                  type: string
+                  description: Optional.
+                country_code:
+                  type: string
+                  description: Optional.
+                visitor_token:
+                  type: string
+                  description: Optional.
+              required:
+              - order_id
+              - email
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/cart_remind:
+    post:
+      operationId: web_cart_remind
+      tags:
+      - web
+      summary: Queue one reminder e-mail for each identified cart that has been idle for p_idle (default 4 hours) (never…
+      description: 'Queue one reminder e-mail for each identified cart that has been idle for p_idle (default 4 hours) (never
+        twice, never for anonymous carts, nothing without the web.cart_reminder template). Registered as a daily job. Returns
+        the number of reminders queued.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.cart_remind
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                idle:
+                  type: string
+                  format: duration
+                  description: ISO 8601 duration, e.g. P2D or PT30M.
+                  default: 04:00:00
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/content_complete:
     post:
       operationId: web_content_complete
@@ -63517,6 +64034,79 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/actions/forum_post_moderate:
+    post:
+      operationId: web_forum_post_moderate
+      tags:
+      - web
+      summary: Close, flag, mark offensive or reopen a forum post
+      description: 'Close, flag, mark offensive or reopen a forum post. Staff may always; community members need the forum''s
+        close_others / moderate karma (authors may close their own at the ask threshold).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.forum_post_moderate
+      x-when:
+        state:
+        - active
+        - pending
+        - closed
+        - flagged
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                post_id:
+                  type: integer
+                  format: int64
+                  description: Id of the post.
+                  x-references: web.forum_post
+                state:
+                  type: string
+                  enum:
+                  - active
+                  - closed
+                  - offensive
+                  - flagged
+                  description: The states a moderator can put a forum post in.
+                reason:
+                  type: string
+                  description: Optional.
+              required:
+              - post_id
+              - state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/forum_vote:
     post:
       operationId: web_forum_vote
@@ -63578,6 +64168,183 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/actions/page_publish:
+    post:
+      operationId: web_page_publish
+      tags:
+      - web
+      summary: Publish the page's current draft
+      description: 'Publish the page''s current draft: freezes it as a new version and makes it what visitors see — at p_at
+        when given (scheduled publishing), at once otherwise. Later draft edits stay invisible until the next publish. Returns
+        the version id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.page_publish
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page_id:
+                  type: integer
+                  format: int64
+                  description: Id of the page.
+                  x-references: web.page
+                at:
+                  type: string
+                  format: date-time
+                  description: Optional.
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - page_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/page_restore:
+    post:
+      operationId: web_page_restore
+      tags:
+      - web
+      summary: Copy a frozen version back into the page's draft (the published version is untouched until the next publish)
+      description: 'Copy a frozen version back into the page''s draft (the published version is untouched until the next publish).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.page_restore
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version_id:
+                  type: integer
+                  format: int64
+                  description: Id of the version.
+                  x-references: web.page_version
+              required:
+              - version_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/page_unpublish:
+    post:
+      operationId: web_page_unpublish
+      tags:
+      - web
+      summary: Take a page offline
+      description: 'Take a page offline. Its versions and draft are kept.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.page_unpublish
+      x-when:
+        is_published:
+        - 'true'
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page_id:
+                  type: integer
+                  format: int64
+                  description: Id of the page.
+                  x-references: web.page
+              required:
+              - page_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/survey_submit:
     post:
       operationId: web_survey_submit
@@ -63620,6 +64387,86 @@ paths:
                 type: object
                 properties:
                   result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/visit:
+    post:
+      operationId: web_visit
+      tags:
+      - web
+      summary: Record one page view (tracked with consent)
+      description: 'Record one page view (tracked with consent): finds or creates the visitor by token, counts a new visit
+        after 30 idle minutes, and links the view to a page or product. Returns the visitor token for the browser to keep.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.visit
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                url:
+                  type: string
+                  description: Url.
+                visitor_token:
+                  type: string
+                  description: Optional.
+                page_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: web.page
+                product_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: catalog.product
+                referrer:
+                  type: string
+                  description: Optional.
+                lang:
+                  type: string
+                  description: Optional.
+              required:
+              - site_id
+              - url
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -65700,8 +66547,11 @@ paths:
       tags:
       - web
       summary: Create a forum post
-      description: Creates a web.forum_post row. Omitted fields take their defaults; read-only fields are computed by the
+      description: 'Creates a web.forum_post row. Omitted fields take their defaults; read-only fields are computed by the
         server.
+
+
+        `state` cannot be set here: active | pending | closed | offensive | flagged — changed by web.forum_post_moderate.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -66536,6 +67386,76 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
+  /web/live_pages:
+    get:
+      operationId: web_live_page_list
+      tags:
+      - web
+      summary: List live pages
+      description: 'What the public site renders: only published pages, only their frozen content, only once their scheduled
+        publish_at has passed.
+
+
+        Returns a page of web.live_page rows (view (read-only, derived)), filtered by the query parameters, restricted to
+        what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: is_homepage
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_homepage equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebLivePage'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /web/menus:
     get:
       operationId: web_menu_list
@@ -66760,6 +67680,215 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/page_versions:
+    get:
+      operationId: web_page_version_list
+      tags:
+      - web
+      summary: List page versions
+      description: 'Content history of a page: one frozen snapshot per publish or explicit save, so any published state can
+        be inspected and restored (web.page_restore).
+
+
+        Returns a page of web.page_version rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: page_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where page_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebPageVersion'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: web_page_version_create
+      tags:
+      - web
+      summary: Create a page version
+      description: Creates a web.page_version row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/WebPageVersionInput'
+              - type: object
+                required:
+                - page_id
+                - number
+                - content
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebPageVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/page_versions/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: web_page_version_get
+      tags:
+      - web
+      summary: Get a page version
+      description: Returns one web.page_version row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebPageVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: web_page_version_update
+      tags:
+      - web
+      summary: Update a page version
+      description: Changes the given fields of a web.page_version row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebPageVersionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebPageVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: web_page_version_delete
+      tags:
+      - web
+      summary: Delete a page version
+      description: Deletes a web.page_version row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/page_views:
     get:
       operationId: web_page_view_list
@@ -66873,8 +68002,9 @@ paths:
       tags:
       - web
       summary: List pages
-      description: 'A web page, layout or reusable block (HTML content edited by the site builder). seo = {title, description,
-        keywords, og_image}.
+      description: 'A web page, layout or reusable block. `content` is the DRAFT the editors work on; what visitors see is
+        the version web.page_publish froze (published_version_id), so edits never leak before publishing. seo = {title, description,
+        keywords, og_image}; lang + translation_of_id tie the locales of one page together.
 
 
         Returns a page of web.page rows (table), filtered by the query parameters, restricted to what the user may see.'
@@ -66941,6 +68071,20 @@ paths:
           type: integer
           format: int64
         description: Only rows where parent_id equals this value.
+      - name: translation_of_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where translation_of_id equals this value.
+      - name: published_version_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where published_version_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -66985,7 +68129,10 @@ paths:
       tags:
       - web
       summary: Create a page
-      description: Creates a web.page row. Omitted fields take their defaults; read-only fields are computed by the server.
+      description: 'Creates a web.page row. Omitted fields take their defaults; read-only fields are computed by the server.
+
+
+        `is_published` cannot be set here: Set by web.page_publish / web.page_unpublish.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -95343,6 +96490,38 @@ components:
           format: int64
           x-references: web.visitor
           description: Id of a web.visitor row.
+    MarketingEventReminderSent:
+      type: object
+      description: Which configured reminder each registration already received, so the daily job never sends one twice.
+      properties:
+        registration_id:
+          type: integer
+          format: int64
+          x-references: marketing.event_registration
+          description: Id of a marketing.event_registration row.
+        reminder_key:
+          type: string
+          description: Reminder key.
+        sent_at:
+          type: string
+          format: date-time
+          description: When it was sent.
+    MarketingEventReminderSentInput:
+      type: object
+      description: Writable fields of marketing.event_reminder_sent.
+      properties:
+        registration_id:
+          type: integer
+          format: int64
+          x-references: marketing.event_registration
+          description: Id of a marketing.event_registration row.
+        reminder_key:
+          type: string
+          description: Reminder key.
+        sent_at:
+          type: string
+          format: date-time
+          description: When it was sent.
     MarketingEventSponsor:
       type: object
       description: Sponsor or exhibitor of an event (level = gold/silver/...; exhibitor = online showroom details).
@@ -96116,9 +97295,11 @@ components:
           - draft
           - scheduled
           - sending
+          - ab_testing
           - done
           - cancelled
-          description: draft -> scheduled -> sending -> done, or cancelled. Use marketing.mailing_send.
+          description: draft -> scheduled -> sending -> done (A/B tests pause in ab_testing until marketing.mailing_send_winner),
+            or cancelled. Use marketing.mailing_send.
           readOnly: true
           x-changed-by: action
         scheduled_at:
@@ -96141,7 +97322,8 @@ components:
           x-references: core.app_user
           description: Id of a core.app_user row.
         ab_test:
-          description: Ab test.
+          description: 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of
+            the recipients each; marketing.mailing_send_winner mails the rest with the better opener.'
         mail_server_id:
           type:
           - integer
@@ -96151,7 +97333,8 @@ components:
           description: Id of a comms.mail_server row.
     MarketingMailingDelivery:
       type: object
-      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced.'
+      description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced. variant marks which subject
+        an A/B test recipient received.'
       properties:
         id:
           type: integer
@@ -96257,6 +97440,15 @@ components:
           - string
           - 'null'
           description: Failure reason.
+        variant:
+          type:
+          - string
+          - 'null'
+          enum:
+          - a
+          - b
+          - null
+          description: Variant.
     MarketingMailingDeliveryInput:
       type: object
       description: Writable fields of marketing.mailing_delivery.
@@ -96334,6 +97526,15 @@ components:
           - string
           - 'null'
           description: Failure reason.
+        variant:
+          type:
+          - string
+          - 'null'
+          enum:
+          - a
+          - b
+          - null
+          description: Variant.
     MarketingMailingInput:
       type: object
       description: Writable fields of marketing.mailing.
@@ -96431,7 +97632,8 @@ components:
           x-references: core.app_user
           description: Id of a core.app_user row.
         ab_test:
-          description: Ab test.
+          description: 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of
+            the recipients each; marketing.mailing_send_winner mails the rest with the better opener.'
         mail_server_id:
           type:
           - integer
@@ -96602,6 +97804,53 @@ components:
           - number
           - 'null'
           description: Open rate.
+          readOnly: true
+    MarketingRegistrationAnswer:
+      type: object
+      description: Registration answers unpivoted to one row per registration and question, for analysis (the questions live
+        on the event, the answers on the registration).
+      properties:
+        registration_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Registration id.
+          readOnly: true
+        event_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Event id.
+          readOnly: true
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The customer, vendor or contact concerned.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        question_key:
+          type:
+          - string
+          - 'null'
+          description: Question key.
+          readOnly: true
+        question:
+          type:
+          - string
+          - 'null'
+          description: Question.
+          readOnly: true
+        answer:
+          description: Answer.
           readOnly: true
     MarketingSubscription:
       type: object
@@ -105501,8 +106750,9 @@ components:
           - closed
           - offensive
           - flagged
-          description: Life-cycle state.
-          default: active
+          description: active | pending | closed | offensive | flagged — changed by web.forum_post_moderate.
+          readOnly: true
+          x-changed-by: action
         is_accepted:
           type: boolean
           description: True when accepted.
@@ -105551,16 +106801,6 @@ components:
         content:
           type: string
           description: Content.
-        state:
-          type: string
-          enum:
-          - active
-          - pending
-          - closed
-          - offensive
-          - flagged
-          description: Life-cycle state.
-          default: active
         is_accepted:
           type: boolean
           description: True when accepted.
@@ -105781,6 +107021,90 @@ components:
           - 'null'
           format: int64
           description: Id of the row this is attached to.
+    WebLivePage:
+      type: object
+      description: 'What the public site renders: only published pages, only their frozen content, only once their scheduled
+        publish_at has passed.'
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        site_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Site id.
+          readOnly: true
+        url:
+          type:
+          - string
+          - 'null'
+          description: URL.
+          readOnly: true
+        lang:
+          type:
+          - string
+          - 'null'
+          description: Language code.
+          readOnly: true
+        translation_of_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Translation of id.
+          readOnly: true
+        kind:
+          type:
+          - string
+          - 'null'
+          description: Variant of the record; see the allowed values.
+          readOnly: true
+        visibility:
+          type:
+          - string
+          - 'null'
+          description: Visibility.
+          readOnly: true
+        is_homepage:
+          type:
+          - boolean
+          - 'null'
+          description: True when homepage.
+          readOnly: true
+        parent_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Parent row in the hierarchy.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        content:
+          type:
+          - string
+          - 'null'
+          description: Content.
+          readOnly: true
+        seo:
+          description: Seo.
+          readOnly: true
+        version:
+          type:
+          - integer
+          - 'null'
+          description: Version.
+          readOnly: true
     WebMenu:
       type: object
       description: Navigation menu entry of a site.
@@ -105906,8 +107230,9 @@ components:
           description: Mega content.
     WebPage:
       type: object
-      description: A web page, layout or reusable block (HTML content edited by the site builder). seo = {title, description,
-        keywords, og_image}.
+      description: A web page, layout or reusable block. `content` is the DRAFT the editors work on; what visitors see is
+        the version web.page_publish froze (published_version_id), so edits never leak before publishing. seo = {title, description,
+        keywords, og_image}; lang + translation_of_id tie the locales of one page together.
       properties:
         id:
           type: integer
@@ -105989,8 +107314,9 @@ components:
           description: Password hash.
         is_published:
           type: boolean
-          description: Visible on the website.
-          default: false
+          description: Set by web.page_publish / web.page_unpublish.
+          readOnly: true
+          x-changed-by: action
         publish_at:
           type:
           - string
@@ -106008,6 +107334,26 @@ components:
           format: int64
           x-references: web.page
           description: Id of a web.page row.
+        lang:
+          type:
+          - string
+          - 'null'
+          description: Locale of this page, e.g. fr; NULL = the site's default language.
+        translation_of_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.page
+          description: Id of a web.page row.
+        published_version_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.page_version
+          description: The frozen version visitors see (server set; see web.live_page). Id of a web.page_version row.
+          readOnly: true
     WebPageInput:
       type: object
       description: Writable fields of web.page.
@@ -106059,10 +107405,6 @@ components:
           - string
           - 'null'
           description: Password hash.
-        is_published:
-          type: boolean
-          description: Visible on the website.
-          default: false
         publish_at:
           type:
           - string
@@ -106080,6 +107422,104 @@ components:
           format: int64
           x-references: web.page
           description: Id of a web.page row.
+        lang:
+          type:
+          - string
+          - 'null'
+          description: Locale of this page, e.g. fr; NULL = the site's default language.
+        translation_of_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: web.page
+          description: Id of a web.page row.
+    WebPageVersion:
+      type: object
+      description: 'Content history of a page: one frozen snapshot per publish or explicit save, so any published state can
+        be inspected and restored (web.page_restore).'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        page_id:
+          type: integer
+          format: int64
+          x-references: web.page
+          description: Id of a web.page row.
+        number:
+          type: integer
+          description: Number.
+        content:
+          type: string
+          description: Content.
+        seo:
+          description: Seo.
+        name:
+          type: string
+          description: Display name / title.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    WebPageVersionInput:
+      type: object
+      description: Writable fields of web.page_version.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        page_id:
+          type: integer
+          format: int64
+          x-references: web.page
+          description: Id of a web.page row.
+        number:
+          type: integer
+          description: Number.
+        content:
+          type: string
+          description: Content.
+        seo:
+          description: Seo.
+        name:
+          type: string
+          description: Display name / title.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
     WebPageView:
       type: object
       description: A page or product viewed by a visitor.

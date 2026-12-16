@@ -118,7 +118,7 @@ A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired
 .venv/bin/python tests/e2e_api.py          # the API end to end, on a database it creates
 ```
 
-`test.sh` runs 882 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
+`test.sh` runs 922 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
 
 ## In production
 

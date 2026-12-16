@@ -1944,7 +1944,8 @@ begin
           jsonb_build_object('checkout', jsonb_build_object('guest', true, 'steps', jsonb_build_array('address','delivery','payment','confirmation')), 'cookie_bar', true,
                              'social', jsonb_build_object('linkedin', 'https://www.linkedin.com/company/' || demo.slug(v_name)), 'analytics', 'none', 'contact_email', 'hello@' || v_dom))
   returning id into site;
-  insert into web.page (site_id, kind, url, name, content, seo, is_published, publish_at, is_homepage) values
+  insert into web.page (site_id, kind, url, name, content, seo, publish_at, is_homepage)
+  select site_id, kind, url, name, content, seo, publish_at, is_homepage from (values
     (site, 'layout', '_layout/default', 'Default layout', '<header>{{menu}}</header><main>{{content}}</main><footer>© ' || v_name || '</footer>', '{}', true, now() - interval '300 days', false),
     (site, 'page', '/', 'Home', '<section class="hero"><h1>Workplaces people like coming back to</h1><p>' || v_name || ' equips offices across the region: furniture, IT, pantry and the installation that goes with it.</p><a href="/shop">Browse the shop</a></section><section><h2>Why ' || v_name || '</h2><ul><li>Delivered and assembled by our own technicians</li><li>Five-year warranty on furniture</li><li>Showroom in the city centre</li></ul></section>',
      jsonb_build_object('title', v_name || ' – office furniture, IT and pantry supplies', 'description', 'Everything for a workplace people like, delivered and assembled.', 'keywords', array['office furniture','sit-stand desk','workplace']), true, now() - interval '300 days', true),
@@ -1955,7 +1956,9 @@ begin
     (site, 'page', '/jobs', 'Careers', '<h1>Work with us</h1>{{open_positions}}', jsonb_build_object('title', 'Careers – ' || v_name), true, now() - interval '200 days', false),
     (site, 'page', '/terms', 'Terms and conditions', '<h1>Terms and conditions</h1><p>Prices exclude VAT. Delivery within 10 working days for stocked items. Returns accepted within 14 days.</p>', '{}', true, now() - interval '300 days', false),
     (site, 'page', '/spring-offer', 'Spring offer (draft)', '<h1>Spring offer</h1><p>Draft landing page for the next campaign.</p>', '{}', false, null, false),
-    (site, 'snippet', '_snippet/cta', 'Call-to-action banner', '<div class="cta"><strong>Need a quote?</strong> <a href="/contact">Talk to us</a></div>', '{}', true, null, false);
+    (site, 'snippet', '_snippet/cta', 'Call-to-action banner', '<div class="cta"><strong>Need a quote?</strong> <a href="/contact">Talk to us</a></div>', '{}'::jsonb, true, null::timestamptz, false)
+  ) v(site_id, kind, url, name, content, seo, published, publish_at, is_homepage);
+  perform web.page_publish(p.id, p.publish_at) from web.page p where p.site_id = site and p.url <> '/spring-offer';
   select id into pg_home from web.page where site_id = site and url = '/'; select id into pg_shop from web.page where site_id = site and url = '/shop'; select id into pg_blog from web.page where site_id = site and url = '/blog';
   insert into web.menu (site_id, name, url, page_id, sequence) values (site, 'Home', '/', pg_home, 10), (site, 'Shop', '/shop', pg_shop, 20), (site, 'Blog', '/blog', pg_blog, 30),
     (site, 'About', '/about', (select id from web.page where site_id = site and url = '/about'), 40), (site, 'Contact', '/contact', (select id from web.page where site_id = site and url = '/contact'), 50);

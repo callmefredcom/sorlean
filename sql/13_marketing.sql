@@ -53,7 +53,7 @@ create table marketing.mailing (
   campaign_id bigint references marketing.campaign,
   source     text,
   medium     text,
-  state      text not null default 'draft' check (state in ('draft','scheduled','sending','done','cancelled')),
+  state      text not null default 'draft' check (state in ('draft','scheduled','sending','ab_testing','done','cancelled')),
   scheduled_at timestamptz,
   sent_at    timestamptz,
   owner_id   bigint default core.uid() references core.app_user,
@@ -61,7 +61,8 @@ create table marketing.mailing (
   mail_server_id bigint references comms.mail_server
 );
 comment on table marketing.mailing is 'A mass e-mail or SMS sent to mailing lists (list_ids) or to rows of an entity matching a filter.';
-comment on column marketing.mailing.state is '[action-only] draft -> scheduled -> sending -> done, or cancelled. Use marketing.mailing_send.';
+comment on column marketing.mailing.state is '[action-only] draft -> scheduled -> sending -> done (A/B tests pause in ab_testing until marketing.mailing_send_winner), or cancelled. Use marketing.mailing_send.';
+comment on column marketing.mailing.ab_test is 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of the recipients each; marketing.mailing_send_winner mails the rest with the better opener.';
 
 create table marketing.mailing_delivery (
   like core._base including all,
@@ -76,9 +77,10 @@ create table marketing.mailing_delivery (
   clicked_at timestamptz,
   replied_at timestamptz,
   failure_reason text,
+  variant    text check (variant in ('a','b')),
   unique (mailing_id, address)
 );
-comment on table marketing.mailing_delivery is 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced.';
+comment on table marketing.mailing_delivery is 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced. variant marks which subject an A/B test recipient received.';
 
 create table marketing.link (
   like core._base including all,
@@ -273,18 +275,77 @@ begin
      order by addr, p.id
     on conflict (mailing_id, address) do nothing;
   end if;
+  -- A/B test: draw the sample now, so only the sample is queued and the rest waits for the winner
+  if (m.ab_test ->> 'subject_b') is not null then
+    update marketing.mailing_delivery t set variant = s.variant
+      from (select id, case when row_number() over (order by random()) % 2 = 0 then 'a' else 'b' end as variant
+              from marketing.mailing_delivery
+             where mailing_id = m.id and delivery_id is null
+             order by random()
+             limit ceil((select count(*) from marketing.mailing_delivery where mailing_id = m.id and delivery_id is null)
+                        * least(greatest(coalesce((m.ab_test ->> 'percent')::numeric, 20), 2), 100) / 100.0)) s
+     where t.id = s.id;
+    insert into comms.message (entity, entity_id, kind, subject, body, author_email, company_id)
+    values ('marketing.mailing', m.id, case m.channel when 'sms' then 'sms' else 'email_out' end, m.ab_test ->> 'subject_b', m.body, m.email_from, m.company_id);
+  end if;
   with d as (
     insert into comms.delivery (message_id, channel, party_id, address, scheduled_at, server_id)
-    select v_msg, m.channel, t.party_id, t.address, coalesce(m.scheduled_at, now()), m.mail_server_id
+    select case when t.variant = 'b' then (select max(id) from comms.message where entity = 'marketing.mailing' and entity_id = m.id) else v_msg end,
+           m.channel, t.party_id, t.address, coalesce(m.scheduled_at, now()), m.mail_server_id
       from marketing.mailing_delivery t where t.mailing_id = m.id and t.delivery_id is null
+       and ((m.ab_test ->> 'subject_b') is null or t.variant is not null)
     returning id, address)
   update marketing.mailing_delivery t set delivery_id = d.id from d where t.mailing_id = m.id and t.address = d.address;
   get diagnostics n = row_count;
   if n = 0 then perform core.fail('no_recipients', 'no recipient matches this mailing'); end if;
-  update marketing.mailing set state = case when m.scheduled_at > now() then 'scheduled' else 'sending' end, sent_at = coalesce(m.scheduled_at, now()) where id = m.id;
+  update marketing.mailing set state = case when (m.ab_test ->> 'subject_b') is not null then 'ab_testing'
+                                            when m.scheduled_at > now() then 'scheduled' else 'sending' end,
+         sent_at = coalesce(m.scheduled_at, now()) where id = m.id;
   return n;
 end $$;
-comment on function marketing.mailing_send(bigint) is '@action Queue a mailing: resolves recipients (subscribed and not blocklisted, de-duplicated by address) and creates one delivery per recipient for the send workers, at scheduled_at or now. Returns the number of recipients. [when state in (draft, scheduled)]';
+comment on function marketing.mailing_send(bigint) is '@action Queue a mailing: resolves recipients (subscribed and not blocklisted, de-duplicated by address) and creates one delivery per recipient for the send workers, at scheduled_at or now. With ab_test set, only the sample is queued (half subject, half subject_b) and the mailing waits in ab_testing for marketing.mailing_send_winner. Returns the number of recipients queued. [when state in (draft, scheduled)]';
+
+create function marketing.mailing_send_winner(p_mailing_id bigint) returns jsonb language plpgsql set app.action = 'on' as $$
+declare m marketing.mailing; v_a numeric; v_b numeric; v_winner text; v_subject text; v_msg bigint; n int;
+begin
+  perform core.require_row('marketing.mailing', p_mailing_id, 'write');
+  select * into m from marketing.mailing where id = p_mailing_id for update;
+  if m.state <> 'ab_testing' then perform core.fail('mailing_state', format('mailing is %s, not ab_testing', m.state)); end if;
+  select avg(case when status in ('opened','clicked','replied') then 1.0 else 0 end) filter (where variant = 'a'),
+         avg(case when status in ('opened','clicked','replied') then 1.0 else 0 end) filter (where variant = 'b')
+    into v_a, v_b from marketing.mailing_delivery where mailing_id = m.id and variant is not null;
+  v_winner := case when coalesce(v_b, 0) > coalesce(v_a, 0) then 'b' else 'a' end;
+  v_subject := case v_winner when 'b' then m.ab_test ->> 'subject_b' else m.subject end;
+  insert into comms.message (entity, entity_id, kind, subject, body, author_email, company_id)
+  values ('marketing.mailing', m.id, case m.channel when 'sms' then 'sms' else 'email_out' end, v_subject, m.body, m.email_from, m.company_id)
+  returning id into v_msg;
+  with d as (
+    insert into comms.delivery (message_id, channel, party_id, address, scheduled_at, server_id)
+    select v_msg, m.channel, t.party_id, t.address, now(), m.mail_server_id
+      from marketing.mailing_delivery t where t.mailing_id = m.id and t.delivery_id is null
+    returning id, address)
+  update marketing.mailing_delivery t set delivery_id = d.id, variant = null from d where t.mailing_id = m.id and t.address = d.address;
+  get diagnostics n = row_count;
+  update marketing.mailing set state = 'sending', ab_test = m.ab_test || jsonb_build_object('winner', v_winner, 'open_rate_a', round(coalesce(v_a, 0) * 100, 1), 'open_rate_b', round(coalesce(v_b, 0) * 100, 1)) where id = m.id;
+  perform core.emit('marketing.mailing.winner_sent', 'marketing.mailing', m.id, jsonb_build_object('winner', v_winner, 'recipients', n));
+  return jsonb_build_object('winner', v_winner, 'open_rate_a', round(coalesce(v_a, 0) * 100, 1), 'open_rate_b', round(coalesce(v_b, 0) * 100, 1), 'recipients', n);
+end $$;
+comment on function marketing.mailing_send_winner(bigint) is '@action Close an A/B test: compares the open rates of the two subjects and queues the rest of the recipients with the better one. Returns {winner, open_rate_a, open_rate_b, recipients}. [when state in (ab_testing)]';
+
+create function marketing.mailing_test(p_mailing_id bigint, p_address text) returns bigint language plpgsql as $$
+declare m marketing.mailing; v_msg bigint; v_id bigint;
+begin
+  perform core.require_row('marketing.mailing', p_mailing_id, 'write');
+  select * into m from marketing.mailing where id = p_mailing_id;
+  if p_address !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then perform core.fail('email_invalid', 'not a valid e-mail address', null, 'address'); end if;
+  insert into comms.message (entity, entity_id, kind, subject, body, author_email, company_id)
+  values ('marketing.mailing', m.id, 'email_out', '[test] ' || coalesce(m.subject, m.name), m.body, m.email_from, m.company_id)
+  returning id into v_msg;
+  insert into comms.delivery (message_id, channel, address, scheduled_at, server_id)
+  values (v_msg, m.channel, p_address, now(), m.mail_server_id) returning id into v_id;
+  return v_id;
+end $$;
+comment on function marketing.mailing_test(bigint, text) is '@action Queue one proof of the mailing to a single address (subject prefixed with [test]; recipients and state untouched), so the rendering can be checked before sending.';
 
 create function marketing.on_delivery() returns trigger language plpgsql as $$
 begin
@@ -404,6 +465,56 @@ begin
   on conflict (course_id, party_id) do nothing;
 end $$;
 insert into core.hook (topic, handler) values ('sales.sales_order.confirmed', 'marketing.on_sale_confirmed');
+
+create table marketing.event_reminder_sent (
+  registration_id bigint not null references marketing.event_registration on delete cascade,
+  reminder_key    text not null,
+  sent_at         timestamptz not null default now(),
+  primary key (registration_id, reminder_key)
+);
+comment on table marketing.event_reminder_sent is 'Which configured reminder each registration already received, so the daily job never sends one twice.';
+
+create function marketing.event_remind() returns int language plpgsql set app.action = 'on' as $$
+declare n int := 0; r record;
+begin
+  perform core.require('marketing', 'write');
+  -- event.reminders = [{offset, unit(hour|day), when(before_event|after_event|after_registration), template_code}]
+  for r in
+    select g.id as registration_id, rem ->> 'template_code' as template_code,
+           (rem ->> 'when') || ':' || (rem ->> 'offset') || (rem ->> 'unit') as rem_key
+      from marketing.event e
+      cross join lateral jsonb_array_elements(e.reminders) rem
+      join marketing.event_registration g on g.event_id = e.id and g.state = 'confirmed'
+     where e.active and jsonb_array_length(e.reminders) > 0
+       and exists (select 1 from comms.template t where t.code = rem ->> 'template_code')
+       and case rem ->> 'when'
+             when 'before_event'       then now() >= lower(e.period) - make_interval(hours => (rem ->> 'offset')::int * case rem ->> 'unit' when 'day' then 24 else 1 end) and now() < lower(e.period)
+             when 'after_event'        then now() >= upper(e.period) + make_interval(hours => (rem ->> 'offset')::int * case rem ->> 'unit' when 'day' then 24 else 1 end)
+             when 'after_registration' then now() >= g.created_at + make_interval(hours => (rem ->> 'offset')::int * case rem ->> 'unit' when 'day' then 24 else 1 end)
+             else false end
+       and not exists (select 1 from marketing.event_reminder_sent es
+                        where es.registration_id = g.id and es.reminder_key = (rem ->> 'when') || ':' || (rem ->> 'offset') || (rem ->> 'unit'))
+  loop
+    begin
+      perform core.trust_begin(); perform comms.send_template(r.template_code, r.registration_id); perform core.trust_end();
+      insert into marketing.event_reminder_sent (registration_id, reminder_key) values (r.registration_id, r.rem_key) on conflict do nothing;
+      n := n + 1;
+    exception when others then null;   -- one bad registration (no address ...) never blocks the batch
+    end;
+  end loop;
+  return n;
+end $$;
+comment on function marketing.event_remind() is '@action Send the due event reminders configured on each event (before or after the event, or after registering), each at most once per registration, through their comms templates. Registered as a daily job. Returns the number queued.';
+insert into core.job (name, command, schedule) values ('marketing.event_remind', 'select marketing.event_remind()', '1 day');
+
+create view marketing.registration_answer with (security_invoker = true) as
+  select r.id as registration_id, r.event_id, r.party_id, r.name, q ->> 'key' as question_key, q ->> 'title' as question,
+         r.answers -> (q ->> 'key') as answer
+    from marketing.event_registration r
+    join marketing.event e on e.id = r.event_id
+    cross join lateral jsonb_array_elements(e.questions) q
+   where r.answers ? (q ->> 'key');
+comment on view marketing.registration_answer is 'Registration answers unpivoted to one row per registration and question, for analysis (the questions live on the event, the answers on the registration).';
 
 create view marketing.event_stats with (security_invoker = true) as
   select e.id as event_id, e.name, e.company_id, lower(e.period) as starts_at, upper(e.period) as ends_at, e.max_seats,

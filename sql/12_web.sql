@@ -36,9 +36,28 @@ create table web.page (
   publish_at timestamptz,
   is_homepage boolean not null default false,
   parent_id  bigint references web.page on delete set null,
-  unique nulls not distinct (site_id, url)
+  lang       text,
+  translation_of_id bigint references web.page on delete set null,
+  published_version_id bigint,
+  unique nulls not distinct (site_id, url, lang)
 );
-comment on table web.page is 'A web page, layout or reusable block (HTML content edited by the site builder). seo = {title, description, keywords, og_image}.';
+comment on table web.page is 'A web page, layout or reusable block. `content` is the DRAFT the editors work on; what visitors see is the version web.page_publish froze (published_version_id), so edits never leak before publishing. seo = {title, description, keywords, og_image}; lang + translation_of_id tie the locales of one page together.';
+comment on column web.page.is_published is '[action-only] Set by web.page_publish / web.page_unpublish.';
+comment on column web.page.published_version_id is 'The frozen version visitors see (server set; see web.live_page).';
+comment on column web.page.lang is 'Locale of this page, e.g. fr; NULL = the site''s default language.';
+
+create table web.page_version (
+  like core._base including all,
+  page_id  bigint not null references web.page on delete cascade,
+  number   int not null,
+  content  text not null,
+  seo      jsonb not null default '{}',
+  name     text not null,
+  note     text,
+  unique (page_id, number)
+);
+comment on table web.page_version is 'Content history of a page: one frozen snapshot per publish or explicit save, so any published state can be inspected and restored (web.page_restore).';
+alter table web.page add foreign key (published_version_id) references web.page_version on delete set null;
 
 create table web.menu (
   like core._base including all,
@@ -179,6 +198,7 @@ create table web.forum_post (
 );
 comment on table web.forum_post is 'Question (parent_id NULL) or answer in a forum. Comments are comms.message rows; tags via core.tag (scope web.forum_post).';
 comment on column web.forum_post.vote_score is 'Sum of votes (server computed).';
+comment on column web.forum_post.state is '[action-only] active | pending | closed | offensive | flagged — changed by web.forum_post_moderate.';
 
 create table web.forum_vote (
   post_id bigint not null references web.forum_post on delete cascade,
@@ -561,6 +581,170 @@ begin
   return jsonb_build_object('score_percent', r.score_percent, 'passed', r.passed);
 end $$;
 comment on function web.survey_submit(text, jsonb) is '@action Submit the answers of a survey response identified by its token: answers = {"<question_id>": value | [option keys]}. Validates required questions and the time limit, computes the score and pass/fail for scored surveys. Returns {score_percent, passed}.';
+
+-- content lifecycle --------------------------------------------------------
+create function web.page_publish(p_page_id bigint, p_at timestamptz default null, p_note text default null) returns bigint
+language plpgsql set app.action = 'on' as $$
+declare pg web.page; v_ver bigint; v_n int;
+begin
+  perform core.require('web', 'write');
+  select * into pg from web.page where id = p_page_id for update;
+  if not found then perform core.fail('not_found', 'page not found'); end if;
+  -- freeze the draft as the next version and point the public site at it
+  select coalesce(max(number), 0) + 1 into v_n from web.page_version where page_id = pg.id;
+  insert into web.page_version (page_id, number, content, seo, name, note)
+  values (pg.id, v_n, pg.content, pg.seo, pg.name, p_note) returning id into v_ver;
+  update web.page set published_version_id = v_ver, is_published = true, publish_at = p_at where id = pg.id;
+  perform core.emit('web.page.published', 'web.page', pg.id, jsonb_build_object('version', v_n, 'publish_at', p_at));
+  return v_ver;
+end $$;
+comment on function web.page_publish(bigint, timestamptz, text) is '@action Publish the page''s current draft: freezes it as a new version and makes it what visitors see — at p_at when given (scheduled publishing), at once otherwise. Later draft edits stay invisible until the next publish. Returns the version id.';
+
+create function web.page_unpublish(p_page_id bigint) returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require('web', 'write');
+  update web.page set is_published = false where id = p_page_id;
+  if not found then perform core.fail('not_found', 'page not found'); end if;
+  perform core.emit('web.page.unpublished', 'web.page', p_page_id, '{}');
+end $$;
+comment on function web.page_unpublish(bigint) is '@action Take a page offline. Its versions and draft are kept. [when is_published in (true)]';
+
+create function web.page_restore(p_version_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare v web.page_version;
+begin
+  perform core.require('web', 'write');
+  select * into v from web.page_version where id = p_version_id;
+  if not found then perform core.fail('not_found', 'version not found'); end if;
+  update web.page set content = v.content, seo = v.seo, name = v.name where id = v.page_id;
+end $$;
+comment on function web.page_restore(bigint) is '@action Copy a frozen version back into the page''s draft (the published version is untouched until the next publish).';
+
+create view web.live_page with (security_invoker = true) as
+  select p.id, p.site_id, p.url, p.lang, p.translation_of_id, p.kind, p.visibility, p.is_homepage, p.parent_id,
+         v.name, v.content, v.seo, v.number as version
+    from web.page p join web.page_version v on v.id = p.published_version_id
+   where p.is_published and coalesce(p.publish_at, now()) <= now();
+comment on view web.live_page is 'What the public site renders: only published pages, only their frozen content, only once their scheduled publish_at has passed.';
+
+-- visitor tracking ----------------------------------------------------------
+create function web.visit(p_site_id bigint, p_url text, p_visitor_token text default null, p_page_id bigint default null,
+                          p_product_id bigint default null, p_referrer text default null, p_lang text default null)
+returns text language plpgsql security definer set search_path = web, core, pg_temp set app.action = 'on' as $$
+declare v web.visitor;
+begin
+  if not exists (select 1 from web.site where id = p_site_id and active) then perform core.fail('not_found', 'site not found'); end if;
+  if length(coalesce(p_url, '')) between 1 and 2000 is not true then perform core.fail('bad_url', 'url must be 1 to 2000 characters'); end if;
+  select * into v from web.visitor where token = p_visitor_token and site_id = p_site_id;
+  if not found then
+    insert into web.visitor (site_id, party_id, lang) values (p_site_id, core.my_party_id(), p_lang) returning * into v;
+  else
+    update web.visitor set last_seen_at = now(), lang = coalesce(p_lang, lang),
+           party_id = coalesce(party_id, core.my_party_id()),
+           visit_count = visit_count + case when last_seen_at < now() - interval '30 minutes' then 1 else 0 end
+     where id = v.id;
+  end if;
+  insert into web.page_view (visitor_id, url, page_id, product_id, referrer) values (v.id, p_url, p_page_id, p_product_id, left(p_referrer, 2000));
+  return v.token;
+end $$;
+comment on function web.visit(bigint, text, text, bigint, bigint, text, text) is '@action Record one page view (tracked with consent): finds or creates the visitor by token, counts a new visit after 30 idle minutes, and links the view to a page or product. Returns the visitor token for the browser to keep.';
+
+-- checkout -----------------------------------------------------------------
+create function web.cart_checkout(p_order_id bigint, p_email text, p_name text default null, p_phone text default null,
+                                  p_street text default null, p_zip text default null, p_city text default null,
+                                  p_country_code text default null, p_visitor_token text default null)
+returns bigint language plpgsql security definer set search_path = web, sales, core, pg_temp set app.action = 'on' as $$
+declare o sales.sales_order; v_party bigint; v_country bigint;
+begin
+  select * into o from sales.sales_order where id = p_order_id for update;
+  if not found or o.site_id is null then perform core.fail('not_found', 'cart not found'); end if;
+  if o.state <> 'draft' then perform core.fail('cart_not_open', 'this cart was already checked out'); end if;
+  -- the shopper proves the cart is theirs: its visitor token, or being its signed-in party
+  if (o.visitor_id is null or o.visitor_id is distinct from (select id from web.visitor where token = p_visitor_token))
+     and o.party_id is distinct from core.my_party_id() and core.perm_scope('sales', 'write') is null then
+    perform core.fail('not_found', 'cart not found');
+  end if;
+  if p_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then perform core.fail('email_invalid', 'not a valid e-mail address', null, 'email'); end if;
+  select id into v_country from core.country where code = upper(p_country_code);
+  -- find or create the customer: one party per e-mail address and company
+  select id into v_party from core.party
+   where email = p_email::citext and coalesce(company_id, o.company_id) = o.company_id and kind in ('person', 'company')
+   order by id limit 1;
+  if v_party is null then
+    insert into core.party (name, kind, email, phone, street, zip, city, country_id, company_id, is_customer)
+    values (coalesce(nullif(trim(p_name), ''), split_part(p_email, '@', 1)), 'person', p_email, p_phone, p_street, p_zip, p_city, v_country, o.company_id, true)
+    returning id into v_party;
+  else
+    update core.party set phone = coalesce(phone, p_phone), street = coalesce(street, p_street), zip = coalesce(zip, p_zip),
+           city = coalesce(city, p_city), country_id = coalesce(country_id, v_country), is_customer = true where id = v_party;
+  end if;
+  update sales.sales_order set party_id = v_party where id = o.id;
+  update sales.sales_order_line set unit_price = null where order_id = o.id and not is_delivery and not is_reward;  -- reprice for the identified customer
+  update web.visitor set party_id = coalesce(party_id, v_party) where id = o.visitor_id;
+  perform core.emit('web.cart.checked_out', 'sales.sales_order', o.id, jsonb_build_object('party_id', v_party), o.company_id);
+  return v_party;
+end $$;
+comment on function web.cart_checkout(bigint, text, text, text, text, text, text, text, text) is '@action Identify the customer of a shopping cart before payment: finds or creates the party by e-mail, moves the cart off the anonymous public party, completes the address and reprices the lines for that customer. The caller must hold the cart''s visitor token (or be its signed-in customer, or sales staff). Returns the party id. [when state in (draft)]';
+
+create function web.cart_remind(p_idle interval default interval '4 hours') returns int language plpgsql set app.action = 'on' as $$
+declare n int := 0; r record;
+begin
+  perform core.require('web', 'write');
+  if not exists (select 1 from comms.template where code = 'web.cart_reminder') then return 0; end if;
+  for r in select o.id from sales.sales_order o join core.party p on p.id = o.party_id
+            where o.site_id is not null and o.state = 'draft' and o.cart_reminder_sent_at is null
+              and o.updated_at <= now() - p_idle and o.updated_at > now() - interval '14 days'
+              and p.email is not null
+              and not exists (select 1 from core.app_user pu where pu.party_id = o.party_id and pu.kind = 'public')
+              and exists (select 1 from sales.sales_order_line l where l.order_id = o.id) loop
+    perform core.trust_begin(); perform comms.send_template('web.cart_reminder', r.id); perform core.trust_end();
+    update sales.sales_order set cart_reminder_sent_at = now() where id = r.id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+comment on function web.cart_remind(interval) is '@action Queue one reminder e-mail for each identified cart that has been idle for p_idle (default 4 hours) (never twice, never for anonymous carts, nothing without the web.cart_reminder template). Registered as a daily job. Returns the number of reminders queued.';
+insert into core.job (name, command, schedule) values ('web.cart_remind', 'select web.cart_remind()', '1 day');
+
+-- forum rules ---------------------------------------------------------------
+create function web.forum_post_before() returns trigger language plpgsql as $$
+declare f web.forum; v_karma int; v_need int;
+begin
+  -- staff and maintenance bypass the karma gate; the public earns the right to post
+  if core.perm_scope('web', 'write') is not null or core.is_maintenance() then return new; end if;
+  select * into f from web.forum where id = new.forum_id;
+  select coalesce((select karma from web.user_karma where user_id = core.uid()), 0) into v_karma;
+  v_need := (f.karma_rules ->> case when new.parent_id is null then 'ask' else 'answer' end)::int;
+  if v_karma < coalesce(v_need, 0) then
+    perform core.fail('karma_insufficient', format('%s karma needed to %s, you have %s', v_need,
+                      case when new.parent_id is null then 'ask' else 'answer' end, v_karma));
+  end if;
+  return new;
+end $$;
+create trigger forum_post_before before insert on web.forum_post for each row execute function web.forum_post_before();
+
+create domain web.forum_post_state as text check (value in ('active', 'closed', 'offensive', 'flagged'));
+comment on domain web.forum_post_state is 'The states a moderator can put a forum post in.';
+
+create function web.forum_post_moderate(p_post_id bigint, p_state web.forum_post_state, p_reason text default null) returns void
+language plpgsql set app.action = 'on' as $$
+declare p web.forum_post; f web.forum; v_karma int; v_need int;
+begin
+  select * into p from web.forum_post where id = p_post_id for update;
+  if not found then perform core.fail('not_found', 'post not found'); end if;
+  select * into f from web.forum where id = p.forum_id;
+  if core.perm_scope('web', 'write') is null then
+    select coalesce((select karma from web.user_karma where user_id = core.uid()), 0) into v_karma;
+    v_need := (f.karma_rules ->> case when p_state = 'closed' and p.author_id = core.uid() then 'ask' else 'moderate' end)::int;
+    if p_state = 'closed' and p.author_id <> core.uid() then v_need := (f.karma_rules ->> 'close_others')::int; end if;
+    if v_karma < coalesce(v_need, 0) then
+      perform core.fail('karma_insufficient', format('%s karma needed, you have %s', v_need, v_karma));
+    end if;
+  end if;
+  update web.forum_post set state = p_state, closed_reason = case when p_state in ('closed', 'offensive') then coalesce(p_reason, closed_reason) end
+   where id = p.id;
+  perform core.emit('web.forum_post.' || p_state, 'web.forum_post', p.id, jsonb_build_object('reason', p_reason));
+end $$;
+comment on function web.forum_post_moderate(bigint, web.forum_post_state, text) is '@action Close, flag, mark offensive or reopen a forum post. Staff may always; community members need the forum''s close_others / moderate karma (authors may close their own at the ask threshold). [when state in (active, pending, closed, flagged)]';
 
 create view web.shop_product with (security_invoker = true) as
   select p.id as product_id, p.name, p.web_slug, p.web_description, p.sales_price, p.ribbon, p.company_id,

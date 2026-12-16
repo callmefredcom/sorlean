@@ -108,19 +108,19 @@ Registers, cashier sessions, tickets, payments and restaurant floors.
 
 Campaigns, mailing lists and mailings, tracked links, events with tickets, booths and registrations.
 
-- **Key tables:** `marketing.campaign`, `marketing.mailing_list`, `marketing.mailing`, `marketing.mailing_delivery`, `marketing.link`, `marketing.event`, `marketing.event_ticket`, `marketing.event_registration`.
-- **Key actions:** `marketing.mailing_send`, `marketing.subscribe`, `marketing.unsubscribe`, `marketing.track_click`, `marketing.registration_check_in`, `marketing.registration_set_state`, `marketing.seats_available`.
+- **Key tables:** `marketing.campaign`, `marketing.mailing_list`, `marketing.mailing`, `marketing.mailing_delivery`, `marketing.link`, `marketing.event`, `marketing.event_ticket`, `marketing.event_registration`, `marketing.event_reminder_sent`.
+- **Key actions:** `marketing.mailing_send` (with an A/B subject test when `ab_test` is set), `marketing.mailing_send_winner`, `marketing.mailing_test` (a proof to one address), `marketing.subscribe`, `marketing.unsubscribe`, `marketing.track_click`, `marketing.registration_check_in`, `marketing.registration_set_state`, `marketing.seats_available`, `marketing.event_remind`.
 
-Selling an event ticket on a sales order registers the attendees when the order is confirmed.
+Selling an event ticket on a sales order registers the attendees when the order is confirmed. An A/B mailing sends the two subjects to a sample, waits in `ab_testing`, and `mailing_send_winner` mails everyone else with the better opener. Each event carries its reminder plan (`reminders`), and a daily job sends each one once per registration; registration answers unpivot through `marketing.registration_answer`.
 
 ## Website
 
-Sites, pages, the shop, blog, forum, e-learning, surveys and gamification. The schema stores the content; rendering pages is a head's job.
+Sites, pages, the shop, blog, forum, e-learning, surveys and gamification. The schema stores the content; rendering pages is a head's job — and `web.live_page` is exactly what that head renders.
 
-- **Key tables:** `web.site`, `web.page`, `web.menu`, `web.shop_category`, `web.blog_post`, `web.forum_post`, `web.course`, `web.enrollment`, `web.survey`, `web.survey_response`.
-- **Key actions:** `web.cart_add`, `web.course_enroll`, `web.content_complete`, `web.forum_vote`, `web.forum_accept_answer`, `web.survey_submit`.
+- **Key tables:** `web.site`, `web.page` (the draft) and `web.page_version` (the frozen history), `web.menu`, `web.visitor` and `web.page_view`, `web.shop_category`, `web.blog_post`, `web.forum_post`, `web.course`, `web.enrollment`, `web.survey`, `web.survey_response`.
+- **Key actions:** `web.page_publish` / `web.page_unpublish` / `web.page_restore`, `web.visit` (the tracking write path), `web.cart_add`, `web.cart_checkout`, `web.cart_remind`, `web.course_enroll`, `web.content_complete`, `web.forum_vote`, `web.forum_accept_answer`, `web.forum_post_moderate`, `web.survey_submit`.
 
-A web cart is a draft sales order, and a completed online payment for it confirms the order.
+Pages work the headless-CMS way: editors change the draft while visitors keep seeing the version last published; publishing freezes a new version (optionally at a scheduled time), and any version restores into the draft. A web cart is a draft sales order; `web.cart_checkout` turns the anonymous shopper into a real customer (find-or-create by e-mail, reprice), a completed online payment confirms the order, and identified carts left idle get one reminder e-mail. Forum posting and moderation enforce the forum''s karma rules.
 
 ## How the domains connect
 

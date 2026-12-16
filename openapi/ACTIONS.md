@@ -216,17 +216,27 @@ Point of sale: registers, sessions, tickets, payments, restaurant floors.
 Websites, pages, e-commerce, blog, forum, e-learning, surveys, gamification.
 
 - `web_cart_add` — Add a quantity of a published variant to the shopper's cart on a site (negative quantity removes)
+- `web_cart_checkout` — Identify the customer of a shopping cart before payment
+- `web_cart_remind` — Queue one reminder e-mail for each identified cart that has been idle for p_idle (default 4 hours) (never…
 - `web_content_complete` — Mark a lesson as completed for a learner
 - `web_course_enroll` — Enroll a party (default
 - `web_forum_accept_answer` — Mark an answer as the accepted one (question author or moderator); rewards the answer's author with karma
+- `web_forum_post_moderate` — Close, flag, mark offensive or reopen a forum post
 - `web_forum_vote` — Vote on a forum post as the current user
+- `web_page_publish` — Publish the page's current draft
+- `web_page_restore` — Copy a frozen version back into the page's draft (the published version is untouched until the next publish)
+- `web_page_unpublish` — Take a page offline
 - `web_survey_submit` — Submit the answers of a survey response identified by its token
+- `web_visit` — Record one page view (tracked with consent)
 
 ## marketing
 
 Campaigns, mailing lists and mailings, tracked links, events and registrations.
 
+- `marketing_event_remind` — Send the due event reminders configured on each event (before or after the event, or after registering),…
 - `marketing_mailing_send` — Queue a mailing
+- `marketing_mailing_send_winner` — Close an A/B test
+- `marketing_mailing_test` — Queue one proof of the mailing to a single address (subject prefixed with [test]; recipients and state…
 - `marketing_registration_check_in` — Check an attendee in by scanning their badge barcode
 - `marketing_registration_set_state` — Change a registration's state
 - `marketing_seats_available` *(read)* — Seats still available for an event (and for one ticket type, when given); 2147483647 means unlimited
