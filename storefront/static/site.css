@@ -28,7 +28,9 @@ small { color: var(--ink-3); }
 .cartlink { margin-left: auto; text-decoration: none; color: var(--ink); font-weight: 600; display: inline-flex; gap: 8px; align-items: center; }
 .badge { background: var(--accent); color: #111; border-radius: 999px; min-width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: .78rem; padding: 0 6px; }
 
-main { padding: 24px 16px 64px; min-height: 60vh; }
+/* main also carries .wrap, whose side padding would otherwise reset these: say both, at the same specificity */
+main.wrap { padding: 32px 16px 80px; min-height: 60vh; }
+main.wrap > :last-child, main.wrap > * > :last-child { margin-bottom: 0; }
 .narrow { max-width: 760px; }
 
 /* CMS content */
@@ -92,9 +94,15 @@ legend { font-weight: 700; padding: 0 6px; }
 .num { text-align: right !important; white-space: nowrap; }
 .lines .total td { font-weight: 700; font-size: 1.05rem; }
 .qty { display: flex; gap: 6px; align-items: center; }
+.line-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.remove { margin: 0; }
+.remove button { background: none; border: 0; padding: 6px 4px; color: #b91c1c; font-size: .85rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.remove button:hover { color: #7f1d1d; }
 .qty input { width: 76px; padding: 6px 8px; }
 .qty button { padding: 6px 10px; font-size: .85rem; }
-.actions { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.actions { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+fieldset + p.total, .stack p.total { margin: 20px 0 4px; }
+.stack > button.primary:last-of-type { margin-top: 12px; }
 p.total { font-size: 1.2rem; font-weight: 700; }
 
 /* blog, jobs */

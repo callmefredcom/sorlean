@@ -101,6 +101,15 @@ ok(st == 303 and h["location"] == "/cart?added=1" and api.calls[-1] == ("cart_ad
 call(app, "POST", "/cart/add", {"variant_id": "5", "quantity": "500", "csrf": app.csrf("tok123")}, cookie="sv=tok123")
 ok(api.calls[-1][1]["quantity"] == 99, "quantities are clamped before they reach the API")
 
+# --- removing a line
+st, _, _, body = call(app, "GET", "/cart", cookie="sv=tok123")
+ok('class="remove"' in body and 'value="0"' in body and 'aria-label="Remove Desk from the cart"' in body, "each cart line has its own labelled Remove form")
+st, h, _, _ = call(app, "POST", "/cart/update", {"line_id": "70", "quantity": "0", "csrf": app.csrf("tok123")}, cookie="sv=tok123")
+ok(st == 303 and h["location"] == "/cart?removed=1" and api.calls[-1] == ("cart_set_quantity", {"site_id": 1, "visitor_token": "tok123", "line_id": 70, "quantity": 0}),
+   "Remove sets the line to zero and confirms on the cart page")
+st, _, _, body = call(app, "GET", "/cart", cookie="sv=tok123", query="removed=1")
+ok("Removed from your cart." in body, "the cart page acknowledges the removal")
+
 # --- checkout
 st, _, _, body = call(app, "POST", "/checkout", {"csrf": app.csrf("tok123"), "email": "", "name": ""}, cookie="sv=tok123")
 ok(st == 400 and body.count('class="err"') == 5, "missing checkout fields are reported inline, one message each")

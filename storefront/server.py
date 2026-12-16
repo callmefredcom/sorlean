@@ -231,7 +231,7 @@ class App:
                              line_id=int(f.get("line_id", "0")), quantity=max(0, min(9999, int(f.get("quantity", "0") or 0))))
             except ValueError:
                 raise ApiError(400, "bad_request", "Enter a quantity.")
-            return redirect("/cart")
+            return redirect("/cart?removed=1" if f.get("quantity") == "0" else "/cart")
         if req.path == "/checkout":
             return self.checkout_submit(req, token)
         if req.path == "/contact":
@@ -369,12 +369,14 @@ class App:
         c = self.api.act("cart_view", site_id=self.site_id, visitor_token=token) or {}
         cur = c.get("currency")
         if not c.get("lines"):
-            return 200, self.page(req, "Your cart", '<section class="narrow"><h1>Your cart</h1><p>Your cart is empty. <a href="/shop">Browse the shop</a>.</p></section>'), []
+            note = '<p class="notice" role="status">Removed from your cart.</p>' if req.query.get("removed") else ""
+            return 200, self.page(req, "Your cart", f'<section class="narrow"><h1>Your cart</h1>{note}<p>Your cart is empty. <a href="/shop">Browse the shop</a>.</p></section>'), []
         rows = "".join(
             f'''<tr><td>{E(l["name"])}{f'<br><small>{E(l["variant"])}</small>' if l.get("variant") else ""}</td>
-                <td>{"" if l["is_delivery"] else f'<form method="post" action="/cart/update" class="qty"><input type="hidden" name="csrf" value="{self.csrf(token)}"><input type="hidden" name="line_id" value="{l["id"]}"><label class="sr" for="q{l["id"]}">Quantity</label><input id="q{l["id"]}" name="quantity" type="number" min="0" max="9999" value="{int(float(l["quantity"]))}"><button>Update</button></form>'}</td>
+                <td>{"" if l["is_delivery"] else self.line_controls(token, l)}</td>
                 <td class="num">{money(l["gross_amount"], cur)}</td></tr>''' for l in c["lines"])
-        added = '<p class="notice" role="status">Added to your cart.</p>' if req.query.get("added") else ""
+        added = ('<p class="notice" role="status">Added to your cart.</p>' if req.query.get("added") else
+                 '<p class="notice" role="status">Removed from your cart.</p>' if req.query.get("removed") else "")
         body = f'''<section class="narrow"><h1>Your cart</h1>{added}
           <table class="lines"><thead><tr><th>Item</th><th>Quantity</th><th class="num">Amount</th></tr></thead><tbody>{rows}</tbody>
           <tfoot><tr><td colspan="2">Subtotal</td><td class="num">{money(c["net_total"], cur)}</td></tr>
@@ -382,6 +384,17 @@ class App:
                  <tr class="total"><td colspan="2">Total</td><td class="num">{money(c["gross_total"], cur)}</td></tr></tfoot></table>
           <p class="actions"><a href="/shop">Keep shopping</a> <a class="button primary" href="/checkout">Checkout</a></p></section>'''
         return 200, self.page(req, "Your cart", body), []
+
+    def line_controls(self, token, line):
+        """Quantity update and Remove for one cart line: two small forms side by side (forms cannot nest, and there is no script)."""
+        csrf, lid = self.csrf(token), line["id"]
+        return (f'<div class="line-actions">'
+                f'<form method="post" action="/cart/update" class="qty"><input type="hidden" name="csrf" value="{csrf}">'
+                f'<input type="hidden" name="line_id" value="{lid}"><label class="sr" for="q{lid}">Quantity of {E(line["name"])}</label>'
+                f'<input id="q{lid}" name="quantity" type="number" min="1" max="9999" value="{int(float(line["quantity"]))}"><button>Update</button></form>'
+                f'<form method="post" action="/cart/update" class="remove"><input type="hidden" name="csrf" value="{csrf}">'
+                f'<input type="hidden" name="line_id" value="{lid}"><input type="hidden" name="quantity" value="0">'
+                f'<button aria-label="Remove {E(line["name"], quote=True)} from the cart">Remove</button></form></div>')
 
     def checkout(self, req, errors=None, values=None):
         token = self.visitor(req)
