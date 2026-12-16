@@ -3,6 +3,15 @@
 **Schema first. Interface optional.**
 The headless foundation for your business operations.
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-4f46e5.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/live%20demo-sorlean.com-4f46e5.svg)](https://sorlean.com)
+[![Deploy on Railway](https://railway.com/button.svg)](#deploy-on-railway)
+
+[![Watch the 4-minute walkthrough: the schema-first idea, the setup wizard, four heads on one database, coding agents and one-click Railway](client/public/assets/walkthrough-poster.jpg)](https://github.com/callmefredcom/sorlean/releases/download/v0.1.0/sorlean-walkthrough.mp4)
+
+**[Watch the 4-minute walkthrough](https://github.com/callmefredcom/sorlean/releases/download/v0.1.0/sorlean-walkthrough.mp4)** · **[Try the live demo](https://sorlean.com)**: describe your business
+and get your own company in seconds · Open source under the [MIT License](LICENSE)
+
 Sorlean is a schema-first, headless ERP. The PostgreSQL schema *is* the product: every business rule, permission and state
 machine lives in the database. Everything else, the API, the web client, the AI assistant and your own agents, is a
 replaceable head over a contract generated from that schema.
@@ -545,3 +554,21 @@ Every area has its main flow; not every corner is covered yet. The known gaps, m
 ---
 
 Nothing is copied: the schema, its conventions, its vocabulary and its security model are Sorlean's own.
+
+## License
+
+Sorlean is open source under the [MIT License](LICENSE), copyright (c) 2026 Frederick Tubiermont. You may use, copy,
+modify, merge, publish, distribute, sublicense and sell it, in commercial products too, as long as the copyright and
+permission notice stay with the copies. It comes without warranty.
+
+A few parts carry their own licences, which travel with them:
+
+| Part | Licence | Notice |
+|---|---|---|
+| Reference data in `packs/` and `sql/90_reference_data.sql` (Unicode CLDR, Google libphonenumber and libaddressinput, official charts of accounts) | Unicode License v3, Apache 2.0, public official texts | [packs/NOTICE](packs/NOTICE) |
+| Quill rich-text editor, vendored in `client/public/vendor/quill/` | BSD 3-Clause | [LICENSE](client/public/vendor/quill/LICENSE) |
+| Inter typeface in `client/public/assets/fonts/` | SIL Open Font License 1.1 | [LICENSE-Inter.txt](client/public/assets/fonts/LICENSE-Inter.txt) |
+| Typst, downloaded at build time for PDF documents (not in the repository) | Apache 2.0 | [typst/typst](https://github.com/typst/typst) |
+
+Contributions are welcome under the same licence: by opening a pull request you agree that your contribution is
+released under the MIT License.

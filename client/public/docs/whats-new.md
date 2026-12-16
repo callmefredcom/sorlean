@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — open source
+
+- **Sorlean is open source under the MIT License.** The code is on [GitHub](https://github.com/callmefredcom/sorlean): use it, change it and ship it, commercially too, keeping the copyright notice. Third-party parts (reference data, the Quill editor, the Inter typeface) keep their own licences, listed in the README.
+- **A 4-minute walkthrough** of the idea and the product, linked from the README, and a **Deploy on Railway** button that sets up your own instance in one click.
+
 ## 16 December 2026 — a public demo in one service
 
 - **One service, two domains.** Set `SORLEAN_STOREFRONT_HOST` and the same service serves the public storefront on its own domain, next to the API and the admin client. The storefront calls the API in-process with the site's public key, which the first start issues. See [A public demo](/docs/deploy#a-public-demo).
