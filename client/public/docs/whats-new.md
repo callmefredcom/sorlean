@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — deploy on Railway
+
+- **One apply on Railway.** `.railway/railway.ts` declares the gateway, PostgreSQL and Redis. It wires them together and generates the gateway password, the session secret and the first administrator's key. `railway config apply` brings the whole thing up. See [Deploy on Railway](/docs/deploy).
+- **A first start that sets itself up.** `server/bootstrap.py` loads the schema into an empty database and sets the gateway's password. It then creates your company with its localisation pack and an administrator, and starts gunicorn. Set `LEANERP_SEED_DEMO=1` for the Northwind demo instead, and add `LEANERP_PUBLIC_DEMO=1` for a public showcase with the setup wizard.
+
 ## 16 December 2026 — Redis, sessions and rate limits
 
 - **Browser sessions.** Signing in now exchanges your API key for a session token. The browser keeps only the token, and the key stays on the server, encrypted. Sessions slide with use, end after 12 idle hours or 7 days, and can be listed and ended over `/auth/sessions`. Signing out ends the session on the server too. See [Browser sessions](/docs/api#browser-sessions).

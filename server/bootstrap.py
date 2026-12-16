@@ -1,0 +1,233 @@
+"""Start-up for hosted deployments (Railway, or any platform that gives a container a PostgreSQL URL).
+
+    python server/bootstrap.py fetch-typst   build step: the pinned PDF engine (same binary and checksums as tools/get-typst.sh)
+    python server/bootstrap.py prepare       load the schema when the database is empty, set the gateway's password,
+                                             create the first company and administrator (or load the demo)
+    python server/bootstrap.py serve         prepare, then replace this process with gunicorn on $PORT
+
+Everything runs on the owner connection (DATABASE_URL) under an advisory lock, so replicas starting together wait for
+each other. The gateway itself never uses that connection: it signs in as erp_gateway, a role with no privileges of
+its own (see server/leanerp_api.py). Nothing secret is printed.
+
+Environment:
+    DATABASE_URL               owner connection (Railway: the Postgres service's DATABASE_URL)
+    LEANERP_GATEWAY_PASSWORD   password given to erp_gateway on every start (16+ characters); the gateway connects with it
+    LEANERP_ADMIN_KEY          API key of the first administrator (32+ characters), registered once on an empty database
+    LEANERP_COMPANY_NAME       first company's name (default "My Company")
+    LEANERP_COUNTRY            its country: BE, FR, GB, LU or NL (default BE), whose localisation pack is loaded
+    LEANERP_SEED_DEMO=1        load the Northwind demo (demo/seed.sql) instead of an empty company. A demo database
+                               is reloaded from scratch when the SQL files change, since there are no migrations yet.
+    LEANERP_PUBLIC_DEMO=1      with the demo: the sign-in page offers the demo users and the setup wizard provisions
+                               visitor companies. Anyone who reaches the site can sign in, so use it for showcases only.
+    WEB_CONCURRENCY            gunicorn workers (default 2; always 1 for a public demo, whose wizard jobs live in memory)
+    PORT                       port to listen on (Railway sets it)
+"""
+import glob, hashlib, io, json, lzma, os, re, sys, tarfile, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOCK = 7_270_001                     # advisory lock id held while preparing
+SCHEMAS = ["web", "pos", "project", "mfg", "marketing", "hr", "purchasing", "inventory", "accounting", "sales", "crm",
+           "catalog", "comms", "demo", "core"]
+TYPST = "0.13.1"
+TYPST_BUILDS = {   # platform -> (release target, sha256), as in tools/get-typst.sh
+    ("Linux", "x86_64"): ("x86_64-unknown-linux-musl", "7d214bfeffc2e585dc422d1a09d2b144969421281e8c7f5d784b65fc69b5673f"),
+    ("Linux", "aarch64"): ("aarch64-unknown-linux-musl", "4f5b7ee6e57fb639019ee0f6bffcf940edad228ede6ff5269a9f05a1544ceed4"),
+    ("Darwin", "arm64"): ("aarch64-apple-darwin", "541e4f9eaca3f34ee865f81fc663e4839cb84d6253f71a372cd855b0a7283213"),
+    ("Darwin", "x86_64"): ("x86_64-apple-darwin", "4dabfe647f7f01ed9cc13ad8196a6c7f5e16f0732821b522d50740d3a9f5207b"),
+}
+
+
+def say(msg):
+    print(f"[bootstrap] {msg}", flush=True)
+
+
+def fail(msg):
+    say(msg)
+    sys.exit(1)
+
+
+def flag(name):
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+# ------------------------------------------------------------------ typst
+def fetch_typst():
+    """Download the pinned typst release for this platform into .bin/ and verify its checksum."""
+    target = os.path.join(ROOT, ".bin", f"typst-{TYPST}")
+    if os.access(target, os.X_OK):
+        say(f"typst {TYPST} already present")
+        return
+    u = os.uname()
+    build = TYPST_BUILDS.get((u.sysname, "aarch64" if u.machine == "arm64" and u.sysname == "Linux" else u.machine))
+    if not build:
+        say(f"no typst build for {u.sysname}-{u.machine}: PDF documents will answer 503 pdf_unavailable")
+        return
+    name, sha = build
+    url = f"https://github.com/typst/typst/releases/download/v{TYPST}/typst-{name}.tar.xz"
+    data = urllib.request.urlopen(url, timeout=120).read()
+    if hashlib.sha256(data).hexdigest() != sha:
+        fail(f"checksum mismatch for typst-{name}; refusing to install it")
+    with tarfile.open(fileobj=io.BytesIO(lzma.decompress(data))) as tar:
+        member = tar.extractfile(f"typst-{name}/typst")
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "wb") as f:
+            f.write(member.read())
+    os.chmod(target, 0o755)
+    say(f"typst {TYPST} installed")
+
+
+# ------------------------------------------------------------------ database
+def sql_files():
+    return sorted(glob.glob(os.path.join(ROOT, "sql", "[0-9]*.sql")))
+
+
+def sql_hash():
+    h = hashlib.sha256()
+    for path in sql_files() + [os.path.join(ROOT, "demo", "seed.sql")] + sorted(glob.glob(os.path.join(ROOT, "packs", "*.json"))):
+        h.update(os.path.basename(path).encode() + b"\0" + open(path, "rb").read())
+    return h.hexdigest()
+
+
+def load_schema(conn):
+    for path in sql_files():
+        try:
+            conn.execute(open(path, encoding="utf-8").read())
+        except Exception as e:
+            fail(f"loading {os.path.relpath(path, ROOT)} failed: {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
+    say(f"schema loaded ({len(sql_files())} files)")
+
+
+def drop_schema(conn):
+    """Demo databases only: remove every LeanERP schema and the profile roles left without privileges."""
+    for s in SCHEMAS:
+        conn.execute(f'drop schema if exists "{s}" cascade')
+    roles = conn.execute("select rolname from pg_roles r where rolname like 'erp\\_api\\_%' "
+                         "and not exists (select 1 from pg_shdepend d where d.refobjid = r.oid)").fetchall()
+    for (r,) in roles:
+        conn.execute(f'drop role if exists "{r}"')
+    conn.execute("drop table if exists public.leanerp_install")
+
+
+def seed_demo(conn):
+    """demo/seed.sql without its psql meta-commands: the packs are inlined and the summary is left out."""
+    text = open(os.path.join(ROOT, "demo", "seed.sql"), encoding="utf-8").read()
+    body = text[text.index("\nbegin;"):text.index("\ncommit;")]
+    for code in re.findall(r":'pack_(\w+)'", body):
+        pack = open(os.path.join(ROOT, "packs", f"{code}.json"), encoding="utf-8").read()
+        assert "$leanerp_pack$" not in pack
+        body = body.replace(f":'pack_{code}'", f"$leanerp_pack${pack}$leanerp_pack$")
+    with conn.transaction():
+        conn.execute(body.replace("\nbegin;", "\n", 1))
+    say("demo data loaded (Northwind Trading and its subsidiaries)")
+
+
+def first_company(conn, admin_key):
+    """An empty install: the first company with its localisation pack, and an administrator holding LEANERP_ADMIN_KEY."""
+    from psycopg.types.json import Jsonb
+    name = os.environ.get("LEANERP_COMPANY_NAME", "").strip() or "My Company"
+    country = (os.environ.get("LEANERP_COUNTRY", "").strip() or "BE").upper()
+    pack_path = os.path.join(ROOT, "packs", f"{country.lower()}.json")
+    if not os.path.isfile(pack_path):
+        fail(f"LEANERP_COUNTRY={country}: no localisation pack (choose one of "
+             + ", ".join(sorted(os.path.basename(p)[:2].upper() for p in glob.glob(os.path.join(ROOT, "packs", "*.json")))) + ")")
+    with conn.transaction():
+        conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")   # maintenance mode
+        cid = conn.execute("select core.company_open(%s, %s)", (name, country)).fetchone()[0]
+        conn.execute("select accounting.load_pack(%s, %s)", (cid, Jsonb(json.load(open(pack_path, encoding="utf-8")))))
+        pid = conn.execute("insert into core.party (name, kind, company_id) values ('Administrator', 'person', %s) returning id", (cid,)).fetchone()[0]
+        uid = conn.execute("insert into core.app_user (login, party_id, kind, company_id) values ('admin', %s, 'internal', %s) returning id",
+                           (pid, cid)).fetchone()[0]
+        conn.execute("insert into core.user_role select %s, id from core.role where code = 'admin'", (uid,))
+        conn.execute("insert into core.user_company values (%s, %s) on conflict do nothing", (uid, cid))
+        conn.execute("insert into core.credential (user_id, kind, name, secret_hash) values (%s, 'api_key', 'LEANERP_ADMIN_KEY', "
+                     "encode(digest(%s, 'sha256'), 'hex'))", (uid, admin_key))
+    say(f"first company created: {name} ({country}), with the administrator 'admin' (API key: the LEANERP_ADMIN_KEY variable)")
+
+
+def demo_keys(conn, path):
+    """Public demo: fresh keys for the demo users, handed out by GET /demo/users (the previous start's keys are revoked)."""
+    with conn.transaction():
+        conn.execute("delete from core.credential where kind = 'api_key' and name = 'demo'")
+        rows = conn.execute(open(os.path.join(ROOT, "demo.sh"), encoding="utf-8").read().split("<<'SQL' || exit 1\n", 1)[1].split("\nSQL\n", 1)[0]).fetchone()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(rows[0], f)
+    say(f"demo sign-in list ready ({len(rows[0])} users)")
+
+
+def prepare():
+    import psycopg
+    from psycopg import sql as S
+    owner = os.environ.get("DATABASE_URL") or os.environ.get("LEANERP_OWNER_DSN")
+    if not owner:
+        fail("DATABASE_URL is not set: link a PostgreSQL database (Railway: DATABASE_URL = ${{Postgres.DATABASE_URL}})")
+    gw_pass = os.environ.get("LEANERP_GATEWAY_PASSWORD", "")
+    if len(gw_pass) < 16 or gw_pass == "change-me":
+        fail("LEANERP_GATEWAY_PASSWORD must be set to a random value of 16 characters or more")
+    demo, public_demo = flag("LEANERP_SEED_DEMO"), flag("LEANERP_PUBLIC_DEMO")
+    admin_key = os.environ.get("LEANERP_ADMIN_KEY", "")
+    current = sql_hash()
+    with psycopg.connect(owner, autocommit=True) as conn:
+        conn.execute("select pg_advisory_lock(%s)", (LOCK,))
+        try:
+            loaded = conn.execute("select to_regclass('core.company') is not null").fetchone()[0]
+            stored = None
+            if loaded and conn.execute("select to_regclass('public.leanerp_install') is not null").fetchone()[0]:
+                stored = conn.execute("select sql_hash from public.leanerp_install").fetchone()[0]
+            if loaded and stored != current:
+                if demo:
+                    say("the SQL files changed since this demo database was loaded: reloading it from scratch")
+                    drop_schema(conn)
+                    loaded = False
+                else:
+                    say("WARNING: the SQL files differ from the ones this database was loaded with. LeanERP has no automatic "
+                        "migrations yet: apply the changes yourself, or start from a fresh database.")
+            if not loaded:
+                load_schema(conn)
+                if demo:
+                    seed_demo(conn)
+                conn.execute("create table if not exists public.leanerp_install (sql_hash text not null, mode text not null, "
+                             "loaded_at timestamptz not null default now())")
+                conn.execute("delete from public.leanerp_install")
+                conn.execute("insert into public.leanerp_install (sql_hash, mode) values (%s, %s)", (current, "demo" if demo else "empty"))
+            conn.execute(S.SQL("alter role erp_gateway password {}").format(S.Literal(gw_pass)))
+            if not demo and not conn.execute("select exists (select 1 from core.company)").fetchone()[0]:
+                if len(admin_key) < 32:
+                    fail("LEANERP_ADMIN_KEY must be set (32 characters or more) to create the first administrator")
+                first_company(conn, admin_key)
+            keys_path = None
+            if demo and public_demo:
+                keys_path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "leanerp-demo-keys.json")
+                demo_keys(conn, keys_path)
+        finally:
+            conn.execute("select pg_advisory_unlock(%s)", (LOCK,))
+    gw = psycopg.conninfo.conninfo_to_dict(owner)
+    gw.update(user="erp_gateway", password=gw_pass)
+    return psycopg.conninfo.make_conninfo(**gw), owner, keys_path
+
+
+def serve():
+    gateway_dsn, owner, keys_path = prepare()
+    env = dict(os.environ, LEANERP_DSN=gateway_dsn, LEANERP_TRUST_PROXY=os.environ.get("LEANERP_TRUST_PROXY", "1"))
+    workers = os.environ.get("WEB_CONCURRENCY", "2")
+    if keys_path:
+        env.update(LEANERP_DEMO_KEYS=keys_path, LEANERP_PROVISION_DSN=owner)
+        workers = "1"   # the setup wizard keeps its provisioning jobs in the process
+    port = os.environ.get("PORT", "8080")
+    say(f"starting gunicorn on port {port} with {workers} worker(s)")
+    os.chdir(ROOT)
+    os.execvpe(sys.executable, [sys.executable, "-m", "gunicorn", "-w", workers, "--threads", os.environ.get("LEANERP_THREADS", "8"),
+                                "-b", f"[::]:{port}", "--timeout", "120", "--access-logfile", "-", "--forwarded-allow-ips", "*",
+                                "server.leanerp_api:create_app()"], env)
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "serve"
+    if cmd == "fetch-typst":
+        fetch_typst()
+    elif cmd == "prepare":
+        prepare()
+    elif cmd == "serve":
+        serve()
+    else:
+        sys.exit(__doc__)

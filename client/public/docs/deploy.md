@@ -1,0 +1,75 @@
+# Deploy on Railway
+
+One file, `.railway/railway.ts`, describes a complete LeanERP: the gateway serving the API and the web client, a PostgreSQL database and a Redis cache. Applying it creates all three, wires them together and generates the secrets. The first start loads the schema and creates your company.
+
+## What you get
+
+| Service | What it runs | Why |
+|---|---|---|
+| `leanerp` | `python server/bootstrap.py serve`: gunicorn with the gateway, the web client at `/app/` and the Help Docs at `/docs` | The API and every screen |
+| `Postgres` | PostgreSQL | All business data, rules, permissions and history |
+| `Redis` | Redis | Rate limits, browser sessions and caches, shared by every worker. See [Rate limits](/docs/api#rate-limits) |
+
+Railway's managed Postgres and Redis come with their own volumes and backups. The gateway reaches both over Railway's private network.
+
+## Deploy in one apply
+
+1. **Install the Railway CLI and sign in.** `npm i -g @railway/cli`, then `railway login`.
+2. **Point the file at your copy of the code.** Fork the repository, then change `github("callmefredcom/leanerp", ...)` in `.railway/railway.ts` to your fork. Set `LEANERP_COMPANY_NAME` and `LEANERP_COUNTRY` (BE, FR, GB, LU or NL) in the same file. They are only read on the first start.
+3. **Create the project.** From the repository root, run `railway init --name leanerp`.
+4. **Check the plan.** `railway config plan` lists the three services and the variables it will create. Nothing changes yet.
+5. **Apply.** `railway config apply --yes` creates Postgres, Redis and the service, then deploys it. The first start takes a minute or two while the schema loads. The health check at `/health` waits for it.
+6. **Give it an address.** In the dashboard, open the `leanerp` service, then **Settings → Networking → Generate Domain**, or add your own domain.
+7. **Sign in.** Copy `LEANERP_ADMIN_KEY` from the service's **Variables** tab. Open `https://<your-domain>/app/` and paste it. You are the administrator of your company. Next steps are in [Get started](/docs/start).
+
+> [!NOTE]
+> Creating the project starts Railway billing for three services. A small install fits Railway's Hobby plan.
+
+## The variables
+
+The file declares these on the `leanerp` service. Generated values are created on the first apply, kept on later ones, and never appear in the file.
+
+| Variable | Value | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Reference to `Postgres` | Owner connection. The bootstrap loads the schema with it. The gateway never uses it, except the setup wizard in a public demo |
+| `REDIS_URL` | Reference to `Redis` | Shared rate limits, sessions and caches |
+| `LEANERP_GATEWAY_PASSWORD` | Generated, sealed | Set on the `erp_gateway` role at every start. The gateway signs in with it and holds no privileges of its own |
+| `LEANERP_SECRET_KEY` | Generated, sealed | Encrypts the API key behind each browser session |
+| `LEANERP_ADMIN_KEY` | Generated, readable | API key of the first administrator. Read it once, then create personal keys with `api_key_create` and revoke this one |
+| `LEANERP_COMPANY_NAME`, `LEANERP_COUNTRY` | `My Company`, `BE` | The first company and its localisation pack (chart of accounts, taxes, tax regimes) |
+| `LEANERP_TRUST_PROXY` | `1` | Rate limits count the address Railway's proxy saw |
+
+Variables the file leaves alone are yours to set in the dashboard:
+
+- **AI providers:** `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `HF_API_KEY`, `HF_VISION_MODEL`. See [Run and configure the demo](/docs/demo#environment-variables).
+- **Bank feeds:** `ENABLEBANKING_*`. See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
+- **Tuning:** `LEANERP_RATE_*`, `LEANERP_SESSION_IDLE`, `LEANERP_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `LEANERP_THREADS` (default 8), `LEANERP_POOL_SIZE`.
+- **Demo:** `LEANERP_SEED_DEMO` and `LEANERP_PUBLIC_DEMO`, below.
+
+## What the first start does
+
+`server/bootstrap.py` runs before gunicorn on every start, under a PostgreSQL advisory lock so that replicas take turns:
+
+1. **Schema.** If the database is empty, it loads `sql/*.sql` in order. That is the same schema `load.sh` loads locally, about three seconds on PostgreSQL 18.
+2. **Gateway password.** It sets `erp_gateway`'s password from `LEANERP_GATEWAY_PASSWORD`. The schema's placeholder password never survives a start.
+3. **First company.** If there is no company yet, it creates one from `LEANERP_COMPANY_NAME` and `LEANERP_COUNTRY`, loads the country's localisation pack, and creates the administrator `admin`, whose key is `LEANERP_ADMIN_KEY`.
+4. **Serve.** It starts gunicorn on `$PORT`. The gateway connects as `erp_gateway`, and Redis is used through `REDIS_URL`.
+
+The build step, `python server/bootstrap.py fetch-typst`, installs the pinned Typst binary used for PDF documents, after checking its checksum.
+
+## A public demo instead
+
+Set `LEANERP_SEED_DEMO=1` before the first start to load Northwind Trading and its two subsidiaries instead of an empty company. Add `LEANERP_PUBLIC_DEMO=1` to get the full showcase: the sign-in page offers the nine demo users, and [the setup wizard](/docs/demo#the-setup-wizard) provisions a company for each visitor. Each start hands out fresh keys and revokes the previous ones. A public demo runs one gunicorn worker, because the wizard keeps its jobs in memory.
+
+> [!WARNING]
+> With `LEANERP_PUBLIC_DEMO=1`, anyone who reaches the site can sign in as any demo user, administrator included. Use it for showcases, never with real data. Without it, the gateway refuses to hand out demo keys.
+
+A demo database is rebuilt from scratch when the SQL files change, so a redeploy always shows the current version.
+
+## Updating
+
+Push to the branch and Railway redeploys. On an existing database, the bootstrap compares the SQL files with the ones the database was loaded from. When they differ, it logs a warning and starts anyway. LeanERP has no automatic migrations yet, so apply schema changes to a production database yourself, after a backup. The [Extending LeanERP](/docs/extending) page shows how changes are written.
+
+## A Deploy on Railway button
+
+To offer the same setup to others in one click, deploy once, then open the project in the dashboard and choose **Settings → Generate Template from Project**. Railway turns the three services and their variable references into a template with its own **Deploy on Railway** button, which you can put in your README.

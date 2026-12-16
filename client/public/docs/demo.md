@@ -110,13 +110,15 @@ A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired
 ## Running the tests
 
 ```bash
-./test.sh leanerp_test                     # reload the schema, run tests/01..11_*.sql
+./test.sh leanerp_test                     # reload the schema, run tests/[0-9]*_*.sql
 .venv/bin/python tests/e2e_api.py          # the API end to end, on a database it creates
 ```
 
-`test.sh` runs 396 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions and workflows. `tests/e2e_api.py` loads a fresh database (`leanerp_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard and workflows over HTTP as AI agents. Every response is validated against `openapi/leanerp.yaml`. Both read `PGHOST` and `PGUSER`.
+`test.sh` runs 861 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. `tests/e2e_api.py` loads a fresh database (`leanerp_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/leanerp.yaml`. Both read `PGHOST` and `PGUSER`.
 
 ## In production
+
+To host LeanERP with PostgreSQL and Redis in one apply, see [Deploy on Railway](/docs/deploy). On any other platform:
 
 - Run the WSGI app with gunicorn behind a proxy that terminates TLS:
 

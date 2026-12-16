@@ -430,8 +430,6 @@ class App:
         # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
         self.kv = kv_mod.KV()
         self.trust_proxy = os.environ.get("LEANERP_TRUST_PROXY") == "1"
-        # the sign-in-as list on a reachable server (hosted demo): opt-in, rate-limited per address
-        self.public_demo = os.environ.get("LEANERP_PUBLIC_DEMO") == "1"
 
     # --- WSGI plumbing
     def __call__(self, environ, start_response):
@@ -454,11 +452,12 @@ class App:
     # --- shared state: client address, rate limits, sessions
     def client_ip(self, req):
         """The caller's address. Behind a proxy that sets X-Forwarded-For (Railway, a load balancer), set
-        LEANERP_TRUST_PROXY=1 to use the address the proxy saw; never trust the header when clients reach the gateway directly."""
+        LEANERP_TRUST_PROXY=1 to use the address the proxy saw: the last entry, the one the proxy appended (earlier
+        entries come from the client and can be forged). Never trust the header when clients reach the gateway directly."""
         if self.trust_proxy:
             fwd = req.headers.get("x-forwarded-for", "")
             if fwd:
-                return fwd.split(",")[0].strip()
+                return fwd.split(",")[-1].strip()
         return req.environ.get("REMOTE_ADDR", "?")
 
     def limit(self, req, name, principal):
@@ -927,12 +926,15 @@ def load_demo_keys(path):
     return json.load(open(path))
 
 
-def create_app(dsn=None, spec=None, client=None, demo=None):
+def create_app(dsn=None, spec=None, client=None, demo=None, loopback=False):
     """WSGI entry point, e.g. gunicorn 'server.leanerp_api:create_app()'. Reads LEANERP_* environment variables."""
+    demo = demo or os.environ.get("LEANERP_DEMO_KEYS")
+    if demo and not loopback and os.environ.get("LEANERP_PUBLIC_DEMO") != "1":
+        sys.exit("LEANERP_DEMO_KEYS hands out API keys to anyone who asks: set LEANERP_PUBLIC_DEMO=1 to run a public demo on purpose")
     return App(dsn or os.environ.get("LEANERP_DSN", "dbname=leanerp"),
                spec or os.environ.get("LEANERP_SPEC", os.path.join(ROOT, "openapi", "leanerp.yaml")),
                client or os.environ.get("LEANERP_CLIENT", os.path.join(ROOT, "client", "public")),
-               load_demo_keys(demo or os.environ.get("LEANERP_DEMO_KEYS")),
+               load_demo_keys(demo),
                int(os.environ.get("LEANERP_POOL_SIZE", 10)))
 
 
@@ -958,7 +960,7 @@ def main():
     a = ap.parse_args()
     if a.demo and a.host not in ("127.0.0.1", "localhost", "::1"):
         sys.exit("--demo hands out API keys; it is only allowed on a loopback address")
-    app = create_app(a.dsn, a.spec, a.client, a.demo)
+    app = create_app(a.dsn, a.spec, a.client, a.demo, loopback=True)
     print(f"LeanERP API on http://{a.host}:{a.port}  ({len(app.catalog.resources)} resources, {len(app.catalog.actions)} actions)"
           + (f"  client at http://{a.host}:{a.port}/app/" if app.client_dir else ""), flush=True)
     make_server(a.host, a.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler).serve_forever()

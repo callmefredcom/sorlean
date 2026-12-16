@@ -365,6 +365,25 @@
       ]
     },
     {
+      "slug": "deploy",
+      "section": "Developers",
+      "title": "Deploy on Railway",
+      "summary": "One apply creates the gateway, PostgreSQL and Redis on Railway; the first start loads the schema and creates your company.",
+      "keywords": [
+        "deploy",
+        "railway",
+        "hosting",
+        "production",
+        "postgres",
+        "redis",
+        "gunicorn",
+        "one click",
+        "template",
+        "bootstrap",
+        "environment variables"
+      ]
+    },
+    {
       "slug": "extending",
       "section": "Developers",
       "title": "Extending LeanERP",
