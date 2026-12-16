@@ -112,7 +112,41 @@ p.total { font-size: 1.2rem; font-weight: 700; }
 
 @media (max-width: 720px) {
   .pdp { grid-template-columns: 1fr; }
-  .top nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+  .top nav { order: 3; flex: 1 0 100%; overflow-x: auto; flex-wrap: nowrap; margin: 0 -4px 8px; }
+  .top .wrap { gap: 8px 16px; padding-top: 10px; }
   .lines th:nth-child(2), .lines td:nth-child(2) { width: 1%; }
   .actions { flex-direction: column-reverse; gap: 12px; align-items: stretch; text-align: center; }
 }
+
+/* contact page: intro, then details + map beside the form */
+.contact-head { max-width: 680px; margin-bottom: 28px; }
+.contact-head h1 { margin-bottom: .3em; }
+.contact-head p { font-size: 1.1rem; color: var(--ink-2); }
+.contact-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; }
+.contact-info ul { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 18px; }
+.contact-info li { display: flex; gap: 14px; align-items: flex-start; }
+.contact-info h3 { font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 2px 0 4px; }
+.contact-info p { margin: 0; line-height: 1.55; }
+.ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none;
+       background: color-mix(in srgb, var(--primary) 9%, #fff); color: var(--primary); }
+.ico.ok { background: #ecfdf5; color: #047857; }
+.map { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+.map iframe { display: block; width: 100%; height: 280px; border: 0; }
+.map figcaption { font-size: .8rem; color: var(--ink-3); padding: 8px 12px; border-top: 1px solid var(--line); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: clamp(20px, 3vw, 32px);
+         box-shadow: 0 10px 40px -24px rgb(0 0 0 / .25); }
+.panel h2 { margin: 0 0 2px; font-size: 1.35rem; }
+.panel > .muted { margin: 0 0 6px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.panel textarea { resize: vertical; min-height: 140px; }
+button.wide { width: 100%; justify-self: stretch !important; padding: 12px 18px; font-size: 1rem; }
+.fineprint { font-size: .8rem; color: var(--ink-3); margin: 10px 0 0; text-align: center; }
+.sent { display: flex; gap: 14px; align-items: flex-start; padding: 8px 0; }
+.sent h3 { margin: 4px 0; }
+.sent p { margin: 0 0 8px; color: var(--ink-2); }
+
+@media (max-width: 860px) {
+  .contact-grid { grid-template-columns: 1fr; }
+  .panel { order: -1; }            /* on a phone the form comes first; details and map follow */
+}
+@media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }

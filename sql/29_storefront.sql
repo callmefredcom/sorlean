@@ -54,9 +54,10 @@ begin
   select * into p from core.party where id = c.party_id;
   return jsonb_build_object(
     'site', jsonb_build_object('id', s.id, 'name', s.name, 'lang', s.default_lang, 'theme', s.theme,
-                               'social', s.settings -> 'social', 'cookie_bar', s.settings -> 'cookie_bar'),
+                               'social', s.settings -> 'social', 'cookie_bar', s.settings -> 'cookie_bar',
+                               'opening_hours', s.settings -> 'opening_hours'),
     'company', jsonb_build_object('name', c.name, 'email', coalesce(s.settings ->> 'contact_email', p.email), 'phone', p.phone,
-                                  'address', core.format_address(p.id, false)),
+                                  'address', core.format_address(p.id, false), 'latitude', p.latitude, 'longitude', p.longitude),
     'menu', coalesce((select jsonb_agg(jsonb_build_object('name', m.name, 'url', coalesce(m.url, pg.url), 'new_window', m.new_window,
                                     'children', coalesce((select jsonb_agg(jsonb_build_object('name', k.name, 'url', coalesce(k.url, kp.url)) order by k.sequence, k.id)
                                                             from web.menu k left join web.page kp on kp.id = k.page_id where k.parent_id = m.id), '[]'))

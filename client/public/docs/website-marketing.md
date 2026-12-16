@@ -20,6 +20,7 @@ What it is wired to:
 - **Pages** come from `web.live_page`: what editors publish is what visitors see; drafts never leak.
 - **Products** are the catalogue's published, sellable products with their list prices and stock; the product pages and the shop categories are ordinary catalogue and website data.
 - **The cart is a sales order.** Checkout identifies the customer (`web.cart_checkout`), payment confirms the order, and from there it is the normal flow: the delivery is reserved, the invoice follows. The order appears in **Quotations & Orders** with its website.
+- **The contact page lays itself out from data.** Wherever a page's content holds the `{{contact_form}}` placeholder, the storefront shows the page's own introduction, then the company's address (with directions), e-mail, phone and opening hours beside the form, and an OpenStreetMap map centred on the company. The map appears when the company's party has `latitude` and `longitude`; the hours come from the site setting `opening_hours` (a list of lines, e.g. `["Monday to Friday · 9:00–17:30"]`). Nothing is typed into the page twice.
 - **The contact form creates a CRM lead** (`web.contact_submit`) for the site's sales team and salesperson, with the visitor's UTM source, medium and campaign, and a link to the visitor so their page views show what they read first.
 
 ### How a public site stays safe on one shared user
@@ -32,7 +33,7 @@ Every visitor reaches the API as the same `public` user, whose role reads only w
 | `web_visit`, `web_cart_add`, `web_cart_view`, `web_cart_set_quantity`, `web_cart_checkout`, `web_cart_pay`, `web_contact_submit` | The visitor token the head keeps in an HttpOnly cookie |
 | `web_order_view` | The order's access token (the address of the order page) |
 
-So one visitor's token never opens another visitor's cart. The storefront itself adds the browser-side protections: a CSRF token on every form, `SameSite=Lax` cookies, a Content-Security-Policy that allows no scripts at all (the storefront runs without JavaScript), allowlist sanitising of CMS content, and a honeypot on the contact form. The database caps contact messages at 5 per visitor and 3 per address per hour.
+So one visitor's token never opens another visitor's cart. The storefront itself adds the browser-side protections: a CSRF token on every form, `SameSite=Lax` cookies, a Content-Security-Policy that allows no scripts at all (the storefront runs without JavaScript) and only OpenStreetMap as an embedded frame, allowlist sanitising of CMS content, and a honeypot on the contact form. The database caps contact messages at 5 per visitor and 3 per address per hour.
 
 ### Payments
 

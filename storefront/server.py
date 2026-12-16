@@ -27,6 +27,14 @@ COOKIE, UTM_COOKIE = "sv", "su"
 COUNTRIES = [("BE", "Belgium"), ("FR", "France"), ("LU", "Luxembourg"), ("NL", "Netherlands"), ("GB", "United Kingdom"),
              ("DE", "Germany"), ("IE", "Ireland"), ("ES", "Spain"), ("IT", "Italy"), ("PT", "Portugal")]
 SYMBOL = {"EUR": "€", "GBP": "£", "USD": "$"}
+_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{}</svg>'
+ICONS = {
+    "pin": _SVG.format('<path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
+    "mail": _SVG.format('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+    "phone": _SVG.format('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
+    "clock": _SVG.format('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    "check": _SVG.format('<path d="m5 12 5 5L20 7"/>'),
+}
 E = html.escape
 
 
@@ -153,7 +161,7 @@ class App:
         headers += [("Content-Length", str(len(body))), ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
                     ("Referrer-Policy", "strict-origin-when-cross-origin"),
                     ("Content-Security-Policy", "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; "
-                                                "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")]
+                                                "frame-src https://www.openstreetmap.org; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")]
         headers += req.set_cookies
         start_response(f"{status} {STATUS.get(status, 'OK')}", headers)
         return [body]
@@ -286,9 +294,11 @@ class App:
             raise NotFound()
         token = self.visitor(req, page_id=pg["id"])
         body = clean(pg["content"])
+        if "{{contact_form}}" in body:
+            body = self.contact_layout(body, self.contact_form(token, req))
         for key, fn in (("{{shop_categories}}", lambda: ""), ("{{shop_products}}", lambda: self.catalog_html(req)),
                         ("{{blog_posts}}", self.blog_html), ("{{open_positions}}", self.jobs_html),
-                        ("{{contact_form}}", lambda: self.contact_form(token, req)), ("{{menu}}", lambda: ""), ("{{content}}", lambda: "")):
+                        ("{{menu}}", lambda: ""), ("{{content}}", lambda: "")):
             if key in body:
                 body = body.replace(key, fn())
         seo = pg.get("seo") or {}
@@ -471,10 +481,54 @@ class App:
                 <p>{E((j.get("description") or "")[:400])}</p><p><a href="/contact">Get in touch</a></p></article>''' for j in jobs) + "</div>"
 
     # --- contact form -> CRM lead
+    def contact_layout(self, body, form):
+        """Two columns under the page's own intro: how to reach the company (address, e-mail, phone, hours, map)
+        beside the form. Everything comes from data: the company's party, its coordinates, the site's opening hours."""
+        intro, _, rest = body.partition("{{contact_form}}")
+        st = self.store()
+        co, site = st.get("company", {}), st.get("site", {})
+        items = []
+        if co.get("address"):
+            lat, lon = co.get("latitude"), co.get("longitude")
+            directions = (f'<a href="https://www.openstreetmap.org/directions?to={float(lat)}%2C{float(lon)}" rel="noopener">Get directions</a>'
+                          if lat is not None and lon is not None else "")
+            items.append(("pin", "Visit us", E(co["address"]).replace(chr(10), "<br>") + (f"<br>{directions}" if directions else "")))
+        if co.get("email"):
+            items.append(("mail", "Write to us", f'<a href="mailto:{E(co["email"], quote=True)}">{E(co["email"])}</a>'))
+        if co.get("phone"):
+            tel = re.sub(r"[^+0-9]", "", co["phone"])
+            items.append(("phone", "Call us", f'<a href="tel:{E(tel, quote=True)}">{E(co["phone"])}</a>'))
+        hours = site.get("opening_hours")
+        if isinstance(hours, list) and hours:
+            items.append(("clock", "Opening hours", "<br>".join(E(str(h)) for h in hours[:7])))
+        info = "".join(f'<li><span class="ico" aria-hidden="true">{ICONS[ic]}</span><div><h3>{E(t)}</h3><p>{html_}</p></div></li>'
+                       for ic, t, html_ in items)
+        return (f'<header class="contact-head">{intro}</header>'
+                f'<div class="contact-grid"><aside class="contact-info" aria-label="Contact details"><ul>{info}</ul>{self.map_html(co)}</aside>'
+                f'<section class="panel" aria-labelledby="form-title"><h2 id="form-title">Send us a message</h2>'
+                f'<p class="muted">We reply within one working day.</p>{form}</section></div>{rest}')
+
+    @staticmethod
+    def map_html(co):
+        """An OpenStreetMap embed centred on the company, or nothing when it has no coordinates."""
+        try:
+            lat, lon = float(co.get("latitude")), float(co.get("longitude"))
+        except (TypeError, ValueError):
+            return ""
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return ""
+        bbox = f"{lon - 0.008:.5f}%2C{lat - 0.004:.5f}%2C{lon + 0.008:.5f}%2C{lat + 0.004:.5f}"
+        src = f"https://www.openstreetmap.org/export/embed.html?bbox={bbox}&layer=mapnik&marker={lat:.5f}%2C{lon:.5f}"
+        big = f"https://www.openstreetmap.org/?mlat={lat:.5f}&mlon={lon:.5f}#map=17/{lat:.5f}/{lon:.5f}"
+        return (f'<figure class="map"><iframe src="{src}" title="Map: {E(co.get("name") or "our location", quote=True)}" loading="lazy" '
+                f'referrerpolicy="no-referrer"></iframe><figcaption><a href="{big}" rel="noopener">View larger map</a></figcaption></figure>')
+
     def contact_form(self, token, req, errors=None, values=None):
         v, err = values or {}, errors or {}
         if req.query.get("sent"):
-            return '<p class="notice" role="status">Thank you — your message reached our team, who will get back to you shortly.</p>'
+            return ('<div class="sent" role="status"><span class="ico ok" aria-hidden="true">' + ICONS["check"] + '</span>'
+                    '<div><h3>Message sent</h3><p>Thank you — it reached our team, and the right person will get back to you within one working day.</p>'
+                    '<p><a href="/shop">Browse the shop meanwhile</a></p></div></div>')
 
         def field(name, label, kind="text", required=True, auto=""):
             msg = f'<span class="err" role="alert">{E(err[name])}</span>' if name in err else ""
@@ -486,10 +540,11 @@ class App:
         return f'''<form method="post" action="/contact" class="stack" novalidate>{general}
             <input type="hidden" name="csrf" value="{self.csrf(token)}">
             <div class="hp" aria-hidden="true"><label for="c_website">Leave empty</label><input id="c_website" name="website" tabindex="-1" autocomplete="off"></div>
-            {field("name", "Your name", auto="name")}{field("email", "E-mail", "email", auto="email")}
-            {field("phone", "Phone", "tel", False, "tel")}{field("company", "Company", required=False, auto="organization")}
-            <label for="c_message">Message</label><textarea id="c_message" name="message" rows="5" required>{E(v.get("message", ""))}</textarea>{msg_err}
-            <button class="primary">Send</button></form>'''
+            <div class="row2"><div>{field("name", "Your name", auto="name")}</div><div>{field("email", "E-mail", "email", auto="email")}</div></div>
+            <div class="row2"><div>{field("phone", "Phone", "tel", False, "tel")}</div><div>{field("company", "Company", required=False, auto="organization")}</div></div>
+            <label for="c_message">How can we help?</label><textarea id="c_message" name="message" rows="6" required placeholder="A few words about your project, quantities, timing…">{E(v.get("message", ""))}</textarea>{msg_err}
+            <button class="primary wide">Send message</button>
+            <p class="fineprint">We use your details only to answer this message.</p></form>'''
 
     def contact_submit(self, req, token):
         f = req.form
@@ -497,6 +552,12 @@ class App:
             return redirect("/contact?sent=1")
         v = {k: (f.get(k) or "").strip() for k in ("name", "email", "phone", "company", "message")}
         utm = dict(urllib.parse.parse_qsl(req.cookies.get(UTM_COOKIE, "")))
+        missing = {k: m for k, m in (("name", "Tell us your name."), ("email", "We need an address to answer you."),
+                                     ("message", "Write a few words about what you need.")) if not v[k]}
+        if missing:   # every missing field at once; the API still validates everything it receives
+            pg = self.api.act("page_render", site_id=self.site_id, url="/contact")
+            body = self.contact_layout(clean(pg["content"]) if pg else "<h1>Contact</h1>{{contact_form}}", self.contact_form(token, req, missing, v))
+            return 400, self.page(req, "Contact", f'<article class="cms">{body}</article>'), []
         try:
             self.api.act("contact_submit", site_id=self.site_id, visitor_token=token, name=v["name"][:200], email=v["email"][:254],
                          message=v["message"][:5000], phone=v["phone"][:60] or None, company_name=v["company"][:200] or None,
@@ -506,7 +567,7 @@ class App:
                 raise
             pg = self.api.act("page_render", site_id=self.site_id, url="/contact")
             form = self.contact_form(token, req, {e.field if e.field in v else "_": e.detail}, v)
-            body = clean(pg["content"]).replace("{{contact_form}}", form) if pg else f"<h1>Contact</h1>{form}"
+            body = self.contact_layout(clean(pg["content"]) if pg else "<h1>Contact</h1>{{contact_form}}", form)
             return 400, self.page(req, "Contact", f'<article class="cms">{body}</article>'), []
         return redirect("/contact?sent=1")
 

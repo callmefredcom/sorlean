@@ -46,7 +46,8 @@ create temp table demo_result (code text primary key, result jsonb);
 insert into demo_result select 'be', demo.seed_company($bp$ {
   "company": {"name": "Northwind Trading", "country": "BE", "vat": "BE0232467923",
               "street": "Boulevard du Souverain 280", "zip": "1160", "city": "Brussels",
-              "email": "info@northwind.example", "phone": "+32 2 675 40 00", "website": "https://northwind.example"},
+              "email": "info@northwind.example", "phone": "+32 2 675 40 00", "website": "https://northwind.example",
+              "latitude": 50.8141, "longitude": 4.4295},
   "sector": "wholesale",
   "warehouse": {"name": "Antwerp Distribution Centre", "code": "ANT"}
 } $bp$);

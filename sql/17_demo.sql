@@ -1942,7 +1942,8 @@ begin
   values (p_company, v_name || ' Online', v_dom, 'en', array['en','fr','nl'], array[v_pl], (select id from crm.team where company_id = p_company order by sequence limit 1), u_mgr, w.id,
           '{"primary": "#1f4e79", "accent": "#e8a33d", "font": "Inter", "header": "centered", "footer": {"columns": 3}}',
           jsonb_build_object('checkout', jsonb_build_object('guest', true, 'steps', jsonb_build_array('address','delivery','payment','confirmation')), 'cookie_bar', true,
-                             'social', jsonb_build_object('linkedin', 'https://www.linkedin.com/company/' || demo.slug(v_name)), 'analytics', 'none', 'contact_email', 'hello@' || v_dom))
+                             'social', jsonb_build_object('linkedin', 'https://www.linkedin.com/company/' || demo.slug(v_name)), 'analytics', 'none', 'contact_email', 'hello@' || v_dom,
+                             'opening_hours', jsonb_build_array('Monday to Friday · 9:00–17:30', 'Saturday · 10:00–16:00 (showroom only)')))
   returning id into site;
   insert into web.page (site_id, kind, url, name, content, seo, publish_at, is_homepage)
   select site_id, kind, url, name, content, seo, publish_at, is_homepage from (values
@@ -1950,7 +1951,7 @@ begin
     (site, 'page', '/', 'Home', '<section class="hero"><h1>Workplaces people like coming back to</h1><p>' || v_name || ' equips offices across the region: furniture, IT, pantry and the installation that goes with it.</p><a href="/shop">Browse the shop</a></section><section><h2>Why ' || v_name || '</h2><ul><li>Delivered and assembled by our own technicians</li><li>Five-year warranty on furniture</li><li>Showroom in the city centre</li></ul></section>',
      jsonb_build_object('title', v_name || ' – office furniture, IT and pantry supplies', 'description', 'Everything for a workplace people like, delivered and assembled.', 'keywords', array['office furniture','sit-stand desk','workplace']), true, now() - interval '300 days', true),
     (site, 'page', '/about', 'About us', '<h1>About ' || v_name || '</h1><p>Founded as a ' || v_sector || ' business, we now serve more than a hundred customers with furniture, IT equipment and workplace consulting.</p><p>Our team of ' || (select count(*) from hr.employee where company_id = p_company and active) || ' people works from the head office and the warehouse.</p>', jsonb_build_object('title', 'About ' || v_name), true, now() - interval '300 days', false),
-    (site, 'page', '/contact', 'Contact', '<h1>Contact</h1><p>Write to <a href="mailto:hello@' || v_dom || '">hello@' || v_dom || '</a> or visit the showroom, Monday to Friday 9:00–17:30.</p>{{contact_form}}', jsonb_build_object('title', 'Contact ' || v_name), true, now() - interval '300 days', false),
+    (site, 'page', '/contact', 'Contact', '<h1>Get in touch</h1><p>Planning a new office, refreshing a floor or just need a quote? Tell us a little about it and the right person on our team will get back to you within one working day.</p>{{contact_form}}', jsonb_build_object('title', 'Contact ' || v_name), true, now() - interval '300 days', false),
     (site, 'page', '/shop', 'Shop', '<h1>Shop</h1>{{shop_categories}}{{shop_products}}', jsonb_build_object('title', 'Shop – ' || v_name), true, now() - interval '280 days', false),
     (site, 'page', '/blog', 'Blog', '<h1>Workplace notes</h1>{{blog_posts}}', jsonb_build_object('title', 'Blog – ' || v_name), true, now() - interval '280 days', false),
     (site, 'page', '/jobs', 'Careers', '<h1>Work with us</h1>{{open_positions}}', jsonb_build_object('title', 'Careers – ' || v_name), true, now() - interval '200 days', false),
@@ -2857,7 +2858,8 @@ begin
   v_dom := coalesce(split_part(bp #>> '{company,email}', '@', 2), demo.slug(v_name) || '.example');
   update core.party p set street = coalesce(bp #>> '{company,street}', p.street), zip = coalesce(bp #>> '{company,zip}', p.zip), city = coalesce(bp #>> '{company,city}', p.city),
          email = coalesce(bp #>> '{company,email}', 'info@' || v_dom), phone = coalesce(bp #>> '{company,phone}', demo.phone(v_cc)), website = coalesce(bp #>> '{company,website}', 'https://' || v_dom),
-         company_registry = coalesce(bp #>> '{company,registry}', p.company_registry)
+         company_registry = coalesce(bp #>> '{company,registry}', p.company_registry),
+         latitude = coalesce((bp #>> '{company,latitude}')::numeric, p.latitude), longitude = coalesce((bp #>> '{company,longitude}')::numeric, p.longitude)
    where p.id = (select party_id from core.company where id = v_company);
   if bp #> '{company,extra}' is not null then
     select coalesce(jsonb_object_agg(e.key, e.value), '{}') into v_extra from jsonb_each(bp #> '{company,extra}') e where exists (select 1 from core.custom_field f where f.entity = 'core.company' and f.key = e.key);
