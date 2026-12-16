@@ -139,6 +139,13 @@ export function logo(size = 28) {
   return h("img", { src: "/app/assets/logo.svg", alt: "Sorlean", width: size, height: size, class: "shrink-0" });
 }
 
+/** The brand lockup: the mark plus "Sor" heavy, "lean" light. Never in the nav or footer (logo only there). */
+export function wordmark(size = 36, textClass = "text-2xl") {
+  return h("span", { class: "inline-flex items-center gap-2.5" }, h("img", { src: "/app/assets/logo.svg", alt: "", width: size, height: size, class: "shrink-0" }),
+    h("span", { class: `${textClass} tracking-tight leading-none text-ink`, "aria-label": "Sorlean" },
+      h("span", { class: "font-extrabold", "aria-hidden": "true" }, "Sor"), h("span", { class: "font-light", "aria-hidden": "true" }, "lean")));
+}
+
 // ------------------------------------------------------------------ toasts
 /** toast("Saved") | toast("Moved to trash", {action: {label: "Undo", run}}) | toast(msg, {kind: "error", hint}) */
 export function toast(message, opts = {}) {

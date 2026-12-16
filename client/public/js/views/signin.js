@@ -1,6 +1,6 @@
 // Sign-in: demo "sign in as" cards (GET /demo/users) and a manual API key form.
 import { get, session, signIn, ApiError } from "../api.js";
-import { h, icon, logo, avatar, clear, toast } from "../ui.js";
+import { h, icon, logo, wordmark, avatar, clear, toast } from "../ui.js";
 import { applyTheme, currentTheme } from "../state.js";
 
 const ROLE_TONE = { admin: "badge-violet", portal: "badge-amber", agent_readonly: "badge-blue", public: "badge-amber" };
@@ -49,6 +49,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin }) {
         h("a", { href: "/", "aria-label": "About Sorlean (landing page)", class: "rounded-md" }, logo(28)), themeBtn),
       h("main", { id: "main", class: "flex-1 flex items-start sm:items-center justify-center px-4 pb-16" },
         h("div", { class: "w-full max-w-[440px] animate-slide-in" },
+          h("div", { class: "mb-6" }, wordmark(40, "text-3xl")),
           h("h1", { class: "text-xl font-semibold tracking-tight" }, "Sign in to your workspace"),
           h("p", { class: "text-sm text-ink-3 mt-1 mb-5" }, reason || "Pick a demo user or paste an API key. ",
             reason ? null : h("a", { href: "/", class: "text-accent hover:underline" }, "What can I test?")),

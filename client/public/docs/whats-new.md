@@ -5,6 +5,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 ## 16 December 2026 — LeanERP is now Sorlean
 
 - **A new name.** The product is now **Sorlean**: a lean system of record (SoR + lean), under the line *Schema first. Interface optional.* — the headless foundation for your business operations. Everything follows the new name: the screens, the docs, the API contract, the environment variables (`SORLEAN_*` instead of `LEANERP_*`), new API keys (`sor_...`) and session tokens (`sorsess_...`). Keys created before the change keep working.
+- **The Sorlean wordmark.** The name is set in two weights, **Sor**lean, next to the layered mark: on the landing page, the sign-in page, the first Help Docs page and the link preview image. The navigation bars keep the mark alone.
 
 ## 16 December 2026 — deploy on Railway
 

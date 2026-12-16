@@ -1,7 +1,7 @@
 // Help Docs: one set of Markdown pages (client/public/docs/*.md, listed in manifest.json) rendered by two heads —
 // the public site at /docs (docs.html) and the in-app reference at /app/help. Rendering builds DOM nodes, never HTML
 // strings. Search indexes every page section in the browser; the onboarding checklist keeps its progress per viewer.
-import { h, icon, clear, fill, copyButton } from "./ui.js";
+import { h, icon, clear, fill, copyButton, wordmark } from "./ui.js";
 
 const BASE = "/app/docs/";
 let manifestP = null;
@@ -458,6 +458,7 @@ export async function renderDocs(root, opts) {
     const r = renderMarkdown(md, ctx);
     const i = man.pages.indexOf(page), prev = man.pages[i - 1], next = man.pages[i + 1];
     article = h("article", { class: "min-w-0" },
+      page.slug === "start" ? h("div", { class: "mb-6" }, wordmark(40, "text-3xl")) : null,
       h("p", { class: "text-xs font-medium text-accent mb-2" }, page.section),
       h("h1", { class: "text-3xl sm:text-[34px] leading-tight font-semibold tracking-tight text-ink" }, r.title || page.title),
       r.el,
