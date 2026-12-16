@@ -130,6 +130,10 @@ paths:
                     type: array
                     items:
                       type: integer
+                  showroom:
+                    type: boolean
+                    description: 'Public demos only: true for the shared demo seats, whose changes the server refuses with
+                      403 `demo_showroom` (visitors edit the company the setup wizard made for them).'
                   field_restrictions:
                     type: object
                     description: Per entity, the fields hidden from you and the fields you may not change.

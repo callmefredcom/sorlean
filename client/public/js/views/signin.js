@@ -87,6 +87,18 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
     keyInput, keyErr, submit,
     h("p", { class: "text-2xs text-ink-3" }, "Exchanged for a session: this tab keeps a session token, never the key. Create a key with the ", h("code", { class: "font-mono" }, "core_api_key_create"), " action."));
 
+  const emailCard = h("div", { class: "card p-4 mb-6" }, emailForm);
+  /** Public demo: no e-mail sign-in (nobody has an account here); a company of one's own first, the read-only showroom second. */
+  function showroomMode() {
+    emailCard.replaceWith(h("div", { class: "card p-4 mb-6 border-accent/40" },
+      h("h2", { class: "text-sm font-semibold mb-1" }, "Try Sorlean with your own company"),
+      h("p", { class: "text-xs text-ink-3 mb-3" }, "Describe your business in a sentence and get a real, fully editable company in seconds. It is yours for 24 hours."),
+      h("a", { href: "/app/setup", class: "btn btn-primary w-full" }, icon("sparkles", "w-4 h-4"), "Create my company")));
+    document.getElementById("demo-h").textContent = "Or explore the Northwind showroom (read-only)";
+    const sub = document.getElementById("signin-sub");
+    if (sub && !reason) sub.firstChild.textContent = "Create a company of your own, or look around the shared demo company. ";
+  }
+
   const themeBtn = h("button", { class: "btn btn-ghost btn-icon", "aria-label": "Toggle dark mode", onclick: () => { applyTheme(currentTheme() === "dark" ? "light" : "dark"); themeBtn.replaceChildren(icon(currentTheme() === "dark" ? "sun" : "moon")); } },
     icon(currentTheme() === "dark" ? "sun" : "moon"));
 
@@ -98,10 +110,10 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
         h("div", { class: "w-full max-w-[440px] animate-slide-in" },
           h("div", { class: "mb-6" }, wordmark(40, "text-3xl")),
           h("h1", { class: "text-xl font-semibold tracking-tight" }, "Sign in to your workspace"),
-          h("p", { class: "text-sm text-ink-3 mt-1 mb-5" }, reason || "Enter your e-mail for a one-time sign-in link, or pick a demo user. ",
+          h("p", { id: "signin-sub", class: "text-sm text-ink-3 mt-1 mb-5" }, reason || "Enter your e-mail for a one-time sign-in link, or pick a demo user. ",
             reason ? null : h("a", { href: "/", class: "text-accent hover:underline" }, "What can I test?")),
           magicBox,
-          h("div", { class: "card p-4 mb-6" }, emailForm),
+          emailCard,
           h("section", { "aria-labelledby": "demo-h", class: "mb-6", id: "demo-section" },
             h("h2", { id: "demo-h", class: "text-2xs uppercase tracking-wide font-semibold text-ink-3 mb-2" }, "Sign in as"),
             cards),
@@ -110,9 +122,10 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
             h("div", { class: "mt-3" }, form))))));
 
   try {
-    const users = await get("/demo/users", null, { auth: false });
+    const [users, info] = await Promise.all([get("/demo/users", null, { auth: false }), get("/demo/setup", null, { auth: false }).catch(() => null)]);
     cards.replaceChildren();
     if (!users?.length) throw new Error("none");
+    if (info?.showroom) showroomMode();
     for (const u of users) {
       const card = h("button", { type: "button", role: "listitem", class: "group w-full min-w-0 max-w-full overflow-hidden text-left card px-3 py-2.5 flex items-center gap-3 hover:border-accent/50 hover:bg-accent-soft/40 transition-colors",
         onclick: () => { card.disabled = true; tryKey(u.key, "demo").finally(() => (card.disabled = false)); } },

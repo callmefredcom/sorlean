@@ -211,11 +211,11 @@ Every error is `application/problem+json` with a stable `code`, a human `detail`
 |---|---|---|
 | 400 | `bad_request`, `bad_json`, `bad_filter`, `bad_cursor`, `bad_expand`, `unknown_field`, `unknown_parameter`, `missing_argument` | The request itself is malformed |
 | 401 | `unauthorized` | No key, or an unknown, expired or disabled key |
-| 403 | `permission_denied`, `read_only_resource` | Your roles do not allow it, or the resource cannot be written |
+| 403 | `permission_denied`, `read_only_resource`, `demo_showroom` | Your roles do not allow it, the resource cannot be written, or you are on a public demo's read-only showroom seat |
 | 404 | `not_found`, `no_such_route`, `no_such_action` | Missing, or not visible to you (the same answer on purpose) |
 | 409 | `conflict`, `busy` | Duplicate key, row still referenced, or a table briefly locked |
 | 413 | `payload_too_large` | Body over 20 MB |
-| 429 | `rate_limited` | Too many requests; wait the seconds in `Retry-After` |
+| 429 | `rate_limited`, `ai_daily_limit` | Too many requests, or the server's daily AI allowance is spent; wait the seconds in `Retry-After` |
 | 422 | `action_only`, `read_only_field`, `validation_failed`, `invalid_format`, `idempotency_key_reused`, and business codes such as `order_not_quotation`, `order_empty`, `credit_limit`, `vat_invalid`, `invalid_custom_value` | A rule refused the request; fix the data or call the hinted action |
 | 500 | `server_error` | Unexpected; the detail carries a reference that matches the server log |
 
@@ -237,6 +237,7 @@ The gateway counts requests in fixed windows. The counters live in Redis when `R
 | `auth_fail`: unknown keys and ended sessions | 20 per 10 minutes | address |
 | `demo`: the demo's sign-in list and setup wizard | 60 per minute | address |
 | `provision`: provisioning a visitor company | 5 per hour | address |
+| `ai_daily`: assistant calls and setup-wizard proposals, all callers together | practically unlimited (1,000 per day in a public demo) | server |
 
 Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `SORLEAN_RATE_<NAME>=<count>/<seconds>`, for example `SORLEAN_RATE_API=1200/60`. Behind a proxy (Railway, a load balancer), set `SORLEAN_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`.
 

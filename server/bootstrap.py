@@ -19,6 +19,11 @@ Environment:
                                is reloaded from scratch when the SQL files change, since there are no migrations yet.
     SORLEAN_PUBLIC_DEMO=1      with the demo: the sign-in page offers the demo users and the setup wizard provisions
                                visitor companies. Anyone who reaches the site can sign in, so use it for showcases only.
+    SORLEAN_STOREFRONT_HOST    host name of the public storefront (e.g. shop.example.com), served by this same service: requests
+                               for that host get the storefront, all others the API and client. Needs a web.site with a public user.
+    SORLEAN_SITE_ID            the web.site the storefront shows (default 1)
+    SORLEAN_JOBS_EVERY         seconds between runs of core.run_due_jobs() on the owner connection (default 600; 0 = off)
+    SORLEAN_RATE_AI_DAILY      AI requests per day for the whole server, e.g. 1000/86400 (default for a public demo: 1000/86400)
     WEB_CONCURRENCY            gunicorn workers (default 2; always 1 for a public demo, whose wizard jobs live in memory)
     PORT                       port to listen on (Railway sets it)
 """
@@ -155,6 +160,21 @@ def demo_keys(conn, path):
     say(f"demo sign-in list ready ({len(rows[0])} users)")
 
 
+def storefront_key(conn, host, site_id):
+    """A fresh API key for the site company's public user (the storefront's only credential; earlier ones are revoked),
+    and the site's address set to the storefront host so the admin dashboard links to it. Kept in memory, never printed."""
+    with conn.transaction():
+        conn.execute("delete from core.credential c using core.app_user u, web.site s where c.user_id = u.id and c.name = 'storefront head' "
+                     "and u.kind = 'public' and u.company_id = s.company_id and s.id = %s", (site_id,))
+        row = conn.execute("select core.api_key_create(u.id, 'storefront head') from core.app_user u join web.site s on s.company_id = u.company_id "
+                           "and s.id = %s and s.active where u.kind = 'public' and u.active order by u.id limit 1", (site_id,)).fetchone()
+        if not row:
+            fail(f"SORLEAN_STOREFRONT_HOST is set but site {site_id} has no active public user: load the demo, or create the site's public user first")
+        conn.execute("update web.site set domain = %s where id = %s", (f"https://{host}", site_id))
+    say(f"storefront ready on https://{host} (site {site_id})")
+    return row[0]
+
+
 def prepare():
     import psycopg
     from psycopg import sql as S
@@ -199,19 +219,27 @@ def prepare():
             if demo and public_demo:
                 keys_path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "sorlean-demo-keys.json")
                 demo_keys(conn, keys_path)
+            site_key = None
+            host = os.environ.get("SORLEAN_STOREFRONT_HOST", "").strip().lower()
+            if host:
+                site_key = storefront_key(conn, host, int(os.environ.get("SORLEAN_SITE_ID", "1")))
         finally:
             conn.execute("select pg_advisory_unlock(%s)", (LOCK,))
     gw = psycopg.conninfo.conninfo_to_dict(owner)
     gw.update(user="erp_gateway", password=gw_pass)
-    return psycopg.conninfo.make_conninfo(**gw), owner, keys_path
+    return psycopg.conninfo.make_conninfo(**gw), owner, keys_path, site_key
 
 
 def serve():
-    gateway_dsn, owner, keys_path = prepare()
-    env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=os.environ.get("SORLEAN_TRUST_PROXY", "1"))
+    gateway_dsn, owner, keys_path, site_key = prepare()
+    env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=os.environ.get("SORLEAN_TRUST_PROXY", "1"),
+               SORLEAN_JOBS_DSN=owner)   # the job ticker (scheduled work) runs on the owner connection, nothing else does
     workers = os.environ.get("WEB_CONCURRENCY", "2")
+    if site_key:
+        env["SORLEAN_SITE_KEY"] = site_key
     if keys_path:
         env.update(SORLEAN_DEMO_KEYS=keys_path, SORLEAN_PROVISION_DSN=owner)
+        env.setdefault("SORLEAN_RATE_AI_DAILY", "1000/86400")   # a cost ceiling for strangers' AI use
         workers = "1"   # the setup wizard keeps its provisioning jobs in the process
     port = os.environ.get("PORT", "8080")
     say(f"starting gunicorn on port {port} with {workers} worker(s)")

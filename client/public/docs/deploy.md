@@ -31,7 +31,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 
 | Variable | Value | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Reference to `Postgres` | Owner connection. The bootstrap loads the schema with it. The gateway never uses it, except the setup wizard in a public demo |
+| `DATABASE_URL` | Reference to `Postgres` | Owner connection. The bootstrap loads the schema with it. Requests never use it: only the scheduled-jobs ticker does, and the setup wizard in a public demo |
 | `REDIS_URL` | Reference to `Redis` | Shared rate limits, sessions and caches |
 | `SORLEAN_GATEWAY_PASSWORD` | Generated, sealed | Set on the `erp_gateway` role at every start. The gateway signs in with it and holds no privileges of its own |
 | `SORLEAN_SECRET_KEY` | Generated, sealed | Encrypts the API key behind each browser session |
@@ -44,8 +44,9 @@ Variables the file leaves alone are yours to set in the dashboard:
 - **Sign-in mail:** `SORLEAN_EMAIL_PROVIDER` (`resend` or `brevo`), the matching `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM`, and `SORLEAN_BASE_URL` set to the service's public address — magic links refuse to guess it from request headers. Without these, people sign in with `SORLEAN_ADMIN_KEY`-style API keys only.
 - **AI providers:** `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `HF_API_KEY`, `HF_VISION_MODEL`. See [Run and configure the demo](/docs/demo#environment-variables).
 - **Bank feeds:** `ENABLEBANKING_*`. See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
-- **Tuning:** `SORLEAN_RATE_*`, `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `SORLEAN_THREADS` (default 8), `SORLEAN_POOL_SIZE`.
-- **Demo:** `SORLEAN_SEED_DEMO` and `SORLEAN_PUBLIC_DEMO`, below.
+- **Tuning:** `SORLEAN_RATE_*`, `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `SORLEAN_THREADS` (default 8), `SORLEAN_POOL_SIZE`, `SORLEAN_JOBS_EVERY` (seconds between scheduled-job runs, default 600, `0` turns them off).
+- **Storefront:** `SORLEAN_STOREFRONT_HOST` and `SORLEAN_SITE_ID`, in [A public demo](#a-public-demo) below; the same two variables serve your own shop.
+- **Demo:** `SORLEAN_SEED_DEMO`, `SORLEAN_PUBLIC_DEMO` and `SORLEAN_RATE_AI_DAILY`, below.
 
 ## Every variable in one block
 
@@ -87,11 +88,18 @@ SORLEAN_THREADS=8                                           # threads per worker
 SORLEAN_POOL_SIZE=10                                        # database connections per worker
 SORLEAN_SESSION_IDLE=43200                                  # session idle timeout, seconds
 SORLEAN_SESSION_MAX=604800                                  # session absolute lifetime, seconds
+SORLEAN_JOBS_EVERY=600                                      # seconds between runs of the scheduled jobs (0 = off)
 # SORLEAN_RATE_API=1200/60                                  # override any rate limit as <count>/<seconds>
+
+# ── Public storefront, served by this same service (optional) ───────────────
+# SORLEAN_STOREFRONT_HOST=shop.example.com                  # requests for this host get the storefront; point a domain at the service
+# SORLEAN_SITE_ID=1                                         # the web.site it shows
 
 # ── Public demo instead of an empty company (never with real data) ──────────
 # SORLEAN_SEED_DEMO=1
 # SORLEAN_PUBLIC_DEMO=1
+# SORLEAN_RATE_AI_DAILY=1000/86400                          # AI requests per day for the whole server (the demo's default)
+# SORLEAN_EMAIL_PROVIDER=console                            # nobody signs in by e-mail on a demo
 ```
 
 ## What the first start does
@@ -101,18 +109,39 @@ SORLEAN_SESSION_MAX=604800                                  # session absolute l
 1. **Schema.** If the database is empty, it loads `sql/*.sql` in order. That is the same schema `load.sh` loads locally, about three seconds on PostgreSQL 18.
 2. **Gateway password.** It sets `erp_gateway`'s password from `SORLEAN_GATEWAY_PASSWORD`. The schema's placeholder password never survives a start.
 3. **First company.** If there is no company yet, it creates one from `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY`, loads the country's localisation pack, and creates the administrator `admin`, whose key is `SORLEAN_ADMIN_KEY`.
-4. **Serve.** It starts gunicorn on `$PORT`. The gateway connects as `erp_gateway`, and Redis is used through `REDIS_URL`.
+4. **Storefront key.** With `SORLEAN_STOREFRONT_HOST` set, it issues a fresh API key for the site company's `public` user (revoking the previous one) and sets the site's address to that host. The key stays in memory and is handed to the server through its environment; it is never printed.
+5. **Serve.** It starts gunicorn on `$PORT`. The gateway connects as `erp_gateway`, and Redis is used through `REDIS_URL`.
+
+While it runs, the service also works through the **scheduled jobs** (`core.job`: scheduled posting, leave accrual, contract expiry, dunning, replenishment, trash and token purges, workflow escalation, expired demo companies). Every `SORLEAN_JOBS_EVERY` seconds a background thread calls `core.run_due_jobs()` on the owner connection; a PostgreSQL advisory lock lets one worker run them at a time. Failures are recorded on the job (`last_status`, `last_error`) and logged without details.
 
 The build step, `python server/bootstrap.py fetch-typst`, installs the pinned Typst binary used for PDF documents, after checking its checksum.
 
-## A public demo instead
+## A public demo
 
-Set `SORLEAN_SEED_DEMO=1` before the first start to load Northwind Trading and its two subsidiaries instead of an empty company. Add `SORLEAN_PUBLIC_DEMO=1` to get the full showcase: the sign-in page offers the nine demo users, and [the setup wizard](/docs/demo#the-setup-wizard) provisions a company for each visitor. Each start hands out fresh keys and revokes the previous ones. A public demo runs one gunicorn worker, because the wizard keeps its jobs in memory.
+This is how sorlean.com runs: one web service, PostgreSQL and Redis, with the admin client on the main domain and the storefront on a second one.
+
+```bash
+SORLEAN_SEED_DEMO=1                  # Northwind Trading and its two subsidiaries instead of an empty company
+SORLEAN_PUBLIC_DEMO=1                # sign-in cards, the setup wizard, and the showroom rules below
+SORLEAN_STOREFRONT_HOST=shop.example.com
+SORLEAN_BASE_URL=https://example.com
+SORLEAN_EMAIL_PROVIDER=console
+GROQ_API_KEY=...  GROQ_TEXT_MODEL=...   # the wizard's proposals and the assistant (use a key with its own spending limit)
+```
+
+Then give the service both domains in Railway (**Settings → Networking → Custom domain**, once for `example.com` and once for `shop.example.com`) and create the two CNAME records Railway shows you.
+
+What a visitor gets:
+
+- **Their own company, in seconds.** The sign-in page leads with **Create my company**: [the setup wizard](/docs/demo#the-setup-wizard) turns a sentence about their business into a real company with its own people, products and history. It is fully editable and isolated from everyone else's by row-level security, and it is deleted 24 hours later by the hourly `demo.purge_expired` job.
+- **A read-only showroom.** The nine Northwind seats are listed below it. Every request they make that could change data runs in a read-only transaction, so PostgreSQL itself refuses the write, whatever the endpoint. The answer is `403 demo_showroom`, with a hint pointing to the wizard. Reading, search, the assistant, PDFs and the playground's `GET` calls work as usual. The client hides editing for these seats and shows a banner with **Create my company**. Nothing a stranger types can reach the shared company, or the storefront that shows it.
+- **The storefront** on the second domain, served by the same process. It calls the API in-process with the site's public key, so there is no network hop and no second service to run. A visitor's cart, checkout and contact form work as on any shop: they use the public user's own actions, which the showroom rule does not touch.
+- **A ceiling on AI costs.** `SORLEAN_RATE_AI_DAILY` caps the AI requests of the whole server per day (default `1000/86400` in a public demo). Past it, the assistant and the wizard's proposal answer `429 ai_daily_limit` until the next day; everything else keeps working. Per-visitor limits apply as well.
 
 > [!WARNING]
-> With `SORLEAN_PUBLIC_DEMO=1`, anyone who reaches the site can sign in as any demo user, administrator included. Use it for showcases, never with real data. Without it, the gateway refuses to hand out demo keys.
+> Never put real data in a public demo. Anyone can sign in to the showroom seats, administrator included; the showroom only stops them from changing anything.
 
-A demo database is rebuilt from scratch when the SQL files change, so a redeploy always shows the current version.
+A public demo runs one gunicorn worker, because the wizard keeps its provisioning jobs in memory. Each start hands out fresh demo keys and revokes the previous ones, and a demo database is rebuilt from scratch when the SQL files change, so a redeploy always shows the current version.
 
 ## Updating
 

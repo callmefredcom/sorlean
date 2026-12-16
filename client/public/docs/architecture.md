@@ -103,7 +103,7 @@ When an action calls another action, it brackets the call with `core.trust_begin
 3. starts and advances workflows (`core.workflow_on_event`);
 4. sends `pg_notify` on the channel `erp_event` for listeners outside the database.
 
-`core.event_topics()` lists every topic the system emits. Scheduled work lives in `core.job` (replenishment, leave accrual, scheduled posting, contract expiry, trash and idempotency-key purges, workflow escalation). `core.run_due_jobs()` runs whatever is due; call it from pg_cron or any external ticker, since the gateway does not run a timer.
+`core.event_topics()` lists every topic the system emits. Scheduled work lives in `core.job` (replenishment, leave accrual, scheduled posting, contract expiry, trash and idempotency-key purges, workflow escalation). `core.run_due_jobs()` runs whatever is due. A service started by `server/bootstrap.py` (Railway) calls it every `SORLEAN_JOBS_EVERY` seconds on the owner connection, one worker at a time under an advisory lock; anywhere else, call it from pg_cron or any external ticker.
 
 ## The gateway
 

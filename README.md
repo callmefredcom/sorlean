@@ -159,9 +159,11 @@ On its first start, `server/bootstrap.py` does the setup:
 4. creates an administrator whose key is the `SORLEAN_ADMIN_KEY` variable;
 5. starts gunicorn.
 
-`SORLEAN_SEED_DEMO=1` loads the Northwind demo instead. Add `SORLEAN_PUBLIC_DEMO=1` for a public showcase with
-demo sign-in and the setup wizard. The full walkthrough is at `/docs/deploy` on any running instance, and in
-[client/public/docs/deploy.md](client/public/docs/deploy.md).
+`SORLEAN_SEED_DEMO=1` loads the Northwind demo instead. Add `SORLEAN_PUBLIC_DEMO=1` for a public showcase: visitors
+get a company of their own from the setup wizard, the shared demo company is a read-only showroom, and a daily
+ceiling caps AI costs. `SORLEAN_STOREFRONT_HOST` serves the public storefront from the same service on a second
+domain. While it runs, the service also works through the scheduled jobs (`core.job`). The full walkthrough is at
+`/docs/deploy` on any running instance, and in [client/public/docs/deploy.md](client/public/docs/deploy.md).
 
 ---
 
@@ -206,11 +208,18 @@ SORLEAN_THREADS=8                                           # threads per worker
 SORLEAN_POOL_SIZE=10                                        # database connections per worker
 SORLEAN_SESSION_IDLE=43200                                  # session idle timeout, seconds
 SORLEAN_SESSION_MAX=604800                                  # session absolute lifetime, seconds
+SORLEAN_JOBS_EVERY=600                                      # seconds between runs of the scheduled jobs (0 = off)
 # SORLEAN_RATE_API=1200/60                                  # override any rate limit as <count>/<seconds>
+
+# ── Public storefront, served by this same service (optional) ───────────────
+# SORLEAN_STOREFRONT_HOST=shop.example.com                  # requests for this host get the storefront; point a domain at the service
+# SORLEAN_SITE_ID=1                                         # the web.site it shows
 
 # ── Public demo instead of an empty company (never with real data) ──────────
 # SORLEAN_SEED_DEMO=1
 # SORLEAN_PUBLIC_DEMO=1
+# SORLEAN_RATE_AI_DAILY=1000/86400                          # AI requests per day for the whole server (the demo's default)
+# SORLEAN_EMAIL_PROVIDER=console                            # nobody signs in by e-mail on a demo
 ```
 
 Generate each secret with `openssl rand -hex 32` (or 20/24 as hinted). Full meanings: `/docs/deploy` and
@@ -499,9 +508,9 @@ Every area has its main flow; not every corner is covered yet. The known gaps, m
 **Platform**
 - **Migrations.** There are none yet. The bootstrap loads the schema into an empty database and warns when the SQL
   files change under an existing one. Demo databases are rebuilt.
-- **Background workers.** Sending e-mail, delivering webhooks, fetching exchange rates and running `core.job` on a
-  timer are worker processes that read the queue tables. They are not included: run `core.run_due_jobs()` from
-  pg_cron or any scheduler.
+- **Background workers.** Sending e-mail, delivering webhooks and fetching exchange rates are worker processes that
+  read the queue tables. They are not included. Scheduled jobs (`core.job`) do run: a hosted service calls
+  `core.run_due_jobs()` every `SORLEAN_JOBS_EVERY` seconds; elsewhere, call it from pg_cron or any scheduler.
 - **API key scopes** are stored but not enforced by the gateway.
 - **Translations** are stored but not substituted in lists.
 - **Testing** has been done on small datasets only, with no load testing.

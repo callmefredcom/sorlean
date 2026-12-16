@@ -17,13 +17,15 @@ and the action functions' own checks decide what happens. Column restrictions of
 caller's roles (core.field_permission) are applied here, when rows are projected and written.
 The gateway holds no business logic and no privileges.
 """
-import argparse, base64, gzip, hashlib, json, mimetypes, os, re, sys, traceback, uuid
+import argparse, base64, gzip, hashlib, hmac, importlib.util, io, json, mimetypes, os, re, sys, threading, time, traceback, uuid
 mimetypes.add_type("text/markdown", ".md")   # the Help Docs pages
 from socketserver import ThreadingMixIn
+import urllib.parse
 from urllib.parse import parse_qsl
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 import psycopg
+import urllib.error
 from psycopg import sql as S
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
@@ -130,6 +132,9 @@ def problem_from_db(e):
         return Problem(409, "busy", "the table is busy (a long transaction holds it)", "Retry in a moment.")
     if state in ("42703", "42883", "42P01", "42804"):
         return Problem(400, "bad_request", msg)
+    if state == "25006":   # a showroom seat's request runs read-only (public demo)
+        return Problem(403, "demo_showroom", "this demo company is a read-only showroom: changes are switched off here",
+                       "Create your own company at /app/setup: it takes a few seconds, everything is editable there, and it is yours for 24 hours.")
     return None
 
 
@@ -418,7 +423,7 @@ class Request:
 
 # --------------------------------------------------------------------- app
 class App:
-    def __init__(self, dsn, spec_path=None, client_dir=None, demo_keys=None, pool_size=10):
+    def __init__(self, dsn, spec_path=None, client_dir=None, demo_keys=None, pool_size=10, showroom=None):
         self.pool = ConnectionPool(dsn, min_size=2, max_size=pool_size, kwargs={"cursor_factory": Cursor}, open=True)
         self.spec_path = spec_path if spec_path and os.path.exists(spec_path) else None
         with self.pool.connection() as conn:
@@ -432,6 +437,10 @@ class App:
         # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
         self.kv = kv_mod.KV()
         self.trust_proxy = os.environ.get("SORLEAN_TRUST_PROXY") == "1"
+        # public demo: the shared demo seats (Northwind) browse read-only; visitors edit their own wizard companies
+        self.showroom = set(showroom or ())
+        if self.wizard:
+            self.wizard.showroom = bool(self.showroom)
 
     # --- WSGI plumbing
     def __call__(self, environ, start_response):
@@ -472,6 +481,14 @@ class App:
                           f"Try again in {reset} seconds.", headers=headers + [("Retry-After", str(reset))])
         if name == "api":
             req.extra_headers += headers
+
+    def ai_budget(self, req):
+        """The server-wide daily allowance of AI requests (assistant and setup wizard), shared by every caller:
+        a cost ceiling for public demos. SORLEAN_RATE_AI_DAILY=<n>/86400; unlimited for practical purposes by default."""
+        allowed, limit, _, reset = self.kv.hit("ai_daily", "all")
+        if not allowed:
+            raise Problem(429, "ai_daily_limit", "the AI features have used today's allowance on this server",
+                          "Everything else keeps working; the AI is back tomorrow.", headers=[("Retry-After", str(reset))])
 
     def auth_failed(self, req, detail):
         """401, counted per address: repeated failures (guessing keys or session tokens) turn into 429."""
@@ -574,6 +591,8 @@ class App:
             parts = parts[2:]
         if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"]:
             self.limit(req, "provision" if parts == ["demo", "provision"] and req.method == "POST" else "demo", self.client_ip(req))
+            if parts == ["demo", "setup"] and req.method == "POST":   # the proposal is written by the language model
+                self.ai_budget(req)
             status, body = self.wizard.handle(req, parts)
             return status, body, "application/json", [("Cache-Control", "no-store")]
         if req.method == "GET":
@@ -672,6 +691,9 @@ class App:
         self.limit(req, "api", ident["user_id"])
         if ident.get("db_role", "erp_api") != "erp_api":   # a profile role that also holds the restricted columns this user may use
             cur.execute(S.SQL("set local role {}").format(S.Identifier(ident["db_role"])))
+        showroom = ident.get("login") in self.showroom
+        if showroom and req.method != "GET":   # the database refuses every write of this request (25006 -> demo_showroom)
+            cur.execute("set transaction read only")
         if ident.get("schema_version") != self.catalog.version:
             self.reload()
         acc = Access(ident.get("fields"))
@@ -681,10 +703,10 @@ class App:
             user = cur.execute(S.SQL("select to_jsonb(x)::text from (select {} from core.app_user where id = %s) x").format(
                 select_list(cat.resources[("core", "app_users")], acc)), (ident["user_id"],)).fetchone()[0]
             rest = json.dumps({"roles": ident["roles"], "permissions": ident["permissions"], "company_ids": ident["company_ids"],
-                               "field_restrictions": ident.get("fields") or {}})
+                               "field_restrictions": ident.get("fields") or {}, "showroom": showroom})
             return 200, Raw('{"user": ' + user + ", " + rest[1:])
 
-        idem = req.headers.get("idempotency-key") if req.method in ("POST", "PATCH", "DELETE") else None
+        idem = req.headers.get("idempotency-key") if req.method in ("POST", "PATCH", "DELETE") and not showroom else None
         op_name = req.method + " /" + "/".join(parts)
         if idem:
             fingerprint = hashlib.sha256(op_name.encode() + b"?" + json.dumps(sorted(req.query)).encode() + b"\n" + req.body).hexdigest()
@@ -700,6 +722,8 @@ class App:
             status, body = 200, self.assistant.config()
         elif len(parts) == 2 and parts[0] == "assistant" and req.method == "POST":
             self.limit(req, "assistant", ident["user_id"])
+            if parts[1] != "config":
+                self.ai_budget(req)
             req.llm_auth = (key, wanted)   # set first: a failed call is still flushed and logged
             status, body = self.assistant.handle(cur, parts[1], req.json(), ident, log=req.llm_records.append)
         elif parts == ["accounting", "vat_check"] and req.method == "POST":   # VIES check of a party's VAT number (server/vies.py)
@@ -991,16 +1015,97 @@ def load_demo_keys(path):
     return json.load(open(path))
 
 
+def inprocess_opener(app):
+    """A urllib-style opener that hands the request straight to the gateway's WSGI callable. The storefront, served by
+    the same process, calls the API this way: no network round trip, and no worker left waiting on itself."""
+    def opener(req, timeout=None):
+        url = urllib.parse.urlsplit(req.full_url)
+        body = req.data or b""
+        env = {"REQUEST_METHOD": req.get_method(), "PATH_INFO": url.path, "QUERY_STRING": url.query, "wsgi.input": io.BytesIO(body),
+               "CONTENT_LENGTH": str(len(body)), "REMOTE_ADDR": "127.0.0.1", "SERVER_NAME": "storefront", "SERVER_PORT": "0",
+               "wsgi.url_scheme": "http"}
+        for k, v in req.header_items():
+            name = k.upper().replace("-", "_")
+            env[name if name in ("CONTENT_TYPE", "CONTENT_LENGTH") else "HTTP_" + name] = v
+        out = {}
+        def start_response(status, headers, exc_info=None):
+            out["status"], out["headers"] = int(status.split()[0]), headers
+        data = b"".join(app(env, start_response))
+        if out["status"] >= 400:
+            raise urllib.error.HTTPError(req.full_url, out["status"], STATUS_TEXT.get(out["status"], ""), dict(out["headers"]), io.BytesIO(data))
+        return io.BytesIO(data)
+    return opener
+
+
+def load_storefront(gateway):
+    """storefront/server.py, wired to this gateway in-process. Its key (the site company's public user) comes from the
+    environment, set by server/bootstrap.py at start-up; the CSRF secret is derived from SORLEAN_SECRET_KEY so every
+    worker and every restart accept the same tokens."""
+    spec = importlib.util.spec_from_file_location("sorlean_storefront", os.path.join(ROOT, "storefront", "server.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    key = os.environ.get("SORLEAN_SITE_KEY", "")
+    if not key:
+        sys.exit("SORLEAN_STOREFRONT_HOST is set but SORLEAN_SITE_KEY is not: start through server/bootstrap.py, which issues the storefront's key")
+    master = os.environ.get("SORLEAN_SECRET_KEY", "")
+    secret = os.environ.get("SORLEAN_SITE_SECRET") or (hmac.new(master.encode(), b"sorlean storefront csrf", "sha256").hexdigest() if master else uuid.uuid4().hex)
+    api = mod.Api("http://in-process/api/v1", key, opener=inprocess_opener(gateway))
+    return mod.App(api, int(os.environ.get("SORLEAN_SITE_ID", "1")), secret, secure=os.environ.get("SORLEAN_SITE_SECURE", "1") == "1")
+
+
+class HostSwitch:
+    """One service, two heads: requests for the storefront's host name go to the storefront, everything else to the gateway."""
+    def __init__(self, gateway, storefront, host):
+        self.gateway, self.storefront, self.host = gateway, storefront, host
+
+    def __call__(self, environ, start_response):
+        host = (environ.get("HTTP_HOST") or "").rsplit(":", 1)[0].lower()
+        return (self.storefront if host == self.host else self.gateway)(environ, start_response)
+
+    def __getattr__(self, name):
+        return getattr(self.gateway, name)
+
+
+def start_job_ticker(dsn, every):
+    """Runs core.run_due_jobs() every `every` seconds on the owner connection (scheduled posting, accruals, purges, workflow
+    escalation, expired demo companies). An advisory lock lets one worker tick at a time; the gateway has no timer otherwise."""
+    def loop():
+        time.sleep(min(60, every))
+        while True:
+            try:
+                with psycopg.connect(dsn, autocommit=True, connect_timeout=10) as c:
+                    if c.execute("select pg_try_advisory_lock(hashtext('sorlean.run_due_jobs'))").fetchone()[0]:
+                        try:
+                            n = c.execute("select core.run_due_jobs()").fetchone()[0]
+                            failed = c.execute("select count(*) from core.job where last_status = 'failed' and last_run_at > now() - make_interval(secs => %s)",
+                                               (every,)).fetchone()[0]
+                            if n:
+                                print(f"[jobs] ran {n} due job(s)" + (f", {failed} failed (see core.job.last_error)" if failed else ""), file=sys.stderr, flush=True)
+                        finally:
+                            c.execute("select pg_advisory_unlock(hashtext('sorlean.run_due_jobs'))")
+            except Exception as e:
+                print(f"[jobs] tick failed: {type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}", file=sys.stderr, flush=True)
+            time.sleep(every)
+    threading.Thread(target=loop, name="sorlean-jobs", daemon=True).start()
+
+
 def create_app(dsn=None, spec=None, client=None, demo=None, loopback=False):
     """WSGI entry point, e.g. gunicorn 'server.sorlean_api:create_app()'. Reads SORLEAN_* environment variables."""
     demo = demo or os.environ.get("SORLEAN_DEMO_KEYS")
-    if demo and not loopback and os.environ.get("SORLEAN_PUBLIC_DEMO") != "1":
+    public = os.environ.get("SORLEAN_PUBLIC_DEMO") == "1"
+    if demo and not loopback and not public:
         sys.exit("SORLEAN_DEMO_KEYS hands out API keys to anyone who asks: set SORLEAN_PUBLIC_DEMO=1 to run a public demo on purpose")
-    return App(dsn or os.environ.get("SORLEAN_DSN", "dbname=sorlean"),
-               spec or os.environ.get("SORLEAN_SPEC", os.path.join(ROOT, "openapi", "sorlean.yaml")),
-               client or os.environ.get("SORLEAN_CLIENT", os.path.join(ROOT, "client", "public")),
-               load_demo_keys(demo),
-               int(os.environ.get("SORLEAN_POOL_SIZE", 10)))
+    keys = load_demo_keys(demo)
+    app = App(dsn or os.environ.get("SORLEAN_DSN", "dbname=sorlean"),
+              spec or os.environ.get("SORLEAN_SPEC", os.path.join(ROOT, "openapi", "sorlean.yaml")),
+              client or os.environ.get("SORLEAN_CLIENT", os.path.join(ROOT, "client", "public")),
+              keys, int(os.environ.get("SORLEAN_POOL_SIZE", 10)),
+              showroom=[u["login"] for u in keys] if public and keys else None)
+    every = int(os.environ.get("SORLEAN_JOBS_EVERY", "600") or 0)
+    if os.environ.get("SORLEAN_JOBS_DSN") and every > 0:
+        start_job_ticker(os.environ["SORLEAN_JOBS_DSN"], every)
+    host = (os.environ.get("SORLEAN_STOREFRONT_HOST") or "").strip().lower()
+    return HostSwitch(app, load_storefront(app), host) if host else app
 
 
 class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):

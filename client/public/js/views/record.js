@@ -1,7 +1,7 @@
 // Record page: header with status + actions, editable fields, custom fields, related rows, timeline.
 import { get, post, patch, del, api } from "../api.js";
 import { spec, humanize, isBaseField, recordHref, listHref, labelOf, actionsFor, childrenOf, expandKey, singularTitle } from "../spec.js";
-import { state, hiddenFields, readonlyFields, canWrite } from "../state.js";
+import { state, hiddenFields, readonlyFields, canWrite, isShowroom } from "../state.js";
 import { fieldKind, renderValue, createInput, fieldRow, isStatusField, fieldLabel, customFieldInput, jsonView } from "../fields.js";
 import { openCreateModal, runAction, rankFields, shortActionLabel } from "../forms.js";
 import { defaultColumns } from "./list.js";
@@ -456,7 +456,9 @@ function timelinePanel(res, id, { onTaskDone } = {}) {
     const err = h("p", { class: "field-error", hidden: true });
     const postBtn = h("button", { type: "submit", class: "btn btn-primary btn-sm" }, "Post");
     const list = h("ol", { class: "space-y-4 mt-4" }, h("li", { class: "skeleton h-12" }));
-    panel.replaceChildren(h("form", { class: "space-y-2", onsubmit: async (e) => {
+    panel.replaceChildren(isShowroom() ? h("p", { class: "text-xs text-ink-3 rounded-md bg-subtle px-3 py-2" },
+      "Comments are off in the read-only showroom. ", h("a", { href: "/app/setup", class: "text-accent hover:underline" }, "Create your own company"), " to try them.") :
+    h("form", { class: "space-y-2", onsubmit: async (e) => {
       e.preventDefault();
       const body = text.value.trim();
       if (!body) { err.hidden = false; err.replaceChildren(icon("alert", "w-3.5 h-3.5 mt-px"), "Write something first."); text.focus(); return; }

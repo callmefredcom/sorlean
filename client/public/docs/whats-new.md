@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — a public demo in one service
+
+- **One service, two domains.** Set `SORLEAN_STOREFRONT_HOST` and the same service serves the public storefront on its own domain, next to the API and the admin client. The storefront calls the API in-process with the site's public key, which the first start issues. See [A public demo](/docs/deploy#a-public-demo).
+- **A read-only showroom.** In a public demo the shared Northwind seats can look at everything but change nothing: their writes run in a read-only transaction and come back as `403 demo_showroom`, with the way to the setup wizard. The sign-in page leads with **Create my company**, and a banner says where you are.
+- **Scheduled jobs run by themselves.** A hosted service now works through `core.job` every `SORLEAN_JOBS_EVERY` seconds (default 600): scheduled posting, accruals, purges, workflow escalation, and expired demo companies, now purged hourly. See [What the first start does](/docs/deploy#what-the-first-start-does).
+- **A ceiling on AI costs.** `SORLEAN_RATE_AI_DAILY` caps the assistant and the wizard's proposals for the whole server per day; past it they answer `429 ai_daily_limit` and everything else keeps working.
+
 ## 16 December 2026 — the Website editor
 
 - **Website in the workspace.** A new **Website** section manages the public site: pages with their live status, a page editor with a rich visual mode (Quill), an HTML mode and a preview, publishing now or on a schedule, version history with restore, search and sharing fields, the blog, the navigation menu and the site settings (colours, contact e-mail, opening hours, social links). See [Editing the website](/docs/website-marketing#editing-the-website).

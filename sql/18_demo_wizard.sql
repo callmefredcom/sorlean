@@ -126,6 +126,6 @@ begin
   end loop;
   return v_out;
 end $$;
-comment on function demo.purge_expired() is 'Purges the visitor companies created by the setup wizard once their settings.demo.expires_at has passed (core.job demo.purge_expired, daily).';
+comment on function demo.purge_expired() is 'Purges the visitor companies created by the setup wizard once their settings.demo.expires_at has passed (core.job demo.purge_expired, hourly).';
 
-insert into core.job (name, command, schedule) values ('demo.purge_expired', 'select demo.purge_expired()', '1 day');
+insert into core.job (name, command, schedule) values ('demo.purge_expired', 'select demo.purge_expired()', '1 hour');

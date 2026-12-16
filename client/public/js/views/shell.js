@@ -1,7 +1,7 @@
 // App shell: sidebar navigation (curated workspace + every resource from the spec), top bar.
 import { session } from "../api.js";
 import { spec, listHref, humanize } from "../spec.js";
-import { state, canRead, isStaff, prefs, applyTheme, currentTheme, inSetup } from "../state.js";
+import { state, canRead, isStaff, isShowroom, prefs, applyTheme, currentTheme, inSetup } from "../state.js";
 import { h, icon, logo, avatar, popover, menuItem, clear, fill, closePopovers, toast } from "../ui.js";
 import { openPalette } from "./palette.js";
 import { createChat, BANNER } from "./assistant.js";
@@ -73,12 +73,22 @@ export function renderShell(root, { onSignOut, onSwitchSeat }) {
 
   const main = h("main", { id: "main", class: "min-w-0", tabindex: "-1" });
   const dock = assistantDock();
-  clear(root).append(sidebar, scrim, h("div", { class: "lg:pl-64 min-h-screen flex flex-col" }, topbar, main), dock.fab, dock.panel);
+  clear(root).append(sidebar, scrim, h("div", { class: "lg:pl-64 min-h-screen flex flex-col" }, topbar, showroomNote(), main), dock.fab, dock.panel);
   els = { nav, sidebar, scrim, main, dock };
   renderNav();
   updateDock();
   if (dock.wasOpen()) dock.open(false);
   return main;
+}
+
+/** Public demo: the shared demo company is a showroom. Say so once, with the way to a company of one's own. */
+function showroomNote() {
+  if (!isShowroom()) return null;
+  return h("div", { role: "note", class: "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 border-b border-accent/20 bg-accent-soft/60 text-sm text-ink" },
+    icon("eye", "w-4 h-4 text-accent shrink-0"),
+    h("span", { class: "flex-1 min-w-[12rem]" }, h("span", { class: "font-medium" }, "Read-only showroom. "),
+      "Look at everything here. To change things, create your own company: it takes a few seconds and is yours for 24 hours."),
+    h("a", { href: "/app/setup", class: "btn btn-primary btn-sm" }, icon("sparkles", "w-3.5 h-3.5"), "Create my company"));
 }
 
 /** "Your setup" in the top bar: the visitor's domains and country, and the way back to the wizard. */

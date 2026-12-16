@@ -719,6 +719,7 @@ def build(domains, title_suffix=""):
                     "domain": {"type": "string"}, "level": {"type": "string", "enum": ["read", "write", "admin"]},
                     "scope": {"type": "string", "enum": ["all", "own", "party"]}}}},
                 "company_ids": {"type": "array", "items": {"type": "integer"}},
+                "showroom": {"type": "boolean", "description": "Public demos only: true for the shared demo seats, whose changes the server refuses with 403 `demo_showroom` (visitors edit the company the setup wizard made for them)."},
                 "field_restrictions": {"type": "object", "description": "Per entity, the fields hidden from you and the fields you may not change.",
                                        "additionalProperties": {"type": "object", "properties": {"hidden": {"type": "array", "items": {"type": "string"}},
                                                                                                 "readonly": {"type": "array", "items": {"type": "string"}}}}}}}}}},

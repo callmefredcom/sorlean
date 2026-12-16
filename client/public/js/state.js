@@ -66,10 +66,12 @@ export function permission(domain) {
   }
   return best;
 }
+/** Public demo: the shared demo company is a read-only showroom — the gateway runs this seat's writes read-only. */
+export const isShowroom = () => !!state.me?.showroom;
 export const canRead = (domain) => !!permission(domain);
-export const canWrite = (domain) => { const p = permission(domain); return !!p && LEVELS[p.level] >= 2; };
+export const canWrite = (domain) => { if (isShowroom()) return false; const p = permission(domain); return !!p && LEVELS[p.level] >= 2; };
 /** Workflow designer for a domain: admin level there (core administrators everywhere) — mirrors core.workflow_designer. */
-export const isDesigner = (domain) => permission(domain)?.level === "admin";
+export const isDesigner = (domain) => !isShowroom() && permission(domain)?.level === "admin";
 /** Staff (internal or system users) get the work inbox and the workflow pages; portal and public users don't. */
 export const isStaff = () => ["internal", "system"].includes(state.me?.user?.kind);
 

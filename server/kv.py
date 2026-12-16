@@ -38,6 +38,7 @@ DEFAULT_LIMITS = {
     "demo": (60, 60),              # public demo endpoints, per client IP
     "provision": (5, 3600),        # setup wizard provisioning, per client IP
     "bank_feed": (30, 600),        # calls to the bank feed provider, per user
+    "ai_daily": (1_000_000, 86400),  # AI requests for the whole server per day (assistant + wizard); public demos set a real ceiling
 }
 
 

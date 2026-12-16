@@ -99,7 +99,8 @@ class Wizard:
     def info(self):
         return {"modules": self.modules, "countries": [{"code": c, "name": n, "currency": cur} for c, n, cur in COUNTRIES],
                 "configured": bool(assistant_mod.env("GROQ_API_KEY") and assistant_mod.env("GROQ_TEXT_MODEL")), "available": self.available,
-                "limits": {"description": MAX_DESCRIPTION, **LIMITS}, "expires_hours": EXPIRES_HOURS}
+                "limits": {"description": MAX_DESCRIPTION, **LIMITS}, "expires_hours": EXPIRES_HOURS,
+                "showroom": getattr(self, "showroom", False)}   # public demo: the shared demo company is read-only
 
     # ------------------------------------------------------------------ /demo/setup
     def setup(self, body):

@@ -1,6 +1,6 @@
 // Reads /openapi.json once and turns it into a resource / action model the UI is driven from.
 import { get } from "./api.js";
-import { canRead } from "./state.js";
+import { canRead, isShowroom } from "./state.js";
 
 const BASE_FIELDS = new Set(["id", "created_at", "updated_at", "created_by", "updated_by", "deleted_at"]);
 const LABEL_FIELDS = ["name", "display_name", "title", "label", "subject", "number", "ref", "code", "login", "key", "topic", "email"];
@@ -196,6 +196,7 @@ export function actionsFor(r) {
   const out = [];
   for (const a of spec.actions) {
     if (a.domain !== r.schema) continue;
+    if (isShowroom() && !a.readOnly) continue;   // public demo showroom: only actions that change nothing
     const req = a.required;
     let param = null, many = false;
     for (const n of req) {

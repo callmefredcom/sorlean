@@ -467,10 +467,77 @@ def main():
                 statuses.append(e.code); retry = retry or e.headers.get("Retry-After"); body = json.loads(e.read())
         ok(statuses[-1] == 429 and body["code"] == "rate_limited" and retry and int(retry) > 0, "sign-ins past the limit get 429 rate_limited with Retry-After")
 
+        public_demo(env, K, A)
+
         print(f"\n{passed} API checks passed; every response matched the OpenAPI spec.")
     finally:
         srv.terminate()
         os.remove(demo_keys)
+
+
+def raw(base, method, path, body=None, key=None, host=None):
+    """A request outside the contract check (storefront pages, public-demo refusals): (status, body text, headers)."""
+    h = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {}), **({"Host": host} if host else {})}
+    req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.read().decode(), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(), e.headers
+
+
+def public_demo(env, showroom_key, other_key):
+    """SORLEAN_PUBLIC_DEMO=1 as on sorlean.com: one service that also serves the storefront by host name, runs the
+    scheduled jobs, keeps the shared demo seats read-only and caps the AI requests of the whole server."""
+    base = f"http://127.0.0.1:{PORT + 1}"
+    site = psql("with s as (insert into web.site (company_id, name) values (1, 'E2E Shop') returning id) select id from s")
+    psql("with p as (insert into core.party (name, kind, company_id) values ('E2E Public', 'person', 1) returning id), "
+         "u as (insert into core.app_user (login, party_id, kind, company_id) select 'e2e.public', id, 'public', 1 from p returning id) "
+         "insert into core.user_role (user_id, role_id) select u.id, r.id from u, core.role r where r.code = 'public'")
+    site_key = psql("select core.api_key_create((select id from core.app_user where login = 'e2e.public'), 'storefront head')")
+    psql("update core.job set next_run_at = now() - interval '1 minute', last_run_at = null where name = 'core.purge_trash'")
+    seats = os.path.join(ROOT, "tests", ".e2e_showroom.json")
+    with open(seats, "w") as f:
+        json.dump([{"login": "agent.sales", "key": showroom_key}], f)
+    env2 = dict(env, SORLEAN_PUBLIC_DEMO="1", SORLEAN_DEMO_KEYS=seats, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e",
+                SORLEAN_JOBS_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}", SORLEAN_JOBS_EVERY="1",
+                SORLEAN_STOREFRONT_HOST="shop.e2e.test", SORLEAN_SITE_KEY=site_key, SORLEAN_SITE_ID=site, SORLEAN_SITE_SECURE="0",
+                SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400")
+    code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
+            f"make_server('127.0.0.1', {PORT + 1}, g.create_app(), server_class=g.ThreadingWSGIServer, handler_class=g.QuietHandler).serve_forever()")
+    srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env2)
+    try:
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(base + "/health"); break
+            except Exception:
+                time.sleep(0.2)
+        else:
+            sys.exit("public demo server did not start: " + (srv.stdout.read() if srv.poll() is not None else ""))
+        st, b, _ = raw(base, "GET", "/me", key=showroom_key)
+        ok(st == 200 and json.loads(b)["showroom"] is True, "public demo: a shared demo seat is marked as showroom in /me")
+        st, b, _ = raw(base, "POST", "/crm/leads", {"name": "Showroom lead"}, key=showroom_key)
+        ok(st == 403 and json.loads(b)["code"] == "demo_showroom", "public demo: the database refuses a showroom seat's writes (403 demo_showroom)")
+        ok(psql("select count(*) from crm.lead where name = 'Showroom lead'") == "0", "public demo: and nothing was written")
+        st, b, _ = raw(base, "GET", "/sales/sales_orders?limit=1", key=showroom_key)
+        ok(st == 200, "public demo: showroom seats still read")
+        st, b, _ = raw(base, "GET", "/me", key=other_key)
+        ok(json.loads(b)["showroom"] is False, "public demo: other users (visitors' own companies) are not showroom seats")
+        first, _, _ = raw(base, "POST", "/assistant/query", {"question": "How many customers?"}, key=other_key)
+        st, b, hd = raw(base, "POST", "/assistant/query", {"question": "How many customers?"}, key=other_key)
+        ok(st == 429 and json.loads(b)["code"] == "ai_daily_limit" and hd.get("Retry-After"), "public demo: past the server's daily AI allowance the assistant answers 429 ai_daily_limit")
+        st, b, hd = raw(base, "GET", "/", host="shop.e2e.test")
+        ok("script-src 'none'" in hd.get("Content-Security-Policy", "") and "E2E Shop" in b, "public demo: the storefront host gets the storefront, from the same service")
+        st, b, _ = raw(base, "GET", "/sales/sales_orders", key=showroom_key, host="shop.e2e.test")
+        ok(st == 404, "public demo: the storefront host does not expose the API")
+        for _ in range(60):
+            if psql("select last_run_at is not null from core.job where name = 'core.purge_trash'") == "t":
+                break
+            time.sleep(0.25)
+        ok(psql("select last_status from core.job where name = 'core.purge_trash'") == "ok", "public demo: the job ticker runs due jobs on the owner connection")
+    finally:
+        srv.terminate()
+        os.remove(seats)
 
 
 if __name__ == "__main__":
