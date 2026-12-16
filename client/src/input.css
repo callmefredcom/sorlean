@@ -167,3 +167,30 @@
 @media (prefers-reduced-motion: reduce) {
   .pulse { display: none; }
 }
+
+/* Website editor: Quill (vendor/quill/quill.snow.css) fitted to the workspace, light and dark */
+.card .quill-host { min-height: 420px; }
+.card .ql-toolbar.ql-snow { border: 0; border-bottom: 1px solid rgb(var(--line)); padding: 6px 8px; background: rgb(var(--subtle) / .6); font-family: inherit; }
+.card .ql-container.ql-snow { border: 0; font-family: inherit; font-size: 15px; }
+.card .ql-editor { min-height: 420px; padding: 18px 20px; color: rgb(var(--ink)); line-height: 1.65; }
+.card .ql-editor.ql-blank::before { color: rgb(var(--ink-3)); font-style: normal; left: 20px; }
+.card .ql-editor h1 { font-size: 1.8em; font-weight: 650; } .card .ql-editor h2 { font-size: 1.35em; font-weight: 650; } .card .ql-editor h3 { font-size: 1.12em; font-weight: 650; }
+.card .ql-snow .ql-stroke { stroke: rgb(var(--ink)); } .card .ql-snow .ql-fill { fill: rgb(var(--ink-2)); } .card .ql-snow .ql-picker { color: rgb(var(--ink-2)); }
+.card .ql-snow.ql-toolbar button:hover .ql-stroke, .card .ql-snow .ql-active .ql-stroke { stroke: rgb(var(--accent)); }
+.card .ql-snow.ql-toolbar button:hover .ql-fill, .card .ql-snow .ql-active .ql-fill { fill: rgb(var(--accent)); }
+.card .ql-snow .ql-picker-options, .card .ql-snow .ql-tooltip { background: rgb(var(--surface)); border-color: rgb(var(--line)); color: rgb(var(--ink)); border-radius: 8px; box-shadow: 0 8px 24px -8px rgb(0 0 0 / .25); }
+.card .ql-snow .ql-tooltip input[type=text] { background: rgb(var(--surface)); color: rgb(var(--ink)); border-color: rgb(var(--line-strong)); border-radius: 6px; }
+.card .ql-snow a { color: rgb(var(--accent)); }
+
+/* Website preview: how sanitised page content reads, with workspace typography */
+.site-preview { color: rgb(var(--ink)); line-height: 1.65; font-size: 15px; min-height: 420px; }
+.site-preview h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; margin: .2em 0 .5em; }
+.site-preview h2 { font-size: 1.35rem; font-weight: 650; margin: 1.2em 0 .4em; }
+.site-preview h3 { font-size: 1.1rem; font-weight: 650; margin: 1em 0 .3em; }
+.site-preview p { margin: 0 0 .9em; } .site-preview ul, .site-preview ol { padding-left: 1.3em; margin: 0 0 .9em; list-style: revert; }
+.site-preview a { color: rgb(var(--accent)); text-decoration: underline; }
+.site-preview blockquote { border-left: 3px solid rgb(var(--line-strong)); padding-left: 12px; color: rgb(var(--ink-2)); }
+.site-preview img { max-width: 100%; border-radius: 8px; }
+.site-preview section, .site-preview .hero, .site-preview .cta { border: 1px dashed rgb(var(--line-strong)); border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; }
+.card .ql-editor p, .card .ql-editor ul, .card .ql-editor ol, .card .ql-editor blockquote { margin-bottom: .8em; }
+.card .ql-editor h1, .card .ql-editor h2, .card .ql-editor h3 { margin: .4em 0 .4em; }

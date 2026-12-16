@@ -19,6 +19,7 @@ export const WORKSPACE = [
   { label: "Finance", icon: "pulse", href: "/app/finance", domain: "accounting", module: "accounting" },
   { label: "Bank", icon: "bank", href: "/app/bank", domain: "accounting", module: "accounting" },
   { label: "Products", icon: "box", res: "catalog/products", module: "catalog" },
+  { label: "Website", icon: "globe", href: "/app/website", domain: "web", module: "web" },
   { label: "Employees", icon: "badge", res: "hr/employees", module: "people" },
   { label: "Projects", icon: "folder", res: "project/projects", module: "project" },
   { label: "Tasks", icon: "checkSquare", res: "project/tasks", module: "project" },
@@ -179,7 +180,8 @@ function hrefOf(item) {
 function renderNav() {
   const { nav } = els;
   const items = WORKSPACE.filter((it) => (!it.staff || isStaff()) && (!it.domain || canRead(it.domain))
-    && (!it.res || (spec.resources.get(it.res) && canRead(it.res.split("/")[0]) && (!state.setup || !it.module || state.setup.domains.includes(it.module)))));
+    && (!it.res || (spec.resources.get(it.res) && canRead(it.res.split("/")[0])))
+    && (!state.setup || !it.module || state.setup.domains.includes(it.module)));   // a visitor's sidebar follows their setup
   const filter = h("input", { class: "input h-7 text-xs", placeholder: "Filter resources…", "aria-label": "Filter resources" });
   const groups = h("div", { class: "space-y-0.5" });
   const open = prefs.get("navAllOpen", false);

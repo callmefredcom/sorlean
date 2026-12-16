@@ -39,6 +39,26 @@ So one visitor's token never opens another visitor's cart. The storefront itself
 
 Payment providers in **test** mode settle inside Sorlean: paying books the payment and confirms the order at once, which is what the demo's card provider does. A provider in live mode needs its own redirect and webhook integration, which is not part of Sorlean; the storefront shows it as not connected.
 
+## Editing the website
+
+**Website** in the workspace sidebar is the site's editing room, for everyone who may read the website; only roles with write access to it (marketing users and administrators) can change anything.
+
+- **Pages** lists every page with where it stands: *Live*, *Live · unpublished changes* (the draft differs from what visitors see), *Scheduled*, *Draft only* or *Offline*, with its live version and when it was published.
+- **Editing a page.** Change the title, address and the content, then **Publish changes**. The content editor has three modes:
+  - **Visual** — a rich editor (Quill) for headings, paragraphs, bold and italics, links, images by address, quotes and lists.
+  - **HTML** — the stored markup itself. Pages that use layout markup (sections, classes, like the demo's home page hero) open here, because the visual editor can only keep plain content; switching such a page to Visual asks first and tells you what would be dropped.
+  - **Preview** — a reading preview with scripts and unsafe markup removed. The site applies its own theme and layout, so **View on the site** shows the final look.
+
+  Placeholders such as `{{contact_form}}` or `{{shop_products}}` are filled in by the site; the preview shows them as labelled chips.
+- **Save draft** keeps your edits without touching the site. **Schedule…** freezes the draft now and makes it live at a chosen time. **Unpublish** takes the page offline, keeping every version. A page that was never published can be deleted.
+- **Version history** lists every published version; **Restore** copies one back into the draft, and nothing changes on the site until you publish again.
+- **Search and sharing** sets the page's title and description for search engines and its share image.
+- **Blog** lists the posts with their state; a post is written in the same editor and published or unpublished in one click.
+- **Navigation** is the site's menu in order: rename an item, point it at a page or any address, move it up or down, remove it. Changes are live at once.
+- **Settings** holds the site name and public address, the theme's main and accent colours, the contact e-mail, the opening hours and the social links.
+
+The editor is a head like any other: it writes pages through the API and publishes through `web.page_publish`, so an agent or a script can do everything it does.
+
 ## Pages: draft, publish, restore
 
 A page's `content` is always the **draft** — what editors are working on. Visitors never see it directly:

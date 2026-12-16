@@ -118,7 +118,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Open `http://127.0.0.1:8080/` for the landing page, then pick a demo user.
 
-**The public website, as a second head.** In another terminal, `./site.sh` starts the demo company's storefront on
+**The public website, as a second head.** The admin's **Website** section edits it (pages with a rich editor,
+publishing, versions, blog, menu, settings). In another terminal, `./site.sh` starts the demo company's storefront on
 `http://127.0.0.1:8091/`: pages, shop, cart, checkout with a test card, blog, jobs and a contact form. It holds no
 rules and no database access, only an API key; its orders land in the admin's sales orders, its contact form in CRM
 leads, and the admin dashboard links to it. Sam sees only their own orders, the portal
@@ -241,6 +242,8 @@ openapi/domains/<domain>.yaml      one self-contained spec per domain, so an age
 openapi/ACTIONS.md                 one-line index of the 184 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
 storefront/, site.sh               the public storefront: a second, script-free head on the same API
+client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website editor's rich text mode: vendored, its
+                                   npm integrity hash verified, served same-origin
 client/public/docs/                the Help Docs, served at /docs and inside the app at /app/help
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,

@@ -213,6 +213,8 @@ async function websiteCard(slot) {
         stat(orders, "shop orders", `/app/r/sales/sales_orders?site_id=${site.id}`),
         stat(carts, "open carts", `/app/r/sales/sales_orders?site_id=${site.id}&state=draft`),
         stat(leads, "web enquiries", `/app/r/crm/leads?site_id=${site.id}`)),
-      h("a", { href: site.domain, target: "_blank", rel: "noopener", class: "btn btn-primary" }, "Visit website", icon("external", "w-3.5 h-3.5"))));
+      h("div", { class: "flex items-center gap-2" },
+        h("a", { href: "/app/website", class: "btn" }, "Manage pages"),
+        h("a", { href: site.domain, target: "_blank", rel: "noopener", class: "btn btn-primary" }, "Visit website", icon("external", "w-3.5 h-3.5")))));
   }
 }

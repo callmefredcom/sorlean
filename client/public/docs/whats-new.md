@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 16 December 2026 — the Website editor
+
+- **Website in the workspace.** A new **Website** section manages the public site: pages with their live status, a page editor with a rich visual mode (Quill), an HTML mode and a preview, publishing now or on a schedule, version history with restore, search and sharing fields, the blog, the navigation menu and the site settings (colours, contact e-mail, opening hours, social links). See [Editing the website](/docs/website-marketing#editing-the-website).
+- **Layout stays safe.** Pages built with layout markup open in HTML mode, and the visual editor asks before simplifying them, so a home-page hero is never lost by accident.
+- **Read-only where it should be.** Everyone who may read the website sees it; only marketing users and administrators can edit.
+
 ## 16 December 2026 — the public storefront
 
 - **A real website for the demo company, as a second head.** `./site.sh` starts Northwind's public site next to the admin demo: pages, a shop with categories and search, product pages, cart, checkout with a test card, an order-status page, the blog, open positions and a contact form. It runs without any JavaScript and without database access — only an API key — which is the "interface optional" idea made visible. See [Website and marketing](/docs/website-marketing#the-public-storefront).
