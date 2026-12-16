@@ -4,7 +4,7 @@ One file, `.railway/railway.ts`, describes a complete Sorlean: the gateway servi
 
 ## Deploy in one click
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/_wqo97?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/sorlean?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
 1. **Click the button** and sign in to Railway. The stack is created in your account and billed to it.
 2. **Answer two questions:** `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY` (BE, FR, GB, LU or NL: the localisation pack with the chart of accounts, taxes and tax regimes). The gateway password, the session secret and the administrator's key are generated for you.

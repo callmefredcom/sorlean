@@ -5,7 +5,7 @@ The headless foundation for your business operations.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f46e5.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/live%20demo-sorlean.com-4f46e5.svg)](https://sorlean.com)
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/_wqo97?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/sorlean?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
 https://github.com/user-attachments/assets/46c68b3f-f6b6-44e3-beca-ef21f9553e49
 
@@ -146,7 +146,7 @@ optional. There is no Node: the client's CSS is built by a pinned, checksum-veri
 
 ### Deploy on Railway
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/_wqo97?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/sorlean?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
 One click creates your own Sorlean in your Railway account: the gateway with the web client, PostgreSQL and Redis,
 with the gateway password, the session secret and your administrator's API key generated for you. You are asked for
