@@ -90,7 +90,7 @@ begin
     return null;   -- access withdrawn between the mail and the click
   end if;
   -- The session's credential: an ordinary API key, capped at the browser
-  -- session's absolute lifetime (LEANERP-era 7 days; server/kv.py enforces the
+  -- session's absolute lifetime (7 days; server/kv.py enforces the
   -- sliding idle expiry on top). It is stored encrypted inside the session and
   -- never shown, so core.authenticate and every later request stay unchanged.
   v_key := 'sor_' || encode(gen_random_bytes(24), 'hex');
