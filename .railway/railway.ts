@@ -26,7 +26,7 @@ export default defineRailway(() => {
       SORLEAN_ADMIN_KEY: { generator: '${{secret(48, "abcdef0123456789")}}' },   // readable in the dashboard: the first sign-in
       SORLEAN_COMPANY_NAME: "My Company",
       SORLEAN_COUNTRY: "BE",                           // BE, FR, GB, LU or NL: the localisation pack loaded
-      SORLEAN_TRUST_PROXY: "1",                        // client addresses from Railway's X-Forwarded-For
+      // SORLEAN_TRUST_PROXY needs no entry: the bootstrap turns it on (client addresses from Railway's X-Forwarded-For)
     },
   });
 

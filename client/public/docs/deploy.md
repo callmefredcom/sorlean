@@ -37,7 +37,8 @@ The file declares these on the `sorlean` service. Generated values are created o
 | `SORLEAN_SECRET_KEY` | Generated, sealed | Encrypts the API key behind each browser session |
 | `SORLEAN_ADMIN_KEY` | Generated, readable | API key of the first administrator. Read it once, then create personal keys with `api_key_create` and revoke this one |
 | `SORLEAN_COMPANY_NAME`, `SORLEAN_COUNTRY` | `My Company`, `BE` | The first company and its localisation pack (chart of accounts, taxes, tax regimes) |
-| `SORLEAN_TRUST_PROXY` | `1` | Rate limits count the address Railway's proxy saw |
+
+`SORLEAN_TRUST_PROXY` needs no entry: the bootstrap sets it to `1`, so rate limits count the address Railway's proxy saw.
 
 Variables the file leaves alone are yours to set in the dashboard:
 
@@ -115,7 +116,7 @@ SORLEAN_JOBS_EVERY=600                                      # seconds between ru
 
 While it runs, the service also works through the **scheduled jobs** (`core.job`: scheduled posting, leave accrual, contract expiry, dunning, replenishment, trash and token purges, workflow escalation, expired demo companies). Every `SORLEAN_JOBS_EVERY` seconds a background thread calls `core.run_due_jobs()` on the owner connection; a PostgreSQL advisory lock lets one worker run them at a time. Failures are recorded on the job (`last_status`, `last_error`) and logged without details.
 
-The build step, `python server/bootstrap.py fetch-typst`, installs the pinned Typst binary used for PDF documents, after checking its checksum.
+The build step, `python server/bootstrap.py fetch-typst`, installs the pinned Typst binary used for PDF documents, after checking its checksum. A deploy without a build step (the **Deploy on Railway** button's template keeps none) gets it on the first start instead; if the download fails, PDFs answer 503 `pdf_unavailable` and everything else runs.
 
 ## A public demo
 

@@ -3,7 +3,7 @@
     python server/bootstrap.py fetch-typst   build step: the pinned PDF engine (same binary and checksums as tools/get-typst.sh)
     python server/bootstrap.py prepare       load the schema when the database is empty, set the gateway's password,
                                              create the first company and administrator (or load the demo)
-    python server/bootstrap.py serve         prepare, then replace this process with gunicorn on $PORT
+    python server/bootstrap.py serve         install typst if the build did not, prepare, then replace this process with gunicorn on $PORT
 
 Everything runs on the owner connection (DATABASE_URL) under an advisory lock, so replicas starting together wait for
 each other. The gateway itself never uses that connection: it signs in as erp_gateway, a role with no privileges of
@@ -79,6 +79,15 @@ def fetch_typst():
             f.write(member.read())
     os.chmod(target, 0o755)
     say(f"typst {TYPST} installed")
+
+
+def ensure_typst():
+    """serve: install the PDF engine when no build step did (a deploy from a Railway template keeps no build command).
+    Download trouble only disables PDFs; a checksum mismatch still stops the start (fail exits)."""
+    try:
+        fetch_typst()
+    except Exception as e:
+        say(f"typst could not be installed ({type(e).__name__}): PDF documents will answer 503 pdf_unavailable")
 
 
 # ------------------------------------------------------------------ database
@@ -231,6 +240,7 @@ def prepare():
 
 
 def serve():
+    ensure_typst()
     gateway_dsn, owner, keys_path, site_key = prepare()
     env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=os.environ.get("SORLEAN_TRUST_PROXY", "1"),
                SORLEAN_JOBS_DSN=owner)   # the job ticker (scheduled work) runs on the owner connection, nothing else does
