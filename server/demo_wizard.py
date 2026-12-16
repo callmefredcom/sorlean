@@ -91,7 +91,7 @@ class Wizard:
         if parts == ["demo", "setup"] and req.method == "POST":
             return 200, self.setup(req.json())
         if parts == ["demo", "provision"] and req.method == "POST":
-            return 202, self.provision(req.json(), req.environ.get("REMOTE_ADDR", "?"))
+            return 202, self.provision(req.json(), req.environ.get("sorlean.client_ip") or req.environ.get("REMOTE_ADDR", "?"))
         if len(parts) == 3 and parts[:2] == ["demo", "provision"] and req.method == "GET":
             return 200, self.status(parts[2])
         raise Problem(404, "no_such_route", f"no route {req.method} /{'/'.join(parts)}")

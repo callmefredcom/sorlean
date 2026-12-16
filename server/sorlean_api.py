@@ -17,7 +17,7 @@ and the action functions' own checks decide what happens. Column restrictions of
 caller's roles (core.field_permission) are applied here, when rows are projected and written.
 The gateway holds no business logic and no privileges.
 """
-import argparse, base64, gzip, hashlib, hmac, importlib.util, io, json, mimetypes, os, re, sys, threading, time, traceback, uuid
+import argparse, base64, gzip, hashlib, hmac, importlib.util, io, ipaddress, json, mimetypes, os, re, sys, threading, time, traceback, uuid
 mimetypes.add_type("text/markdown", ".md")   # the Help Docs pages
 from socketserver import ThreadingMixIn
 import urllib.parse
@@ -62,6 +62,21 @@ SERVER_SET = re.compile(r"server[ -](computed|maintained|set)|\(server |^Server 
 RANGES = {"tstzrange", "daterange", "numrange"}
 OPS = {"eq": "=", "ne": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "like": "like", "ilike": "ilike"}
 MAX_BODY = 20 * 1024 * 1024
+# Cloudflare's published edge ranges (cloudflare.com/ips-v4, /ips-v6): only requests that arrive from these may name the
+# visitor's address in CF-Connecting-IP (SORLEAN_TRUST_CLOUDFLARE=1). Refresh the list if Cloudflare announces new ranges.
+CLOUDFLARE_NETS = [ipaddress.ip_network(n) for n in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+    "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22", "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32",
+    "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32")]
+
+
+def from_cloudflare(addr):
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return any(ip in n for n in CLOUDFLARE_NETS if n.version == ip.version)
 MAX_EXPAND = 10
 
 
@@ -437,6 +452,7 @@ class App:
         # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
         self.kv = kv_mod.KV()
         self.trust_proxy = os.environ.get("SORLEAN_TRUST_PROXY") == "1"
+        self.trust_cloudflare = os.environ.get("SORLEAN_TRUST_CLOUDFLARE") == "1"
         # public demo: the shared demo seats (Northwind) browse read-only; visitors edit their own wizard companies
         self.showroom = set(showroom or ())
         if self.wizard:
@@ -466,11 +482,20 @@ class App:
         """The caller's address. Behind a proxy that sets X-Forwarded-For (Railway, a load balancer), set
         SORLEAN_TRUST_PROXY=1 to use the address the proxy saw: the last entry, the one the proxy appended (earlier
         entries come from the client and can be forged). Never trust the header when clients reach the gateway directly."""
+        peer = req.environ.get("REMOTE_ADDR", "?")
         if self.trust_proxy:
             fwd = req.headers.get("x-forwarded-for", "")
             if fwd:
-                return fwd.split(",")[-1].strip()
-        return req.environ.get("REMOTE_ADDR", "?")
+                peer = fwd.split(",")[-1].strip()
+        # Behind Cloudflare's proxy every request comes from a Cloudflare edge: take the visitor's address from
+        # CF-Connecting-IP, but only when the request really came from Cloudflare (anyone can send the header).
+        if self.trust_cloudflare and from_cloudflare(peer):
+            cf = req.headers.get("cf-connecting-ip", "").strip()
+            try:
+                return str(ipaddress.ip_address(cf))
+            except ValueError:
+                pass
+        return peer
 
     def limit(self, req, name, principal):
         """Count the request against limit `name`; 429 with Retry-After when it is exceeded."""
@@ -590,6 +615,7 @@ class App:
         if parts[:2] == ["api", "v1"]:
             parts = parts[2:]
         if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"]:
+            req.environ["sorlean.client_ip"] = self.client_ip(req)   # the visitor, not the proxy in front of us
             self.limit(req, "provision" if parts == ["demo", "provision"] and req.method == "POST" else "demo", self.client_ip(req))
             if parts == ["demo", "setup"] and req.method == "POST":   # the proposal is written by the language model
                 self.ai_budget(req)

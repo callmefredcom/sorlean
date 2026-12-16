@@ -63,6 +63,7 @@ SORLEAN_ADMIN_KEY=<openssl rand -hex 24>                    # first administrato
 SORLEAN_COMPANY_NAME=My Company                             # first company, read on first start only
 SORLEAN_COUNTRY=BE                                          # its localisation pack: BE, FR, GB, LU or NL
 SORLEAN_TRUST_PROXY=1                                       # behind a proxy that sets X-Forwarded-For (Railway: yes)
+# SORLEAN_TRUST_CLOUDFLARE=1                               # behind Cloudflare's proxy (orange cloud): visitors' addresses from CF-Connecting-IP
 
 # ── Magic-link sign-in (recommended; without it, people sign in with API keys) ─
 SORLEAN_BASE_URL=https://erp.example.com                    # public address the links point at (never taken from headers)
@@ -129,7 +130,12 @@ SORLEAN_EMAIL_PROVIDER=console
 GROQ_API_KEY=...  GROQ_TEXT_MODEL=...   # the wizard's proposals and the assistant (use a key with its own spending limit)
 ```
 
-Then give the service both domains in Railway (**Settings → Networking → Custom domain**, once for `example.com` and once for `shop.example.com`) and create the two CNAME records Railway shows you.
+Then give the service both domains in Railway (**Settings → Networking → Custom domain**, once for `example.com` and once for `shop.example.com`) and create the two CNAME records and two `_railway-verify` TXT records Railway shows you.
+
+**Behind Cloudflare's proxy** (orange cloud), two more settings:
+
+- In Cloudflare, set **SSL/TLS → Overview** to **Full**. *Flexible* sends plain HTTP to Railway and ends in a redirect loop.
+- On the service, set `SORLEAN_TRUST_CLOUDFLARE=1`. Every request then reaches Railway from a Cloudflare edge, so without it all visitors would share the same rate limits and the wizard's one-company-a-minute slot. With it, the gateway reads the visitor's address from `CF-Connecting-IP`, and only when the request comes from one of Cloudflare's published address ranges, so someone calling the service's `up.railway.app` address directly cannot forge it.
 
 What a visitor gets:
 
