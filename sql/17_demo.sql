@@ -918,7 +918,7 @@ begin
     perform demo.dated('inventory.movement', m, (current_date - 366)::date);
     v_movements := v_movements + 1;
   end loop;
-  goods := (select array_agg(va.id order by va.id) from demo.products(p_company) pr join catalog.variant va on va.product_id = pr.id and va.active where pr.is_stocked);
+  goods := (select coalesce(array_agg(va.id order by va.id), '{}') from demo.products(p_company) pr join catalog.variant va on va.product_id = pr.id and va.active where pr.is_stocked);
   cheap := (select array_agg(va.id order by pr.sales_price) from demo.products(p_company) pr join catalog.variant va on va.product_id = pr.id and va.active where pr.is_stocked and pr.sales_price < 100);
   if cardinality(goods) = 0 then return jsonb_build_object('warehouse', w.code, 'movements', 0); end if;
 
@@ -1963,6 +1963,7 @@ begin
     from catalog.category c where c.id = p.category_id and p.id in (select id from demo.products(p_company)) and (p.is_pos_available or c.name in ('Coffee & Pantry','Office Supplies')) and p.kind = 'goods';
   select array_agg(va.id order by va.id) into items from demo.products(p_company) p join catalog.variant va on va.product_id = p.id and va.active where p.is_pos_available and p.sales_price < 800;
   if items is null then select array_agg(va.id order by p.sales_price) into items from demo.products(p_company) p join catalog.variant va on va.product_id = p.id and va.active where p.kind = 'goods' limit 8; end if;
+  if items is null then return jsonb_build_object('tickets', 0); end if;   -- a services business has nothing to sell over the counter
   update catalog.product set is_pos_available = true where id in (select product_id from catalog.variant where id = any(items));
   select id into v_team from crm.team where company_id = p_company order by sequence limit 1;
   insert into pos.register (company_id, name, warehouse_id, sale_journal_id, payment_method_ids, team_id, receipt_header, receipt_footer, settings)
@@ -2109,21 +2110,21 @@ begin
     v_visitors := v_visitors + 1;
     insert into web.page_view (visitor_id, viewed_at, url, page_id, product_id, referrer)
     select vis, d::timestamptz + interval '10 hours' + (n * interval '3 minutes'),
-           case when n = 1 then '/' when n = 2 then '/shop' when n % 2 = 1 then '/shop/' || p.web_slug else '/blog' end,
+           case when n = 1 then '/' when n = 2 then '/shop' when n % 2 = 1 then coalesce('/shop/' || p.web_slug, '/shop') else '/blog' end,
            case when n = 1 then pg_home when n = 2 then pg_shop when n % 2 = 0 then pg_blog end, case when n > 2 and n % 2 = 1 then p.id end,
            case when n = 1 then (array['https://www.google.example/', 'https://www.linkedin.example/', null, 'https://news.example/office-trends'])[1 + i % 4] end
       from generate_series(1, demo.rint(2, 6)) n left join lateral (select id, web_slug from demo.products(p_company) p where p.is_published order by md5(n::text || i::text) limit 1) p on true;
     get diagnostics k = row_count; v_views := v_views + k;
   end loop;
   insert into web.wishlist (party_id, visitor_id, variant_id, site_id, notify_back_in_stock)
-  select v.party_id, v.id, goods[1 + (v.id % cardinality(goods))::int], site, v.id % 4 = 0 from web.visitor v where v.site_id = site and v.party_id is not null order by v.id limit 6;
+  select v.party_id, v.id, goods[1 + (v.id % cardinality(goods))::int], site, v.id % 4 = 0 from web.visitor v where v.site_id = site and v.party_id is not null and cardinality(goods) > 0 order by v.id limit 6;
 
   -- online payments and the web orders they confirm
   insert into accounting.payment_provider (company_id, code, name, state, journal_id, payment_methods, supported_currency_ids, captures_manually)
   values (p_company, 'stripe', 'Stripe', 'test', demo.journal(p_company, 'BNK'), array['card','bancontact'], array[v_ccy], false) returning id into prov;
   insert into accounting.payment_provider (company_id, code, name, state, journal_id, payment_methods) values (p_company, 'wire', 'Bank transfer', 'enabled', demo.journal(p_company, 'BNK'), array['transfer']);
   i := 0;
-  for r in select v.id, v.token, v.party_id from web.visitor v where v.site_id = site and v.party_id is not null order by v.id limit v_nweb loop
+  for r in select v.id, v.token, v.party_id from web.visitor v where v.site_id = site and v.party_id is not null and cardinality(goods) > 0 order by v.id limit v_nweb loop
     i := i + 1;
     d := current_date - 90 + i * 8;
     cart := web.cart_add(site, goods[1 + (i * 5) % cardinality(goods)], demo.rint(1, 3), r.party_id, r.token);
@@ -2149,7 +2150,7 @@ begin
                                             or (l.journal_entry_id = (select journal_entry_id from accounting.payment where id = pay) and l.account_id = accounting.setting_id(p_company, 'receivable_account_id'))));
   end loop;
   -- abandoned carts of anonymous visitors
-  for r in select v.token from web.visitor v where v.site_id = site and v.party_id is null order by v.id limit 3 loop
+  for r in select v.token from web.visitor v where v.site_id = site and v.party_id is null and cardinality(goods) > 0 order by v.id limit 3 loop
     cart := web.cart_add(site, goods[1 + (v_carts * 3) % cardinality(goods)], 1, null, r.token);
     update sales.sales_order set cart_reminder_sent_at = case when v_carts = 0 then now() - interval '2 days' end where id = cart;
     perform demo.dated('sales.sales_order', cart, (current_date - 3 - v_carts * 2)::date);
