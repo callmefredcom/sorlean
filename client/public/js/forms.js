@@ -3,7 +3,7 @@ import { post, action as runActionCall } from "./api.js";
 import { spec, humanize, isBaseField, recordHref, singular, singularTitle } from "./spec.js";
 export { singular };
 import { state, hiddenFields, readonlyFields, canRead } from "./state.js";
-import { createInput, fieldRow, fieldKind } from "./fields.js";
+import { createInput, fieldRow, fieldKind, helpText } from "./fields.js";
 import { h, icon, modal, toast } from "./ui.js";
 import { navigate } from "./router.js";
 
@@ -80,7 +80,7 @@ export function openCreateModal(res, { presets = {}, presetLabels = {}, onCreate
   const fields = names.map((n) => {
     const p = { ...res.input[n], required: res.createRequired.includes(n) };
     const locked = n in presets;
-    return { p, value: locked ? presets[n] : p.default ?? null, required: p.required, locked, send: locked, help: p.description && !/^Id of a /.test(p.description) && p.description !== humanize(n) + "." ? p.description : null };
+    return { p, value: locked ? presets[n] : p.default ?? null, required: p.required, locked, send: locked, help: helpText({ ...p, name: n }) };
   });
   const form = buildForm(fields);
   for (const [n, label] of Object.entries(presetLabels)) form.controls.get(n)?.ctl.set(presets[n], label);
@@ -127,6 +127,10 @@ export function runAction(a, id, { onDone } = {}) {
     if (p.ref) {
       const target = spec.byEntity.get(p.ref);
       if (!target?.props.id || !canRead(target.schema)) p.ref = null;
+    }
+    if (p.itemsRef) {
+      const target = spec.byEntity.get(p.itemsRef);
+      if (!target?.props.id || !canRead(target.schema)) p.itemsRef = null;
     }
     return { p, value: p.default ?? null, required: p.required, help: p.description && p.description !== "Optional." ? p.description : null };
   });

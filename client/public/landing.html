@@ -76,9 +76,9 @@
       <dl class="mx-auto max-w-6xl px-4 sm:px-6 py-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-8">
         <div><dt class="text-xs text-ink-3">Tables</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">265</span><span class="block text-xs text-ink-3">plus 24 views</span></dd></div>
         <div><dt class="text-xs text-ink-3">Columns</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">4,022</span><span class="block text-xs text-ink-3">typed, constrained, documented</span></dd></div>
-        <div><dt class="text-xs text-ink-3">Business actions</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">196</span><span class="block text-xs text-ink-3">SQL functions</span></dd></div>
+        <div><dt class="text-xs text-ink-3">Business actions</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">197</span><span class="block text-xs text-ink-3">SQL functions</span></dd></div>
         <div><dt class="text-xs text-ink-3">ORM</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">0</span><span class="block text-xs text-ink-3">lines; conventions instead</span></dd></div>
-        <div><dt class="text-xs text-ink-3">API operations</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">1,455</span><span class="block text-xs text-ink-3">generated, never written</span></dd></div>
+        <div><dt class="text-xs text-ink-3">API operations</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">1,456</span><span class="block text-xs text-ink-3">generated, never written</span></dd></div>
         <div><dt class="text-xs text-ink-3">API server</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">~970</span><span class="block text-xs text-ink-3">generic lines of Python</span></dd></div>
       </dl>
     </section>
@@ -331,7 +331,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
           </div>
           <div>
             <h3 class="font-medium text-ink">Generated, never hand-written</h3>
-            <p class="mt-2">The API specification, its 1,455 operations and the index of actions are generated from the live database. Change the schema, regenerate, and the contract follows.</p>
+            <p class="mt-2">The API specification, its 1,456 operations and the index of actions are generated from the live database. Change the schema, regenerate, and the contract follows.</p>
           </div>
         </div>
       </div>
@@ -471,7 +471,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
         <div class="mt-12 grid md:grid-cols-2 gap-x-10 gap-y-10">
           <div>
             <h3 class="text-lg font-medium">The schema is the only place truth lives.</h3>
-            <p class="mt-2 text-ink-2 leading-7">Triggers derive totals, taxes and stock. The 196 business operations are SQL functions, and a document's state moves only through them — nothing else can confirm an order or post an invoice. Row security is row-level security; column security is grants on per-user database roles. Trash, search, custom fields and audit are conventions one function applies to every table. And the OpenAPI contract — 1,455 operations — is generated from the database catalog, so it cannot drift from the schema it describes.</p>
+            <p class="mt-2 text-ink-2 leading-7">Triggers derive totals, taxes and stock. The 197 business operations are SQL functions, and a document's state moves only through them — nothing else can confirm an order or post an invoice. Row security is row-level security; column security is grants on per-user database roles. Trash, search, custom fields and audit are conventions one function applies to every table. And the OpenAPI contract — 1,456 operations — is generated from the database catalog, so it cannot drift from the schema it describes.</p>
           </div>
           <div>
             <h3 class="text-lg font-medium">The assistant is the stress test.</h3>

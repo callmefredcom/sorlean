@@ -383,9 +383,32 @@ export function badge(value, cls) {
   return h("span", { class: "badge " + (cls || badgeClass(value)) }, h("span", { class: "dot opacity-70" }), humanizeValue(value));
 }
 
+// Words that read wrong when a name is simply split and capitalised: acronyms, abbreviations, domain codes.
+const WORDS = { pos: "POS", vat: "VAT", iban: "IBAN", bic: "BIC", bom: "BOM", boms: "BOMs", hs: "HS", oee: "OEE", seo: "SEO", sku: "SKU", url: "URL", urls: "URLs",
+  uuid: "UUID", ip: "IP", html: "HTML", css: "CSS", id: "ID", ids: "IDs", crm: "CRM", hr: "HR", api: "API", pdf: "PDF", csv: "CSV", ean: "EAN", qr: "QR", sepa: "SEPA",
+  eori: "EORI", utm: "UTM", sms: "SMS", json: "JSON", kpi: "KPI", sla: "SLA", ttl: "TTL", mfg: "manufacturing", "30d": "(30 days)", ai: "AI", llm: "LLM", ocr: "OCR",
+  smtp: "SMTP", dns: "DNS", gln: "GLN", mtbf: "MTBF", oss: "OSS", ioss: "IOSS", ecb: "ECB", rrule: "recurrence rule", tz: "time zone", cc: "CC", bcc: "BCC", qty: "quantity", uom: "unit" };
+const KEEP_SINGULAR = new Set(["by", "of", "for", "to", "with"]);
+function plural(w) {
+  if (KEEP_SINGULAR.has(w)) return w;
+  if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + "ies";
+  if (/(s|x|z|ch|sh)$/.test(w)) return w + "es";
+  return w + "s";
+}
+/** "tax_ids" -> "Taxes", "is_stocked" -> "Stocked", "vat_label" -> "VAT label", "bom_id" -> "BOM": a column or value name for people. */
+export function words(name, { field = false } = {}) {
+  if (name === null || name === undefined || name === "") return "";
+  let s = String(name);
+  const many = field && /_ids$/.test(s);
+  if (field) s = s.replace(/_ids?$/, "").replace(/^is_/, "");
+  const parts = s.split("_").filter(Boolean);
+  if (many && parts.length) parts[parts.length - 1] = plural(parts[parts.length - 1]);
+  const out = parts.map((w) => WORDS[w.toLowerCase()] || w).join(" ");
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
 export function humanizeValue(v) {
-  const s = String(v).replace(/_/g, " ");
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return words(v);
 }
 
 const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });

@@ -68,7 +68,28 @@ Without the Cashier role the till can still be looked at (prices, products) but 
 
 1. **Payment methods**: `POST /pos/payment_methods {"name": "Cash", "kind": "cash", "journal_id": 5}`, one per way of paying (`cash`, `bank` for a card terminal, `pay_later` for the customer's account). The cash journal needs a profit and a loss account for cash differences.
 2. **The register**: `POST /pos/registers {"name": "Showroom shop", "warehouse_id": 1, "payment_method_ids": [1, 2, 3], "receipt_footer": "Returns within 14 days."}`. `settings.bills` lists the notes the till suggests (default 5, 10, 20, 50, 100).
-3. **Products**: tick **Available in POS** on each product, and give it screen categories (`pos_category_ids`, from `pos.category`) to get chips on the till.
+3. **Products**: see [Put products on the till](#put-products-on-the-till) below.
+
+## Put products on the till
+
+A product is on the till when it is **Available in POS** (and active and for sale). Its **POS categories** decide under which chips it appears at the top of the till; without any, the till groups products by their catalogue category.
+
+The quickest way is the **Products on the till** panel at the bottom of **Point of sale**:
+
+:::steps
+- find | Find the products | /app/pos#products | Search, or switch between **On the till** and **Not on the till**.
+- switch | Switch them on | /app/pos#products | The switch on a row puts the product on the till or takes it off; tick several rows and use **Put on the till** or **Take off** to do it in bulk.
+- categories | File them under POS categories | /app/pos#products | **POS categories** creates the chips (Coffee, Pastries, Gifts …); **+ POS category** on a row, or **Categories…** for the ticked rows, files products under them. A product can be under several.
+- check | Check the till | /app/pos/till | Open the till: the products are there, under their chips.
+:::
+
+Cashiers do this themselves: it needs the **Cashier** role, not the right to edit the catalogue (`pos.product_set_till` changes these two settings and nothing else). Who edits products can also tick **Available in POS** and choose **POS categories** on the product itself.
+
+```bash
+# Put three products on the till under the POS category 4 ($KEY: a cashier's key)
+curl -s -X POST https://erp.example.com/pos/actions/product_set_till -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"product_ids": [12, 13, 18], "available": true, "category_ids": [4]}'
+```
 
 ## The same over the API
 
@@ -84,6 +105,7 @@ curl -s -X POST https://erp.example.com/pos/actions/sale_sync -H "Authorization:
 | Action | What it does |
 |---|---|
 | `pos.till_catalog` | Read-only: the register's products with prices, taxes included, and screen categories |
+| `pos.product_set_till` | Put products on the till or take them off, and set their POS categories |
 | `pos.price_preview` | Read-only: prices a ticket before it exists |
 | `pos.session_open` / `pos.session_close` | Open with a float; close with the counted cash, posting the entry |
 | `pos.sale_sync` | Push a whole ticket, paid or parked; idempotent on its `uuid` |

@@ -3,10 +3,10 @@
 // the past sessions with their cash count. Cashiers (pos write) open and close sessions here and refund tickets; the
 // till itself is /app/pos/till (views/till.js), which shares the dialogs below. The database decides everything:
 // pos.session_open / session_close, pos.sale_refund + sale_pay, pos.sale_cancel.
-import { get, action } from "../api.js";
+import { get, post, patch, del, action } from "../api.js";
 import { recordHref } from "../spec.js";
 import { canRead, canWrite, isShowroom } from "../state.js";
-import { h, icon, clear, toast, modal, emptyState, forbiddenState, fmtMoney, fmtDate, fmtRelative, badge } from "../ui.js";
+import { h, icon, clear, toast, modal, emptyState, forbiddenState, fmtMoney, fmtDate, fmtRelative, badge, popover, debounce } from "../ui.js";
 import { problemBox } from "../forms.js";
 import { navigate } from "../router.js";
 import { viewPage, reloadOnCompanyChange } from "./entity/common.js";
@@ -49,7 +49,8 @@ export async function renderPos(main) {
       }
       const blocks = await Promise.all(regs.map(registerBlock));
       const sessions = await sessionsTable(regs);
-      clear(wrap).append(...blocks, sessions);
+      clear(wrap).append(...blocks, productsPanel(regs), sessions);
+      if (location.hash === "#products") wrap.querySelector("#products")?.scrollIntoView({ block: "start" });
     } catch (e) {
       clear(wrap).append(e.status === 403 ? forbiddenState("the point of sale") : emptyState({ icon: "alert", title: "Couldn't load the point of sale", message: e.detail || e.message }));
     }
@@ -204,6 +205,149 @@ export async function renderPos(main) {
   }
 
   load();
+}
+
+// ------------------------------------------------------------------ what the till sells
+/** Products on the till: which products the registers sell and under which screen categories. Cashiers (pos write) change
+ *  it with pos.product_set_till, without editing the catalogue; everyone else who reads the point of sale sees it. */
+function productsPanel(regs) {
+  const canEdit = canWrite("pos");
+  const companyIds = [...new Set(regs.map((r) => r.company_id))];   // the registers' companies: their own catalogue and the shared products
+  let products = [], cats = [], filter = "on", q = "", selected = new Set();
+  const countEl = h("span", { class: "text-xs text-ink-3" });
+  const listEl = h("div", { class: "divide-y divide-line max-h-[32rem] overflow-y-auto scroll-thin" }, [1, 2, 3].map(() => h("div", { class: "px-4 py-3" }, h("div", { class: "skeleton h-6" }))));
+  const bulk = h("div", { class: "hidden items-center gap-2 px-4 py-2 border-b border-line bg-accent-soft/40 text-sm" });
+  const search = h("input", { class: "input h-8 w-full sm:w-56", type: "search", placeholder: "Search products…", "aria-label": "Search products",
+    oninput: debounce(() => { q = search.value.trim().toLowerCase(); draw(); }, 120) });
+  const chips = h("div", { class: "seg" });
+  const catBtn = canEdit ? h("button", { type: "button", class: "btn btn-sm", onclick: () => manageCategories() }, icon("grid", "w-3.5 h-3.5"), "POS categories") : null;
+  const section = h("section", { id: "products", class: "min-w-0 rounded-xl border border-line bg-surface overflow-hidden scroll-mt-20" },
+    h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 border-b border-line" },
+      h("div", { class: "flex-1 min-w-[12rem]" }, h("h3", { class: "text-sm font-semibold text-ink" }, "Products on the till"),
+        h("p", { class: "text-xs text-ink-3" }, canEdit ? "Switch a product on to sell it at the registers; file it under POS categories to get it under the till's chips." : "What the registers sell. A cashier changes it here.")),
+      countEl),
+    h("div", { class: "flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-line bg-subtle/40" }, search, chips, h("span", { class: "flex-1" }), catBtn),
+    bulk, listEl);
+
+  async function load() {
+    try {
+      const [pr, pc] = await Promise.all([
+        get("/catalog/products", { filter: JSON.stringify({ active: { eq: true }, can_sell: { eq: true }, or: [{ company_id: { in: companyIds } }, { company_id: { is_null: true } }] }),
+          order: "name", limit: 2000, fields: "id,name,sales_price,is_pos_available,pos_category_ids,category_id,kind,company_id", expand: "category_id,company_id" }),
+        get("/pos/categories", { order: "sequence,name", limit: 500 }),
+      ]);
+      products = pr.data; cats = pc.data;
+      draw();
+    } catch (e) { listEl.replaceChildren(h("div", { class: "p-4" }, problemBox(e))); }
+  }
+  const catName = (id) => cats.find((c) => c.id === id)?.name;
+  async function setTill(ids, available, categoryIds) {
+    try {
+      await action("pos", "product_set_till", { product_ids: ids, available: available ?? null, category_ids: categoryIds ?? null });
+      for (const p of products) if (ids.includes(p.id)) {
+        if (available !== undefined && available !== null) p.is_pos_available = available;
+        if (categoryIds) p.pos_category_ids = categoryIds;
+      }
+      draw();
+      return true;
+    } catch (e) { toast(e.detail || e.message, { kind: "error", hint: e.hint }); return false; }
+  }
+  function visible() {
+    return products.filter((p) => (filter === "all" || (filter === "on") === !!p.is_pos_available) && (!q || `${p.name} ${p.category?.name || ""}`.toLowerCase().includes(q)));
+  }
+  function draw() {
+    const on = products.filter((p) => p.is_pos_available).length;
+    countEl.textContent = `${on} of ${products.length} products on the till`;
+    chips.replaceChildren(...[["on", `On the till · ${on}`], ["off", `Not on the till · ${products.length - on}`], ["all", "All"]].map(([k, label]) =>
+      h("button", { type: "button", "aria-pressed": String(filter === k), onclick: () => { filter = k; selected.clear(); draw(); } }, label)));
+    const rows = visible();
+    selected = new Set([...selected].filter((id) => rows.some((r) => r.id === id)));
+    // bulk actions on the ticked products
+    bulk.classList.toggle("hidden", !selected.size); bulk.classList.toggle("flex", !!selected.size);
+    bulk.replaceChildren(h("span", { class: "font-medium text-ink" }, `${selected.size} selected`), h("span", { class: "flex-1" }),
+      h("button", { type: "button", class: "btn btn-sm", onclick: async () => { if (await setTill([...selected], true)) { toast(`${selected.size} on the till`); selected.clear(); draw(); } } }, icon("plus", "w-3.5 h-3.5"), "Put on the till"),
+      h("button", { type: "button", class: "btn btn-sm", onclick: async () => { if (await setTill([...selected], false)) { toast(`${selected.size} taken off the till`); selected.clear(); draw(); } } }, icon("minus", "w-3.5 h-3.5"), "Take off"),
+      h("button", { type: "button", class: "btn btn-sm", onclick: (e) => categoryPicker(e.currentTarget, [], (ids) => setTill([...selected], null, ids), "Set for the selection") }, icon("grid", "w-3.5 h-3.5"), "Categories…"));
+    if (!products.length) { listEl.replaceChildren(h("p", { class: "px-4 py-8 text-sm text-ink-3 text-center" }, "No sellable product in the catalogue yet.")); return; }
+    if (!rows.length) {
+      listEl.replaceChildren(h("p", { class: "px-4 py-8 text-sm text-ink-3 text-center" },
+        filter === "on" && !q ? "Nothing is on the till yet. Pick products under “Not on the till” and switch them on." : "No product matches."));
+      return;
+    }
+    const allOn = canEdit && rows.every((r) => selected.has(r.id));
+    listEl.replaceChildren(
+      canEdit ? h("label", { class: "flex items-center gap-3 px-4 py-2 text-2xs uppercase tracking-wide font-semibold text-ink-3 bg-subtle/30 cursor-pointer" },
+        h("input", { type: "checkbox", class: "w-4 h-4", checked: allOn, "aria-label": "Select every product shown", onchange: (e) => { rows.forEach((r) => (e.target.checked ? selected.add(r.id) : selected.delete(r.id))); draw(); } }),
+        `Select all ${rows.length}`) : null,
+      ...rows.map((p) => {
+        const on = !!p.is_pos_available;
+        const catIds = p.pos_category_ids || [];
+        return h("div", { class: "flex items-center gap-3 px-4 py-2.5" },
+          canEdit ? h("input", { type: "checkbox", class: "w-4 h-4 shrink-0", checked: selected.has(p.id), "aria-label": `Select ${p.name}`,
+            onchange: (e) => { e.target.checked ? selected.add(p.id) : selected.delete(p.id); draw(); } }) : null,
+          h("div", { class: "flex-1 min-w-0" },
+            h("div", { class: "text-sm text-ink truncate" }, p.name),
+            h("div", { class: "flex flex-wrap items-center gap-1 mt-0.5" },
+              p.category?.name ? h("span", { class: "text-2xs text-ink-3 mr-1" }, p.category.name) : null,
+              companyIds.length > 1 && p.company?.name ? h("span", { class: "text-2xs text-ink-3 mr-1" }, "· " + p.company.name) : null,
+              ...catIds.filter(catName).map((c) => h("span", { class: "badge badge-blue" }, catName(c))),
+              canEdit ? h("button", { type: "button", class: "text-2xs text-accent hover:underline", "aria-label": `POS categories of ${p.name}`,
+                onclick: (e) => categoryPicker(e.currentTarget, catIds, (ids) => setTill([p.id], null, ids)) }, catIds.length ? "edit" : "+ POS category") : null)),
+          h("span", { class: "hidden sm:inline w-24 text-right text-sm tabular-nums text-ink-2" }, fmtMoney(p.sales_price)),
+          h("button", { type: "button", role: "switch", "aria-checked": String(on), "aria-label": `${p.name} on the till`, disabled: !canEdit,
+            class: `relative w-10 h-6 rounded-full shrink-0 transition-colors ${on ? "bg-accent" : "bg-muted ring-1 ring-inset ring-line-strong"} disabled:opacity-60`,
+            onclick: () => setTill([p.id], !on).then((ok) => ok && toast(on ? `${p.name} taken off the till` : `${p.name} is on the till`)) },
+            h("span", { class: `absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : ""}` })));
+      }));
+  }
+  /** Choose POS categories (multi): ticks, Apply. */
+  function categoryPicker(anchor, current, onApply, title = "POS categories") {
+    const chosen = new Set(current);
+    if (!cats.length) { manageCategories(); return; }
+    const list = h("div", { class: "max-h-64 overflow-y-auto scroll-thin" });
+    const drawList = () => list.replaceChildren(...cats.map((c) => h("label", { class: "menu-item cursor-pointer" },
+      h("input", { type: "checkbox", class: "w-4 h-4", checked: chosen.has(c.id), onchange: (e) => { e.target.checked ? chosen.add(c.id) : chosen.delete(c.id); } }),
+      h("span", { class: "flex-1 truncate" }, c.name))));
+    drawList();
+    const close = popover(anchor, h("div", { class: "w-64 p-1 space-y-1" },
+      h("div", { class: "px-2 pt-1 text-2xs uppercase tracking-wide font-semibold text-ink-3" }, title), list,
+      h("div", { class: "flex gap-2 p-1 border-t border-line" },
+        h("button", { type: "button", class: "btn btn-sm flex-1", onclick: () => { close(); manageCategories(); } }, "Manage…"),
+        h("button", { type: "button", class: "btn btn-sm btn-primary flex-1", onclick: async () => { close(); await onApply([...chosen]); } }, "Apply"))), { role: "dialog" });
+  }
+  /** Create, rename and delete the till's screen categories. */
+  function manageCategories() {
+    const problem = h("div", { hidden: true });
+    const listBox = h("ul", { class: "divide-y divide-line rounded-lg border border-line" });
+    const name = h("input", { class: "input flex-1", placeholder: "New category, e.g. Pastries", maxlength: 60, "aria-label": "New category name",
+      onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } } });
+    const fail = (e) => { problem.hidden = false; problem.replaceChildren(problemBox(e)); };
+    async function add() {
+      const n = name.value.trim(); if (!n) return;
+      try { const c = await post("/pos/categories", { name: n, sequence: (cats.length + 1) * 10 }); cats.push(c); name.value = ""; drawCats(); draw(); } catch (e) { fail(e); }
+    }
+    function drawCats() {
+      listBox.replaceChildren(...(cats.length ? cats.map((c) => {
+        const used = products.filter((p) => (p.pos_category_ids || []).includes(c.id)).length;
+        const input = h("input", { class: "input h-8 flex-1", value: c.name, maxlength: 60, "aria-label": `Name of ${c.name}`,
+          onchange: async () => { const v = input.value.trim(); if (!v || v === c.name) { input.value = c.name; return; } try { await patch(`/pos/categories/${c.id}`, { name: v }); c.name = v; draw(); toast("Category renamed"); } catch (e) { fail(e); } } });
+        return h("li", { class: "flex items-center gap-2 px-3 py-2" }, input, h("span", { class: "text-2xs text-ink-3 w-20 text-right" }, `${used} product${used === 1 ? "" : "s"}`),
+          h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": `Delete ${c.name}`, onclick: async () => {
+            try {
+              const ids = products.filter((p) => (p.pos_category_ids || []).includes(c.id));
+              for (const p of ids) await action("pos", "product_set_till", { product_ids: [p.id], category_ids: p.pos_category_ids.filter((x) => x !== c.id) }).then(() => { p.pos_category_ids = p.pos_category_ids.filter((x) => x !== c.id); });
+              await del(`/pos/categories/${c.id}`); cats = cats.filter((x) => x !== c); drawCats(); draw(); toast(`${c.name} deleted`);
+            } catch (e) { fail(e); }
+          } }, icon("trash", "w-3.5 h-3.5")));
+      }) : [h("li", { class: "px-3 py-4 text-sm text-ink-3" }, "No category yet. Categories become the chips at the top of the till.")]));
+    }
+    drawCats();
+    modal({ title: "POS categories", description: "The chips at the top of the till. A product can be in several.", size: "md",
+      body: h("div", { class: "space-y-3" }, problem, listBox, h("div", { class: "flex gap-2" }, name, h("button", { type: "button", class: "btn btn-primary", onclick: add }, icon("plus"), "Add"))),
+      actions: [{ label: "Done", value: null }] });
+  }
+  load();
+  return section;
 }
 
 // ------------------------------------------------------------------ shared dialogs (the overview and the till)

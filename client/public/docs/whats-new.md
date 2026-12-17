@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — clearer field names
+
+- **Put products on the till from the till's own screen.** **Point of sale → Products on the till**: switch products on or off, in bulk too, create POS categories and file products under them. Cashiers can do it without the right to edit the catalogue (`pos.product_set_till`). See [Put products on the till](/docs/point-of-sale#put-products-on-the-till).
+- **Field names that read right everywhere.** Acronyms are written as such (*VAT*, *IBAN*, *SKU*, *URL*, *POS*, *OEE*, *BOM*), lists are plural (*Taxes*, *Countries*, not *Taxs*, *Countrys*), flags drop the *Is* (*Stocked*, *Published*), and fields whose name misleads have their own label (*Available in POS*, *Change given*, *Scrapped*, *Page break*). The same holds for values (*POS*, *SMS*, *API key*) and the domain names under All resources.
+- **Pickers for lists of records.** Fields holding several records (a product's POS categories, a register's payment methods, a line's taxes, a work centre's alternatives) now show names and a picker instead of numbers. See [Extending the schema](/docs/extending).
+
 ## 18 December 2026 — the point of sale
 
 - **A till in the browser.** Ring up sales on a phone, a tablet or a counter screen: product tiles by category, search and barcode scanning, quantities, discounts and notes, a customer for an invoice or their account, payment split across methods with the change worked out, a receipt to print. See [The point of sale](/docs/point-of-sale).

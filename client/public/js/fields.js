@@ -1,6 +1,7 @@
 // Field rendering driven by the OpenAPI property model: display cells, typed inputs, FK pickers.
 import { get } from "./api.js";
 import { spec, humanize, expandKey, labelOf, recordHref } from "./spec.js";
+import { canRead } from "./state.js";
 import { h, icon, badge, fmtMoney, fmtNumber, fmtDate, fmtRelative, fmtDateTime, popover, closePopovers, debounce, humanizeValue } from "./ui.js";
 
 const MONEY = /(amount|price|revenue|cost|total|balance|subtotal|residual|wage|salary|budget|untaxed|debit|credit)/;
@@ -10,6 +11,7 @@ const STATUS = /^(state|status|payment_status|stage|kind|type|priority_level)$/;
 export function fieldKind(p) {
   if (!p) return "text";
   if (p.ref) return "fk";
+  if (p.type === "array" && p.itemsRef && refsTarget(p)) return "refs";
   if (p.enum) return "enum";
   if (p.type === "boolean") return "bool";
   if (p.type === "integer") return "int";
@@ -23,11 +25,42 @@ export function fieldKind(p) {
 }
 
 export const isStatusField = (p) => !!p?.enum && STATUS.test(p.name);
-export const fieldLabel = (p) => humanize(p.name);
+export const fieldLabel = (p) => p.label || humanize(p.name);
+/** A description that only restates the name ("Vat label.", "True when pos available.", "Id of a ... row") is no help. */
+export function helpText(p) {
+  const d = p?.description || "";
+  if (!d || /^Id of a /.test(d)) return null;
+  const plain = String(p.name || "").replace(/_ids?$/, "").replace(/^is_/, "").replace(/_/g, " ").toLowerCase();
+  const said = d.replace(/\.$/, "").replace(/^True when /, "").toLowerCase();
+  if (said === plain || said === fieldLabel(p).toLowerCase() || said === String(p.name).replace(/_/g, " ").toLowerCase()) return null;
+  return d.replace(/ Id of a [a-z_.]+ row\.$/, "");
+}
 
 /** The expanded row for an FK column, if the row was fetched with expand. */
 export function expanded(res, row, col) {
   return row?.[expandKey(res, col)] || null;
+}
+
+/** The readable table an array of ids points to (pos_category_ids -> pos.category), or null. */
+function refsTarget(p) {
+  const t = spec.byEntity.get(p.itemsRef);
+  return t?.props.id && canRead(t.schema) ? t : null;
+}
+// labels of referenced rows, fetched once per table and id
+const refLabels = new Map();   // entity -> Map(id -> label | Promise)
+/** Resolve the labels of ids in a table: one request for the ids not seen yet. Returns Map(id -> label). */
+export async function labelsFor(target, ids) {
+  if (!refLabels.has(target.entity)) refLabels.set(target.entity, new Map());
+  const known = refLabels.get(target.entity);
+  const missing = [...new Set(ids)].filter((i) => !known.has(i));
+  if (missing.length) {
+    const req = get(target.path, { filter: JSON.stringify({ id: { in: missing } }), limit: missing.length, fields: [...new Set(["id", target.labelField])].join(",") })
+      .then((r) => { for (const row of r.data) known.set(row.id, labelOf(target, row) || `#${row.id}`); for (const i of missing) if (known.get(i) instanceof Promise) known.set(i, `#${i}`); })
+      .catch(() => { for (const i of missing) known.set(i, `#${i}`); });
+    for (const i of missing) known.set(i, req);
+  }
+  await Promise.all(ids.map((i) => known.get(i)).filter((x) => x instanceof Promise));
+  return new Map(ids.map((i) => [i, known.get(i)]));
 }
 
 /** Read-only rendering of a value (table cells, locked fields). */
@@ -35,6 +68,14 @@ export function renderValue(res, p, row, opts = {}) {
   const v = row?.[p.name];
   const kind = fieldKind(p);
   const empty = () => h("span", { class: "text-ink-3" }, opts.emptyText ?? "—");
+  if (kind === "refs") {
+    if (!Array.isArray(v) || !v.length) return empty();
+    const target = refsTarget(p);
+    const chips = v.slice(0, 6).map((x) => h("span", { class: "badge badge-gray", "data-ref": x }, "…"));
+    const wrap = h("span", { class: "flex flex-wrap gap-1" }, chips, v.length > 6 ? h("span", { class: "text-2xs text-ink-3" }, `+${v.length - 6}`) : null);
+    labelsFor(target, v.slice(0, 6)).then((m) => chips.forEach((c, i) => { c.textContent = m.get(v[i]) || `#${v[i]}`; }));
+    return wrap;
+  }
   if (kind === "fk") {
     if (v === null || v === undefined) return empty();
     const target = spec.byEntity.get(p.ref);
@@ -120,6 +161,7 @@ export function createInput(p, value, opts = {}) {
   const disabled = !!opts.disabled;
   let input, getv, setv;
 
+  if (kind === "refs") return fkMultiPicker({ ...p, ref: p.itemsRef }, value, { ...opts, id });
   if (kind === "fk") return p.type === "array" ? fkMultiPicker(p, value, { ...opts, id }) : fkPicker(p, value, { ...opts, id });
 
   if (kind === "enum") {
@@ -205,7 +247,7 @@ export function fkPicker(p, value, opts = {}) {
     text, clearBtn, icon("chevronDown", "w-3.5 h-3.5 text-ink-3"));
   const render = () => {
     text.textContent = current ? currentLabel : "";
-    if (!current) text.append(h("span", { class: "text-ink-3" }, target ? `Choose ${humanize(p.name).toLowerCase()}…` : "Id"));
+    if (!current) text.append(h("span", { class: "text-ink-3" }, target ? `Choose ${fieldLabel(p).toLowerCase()}…` : "Id"));
     clearBtn.hidden = !current || opts.disabled || (p.required && !p.nullable);
   };
   clearBtn.addEventListener("click", (e) => { e.stopPropagation(); current = null; currentLabel = ""; render(); ctl.setError(null); opts.onChange?.(); });
@@ -287,7 +329,7 @@ export function fkMultiPicker(p, value, opts = {}) {
       opts.disabled ? null : h("button", { type: "button", class: "p-0.5 -mr-1 rounded hover:bg-muted", "aria-label": `Remove ${label(v)}`,
         onclick: () => { current = current.filter((x) => x !== v); render(); ctl.setError(null); opts.onChange?.(); } }, icon("x", "w-3 h-3")))),
     addBtn);
-    addBtn.lastChild.textContent = current.length ? "Add" : (target ? `Choose ${humanize(p.name).toLowerCase()}…` : "Ids");
+    addBtn.lastChild.textContent = current.length ? "Add" : (target ? `Choose ${fieldLabel(p).toLowerCase()}…` : "Ids");
   };
   addBtn.addEventListener("click", () => {
     if (!target) return;
@@ -304,14 +346,20 @@ export function fkMultiPicker(p, value, opts = {}) {
       },
     });
   });
+  // ids already set show their names, not "#12"
+  const learn = () => {
+    const unknown = current.filter((x) => !labels.has(x));
+    if (target && unknown.length && canRead(target.schema)) labelsFor(target, unknown).then((m) => { for (const [k, l] of m) labels.set(k, l); render(); });
+  };
   const ctl = {
     el: box, input: addBtn, id,
     get: () => current,
-    set: (v, lbls) => { current = Array.isArray(v) ? [...v] : []; for (const [k, l] of Object.entries(lbls || {})) labels.set(Number(k), l); render(); },
+    set: (v, lbls) => { current = Array.isArray(v) ? [...v] : []; for (const [k, l] of Object.entries(lbls || {})) labels.set(Number(k), l); render(); learn(); },
     focus: () => addBtn.focus(),
     setError(msg) { box.classList.toggle("input-error", !!msg); addBtn.setAttribute("aria-invalid", msg ? "true" : "false"); ctl.onError?.(msg); },
   };
   render();
+  learn();
   return ctl;
 }
 

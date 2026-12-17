@@ -1,6 +1,7 @@
 // Reads /openapi.json once and turns it into a resource / action model the UI is driven from.
 import { get } from "./api.js";
 import { canRead, isShowroom } from "./state.js";
+import { words } from "./ui.js";
 
 const BASE_FIELDS = new Set(["id", "created_at", "updated_at", "created_by", "updated_by", "deleted_at"]);
 const LABEL_FIELDS = ["name", "display_name", "title", "label", "subject", "number", "ref", "code", "login", "key", "topic", "email"];
@@ -32,10 +33,9 @@ export function singularTitle(r) {
   return /&|\band\b/.test(r.title || "") ? humanize(r.entity.split(".")[1]) : singular(r.title);
 }
 
+/** A column or argument name for people: "tax_ids" -> "Taxes", "is_stocked" -> "Stocked", "vat_label" -> "VAT label". */
 export function humanize(name) {
-  if (!name) return "";
-  const s = String(name).replace(/_id$/, "").replace(/_ids$/, "s").replace(/_/g, " ").trim();
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return words(name, { field: true });
 }
 
 function propType(p) {
@@ -55,7 +55,10 @@ function normProps(schema, required = []) {
       enum: p.enum ? p.enum.filter((v) => v !== null) : null,   // a nullable CHECK column lists null in its enum
       description: p.description || "",
       readOnly: !!p.readOnly,
-      ref: p["x-references"] || null,
+      // a single reference (fk) or, for an array of ids (tax_ids), the table its items point to
+      ref: propType(p) === "array" ? null : p["x-references"] || null,
+      itemsRef: propType(p) === "array" ? p["x-references"] || null : null,
+      label: p["x-label"] || null,       // [label: ...] in the column comment: the name screens show
       changedBy: p["x-changed-by"] || null,
       default: p.default,
       items: p.items || null,

@@ -14,39 +14,41 @@ info:
     \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
     \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
     \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
-    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
-    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
-    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
-    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
-    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
-    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
-    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
-    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
-    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
-    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
-    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
-    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
-    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
-    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
-    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
-    \ name an action.\n12. **Mind the rate limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`\n\
-    \   and `RateLimit-Reset`; past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.\n\
-    13. **Browsers use sessions, not keys.** `POST /auth/sessions {\"key\": ...}` returns a `sorsess_...` token that works\
-    \ as a\n   Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send\
-    \ the API\n   key itself.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
-    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
-    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
-    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
-    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
-    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
-    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
-    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
-    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
-    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
-    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
-    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
-    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
-    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+    \ `*_id` fields reference the resource named in `x-references`, and so do arrays of ids\n   (`tax_ids`: each item is an\
+    \ `accounting.tax` id). Generic links use the pair `entity` (`\"schema.table\"`, e.g.\n   `\"sales.sales_order\"`) + `entity_id`\
+    \ — used by messages, activities, attachments, tags and ratings so they can attach\n   to any row. `x-label` is the name\
+    \ a screen shows for a field when its column name would read badly.\n7. **Custom and country-specific fields** live in\
+    \ each row's `extra` object; `GET /core/custom_fields` lists the keys\n   defined per entity, and only those keys are\
+    \ accepted, with values of the declared type. PATCH merges `extra` key by\n   key (send a key with null to remove it).\n\
+    8. **Find things** with `core_search` (every searchable entity at once) or `q` on a list (full-text, prefix, accent-blind).\n\
+    \   `expand=party_id` embeds referenced rows. Deleting parties, products, leads, projects and tasks moves them to the\n\
+    \   trash (`trash=only` lists it, `POST .../{id}/restore` brings one back).\n9. **Some fields may be hidden from you**\
+    \ by your roles (core.field_permission): they are left out of responses and\n   cannot be filtered, sorted or written.\
+    \ `GET /me` lists them under `field_restrictions`.\n10. **React to change** by polling `GET /core/events?filter={\"id\"\
+    :{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`) or by registering a webhook (`/core/webhooks`).\n\
+    11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create` define the steps a record goes through\n\
+    \   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`) or by hand with\n   `core_workflow_start`.\
+    \ Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`, `state=planned`)\n   is \"my work\", and\
+    \ `core_workflow_step_complete` / `core_workflow_run_action` advance the run. Runs and step runs are\n   read-only resources\
+    \ (writing them returns 403 `read_only_resource`); fields marked `x-action-name` name an action.\n12. **Mind the rate\
+    \ limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`\n   and `RateLimit-Reset`;\
+    \ past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.\n13. **Browsers use sessions,\
+    \ not keys.** `POST /auth/sessions {\"key\": ...}` returns a `sorsess_...` token that works as a\n   Bearer credential,\
+    \ slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send the API\n   key itself.\n\n\
+    ## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create` (per line) → `sales_order_confirm`\
+    \ →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate` →\n  `sales_order_create_invoice`\
+    \ → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to pay: `purchasing_purchase_order_create`\
+    \ → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the receipt) → `purchasing_order_create_bill`\
+    \ → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open a company in another country (administrator):\
+    \ `core_company_open` → `accounting_load_pack` with the\n  content of a pack file (gb, be, fr, lu, nl) → send `X-Company-Ids:\
+    \ <id>` on later calls. Taxes, tax regimes\n  and document currencies then follow the company and the party automatically.\n\
+    * Foreign currency: `core_set_rates` daily; invoice in any `currency_id`; `accounting_register_payment` books\n  exchange\
+    \ differences; `accounting_revalue_open_items` at period end.\n* Make to stock: `mfg_production_order_create` → `mfg_production_confirm`\
+    \ → `mfg_production_done`.\n\n## Conventions\n\n* Money and quantities are JSON numbers with exact decimal digits; amounts\
+    \ are in the document's `currency_id`.\n* Timestamps are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n\
+    * Lists are paginated with `limit` and `cursor` (keyset: stable while rows are added); filter with the per-column\n  equality\
+    \ parameters or the JSON `filter` (and / or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`;\
+    \ rows of other companies are invisible.\n"
   license:
     name: MIT
     identifier: MIT
@@ -1945,6 +1947,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         net_amount:
           type: number
@@ -2045,6 +2048,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         planned_at:
           type:

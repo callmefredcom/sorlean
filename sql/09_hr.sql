@@ -276,6 +276,7 @@ create table hr.applicant (
   active     boolean not null default true
 );
 comment on table hr.applicant is 'Candidate for a job opening. Stages are core.stage rows with scope hr.applicant; the CV is an attachment.';
+comment on column hr.applicant.interviewer_ids is 'Users who interview the applicant. [references core.app_user]';
 comment on column hr.applicant.status is '[action-only] open -> hired (hr.applicant_hire) or refused (hr.applicant_refuse).';
 alter table hr.person_skill add foreign key (applicant_id) references hr.applicant on delete cascade;
 

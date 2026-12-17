@@ -77,6 +77,7 @@ create table accounting.tax (
   unique (company_id, name, usage)
 );
 comment on table accounting.tax is 'A tax rate and how it is computed. computation: percent of base, fixed per unit, gross_percent (tax included as base/(1-rate)), or group of child taxes.';
+comment on column accounting.tax.child_tax_ids is 'Taxes a group tax applies together. [references accounting.tax]';
 comment on column accounting.tax.affects_later_taxes is 'Following taxes (by sequence) are computed on base + this tax.';
 comment on column accounting.tax.tax_point is 'When the tax becomes due: invoice, or payment (cash basis: the tax waits on transition_account_id and moves, with its report tags, to the final account in proportion to each payment).';
 comment on column accounting.tax.transition_account_id is 'Cash-basis taxes (tax_point payment): account holding the tax between invoice and payment. Required for those taxes.';
@@ -474,6 +475,8 @@ create table accounting.payment_provider (
   unique (company_id, code)
 );
 comment on table accounting.payment_provider is 'Online payment service configuration (Stripe, Adyen, PayPal, Mollie, bank transfer ...).';
+comment on column accounting.payment_provider.supported_country_ids is 'Countries where the provider is offered; empty = all. [references core.country]';
+comment on column accounting.payment_provider.supported_currency_ids is 'Currencies the provider accepts; empty = all. [references core.currency]';
 comment on column accounting.payment_provider.credentials is 'API keys and secrets; never returned by the API.';
 
 create table accounting.payment_token (

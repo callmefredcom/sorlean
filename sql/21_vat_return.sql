@@ -112,7 +112,7 @@ comment on column accounting.vat_filing.country_code is 'Server set by accountin
 comment on column accounting.vat_filing.date_from is 'Server set by accounting.vat_filing_prepare: first day of the period.';
 comment on column accounting.vat_filing.date_to is 'Server set by accounting.vat_filing_prepare: last day of the period.';
 comment on column accounting.vat_filing.state is '[action-only] draft -> submitted (accounting.vat_filing_mark_submitted) -> accepted (accounting.vat_filing_mark_accepted).';
-comment on column accounting.vat_filing.is_amendment is '[action-only] A corrective return for a period already submitted (accounting.vat_filing_prepare with p_amendment).';
+comment on column accounting.vat_filing.is_amendment is '[action-only] A corrective return for a period already submitted (accounting.vat_filing_prepare with p_amendment). [label: Amended return]';
 comment on column accounting.vat_filing.amends_filing_id is 'Server set by accounting.vat_filing_prepare: the submitted return this one corrects.';
 comment on column accounting.vat_filing.amounts is '[action-only] Snapshot {box code: amount} taken when the return was prepared (internal box net included).';
 comment on column accounting.vat_filing.checks is '[action-only] Result of the consistency checks at preparation: [{code, label, severity, passed}].';

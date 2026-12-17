@@ -265,10 +265,34 @@ BASE_COLS = {"id", "created_at", "updated_at", "created_by", "updated_by", "dele
 INTERNAL_COLS = {"search_vector"}   # maintained by the database, never returned
 
 
+# Comment markers a column can carry for clients: [label: Available in POS] names the field on screens (instead of the
+# column name humanised), [references pos.category] says which table an id array (bigint[]) points to when its name
+# does not (tax_ids -> accounting.tax is inferred).
+LABEL_MARK = re.compile(r"\s*\[label:\s*([^\]]+)\]")
+REFS_MARK = re.compile(r"\s*\[references\s+([a-z_]+\.[a-z_]+)\]")
+
+
+def array_ref(rel, col):
+    """The table a bigint[] column of ids points to: its [references] marker, else inferred from its name."""
+    m = REFS_MARK.search(col["comment"] or "")
+    if m:
+        return m.group(1)
+    if col["type"] != "bigint[]" or not col["name"].endswith("_ids"):
+        return None
+    return _base_target(rel["schema"], col["name"][:-4])
+
+
 def column_schema(rel, col):
     s = json_type(col["type"])
-    desc = (col["comment"] or "").replace("[action-only] ", "").replace("[action-only]", "").replace(" [action-name]", "").replace("[action-name]", "").strip()
+    raw = col["comment"] or ""
+    label = LABEL_MARK.search(raw)
+    desc = REFS_MARK.sub("", LABEL_MARK.sub("", raw)).replace("[action-only] ", "").replace("[action-only]", "").replace(" [action-name]", "").replace("[action-name]", "").strip()
+    if label:
+        s["x-label"] = label.group(1).strip()
     fk = (rel.get("fks") or {}).get(col["name"])
+    aref = None if fk else array_ref(rel, col)
+    if aref:
+        s["x-references"] = aref
     if fk:
         desc = (desc + " " if desc else "") + f"Id of a {fk} row."
         s["x-references"] = fk
@@ -639,9 +663,10 @@ REST API over the Sorlean PostgreSQL schema, generated from the database catalog
    a `hint`. 422 = a business rule said no (fix the data or call the hinted action); 409 = conflict; 404 = missing or
    not visible to you; 403 = your roles do not allow it.
 5. **Retry safely.** Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.
-6. **Ids link everything.** `*_id` fields reference the resource named in `x-references`. Generic links use the pair
-   `entity` (`"schema.table"`, e.g. `"sales.sales_order"`) + `entity_id` — used by messages, activities, attachments,
-   tags and ratings so they can attach to any row.
+6. **Ids link everything.** `*_id` fields reference the resource named in `x-references`, and so do arrays of ids
+   (`tax_ids`: each item is an `accounting.tax` id). Generic links use the pair `entity` (`"schema.table"`, e.g.
+   `"sales.sales_order"`) + `entity_id` — used by messages, activities, attachments, tags and ratings so they can attach
+   to any row. `x-label` is the name a screen shows for a field when its column name would read badly.
 7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields` lists the keys
    defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges `extra` key by
    key (send a key with null to remove it).

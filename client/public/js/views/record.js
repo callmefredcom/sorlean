@@ -2,7 +2,7 @@
 import { get, post, patch, del, api } from "../api.js";
 import { spec, humanize, isBaseField, recordHref, listHref, labelOf, actionsFor, childrenOf, expandKey, singularTitle } from "../spec.js";
 import { state, hiddenFields, readonlyFields, canWrite, isShowroom } from "../state.js";
-import { fieldKind, renderValue, createInput, fieldRow, isStatusField, fieldLabel, customFieldInput, jsonView } from "../fields.js";
+import { fieldKind, renderValue, createInput, fieldRow, isStatusField, fieldLabel, customFieldInput, jsonView, helpText } from "../fields.js";
 import { openCreateModal, runAction, rankFields, shortActionLabel } from "../forms.js";
 import { defaultColumns } from "./list.js";
 import { h, icon, clear, fill, badge, toast, reportError, confirmDialog, emptyState, forbiddenState, popover, menuItem, avatar, fmtDate, fmtRelative, fmtDateTime, fmtBytes, humanizeValue, sanitizeHtml } from "../ui.js";
@@ -172,11 +172,7 @@ export async function renderRecord(main, res, id) {
     form.replaceChildren(...sections);
   }
 
-  function helpFor(p) {
-    const d = p.description || "";
-    if (!d || /^Id of a /.test(d) || d === humanize(p.name) + "." ) return null;
-    return d.replace(/ Id of a [a-z_.]+ row\.$/, "");
-  }
+  const helpFor = helpText;
 
   function readOnlyRow(p, lock, value) {
     const shown = value !== undefined ? jsonView(value) : renderValue(res, p, row, { full: true, relative: false });

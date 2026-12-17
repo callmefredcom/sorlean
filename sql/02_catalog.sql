@@ -51,6 +51,8 @@ create table catalog.product (
   deleted_at timestamptz
 );
 comment on table catalog.product is 'Sellable/purchasable item as presented to users; stock and pricing details live on its variants. | flags: audited';
+comment on column catalog.product.is_pos_available is 'Sold at the point of sale: the product appears on the tills of the company''s registers. [label: Available in POS]';
+comment on column catalog.product.pos_category_ids is 'Screen categories under which the product appears on the till (pos.category). [label: POS categories] [references pos.category]';
 comment on column catalog.product.deleted_at is 'When the row was moved to the trash (server set). NULL = live.';
 comment on column catalog.product.kind is 'goods = physical; service = intangible; combo = bundle chosen from catalog.combo.';
 comment on column catalog.product.is_stocked is 'Track on-hand quantity in inventory (goods only).';
@@ -104,6 +106,7 @@ create table catalog.attribute_value (
   unique (attribute_id, name)
 );
 comment on table catalog.attribute_value is 'Possible value of an attribute (e.g. Red).';
+comment on column catalog.attribute_value.is_custom is 'The customer types the value when ordering. [label: Free text]';
 
 create table catalog.product_option (
   like core._base including all,

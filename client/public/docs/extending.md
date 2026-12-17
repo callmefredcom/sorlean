@@ -47,6 +47,8 @@ What each convention gives you:
 - **`deleted_at`** turns DELETE into a move to the trash, adds trash and restore to the API, and makes unique indexes leave trashed rows out. Use a unique index, not a `UNIQUE` constraint, on a table with a trash.
 - **`core.search_field` rows** become a generated, accent-blind `search_vector` with a GIN index, used by `q` and by the `search` action. The field at the lowest position is the label in search results.
 - **References** are plain foreign keys; they become `x-references` and can be expanded with `expand=`. Generic links to any row use the pair `entity` (`'schema.table'`) + `entity_id`, and follow the visibility of the row they point to.
+- **Arrays of ids** (`bigint[]`, named `*_ids`) cannot have a foreign key. The generator infers the table from the name (`tax_ids` → `accounting.tax`); when the name does not say it, end the column comment with `[references schema.table]`. Screens then offer a picker with names instead of numbers.
+- **Field labels** come from the column name: `vat_label` reads *VAT label*, `tax_ids` *Taxes*, a flag `is_stocked` *Stocked*. When that reads badly, end the column comment with `[label: …]`, e.g. `comment on column pos.payment.is_change is 'Cash handed back. [label: Change given]';`. The marker becomes `x-label` in the specification and never shows in the description.
 
 A child table with a `NOT NULL ... ON DELETE CASCADE` reference to its parent, such as order lines, is visible exactly when its parent is.
 

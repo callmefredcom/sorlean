@@ -41,6 +41,7 @@ create table inventory.location (
   active     boolean not null default true
 );
 comment on table inventory.location is 'A place stock can be: shelf (internal), or a virtual counterpart — supplier, customer, inventory loss, production, transit. Moving stock between locations is the only way quantities change.';
+comment on column inventory.location.is_scrap is 'Goods moved here are written off. [label: Scrap location]';
 comment on column inventory.location.path is 'Full name from the root, e.g. WH/Stock/Shelf A (server maintained).';
 comment on column inventory.location.kind is 'internal = owned stock counted in on-hand; view = grouping node; others are virtual.';
 create index on inventory.location (parent_id);
@@ -219,6 +220,7 @@ create table inventory.carrier (
   active     boolean not null default true
 );
 comment on table inventory.carrier is 'Shipping method and how its price is computed: fixed, by rules (carrier_rate) or by an external provider (DHL, UPS, FedEx, Sendcloud ...). variant_id is the service product invoiced.';
+comment on column inventory.carrier.is_pickup is 'The customer collects the order; nothing is shipped. [label: In-store pickup]';
 
 create table inventory.carrier_rate (
   like core._base including all,
@@ -308,6 +310,8 @@ create table inventory.movement (
   journal_entry_id bigint references accounting.journal_entry
 );
 comment on table inventory.movement is 'Planned or executed movement of one variant between two locations — the stock ledger. state done rows are immutable history; stock levels are derived from them.';
+comment on column inventory.movement.is_inventory is 'The movement corrects stock after a count. [label: Inventory adjustment]';
+comment on column inventory.movement.is_scrap is 'The movement writes goods off. [label: Scrapped]';
 comment on column inventory.movement.state is '[action-only] draft -> confirmed/waiting -> partially_reserved/reserved -> done, or cancelled.';
 comment on column inventory.movement.demand_qty is 'Quantity to move, in unit_id.';
 comment on column inventory.movement.done_qty is 'Quantity actually moved, in unit_id (server computed from movement lines when done).';
@@ -506,6 +510,8 @@ create view inventory.movement_history with (security_invoker = true) as
     join inventory.location ld on ld.id = ml.dest_location_id
     left join inventory.transfer t on t.id = m.transfer_id;
 comment on view inventory.movement_history is 'Completed stock movements, one row per lot/package detail — traceability upstream and downstream.';
+comment on column inventory.movement_history.is_scrap is 'The movement wrote goods off. [label: Scrapped]';
+comment on column inventory.movement_history.is_inventory is 'The movement corrected stock after a count. [label: Inventory adjustment]';
 
 -- =====================================================================
 -- Stock movement life cycle

@@ -215,6 +215,7 @@ Projects, tasks, milestones, timesheets.
 Point of sale: registers, sessions, tickets, payments, restaurant floors.
 
 - `pos_price_preview` *(read)* — Read-only
+- `pos_product_set_till` — Put products on the till or take them off (p_available), and/or set their POS categories (p_category_ids…
 - `pos_sale_cancel` — Cancel an unpaid (draft) ticket, e.g
 - `pos_sale_pay` — Pay a POS ticket
 - `pos_sale_refund` — Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>"

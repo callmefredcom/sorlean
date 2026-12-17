@@ -14,39 +14,41 @@ info:
     \ with a stable `code` and, where possible,\n   a `hint`. 422 = a business rule said no (fix the data or call the hinted\
     \ action); 409 = conflict; 404 = missing or\n   not visible to you; 403 = your roles do not allow it.\n5. **Retry safely.**\
     \ Send an `Idempotency-Key` header on creates and actions; a retry returns the original result.\n6. **Ids link everything.**\
-    \ `*_id` fields reference the resource named in `x-references`. Generic links use the pair\n   `entity` (`\"schema.table\"\
-    `, e.g. `\"sales.sales_order\"`) + `entity_id` — used by messages, activities, attachments,\n   tags and ratings so they\
-    \ can attach to any row.\n7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields`\
-    \ lists the keys\n   defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges\
-    \ `extra` key by\n   key (send a key with null to remove it).\n8. **Find things** with `core_search` (every searchable\
-    \ entity at once) or `q` on a list (full-text, prefix, accent-blind).\n   `expand=party_id` embeds referenced rows. Deleting\
-    \ parties, products, leads, projects and tasks moves them to the\n   trash (`trash=only` lists it, `POST .../{id}/restore`\
-    \ brings one back).\n9. **Some fields may be hidden from you** by your roles (core.field_permission): they are left out\
-    \ of responses and\n   cannot be filtered, sorted or written. `GET /me` lists them under `field_restrictions`.\n10. **React\
-    \ to change** by polling `GET /core/events?filter={\"id\":{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`)\
-    \ or by registering a webhook (`/core/webhooks`).\n11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create`\
-    \ define the steps a record goes through\n   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`)\
-    \ or by hand with\n   `core_workflow_start`. Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`,\
-    \ `state=planned`)\n   is \"my work\", and `core_workflow_step_complete` / `core_workflow_run_action` advance the run.\
-    \ Runs and step runs are\n   read-only resources (writing them returns 403 `read_only_resource`); fields marked `x-action-name`\
-    \ name an action.\n12. **Mind the rate limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`\n\
-    \   and `RateLimit-Reset`; past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.\n\
-    13. **Browsers use sessions, not keys.** `POST /auth/sessions {\"key\": ...}` returns a `sorsess_...` token that works\
-    \ as a\n   Bearer credential, slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send\
-    \ the API\n   key itself.\n\n## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create`\
-    \ (per line) → `sales_order_confirm` →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate`\
-    \ →\n  `sales_order_create_invoice` → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to\
-    \ pay: `purchasing_purchase_order_create` → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the\
-    \ receipt) → `purchasing_order_create_bill` → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open\
-    \ a company in another country (administrator): `core_company_open` → `accounting_load_pack` with the\n  content of a\
-    \ pack file (gb, be, fr, lu, nl) → send `X-Company-Ids: <id>` on later calls. Taxes, tax regimes\n  and document currencies\
-    \ then follow the company and the party automatically.\n* Foreign currency: `core_set_rates` daily; invoice in any `currency_id`;\
-    \ `accounting_register_payment` books\n  exchange differences; `accounting_revalue_open_items` at period end.\n* Make\
-    \ to stock: `mfg_production_order_create` → `mfg_production_confirm` → `mfg_production_done`.\n\n## Conventions\n\n* Money\
-    \ and quantities are JSON numbers with exact decimal digits; amounts are in the document's `currency_id`.\n* Timestamps\
-    \ are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n* Lists are paginated with `limit` and `cursor`\
-    \ (keyset: stable while rows are added); filter with the per-column\n  equality parameters or the JSON `filter` (and /\
-    \ or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`; rows of other companies are invisible.\n"
+    \ `*_id` fields reference the resource named in `x-references`, and so do arrays of ids\n   (`tax_ids`: each item is an\
+    \ `accounting.tax` id). Generic links use the pair `entity` (`\"schema.table\"`, e.g.\n   `\"sales.sales_order\"`) + `entity_id`\
+    \ — used by messages, activities, attachments, tags and ratings so they can attach\n   to any row. `x-label` is the name\
+    \ a screen shows for a field when its column name would read badly.\n7. **Custom and country-specific fields** live in\
+    \ each row's `extra` object; `GET /core/custom_fields` lists the keys\n   defined per entity, and only those keys are\
+    \ accepted, with values of the declared type. PATCH merges `extra` key by\n   key (send a key with null to remove it).\n\
+    8. **Find things** with `core_search` (every searchable entity at once) or `q` on a list (full-text, prefix, accent-blind).\n\
+    \   `expand=party_id` embeds referenced rows. Deleting parties, products, leads, projects and tasks moves them to the\n\
+    \   trash (`trash=only` lists it, `POST .../{id}/restore` brings one back).\n9. **Some fields may be hidden from you**\
+    \ by your roles (core.field_permission): they are left out of responses and\n   cannot be filtered, sorted or written.\
+    \ `GET /me` lists them under `field_restrictions`.\n10. **React to change** by polling `GET /core/events?filter={\"id\"\
+    :{\"gt\":<last id>}}` (topics like\n   `sales.sales_order.confirmed`) or by registering a webhook (`/core/webhooks`).\n\
+    11. **Workflows are data.** `core_workflow_create` + `core_workflow_step_create` define the steps a record goes through\n\
+    \   (manual, action, automated, wait, approval); a run starts from an event (`trigger_topic`) or by hand with\n   `core_workflow_start`.\
+    \ Tasks are ordinary activities: `core_workflow_task_list` (filter `owner_id`, `state=planned`)\n   is \"my work\", and\
+    \ `core_workflow_step_complete` / `core_workflow_run_action` advance the run. Runs and step runs are\n   read-only resources\
+    \ (writing them returns 403 `read_only_resource`); fields marked `x-action-name` name an action.\n12. **Mind the rate\
+    \ limits.** Every response to an authenticated call carries `RateLimit-Limit`, `RateLimit-Remaining`\n   and `RateLimit-Reset`;\
+    \ past the limit you get 429 `rate_limited` with `Retry-After` (seconds). Wait, then retry.\n13. **Browsers use sessions,\
+    \ not keys.** `POST /auth/sessions {\"key\": ...}` returns a `sorsess_...` token that works as a\n   Bearer credential,\
+    \ slides with use and can be listed and revoked (`/auth/sessions`). Agents and scripts send the API\n   key itself.\n\n\
+    ## Typical flows\n\n* Quote to cash: `sales_sales_order_create` → `sales_sales_order_line_create` (per line) → `sales_order_confirm`\
+    \ →\n  `inventory_transfer_list?group_key=sales.sales_order:<id>` → `inventory_transfer_validate` →\n  `sales_order_create_invoice`\
+    \ → `accounting_journal_entry_post` → `accounting_register_payment`.\n* Purchase to pay: `purchasing_purchase_order_create`\
+    \ → lines → `purchasing_order_confirm` →\n  `inventory_transfer_validate` (the receipt) → `purchasing_order_create_bill`\
+    \ → `accounting_journal_entry_post` →\n  `accounting_register_payment`.\n* Open a company in another country (administrator):\
+    \ `core_company_open` → `accounting_load_pack` with the\n  content of a pack file (gb, be, fr, lu, nl) → send `X-Company-Ids:\
+    \ <id>` on later calls. Taxes, tax regimes\n  and document currencies then follow the company and the party automatically.\n\
+    * Foreign currency: `core_set_rates` daily; invoice in any `currency_id`; `accounting_register_payment` books\n  exchange\
+    \ differences; `accounting_revalue_open_items` at period end.\n* Make to stock: `mfg_production_order_create` → `mfg_production_confirm`\
+    \ → `mfg_production_done`.\n\n## Conventions\n\n* Money and quantities are JSON numbers with exact decimal digits; amounts\
+    \ are in the document's `currency_id`.\n* Timestamps are RFC 3339 in UTC; periods are objects `{from, to}` (half-open).\n\
+    * Lists are paginated with `limit` and `cursor` (keyset: stable while rows are added); filter with the per-column\n  equality\
+    \ parameters or the JSON `filter` (and / or / not); `count=true` adds the total.\n* Multi-company: send `X-Company-Ids`;\
+    \ rows of other companies are invisible.\n"
   license:
     name: MIT
     identifier: MIT
@@ -16804,10 +16806,11 @@ paths:
 
         `state` cannot be set here: draft -> submitted (accounting.vat_filing_mark_submitted) -> accepted (accounting.vat_filing_mark_accepted).
         `is_amendment` cannot be set here: A corrective return for a period already submitted (accounting.vat_filing_prepare
-        with p_amendment). `amounts` cannot be set here: Snapshot {box code: amount} taken when the return was prepared (internal
-        box net included). `checks` cannot be set here: Result of the consistency checks at preparation: [{code, label, severity,
-        passed}]. `manual_amounts` cannot be set here: Amounts entered for manual boxes at preparation, {box code: amount}.
-        `net_due` cannot be set here: VAT to pay for the period (negative = to recover), company currency.'
+        with p_amendment). [label: Amended return] `amounts` cannot be set here: Snapshot {box code: amount} taken when the
+        return was prepared (internal box net included). `checks` cannot be set here: Result of the consistency checks at
+        preparation: [{code, label, severity, passed}]. `manual_amounts` cannot be set here: Amounts entered for manual boxes
+        at preparation, {box code: amount}. `net_due` cannot be set here: VAT to pay for the period (negative = to recover),
+        company currency.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -57704,6 +57707,76 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /pos/actions/product_set_till:
+    post:
+      operationId: pos_product_set_till
+      tags:
+      - pos
+      summary: Put products on the till or take them off (p_available), and/or set their POS categories (p_category_ids…
+      description: 'Put products on the till or take them off (p_available), and/or set their POS categories (p_category_ids
+        replaces them; an empty array clears them). For cashiers: needs point-of-sale write access, not catalogue editing.
+        Products of the user''s companies (and shared ones) only. Returns how many products changed.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: pos.product_set_till
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the products.
+                  x-references: catalog.product
+                available:
+                  type: boolean
+                  description: Optional.
+                category_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Optional.
+                  x-references: pos.category
+              required:
+              - product_ids
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /pos/actions/sale_cancel:
     post:
       operationId: pos_sale_cancel
@@ -77520,6 +77593,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Taxes applied to this product line (accounting.tax ids). Omit to get the product's default taxes mapped
             by the tax regime; send [] for no tax.
         tax_id:
@@ -77700,6 +77774,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Taxes applied to this product line (accounting.tax ids). Omit to get the product's default taxes mapped
             by the tax regime; send [] for no tax.
         tax_id:
@@ -78896,13 +78971,15 @@ components:
           items:
             type: integer
             format: int64
-          description: Supported currency ids.
+          x-references: core.currency
+          description: Currencies the provider accepts; empty = all.
         supported_country_ids:
           type: array
           items:
             type: integer
             format: int64
-          description: Supported country ids.
+          x-references: core.country
+          description: Countries where the provider is offered; empty = all.
         captures_manually:
           type: boolean
           description: Captures manually.
@@ -78970,13 +79047,15 @@ components:
           items:
             type: integer
             format: int64
-          description: Supported currency ids.
+          x-references: core.currency
+          description: Currencies the provider accepts; empty = all.
         supported_country_ids:
           type: array
           items:
             type: integer
             format: int64
-          description: Supported country ids.
+          x-references: core.country
+          description: Countries where the provider is offered; empty = all.
         captures_manually:
           type: boolean
           description: Captures manually.
@@ -80024,7 +80103,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Child tax ids.
+          x-references: accounting.tax
+          description: Taxes a group tax applies together.
         tax_group:
           type: string
           description: Tax group.
@@ -80244,7 +80324,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Child tax ids.
+          x-references: accounting.tax
+          description: Taxes a group tax applies together.
         tax_group:
           type: string
           description: Tax group.
@@ -80636,6 +80717,7 @@ components:
           x-changed-by: action
         is_amendment:
           type: boolean
+          x-label: Amended return
           description: A corrective return for a period already submitted (accounting.vat_filing_prepare with p_amendment).
           readOnly: true
           x-changed-by: action
@@ -81195,7 +81277,8 @@ components:
           description: Html color.
         is_custom:
           type: boolean
-          description: True when custom.
+          x-label: Free text
+          description: The customer types the value when ordering.
           default: false
         default_price_extra:
           type: number
@@ -81226,7 +81309,8 @@ components:
           description: Html color.
         is_custom:
           type: boolean
-          description: True when custom.
+          x-label: Free text
+          description: The customer types the value when ordering.
           default: false
         default_price_extra:
           type: number
@@ -82016,14 +82100,17 @@ components:
           default: 10
         is_pos_available:
           type: boolean
-          description: True when pos available.
+          x-label: Available in POS
+          description: 'Sold at the point of sale: the product appears on the tills of the company''s registers.'
           default: false
         pos_category_ids:
           type: array
           items:
             type: integer
             format: int64
-          description: Pos category ids.
+          x-label: POS categories
+          x-references: pos.category
+          description: Screen categories under which the product appears on the till (pos.category).
         is_published:
           type: boolean
           description: Visible on the website.
@@ -82245,14 +82332,17 @@ components:
           default: 10
         is_pos_available:
           type: boolean
-          description: True when pos available.
+          x-label: Available in POS
+          description: 'Sold at the point of sale: the product appears on the tills of the company''s registers.'
           default: false
         pos_category_ids:
           type: array
           items:
             type: integer
             format: int64
-          description: Pos category ids.
+          x-label: POS categories
+          x-references: pos.category
+          description: Screen categories under which the product appears on the till (pos.category).
         is_published:
           type: boolean
           description: Visible on the website.
@@ -84914,6 +85004,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: core.report_template
           description: Report template ids.
         lang_expr:
           type:
@@ -84981,6 +85072,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: core.report_template
           description: Report template ids.
         lang_expr:
           type:
@@ -91173,7 +91265,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Interviewer ids.
+          x-references: core.app_user
+          description: Users who interview the applicant.
         department_id:
           type:
           - integer
@@ -91321,7 +91414,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Interviewer ids.
+          x-references: core.app_user
+          description: Users who interview the applicant.
         department_id:
           type:
           - integer
@@ -92492,6 +92586,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         paid_by:
           type: string
@@ -92600,6 +92695,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         paid_by:
           type: string
@@ -95103,6 +95199,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: core.country
           description: Country ids.
         zip_prefixes:
           type: array
@@ -95121,7 +95218,8 @@ components:
           description: Tracking url.
         is_pickup:
           type: boolean
-          description: True when pickup.
+          x-label: In-store pickup
+          description: The customer collects the order; nothing is shipped.
           default: false
         is_published:
           type: boolean
@@ -95191,6 +95289,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: core.country
           description: Country ids.
         zip_prefixes:
           type: array
@@ -95209,7 +95308,8 @@ components:
           description: Tracking url.
         is_pickup:
           type: boolean
-          description: True when pickup.
+          x-label: In-store pickup
+          description: The customer collects the order; nothing is shipped.
           default: false
         is_published:
           type: boolean
@@ -95408,6 +95508,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: inventory.transfer
           description: Transfer ids.
         vendor_bill_id:
           type:
@@ -95448,6 +95549,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: inventory.transfer
           description: Transfer ids.
         vendor_bill_id:
           type:
@@ -95661,7 +95763,8 @@ components:
           description: Barcode.
         is_scrap:
           type: boolean
-          description: True when scrap.
+          x-label: Scrap location
+          description: Goods moved here are written off.
           default: false
         removal_strategy:
           type:
@@ -95746,7 +95849,8 @@ components:
           description: Barcode.
         is_scrap:
           type: boolean
-          description: True when scrap.
+          x-label: Scrap location
+          description: Goods moved here are written off.
           default: false
         removal_strategy:
           type:
@@ -96050,11 +96154,13 @@ components:
           readOnly: true
         is_scrap:
           type: boolean
-          description: True when scrap.
+          x-label: Scrapped
+          description: The movement writes goods off.
           default: false
         is_inventory:
           type: boolean
-          description: True when inventory.
+          x-label: Inventory adjustment
+          description: The movement corrects stock after a count.
           default: false
         returned_movement_id:
           type:
@@ -96243,13 +96349,15 @@ components:
           type:
           - boolean
           - 'null'
-          description: True when scrap.
+          x-label: Scrapped
+          description: The movement wrote goods off.
           readOnly: true
         is_inventory:
           type:
           - boolean
           - 'null'
-          description: True when inventory.
+          x-label: Inventory adjustment
+          description: The movement corrected stock after a count.
           readOnly: true
     InventoryMovementInput:
       type: object
@@ -96347,11 +96455,13 @@ components:
             time).'
         is_scrap:
           type: boolean
-          description: True when scrap.
+          x-label: Scrapped
+          description: The movement writes goods off.
           default: false
         is_inventory:
           type: boolean
-          description: True when inventory.
+          x-label: Inventory adjustment
+          description: The movement corrects stock after a count.
           default: false
         returned_movement_id:
           type:
@@ -100205,6 +100315,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: marketing.mailing_list
           description: List ids.
         target_entity:
           type:
@@ -100528,6 +100639,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: marketing.mailing_list
           description: List ids.
         target_entity:
           type:
@@ -100981,7 +101093,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Subcontractor ids.
+          x-references: core.party
+          description: Suppliers who may make the product under this bill of materials.
         sequence:
           type: integer
           description: Display order (lower first).
@@ -101150,7 +101263,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Subcontractor ids.
+          x-references: core.party
+          description: Suppliers who may make the product under this bill of materials.
         sequence:
           type: integer
           description: Display order (lower first).
@@ -101232,7 +101346,9 @@ components:
           items:
             type: integer
             format: int64
-          description: Only for attribute value ids.
+          x-label: Only for variants with
+          x-references: catalog.attribute_value
+          description: The component is used only for variants having these attribute values.
         cost_share:
           type:
           - number
@@ -101279,7 +101395,9 @@ components:
           items:
             type: integer
             format: int64
-          description: Only for attribute value ids.
+          x-label: Only for variants with
+          x-references: catalog.attribute_value
+          description: The component is used only for variants having these attribute values.
         cost_share:
           type:
           - number
@@ -101360,7 +101478,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Blocked by ids.
+          x-references: mfg.bom_operation
+          description: Operations that must finish before this one starts.
     MfgBomOperationInput:
       type: object
       description: Writable fields of mfg.bom_operation.
@@ -101405,7 +101524,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Blocked by ids.
+          x-references: mfg.bom_operation
+          description: Operations that must finish before this one starts.
     MfgDowntimeReason:
       type: object
       description: Why a work centre stops. Unplanned reasons (a breakdown, a changeover, waiting for material) count against
@@ -103610,7 +103730,9 @@ components:
           items:
             type: integer
             format: int64
-          description: Alternative ids.
+          x-label: Alternative work centres
+          x-references: mfg.work_center
+          description: Work centres that can take over when this one is busy.
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -103697,7 +103819,9 @@ components:
           items:
             type: integer
             format: int64
-          description: Alternative ids.
+          x-label: Alternative work centres
+          x-references: mfg.work_center
+          description: Work centres that can take over when this one is busy.
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -104276,7 +104400,8 @@ components:
           description: Paid timestamp.
         is_change:
           type: boolean
-          description: True when change.
+          x-label: Change given
+          description: Cash handed back to the customer (a negative amount).
           default: false
         transaction_ref:
           type:
@@ -104310,7 +104435,8 @@ components:
           description: Paid timestamp.
         is_change:
           type: boolean
-          description: True when change.
+          x-label: Change given
+          description: Cash handed back to the customer (a negative amount).
           default: false
         transaction_ref:
           type:
@@ -104521,6 +104647,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: pos.payment_method
           description: Payment method ids.
         team_id:
           type:
@@ -104545,7 +104672,8 @@ components:
           description: Id of a accounting.tax_regime row.
         is_restaurant:
           type: boolean
-          description: True when restaurant.
+          x-label: Restaurant mode
+          description: Tables, courses and kitchen tickets on the till.
           default: false
         self_order_mode:
           type: string
@@ -104612,6 +104740,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: pos.payment_method
           description: Payment method ids.
         team_id:
           type:
@@ -104636,7 +104765,8 @@ components:
           description: Id of a accounting.tax_regime row.
         is_restaurant:
           type: boolean
-          description: True when restaurant.
+          x-label: Restaurant mode
+          description: Tables, courses and kitchen tickets on the till.
           default: false
         self_order_mode:
           type: string
@@ -105206,6 +105336,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         net_amount:
           type: number
@@ -105256,7 +105387,8 @@ components:
           default: none
         is_reward:
           type: boolean
-          description: True when reward.
+          x-label: Reward line
+          description: The line was added by a loyalty or promotion reward.
           default: false
     PosSaleLineInput:
       type: object
@@ -105299,6 +105431,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         note:
           type:
@@ -105341,7 +105474,8 @@ components:
           default: none
         is_reward:
           type: boolean
-          description: True when reward.
+          x-label: Reward line
+          description: The line was added by a loyalty or promotion reward.
           default: false
     PosSession:
       type: object
@@ -107459,6 +107593,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         net_amount:
           type: number
@@ -107559,6 +107694,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: Ids of accounting.tax rows applied.
         planned_at:
           type:
@@ -107891,6 +108027,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: catalog.price_list
           description: Price list ids.
         points_label:
           type: string
@@ -107975,6 +108112,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: catalog.price_list
           description: Price list ids.
         points_label:
           type: string
@@ -108064,7 +108202,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Discount product ids.
+          x-references: catalog.product
+          description: Products the reward's discount applies to; empty = the whole order.
         max_discount:
           type:
           - number
@@ -108141,7 +108280,8 @@ components:
           items:
             type: integer
             format: int64
-          description: Discount product ids.
+          x-references: catalog.product
+          description: Products the reward's discount applies to; empty = the whole order.
         max_discount:
           type:
           - number
@@ -108231,6 +108371,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: catalog.product
           description: Product ids.
         category_id:
           type:
@@ -108280,6 +108421,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: catalog.product
           description: Product ids.
         category_id:
           type:
@@ -109183,6 +109325,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: accounting.tax ids; default from the product's customer taxes.
         net_amount:
           type: number
@@ -109220,11 +109363,13 @@ components:
           default: false
         is_downpayment:
           type: boolean
-          description: True when downpayment.
+          x-label: Down payment
+          description: The line is a down payment invoiced in advance.
           default: false
         is_delivery:
           type: boolean
-          description: True when delivery.
+          x-label: Delivery charge
+          description: The line charges the delivery of the order.
           default: false
         is_optional:
           type: boolean
@@ -109232,7 +109377,8 @@ components:
           default: false
         is_reward:
           type: boolean
-          description: True when reward.
+          x-label: Reward line
+          description: The line was added by a loyalty or promotion reward.
           default: false
         linked_line_id:
           type:
@@ -109246,7 +109392,9 @@ components:
           items:
             type: integer
             format: int64
-          description: Route ids.
+          x-label: Supply routes
+          x-references: inventory.supply_route
+          description: Supply routes forced for this line.
         analytic_distribution:
           description: Analytic distribution.
         event_ticket_id:
@@ -109326,6 +109474,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: accounting.tax
           description: accounting.tax ids; default from the product's customer taxes.
         unit_cost:
           type:
@@ -109347,11 +109496,13 @@ components:
           default: false
         is_downpayment:
           type: boolean
-          description: True when downpayment.
+          x-label: Down payment
+          description: The line is a down payment invoiced in advance.
           default: false
         is_delivery:
           type: boolean
-          description: True when delivery.
+          x-label: Delivery charge
+          description: The line charges the delivery of the order.
           default: false
         is_optional:
           type: boolean
@@ -109359,7 +109510,8 @@ components:
           default: false
         is_reward:
           type: boolean
-          description: True when reward.
+          x-label: Reward line
+          description: The line was added by a loyalty or promotion reward.
           default: false
         linked_line_id:
           type:
@@ -109373,7 +109525,9 @@ components:
           items:
             type: integer
             format: int64
-          description: Route ids.
+          x-label: Supply routes
+          x-references: inventory.supply_route
+          description: Supply routes forced for this line.
         analytic_distribution:
           description: Analytic distribution.
         event_ticket_id:
@@ -109886,6 +110040,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: core.app_user
           description: User ids.
         goals:
           description: Goals.
@@ -109949,6 +110104,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: core.app_user
           description: User ids.
         goals:
           description: Goals.
@@ -110185,7 +110341,8 @@ components:
           default: 10
         is_section:
           type: boolean
-          description: True when section.
+          x-label: Section heading
+          description: 'Not a lesson: a heading grouping the lessons after it.'
           default: false
         kind:
           type: string
@@ -110230,7 +110387,8 @@ components:
           description: Quiz karma.
         is_preview:
           type: boolean
-          description: True when preview.
+          x-label: Free preview
+          description: Visible to visitors who have not enrolled.
           default: false
         is_published:
           type: boolean
@@ -110256,7 +110414,8 @@ components:
           default: 10
         is_section:
           type: boolean
-          description: True when section.
+          x-label: Section heading
+          description: 'Not a lesson: a heading grouping the lessons after it.'
           default: false
         kind:
           type: string
@@ -110301,7 +110460,8 @@ components:
           description: Quiz karma.
         is_preview:
           type: boolean
-          description: True when preview.
+          x-label: Free preview
+          description: Visible to visitors who have not enrolled.
           default: false
         is_published:
           type: boolean
@@ -111763,6 +111923,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: web.shop_category
           description: Shop category ids.
           readOnly: true
         variants:
@@ -111846,6 +112007,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: catalog.price_list
           description: Price list ids.
         team_id:
           type:
@@ -111909,6 +112071,7 @@ components:
           items:
             type: integer
             format: int64
+          x-references: catalog.price_list
           description: Price list ids.
         team_id:
           type:
@@ -112238,7 +112401,8 @@ components:
           default: 10
         is_page:
           type: boolean
-          description: True when page.
+          x-label: Page break
+          description: 'Not a question: starts a new page of the survey.'
           default: false
         title:
           type: string
@@ -112298,7 +112462,8 @@ components:
           default: 10
         is_page:
           type: boolean
-          description: True when page.
+          x-label: Page break
+          description: 'Not a question: starts a new page of the survey.'
           default: false
         title:
           type: string

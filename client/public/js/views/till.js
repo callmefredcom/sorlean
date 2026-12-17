@@ -119,7 +119,8 @@ export async function renderTill(main, query = {}) {
   function drawGrid() {
     const items = visibleItems();
     if (!catalog.items.length) {
-      grid.replaceChildren(h("div", { class: "col-span-full" }, emptyState({ icon: "box", title: "Nothing to sell yet", message: "Mark products as available in POS (Products → a product → Available in POS) and they appear here." })));
+      grid.replaceChildren(h("div", { class: "col-span-full" }, emptyState({ icon: "box", title: "Nothing to sell yet", message: "Choose what the till sells under Point of sale → Products on the till, or tick Available in POS on a product.",
+        action: h("a", { href: "/app/pos#products", class: "btn mt-4", onclick: (e) => { e.preventDefault(); navigate("/app/pos#products"); } }, icon("box"), "Choose products") })));
       return;
     }
     if (!items.length) { grid.replaceChildren(h("div", { class: "col-span-full" }, emptyState({ icon: "search", title: "No match", message: q ? `Nothing matches “${q}”.` : "No product in this category." }))); return; }

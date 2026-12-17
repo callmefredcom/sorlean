@@ -102,6 +102,10 @@ create table sales.sales_order_line (
   check (kind <> 'product' or variant_id is not null or is_downpayment)
 );
 comment on table sales.sales_order_line is 'Line of a quotation / sales order. Give variant_id and quantity; name, unit_id, unit_price (from the price list) and tax_ids (from the product and tax regime) default automatically when omitted.';
+comment on column sales.sales_order_line.is_reward is 'The line was added by a loyalty or promotion reward. [label: Reward line]';
+comment on column sales.sales_order_line.is_downpayment is 'The line is a down payment invoiced in advance. [label: Down payment]';
+comment on column sales.sales_order_line.is_delivery is 'The line charges the delivery of the order. [label: Delivery charge]';
+comment on column sales.sales_order_line.route_ids is 'Supply routes forced for this line. [label: Supply routes] [references inventory.supply_route]';
 comment on column sales.sales_order_line.unit_price is 'Unit price in order currency; defaults from the order price list.';
 comment on column sales.sales_order_line.tax_ids is 'accounting.tax ids; default from the product''s customer taxes.';
 comment on column sales.sales_order_line.net_amount is 'Amount before tax (server computed).';
@@ -168,6 +172,7 @@ create table sales.loyalty_reward (
   description text
 );
 comment on table sales.loyalty_reward is 'What points can be exchanged for: a discount, a free product or free shipping. line_variant_id is the service product used for the discount line.';
+comment on column sales.loyalty_reward.discount_product_ids is 'Products the reward''s discount applies to; empty = the whole order. [references catalog.product]';
 
 create table sales.loyalty_card (
   like core._base including all,

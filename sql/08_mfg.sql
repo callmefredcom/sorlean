@@ -20,6 +20,7 @@ create table mfg.work_center (
   active     boolean not null default true
 );
 comment on table mfg.work_center is 'Machine or work station where operations are performed, with capacity and hourly cost.';
+comment on column mfg.work_center.alternative_ids is 'Work centres that can take over when this one is busy. [label: Alternative work centres] [references mfg.work_center]';
 
 create table mfg.bom (
   like core._base including all,
@@ -38,6 +39,7 @@ create table mfg.bom (
   active     boolean not null default true
 );
 comment on table mfg.bom is 'Bill of materials: recipe to make `quantity` of a product (or one variant). kit = sold as its components; subcontract = made by a vendor from supplied components.';
+comment on column mfg.bom.subcontractor_ids is 'Suppliers who may make the product under this bill of materials. [references core.party]';
 
 create table mfg.bom_operation (
   like core._base including all,
@@ -51,6 +53,7 @@ create table mfg.bom_operation (
   blocked_by_ids bigint[] not null default '{}'
 );
 comment on table mfg.bom_operation is 'Routing step of a BoM: an operation at a work centre with its standard duration for one BoM batch.';
+comment on column mfg.bom_operation.blocked_by_ids is 'Operations that must finish before this one starts. [references mfg.bom_operation]';
 
 create table mfg.bom_line (
   like core._base including all,
@@ -64,6 +67,7 @@ create table mfg.bom_line (
   cost_share numeric
 );
 comment on table mfg.bom_line is 'Component of a BoM. only_for_attribute_value_ids restricts the line to finished variants having those attribute values.';
+comment on column mfg.bom_line.only_for_attribute_value_ids is 'The component is used only for variants having these attribute values. [label: Only for variants with] [references catalog.attribute_value]';
 
 create table mfg.bom_byproduct (
   like core._base including all,

@@ -18,7 +18,11 @@ begin
   perform pg_temp.eq((select state||'/'||gross_total||'/'||paid_amount from pos.sale where id = o), 'paid/242.00/242.00', 'POS ticket paid, change returned');
   perform pg_temp.eq((select on_hand from inventory.available(w)), 48::numeric, 'POS sale leaves stock immediately');
   -- the till: its catalogue and the ticket it is building are priced as the ticket will be
-  update catalog.product set is_pos_available = true where id = 1;
+  perform pg_temp.eq(pos.product_set_till(array[1::bigint], true, null), 1, 'a cashier puts a product on the till');
+  perform pg_temp.eq((select is_pos_available from catalog.product where id = 1), true, 'the product is available in POS');
+  insert into pos.category (name) values ('Bikes') returning id into n;
+  perform pos.product_set_till(array[1::bigint], null, array[n::bigint]);
+  perform pg_temp.eq((select pos_category_ids from catalog.product where id = 1), array[n::bigint], 'and files it under a POS category');
   res := pos.till_catalog(cfg);
   perform pg_temp.eq((select (i ->> 'price')::numeric from jsonb_array_elements(res -> 'items') i where (i ->> 'variant_id')::bigint = w), 121.00, 'till catalogue: the price taxes included');
   res := pos.price_preview(cfg, jsonb_build_array(jsonb_build_object('variant_id', w, 'quantity', 2), jsonb_build_object('variant_id', w, 'quantity', 1, 'discount', 50)));

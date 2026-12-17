@@ -47,6 +47,7 @@ create table pos.register (
   active     boolean not null default true
 );
 comment on table pos.register is 'A register / shop: its warehouse, price list, payment methods and behaviour options (settings: tips, presets, printers, cash rounding, bills & coins ...).';
+comment on column pos.register.is_restaurant is 'Tables, courses and kitchen tickets on the till. [label: Restaurant mode]';
 
 create table pos.session (
   like core._base including all,
@@ -145,6 +146,7 @@ create table pos.sale_line (
   is_reward  boolean not null default false
 );
 comment on table pos.sale_line is 'Line of a POS ticket. unit_price and tax_ids default from the register''s price list and the product. prep_state drives kitchen/bar displays.';
+comment on column pos.sale_line.is_reward is 'The line was added by a loyalty or promotion reward. [label: Reward line]';
 comment on column pos.sale_line.net_amount is 'Amount before tax (server computed).';
 comment on column pos.sale_line.gross_amount is 'Amount including tax (server computed).';
 create index on pos.sale_line (sale_id);
@@ -160,6 +162,7 @@ create table pos.payment (
   card_info  jsonb
 );
 comment on table pos.payment is 'A payment on a POS ticket (negative amount with is_change = cash returned).';
+comment on column pos.payment.is_change is 'Cash handed back to the customer (a negative amount). [label: Change given]';
 
 -- =====================================================================
 create function pos.line_before() returns trigger language plpgsql as $$
@@ -358,6 +361,26 @@ begin
   return 'cancelled';
 end $$;
 comment on function pos.sale_cancel(bigint, text) is '@action Cancel an unpaid (draft) ticket, e.g. a parked ticket the customer left; nothing was paid or taken from stock. Idempotent. [when state in (draft)]';
+
+-- the till's assortment is the shop's business: a cashier puts products on the till without editing the catalogue
+create function pos.product_set_till(p_product_ids bigint[], p_available boolean default null, p_category_ids bigint[] default null) returns int
+language plpgsql set app.action = 'on' as $$
+declare v_n int;
+begin
+  perform core.require('pos', 'write');
+  if p_available is null and p_category_ids is null then
+    perform core.fail('nothing_to_change', 'say whether the products are on the till, or which POS categories they have', null, 'available');
+  end if;
+  if p_category_ids is not null and exists (select 1 from unnest(p_category_ids) c where not exists (select 1 from pos.category pc where pc.id = c)) then
+    perform core.fail('not_found', 'unknown POS category', 'Categories are pos.category rows.', 'category_ids');
+  end if;
+  update catalog.product p set is_pos_available = coalesce(p_available, p.is_pos_available),
+                               pos_category_ids = coalesce((select array_agg(distinct c order by c) from unnest(p_category_ids) c), case when p_category_ids is not null then '{}'::bigint[] end, p.pos_category_ids)
+   where p.id = any(p_product_ids) and p.deleted_at is null and (p.company_id is null or p.company_id = any(core.company_ids()));
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+comment on function pos.product_set_till(bigint[], boolean, bigint[]) is '@action Put products on the till or take them off (p_available), and/or set their POS categories (p_category_ids replaces them; an empty array clears them). For cashiers: needs point-of-sale write access, not catalogue editing. Products of the user''s companies (and shared ones) only. Returns how many products changed.';
 
 -- what a till needs before anything is sold: the register's products with their prices, taxes included
 create function pos.till_catalog(p_register_id bigint) returns jsonb language sql stable as $$

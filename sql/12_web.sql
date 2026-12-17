@@ -242,6 +242,8 @@ create table web.course_content (
   is_published boolean not null default true
 );
 comment on table web.course_content is 'A lesson of a course. quiz = [{question, answers:[{text, correct, comment}]}]; quiz_karma = karma for passing at attempt 1, 2, 3, later.';
+comment on column web.course_content.is_preview is 'Visible to visitors who have not enrolled. [label: Free preview]';
+comment on column web.course_content.is_section is 'Not a lesson: a heading grouping the lessons after it. [label: Section heading]';
 
 create table web.enrollment (
   like core._base including all,
@@ -304,6 +306,7 @@ create table web.survey_question (
   show_if   jsonb
 );
 comment on table web.survey_question is 'Question (or page break) of a survey. options = [{key, label, score, correct}] for choice questions; show_if = {question_id, option_key} for conditional display.';
+comment on column web.survey_question.is_page is 'Not a question: starts a new page of the survey. [label: Page break]';
 
 create table web.survey_response (
   like core._base including all,
