@@ -41,7 +41,7 @@ READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "
              "core.workflow_run", "core.workflow_step_run"}
 PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
                     "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries",
-                    "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis"}
+                    "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis", "stock_status": "stock_status"}
 # entities with a printable document: GET /{domain}/{resources}/{id}/pdf (reports/*.typ via server/pdf.py)
 PDF_DOCS = {
     "accounting.journal_entry": "the customer invoice, credit note or vendor bill (types customer_invoice, customer_credit_note, vendor_bill, vendor_credit_note; other types return 404)",
@@ -587,6 +587,9 @@ def build_action(fn, paths):
             if mc:
                 when[mc.group(1)] = [v.strip() for v in mc.group(2).split(",") if v.strip()]
         comment = (comment[:m_when.start()] + comment[m_when.end():]).strip()
+    # [labels]: the action returns label data for the records of its *_ids argument; clients offer "Print labels"
+    labels = "[labels]" in comment
+    comment = comment.replace(" [labels]", "").replace("[labels]", "").strip()
     read_only = "Read-only." in comment or fn["volatility"] != "v"
     props, required = {}, []
     for part in split_args(fn["args"]):
@@ -638,7 +641,7 @@ def build_action(fn, paths):
           "summary": summary,
           "description": comment + ("\n\nSafe to call repeatedly: it changes nothing." if read_only
                                     else "\n\nChanges data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat it."),
-          "x-read-only": read_only, "x-sql-function": fn["name"], **({"x-when": when} if when else {}),
+          "x-read-only": read_only, "x-sql-function": fn["name"], **({"x-when": when} if when else {}), **({"x-labels": True} if labels else {}),
           "parameters": [P("Companies")] + ([] if read_only else [P("IdempotencyKey")]),
           "requestBody": {"required": bool(required), "content": {"application/json": {"schema": body}}},
           "responses": {"200": ok, **ERRORS_WRITE}}

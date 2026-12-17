@@ -2,6 +2,15 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — barcodes and scanning
+
+- **Scan with the camera.** The till, every receipt and delivery, stock counts and search open the phone or laptop camera to read barcodes, with a beep and a vibration; iPhones use a reader bundled with Sorlean. USB and Bluetooth scanners work everywhere there is a scan box. See [Barcodes and scanning](/docs/barcodes).
+- **Receive and ship by scanning.** A scan box on each open transfer: every scan says where the line stands (*2 of 17*), refuses what isn't on it, and validating moves exactly what was scanned.
+- **Count stock by scanning.** Scan a shelf, see counted against expected, then **Apply count**; nothing moves before that.
+- **Print labels.** A4 sheets or label rolls, with the price, in EAN-13, UPC-A, EAN-8 or Code 128; **Assign barcodes** gives in-store EAN-13 codes to products without one.
+- **Find a product by its barcode** in the command palette and on the Products screen. The demo's barcodes are now valid EAN-13 codes.
+- **Inventory in the left menu.** **To process**: the open receipts, deliveries and transfers by kind, late ones flagged. **Stock**: on hand, reserved, incoming, outgoing and the forecast per product and warehouse, with what is short, out or low (`inventory.stock_status`). **Count stock**: the locations and the counts in progress.
+
 ## 18 December 2026 — clearer field names
 
 - **Put products on the till from the till's own screen.** **Point of sale → Products on the till**: switch products on or off, in bulk too, create POS categories and file products under them. Cashiers can do it without the right to edit the catalogue (`pos.product_set_till`). See [Put products on the till](/docs/point-of-sale#put-products-on-the-till).

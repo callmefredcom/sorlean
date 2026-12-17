@@ -62,6 +62,12 @@ create function demo.dated(p_entity text, p_id bigint, p_on date) returns void l
 $$ select demo.dated(p_entity, p_id, demo.ts(p_on)) $$;
 
 -- blueprint access: demo.bp(bp, 'company.name', 'default')
+-- a valid EAN-13 for a demo variant: the Belgian GS1 prefix 54, ten digits from its id, and the check digit
+create function demo.ean13(p_variant_id bigint) returns text language plpgsql immutable as $$
+declare x text := '54' || lpad(((1000000000 + p_variant_id * 7919) % 10000000000)::text, 10, '0');
+begin
+  return x || catalog.ean_check_digit(x);   -- sql/31_barcodes.sql, loaded after this file and before any seeding
+end $$;
 create function demo.bp(p_bp jsonb, p_path text, p_default text default null) returns text language sql immutable as
 $$ select coalesce(p_bp #>> string_to_array(p_path, '.'), p_default) $$;
 -- the plant floor the wizard described for this business (blueprint.floor: plant, products made, lines, stations, machines,
@@ -709,7 +715,7 @@ begin
       v_variants := v_variants + n - 1;
     end if;
   end loop;
-  update catalog.variant set barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0')
+  update catalog.variant set barcode = demo.ean13(id)
    where barcode is null and active and sku is not null and product_id in (select product_id from demo_product where is_new and kind = 'goods');
 
   -- vendor prices: which supplier sells which category (new products only); custom catalogues spread suppliers round-robin
@@ -1745,9 +1751,9 @@ begin
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, can_sell, can_purchase, weight, company_id)
   values (demo.fl(p_blueprint, 'made.component', 'Booth frame & door kit'), 'goods', true, v_cat, v_unit, 0, false, true, case when v_own then null else 38 end, v_cid) returning id into v_frame;
   update catalog.variant set sku = 'MFG-KIT-DESK', cost = 0 where product_id = v_kit returning id into v_kit_v;
-  update catalog.variant set sku = 'MFG-BOOTH-1P', cost = case when v_own then round(v_price * 0.54) else 1900 end, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_booth returning id into v_booth_v;
-  update catalog.variant set sku = 'MFG-BOX-WLC', cost = case when v_own then round(v_batch_price * 0.48, 2) else 120 end, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_box returning id into v_box_v;
-  update catalog.variant set sku = 'CMP-FRAME-KIT', cost = case when v_own then round(v_price * 0.14) else 480 end, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_frame returning id into v_frame_v;
+  update catalog.variant set sku = 'MFG-BOOTH-1P', cost = case when v_own then round(v_price * 0.54) else 1900 end, barcode = demo.ean13(id) where product_id = v_booth returning id into v_booth_v;
+  update catalog.variant set sku = 'MFG-BOX-WLC', cost = case when v_own then round(v_batch_price * 0.48, 2) else 120 end, barcode = demo.ean13(id) where product_id = v_box returning id into v_box_v;
+  update catalog.variant set sku = 'CMP-FRAME-KIT', cost = case when v_own then round(v_price * 0.14) else 480 end, barcode = demo.ean13(id) where product_id = v_frame returning id into v_frame_v;
   if v_sup is not null then
     insert into catalog.supplier_price (party_id, product_id, price, currency_id, min_qty, lead_days, sequence, supplier_sku) values (v_sup, v_frame, case when v_own then round(v_price * 0.14) else 480 end, (select id from core.currency where code = 'EUR'), 0, 21, 1, 'FRM-KIT-01');
   end if;

@@ -10,6 +10,9 @@ import { navigate } from "../router.js";
 import { workspaceTitle, openAssistant } from "./shell.js";
 import { stageImage } from "./assistant.js";
 import { workflowPanel, startWorkflowControl, taskDialog } from "./workflow_panel.js";
+import { openScanner, feedback, cameraAvailable } from "../scanner.js";
+import { openLabels } from "../labels.js";
+import { action as callAction } from "../api.js";
 
 const PRIMARY_ACTION = /(confirm|post|won|validate|done|approve|convert|send|hire|start|register_payment|create_invoice)/;
 // Entities the server renders as a PDF (GET .../{id}/pdf): invoice/bill, order, PO, delivery slip.
@@ -45,7 +48,10 @@ export async function renderRecord(main, res, id) {
 
   // ------------------------------------------------------------ header
   const statusProps = Object.values(res.props).filter((p) => isStatusField(p) && !hidden.has(p.name) && ["state", "status", "payment_status"].includes(p.name));
-  const actions = actionsFor(res);
+  const allActions = actionsFor(res);
+  // an action taking this record and a `code` is used through a scan box (below), not the menu
+  const scanActions = allActions.filter((a) => "code" in a.params && !a.many && !a.readOnly && canWrite(a.domain));
+  const actions = allActions.filter((a) => !scanActions.includes(a));
   const header = h("div", { class: "px-4 sm:px-6 pt-4 pb-4 border-b border-line bg-surface" });
   // "Start workflow" appears once the entity turns out to have workflows a person may start (writers only: starting needs write access)
   const startCtl = canWrite(res.schema) && !row.deleted_at ? startWorkflowControl(res, row, () => refresh()) : null;
@@ -55,7 +61,8 @@ export async function renderRecord(main, res, id) {
     const moreBtn = h("button", { class: "btn btn-icon", "aria-label": "More actions", "aria-haspopup": "menu" }, icon("more"));
     moreBtn.addEventListener("click", () => popover(moreBtn, h("div", { class: "w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto scroll-thin" },
       rest.length ? h("p", { class: "px-2 pt-1 pb-1 text-2xs uppercase tracking-wide font-semibold text-ink-3" }, "Actions") : null,
-      rest.map((a) => menuItem(shortActionLabel(a), () => doAction(a), { icon: a.readOnly ? "info" : "bolt", sub: a.summary })),
+      rest.map((a) => a.labels ? menuItem("Print labels", () => openLabels(a, [row.id]), { icon: "printer", sub: "Barcode labels to stick on the goods or the shelf" })
+        : menuItem(shortActionLabel(a), () => doAction(a), { icon: a.readOnly ? "info" : "bolt", sub: a.summary })),
       startCtl?.available ? menuItem("Start workflow…", () => startCtl.openChooser(moreBtn), { icon: "play" }) : null,
       rest.length || startCtl?.available ? h("div", { class: "border-t border-line my-1" }) : null,
       menuItem("Copy link", () => { navigator.clipboard?.writeText(location.href).then(() => toast("Link copied")); }, { icon: "copy" }),
@@ -263,8 +270,61 @@ export async function renderRecord(main, res, id) {
 
   async function refresh() {
     try { await fetchRow(); } catch (e) { return reportError(e, "Could not reload"); }
-    drawHeader(); drawFields(); drawChildren(); timeline.reload(); workflow.reload();
+    drawHeader(); drawFields(); drawChildren(); timeline.reload(); workflow.reload(); scanBoxes.forEach((b) => b.update());
   }
+  // after a scan: the record and its lines, without touching fields being edited or the scan box's focus
+  async function refreshAfterScan() {
+    try { await fetchRow(); } catch { return; }
+    drawHeader(); if (saveBar.hidden) drawFields(); drawChildren(); timeline.reload(); scanBoxes.forEach((b) => b.update());
+  }
+
+  // ------------------------------------------------------------ scanning
+  // Each scan action (inventory.transfer_scan, inventory.count_scan ...) gets a box: a USB or Bluetooth scanner types
+  // into it and presses Enter, the camera button reads codes one after another, and every code goes to the action.
+  // What a code means, and whether it belongs here, is the database's answer; the box shows it and beeps.
+  function scanBox(a) {
+    const qtyParam = "quantity" in a.params;
+    const input = h("input", { class: "input h-11 flex-1 min-w-0 text-base sm:text-sm", placeholder: "Scan or type a code", autocomplete: "off", enterkeyhint: "go",
+      "aria-label": `${shortActionLabel(a)}: code`, onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } } });
+    const qty = qtyParam ? h("input", { class: "input h-11 w-16 text-center tabular-nums", type: "number", value: 1, step: "any", inputmode: "decimal", "aria-label": "Quantity per scan", title: "Quantity per scan" }) : null;
+    const log = h("ul", { class: "space-y-1", "aria-live": "polite" });
+    const entries = [];
+    const draw = () => log.replaceChildren(...entries.slice(0, 5).map((x, i) => h("li", { class: `flex items-start gap-2 text-sm rounded-lg px-3 py-2 ${x.ok ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" : "bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-200"} ${i ? "opacity-70" : ""}` },
+      icon(x.ok ? "check" : "alert", "w-4 h-4 mt-0.5 shrink-0"),
+      h("div", { class: "min-w-0" }, h("div", { class: "font-medium break-words" }, x.message), x.hint ? h("div", { class: "text-xs opacity-80" }, x.hint) : null),
+      h("span", { class: "ml-auto text-2xs opacity-60 font-mono shrink-0" }, x.code))));
+    async function submit(code) {
+      const args = { [a.idParam]: row.id, code };
+      if (qty) args.quantity = Number(qty.value) || 1;
+      try {
+        const r = await callAction(a.domain, a.name, args);
+        const entry = { ok: true, code, message: r?.message || "Scanned" };
+        entries.unshift(entry); draw(); refreshAfterScan();
+        return entry;
+      } catch (e) {
+        const entry = { ok: false, code, message: e.detail || e.message, hint: e.hint };
+        entries.unshift(entry); draw();
+        return entry;
+      }
+    }
+    async function go() {
+      const code = input.value.trim(); if (!code) return;
+      input.value = "";
+      const r = await submit(code); feedback(r.ok); input.focus();
+    }
+    const el = h("section", { class: "card p-4 space-y-3 border-accent/30" },
+      h("div", { class: "flex items-start gap-3" },
+        h("span", { class: "grid place-items-center w-9 h-9 rounded-lg bg-accent-soft text-accent shrink-0" }, icon("barcode", "w-5 h-5")),
+        h("div", { class: "min-w-0" }, h("h2", { class: "text-sm font-semibold text-ink" }, a.summary), h("p", { class: "text-xs text-ink-3" }, "A barcode scanner types into the box; the camera reads codes one after another."))),
+      h("div", { class: "flex gap-2" }, input, qty,
+        cameraAvailable() ? h("button", { type: "button", class: "btn h-11 px-3", "aria-label": "Scan with the camera", title: "Scan with the camera",
+          onclick: () => openScanner({ title: shortActionLabel(a), hint: label(), keepOpen: true, onCode: submit }) }, icon("camera", "w-5 h-5"), h("span", { class: "hidden sm:inline" }, "Camera")) : null,
+        h("button", { type: "button", class: "btn btn-primary h-11", onclick: go }, "Add")),
+      log);
+    return { el, update() { el.hidden = !!row.deleted_at || !fitsState(a, row); } };
+  }
+  const scanBoxes = scanActions.map(scanBox);
+  scanBoxes.forEach((b) => b.update());
 
   // ------------------------------------------------------------ related rows
   const related = h("div", { class: "space-y-4" });
@@ -285,7 +345,7 @@ export async function renderRecord(main, res, id) {
 
   clear(main).append(h("div", { class: "animate-fade-in" }, header,
     h("div", { class: "grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 px-4 sm:px-6 py-5" },
-      h("div", { class: "min-w-0 space-y-4" }, form, related, saveBar),
+      h("div", { class: "min-w-0 space-y-4" }, ...scanBoxes.map((b) => b.el), form, related, saveBar),
       h("aside", { class: "min-w-0 xl:sticky xl:top-[72px] xl:self-start space-y-4" }, workflow.el, timeline.el))));
 }
 

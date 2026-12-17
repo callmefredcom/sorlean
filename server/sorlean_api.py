@@ -56,7 +56,7 @@ READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "
              "core.workflow_run", "core.workflow_step_run"}
 PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
                     "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries",
-                    "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis"}
+                    "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis", "stock_status": "stock_status"}
 BASE_COLS = {"id", "created_at", "updated_at", "created_by", "updated_by", "deleted_at"}
 INTERNAL_COLS = {"search_vector"}   # maintained by the database, never returned
 SERVER_SET = re.compile(r"server[ -](computed|maintained|set)|\(server |^Server (computed|set)", re.I)
@@ -1147,7 +1147,7 @@ SECURITY_HEADERS = [
     ("X-Content-Type-Options", "nosniff"),
     ("X-Frame-Options", "DENY"),
     ("Referrer-Policy", "strict-origin-when-cross-origin"),
-    ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+    ("Permissions-Policy", "camera=(self), microphone=(), geolocation=()"),   # the camera reads barcodes (the browser still asks)
 ]
 
 STATUS_TEXT = {200: "OK", 201: "Created", 202: "Accepted", 204: "No Content", 304: "Not Modified", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",

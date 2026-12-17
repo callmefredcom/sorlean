@@ -19,6 +19,7 @@ In the demo, sign in as **Maria Janssens** (sales manager, who also holds the **
 Open **Point of sale → Open the till**. The till takes the whole screen: products on the left (or the whole screen on a phone), the ticket on the right (or behind the **Ticket** bar at the bottom of a phone).
 
 1. **Add products.** Tap a tile; tap again for one more. Filter by the chips (the register's screen categories) or type in the search box, which also takes a **barcode scanner**: scan, and the product is on the ticket. On a computer, `/` jumps to the search.
+   On a phone or tablet, **Scan** opens the camera: products go on the ticket one after another, with a beep. See [Barcodes and scanning](/docs/barcodes).
 2. **Adjust a line.** The `−` and `+` buttons change the quantity; tap the line itself for a big quantity stepper, a discount (−5, −10, −20 % or your own) and a note such as *gift wrap*.
 3. **Add a customer** when it matters: to put the ticket on their account, to send them an invoice (tick **Invoice**), or simply to know who bought.
 4. **Charge.** Pick how they pay. For cash, tap what the customer handed over: the exact amount, or the rounded-up amounts the till suggests (€115, €120, €150 for €113.74); **Other amount** opens a keypad. Split a ticket across methods by adding several payments. **Validate** when it is covered.

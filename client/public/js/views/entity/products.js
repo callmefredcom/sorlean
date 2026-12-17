@@ -7,6 +7,8 @@ import { openCreateModal } from "../../forms.js";
 import { workspaceTitle } from "../shell.js";
 import { fetchRows, countText, viewPage, chipRow, gridSkeleton, errorBlock, recordCard, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
+import { openScanner, cameraAvailable } from "../../scanner.js";
+import { openLabels, labelActionFor } from "../../labels.js";
 
 const KINDS = [
   { key: "all", label: "All" },
@@ -32,10 +34,20 @@ export async function renderProductsCatalog(main, res, query) {
     setQuery({ q: q || undefined });
     load();
   }, 250));
+  // a barcode or SKU typed or scanned into the search finds its product: the database indexes the variants' codes
+  const scanBtn = searchInput && cameraAvailable() ? h("button", { type: "button", class: "btn btn-icon", "aria-label": "Scan a barcode to search", title: "Scan a barcode to search",
+    onclick: () => openScanner({ title: "Find a product", hint: "Scan its barcode", onCode: (code) => { searchInput.value = code; q = code; setQuery({ q }); load(); return { ok: true, message: code }; } }) },
+    icon("camera", "w-4 h-4")) : null;
+  const labelsAction = labelActionFor(res.entity);
+  let shown = [];
+  const labelsBtn = labelsAction ? h("button", { type: "button", class: "btn", title: "Barcode labels for the products shown",
+    onclick: () => (shown.length ? openLabels(labelsAction, shown.slice(0, 200).map((r) => r.id), { title: `Labels for ${Math.min(shown.length, 200)} product${shown.length === 1 ? "" : "s"}` }) : null) },
+    icon("printer"), h("span", { class: "hidden sm:inline" }, "Print labels")) : null;
   function drawToolbar() {
     fill(toolbar,
-      searchInput ? h("div", { class: "relative w-full sm:w-auto" }, h("span", { class: "absolute left-2.5 top-2 text-ink-3 pointer-events-none" }, icon("search", "w-4 h-4")), searchInput) : null,
-      chipRow(KINDS, kind, (k) => { kind = k; drawToolbar(); load(); }, "Product kind"));
+      searchInput ? h("div", { class: "flex items-center gap-2 w-full sm:w-auto" }, h("div", { class: "relative flex-1 sm:flex-none" }, h("span", { class: "absolute left-2.5 top-2 text-ink-3 pointer-events-none" }, icon("search", "w-4 h-4")), searchInput), scanBtn) : null,
+      chipRow(KINDS, kind, (k) => { kind = k; drawToolbar(); load(); }, "Product kind"),
+      h("span", { class: "flex-1 hidden sm:block" }), labelsBtn);
   }
   drawToolbar();
 
@@ -79,6 +91,7 @@ export async function renderProductsCatalog(main, res, query) {
   }
 
   function draw(rows) {
+    shown = rows;
     if (!rows.length) {
       clear(body).append(emptyState({ icon: "box", title: q ? "No matching products" : "No products here" }));
       return;

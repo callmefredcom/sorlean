@@ -41,8 +41,11 @@ Messages, followers, activities, templates, channels, calendar, ratings — for 
 
 Products, variants, attributes, price lists, vendor prices.
 
+- `catalog_find_code` *(read)* — Read-only
 - `catalog_generate_variants` — Create the missing variants for every combination of the product's attribute values (attributes with…
 - `catalog_price` *(read)* — Unit sales price of a variant for a quantity under a price list on a date, in the price list's currency…
+- `catalog_product_assign_barcodes` — Give the variants of these products that have no barcode an in-store EAN-13 (prefix 20, reserved by GS1…
+- `catalog_product_labels` *(read)* — Read-only
 
 ## crm
 
@@ -148,14 +151,18 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 Warehouses, locations, transfers, stock movements, stock levels, lots, supply routes, carriers.
 
 - `inventory_adjust` — Set the counted on-hand quantity of a variant at an internal location (optionally one lot)
+- `inventory_apply_count` — Apply the counted quantities of a location and the locations inside it
 - `inventory_available` *(read)* — Stock position of a variant (optionally within a location subtree or for one lot)
 - `inventory_carrier_price` *(read)* — Shipping price of a carrier for a shipment (weight, volume, order total, quantity)
+- `inventory_clear_count` — Throw away the counted quantities of a location (and the locations inside it) without changing stock, to…
+- `inventory_count_scan` — Count stock by scanning
 - `inventory_landed_cost_validate` — Allocate the landed-cost lines over the done stock movements of the listed transfers (by value, quantity,…
 - `inventory_replenish` — Run the min/max reorder rules
 - `inventory_scrap` — Scrap a quantity of a variant from a location (damaged, expired)
 - `inventory_transfer_cancel` — Cancel a transfer that is not done and release its reservations
 - `inventory_transfer_confirm` — Confirm a transfer and try to reserve stock for it ("check availability"; safe to call again)
 - `inventory_transfer_return` — Create the reverse transfer of a done transfer (customer return or return to vendor)
+- `inventory_transfer_scan` — Scan a product (barcode, SKU or lot) on a receipt, delivery or internal transfer
 - `inventory_transfer_validate` — Execute a transfer
 
 ## purchasing

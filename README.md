@@ -21,7 +21,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-265 tables · 26 views · 4,022 columns · 197 business actions · 1,040 row-level security policies · 1,456 API operations
+265 tables · 27 views · 4,023 columns · 204 business actions · 1,040 row-level security policies · 1,464 API operations
 
 ---
 
@@ -261,13 +261,15 @@ server/sorlean_api.py              the generic gateway (WSGI)
 server/kv.py                       rate limits, browser sessions and caches: Redis, or in-process without it
 server/bootstrap.py                first start on a hosted platform: schema, gateway password, company, gunicorn
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (738 paths, 1,456 operations), generated
+openapi/sorlean.yaml               the whole API (746 paths, 1,464 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
-openapi/ACTIONS.md                 one-line index of the 197 business actions
+openapi/ACTIONS.md                 one-line index of the 204 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
 storefront/, site.sh               the public storefront: a second, script-free head on the same API
 client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website editor's rich text mode: vendored, its
                                    npm integrity hash verified, served same-origin
+client/public/vendor/zxing/        ZXing 0.23.0 (Apache-2.0), the camera's barcode reader where the browser has none
+                                   (iPhone, iPad): vendored, npm integrity hash verified, loaded only when needed
 client/public/docs/                the Help Docs, served at /docs and inside the app at /app/help
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
@@ -572,6 +574,7 @@ A few parts carry their own licences, which travel with them:
 |---|---|---|
 | Reference data in `packs/` and `sql/90_reference_data.sql` (Unicode CLDR, Google libphonenumber and libaddressinput, official charts of accounts) | Unicode License v3, Apache 2.0, public official texts | [packs/NOTICE](packs/NOTICE) |
 | Quill rich-text editor, vendored in `client/public/vendor/quill/` | BSD 3-Clause | [LICENSE](client/public/vendor/quill/LICENSE) |
+| ZXing barcode reader, vendored in `client/public/vendor/zxing/` | Apache 2.0 | [LICENSE](client/public/vendor/zxing/LICENSE) |
 | Inter typeface in `client/public/assets/fonts/` | SIL Open Font License 1.1 | [LICENSE-Inter.txt](client/public/assets/fonts/LICENSE-Inter.txt) |
 | Typst, downloaded at build time for PDF documents (not in the repository) | Apache 2.0 | [typst/typst](https://github.com/typst/typst) |
 

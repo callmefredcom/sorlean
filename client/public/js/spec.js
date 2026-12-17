@@ -120,7 +120,8 @@ export async function loadSpec() {
         summary: (op.summary || humanize(parts[2])).replace(/…$/, ""),
         description: op.description || "",
         readOnly: !!op["x-read-only"],
-        when: op["x-when"] || null,   // {column: [values]} the record must match for the action to apply
+        when: op["x-when"] || null,
+        labels: !!op["x-labels"],   // returns what goes on labels of the records of its *_ids argument (openLabels prints them)   // {column: [values]} the record must match for the action to apply
         params: normProps({ properties: b.properties }, b.required),
         required: b.required,
       });

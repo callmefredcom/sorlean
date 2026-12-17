@@ -500,6 +500,42 @@ create view inventory.stock_on_hand with (security_invoker = true) as
    where q.quantity <> 0;
 comment on view inventory.stock_on_hand is 'On-hand stock per variant, location, lot and package with its value at current cost.';
 
+-- where each product stands in each warehouse: on hand, promised, coming, and whether it is running low
+create view inventory.stock_status with (security_invoker = true) as
+  with onhand as (
+    select q.company_id, l.warehouse_id, q.variant_id, sum(q.quantity) as on_hand, sum(q.reserved_qty) as reserved
+      from inventory.stock_level q join inventory.location l on l.id = q.location_id and l.kind = 'internal'
+     where l.warehouse_id is not null group by 1, 2, 3),
+  moving as (
+    select m.company_id, coalesce(ld.warehouse_id, ls.warehouse_id) as warehouse_id, m.variant_id,
+           sum(core.unit_convert(m.demand_qty, m.unit_id, p.unit_id)) filter (where ld.kind = 'internal' and ls.kind <> 'internal') as incoming,
+           sum(core.unit_convert(m.demand_qty, m.unit_id, p.unit_id)) filter (where ls.kind = 'internal' and ld.kind <> 'internal') as outgoing
+      from inventory.movement m
+      join inventory.location ls on ls.id = m.source_location_id join inventory.location ld on ld.id = m.dest_location_id
+      join catalog.variant v on v.id = m.variant_id join catalog.product p on p.id = v.product_id
+     where m.state not in ('done', 'cancelled', 'draft') and coalesce(ld.warehouse_id, ls.warehouse_id) is not null
+     group by 1, 2, 3),
+  rules as (
+    select company_id, warehouse_id, variant_id, sum(min_qty) as min_qty, sum(max_qty) as max_qty from inventory.reorder_rule where active group by 1, 2, 3),
+  k as (select company_id, warehouse_id, variant_id from onhand union select company_id, warehouse_id, variant_id from moving union select company_id, warehouse_id, variant_id from rules)
+  select k.company_id, k.warehouse_id, w.name as warehouse, k.variant_id, v.product_id, p.name as product, v.sku, v.barcode,
+         trim_scale(coalesce(o.on_hand, 0)) as on_hand, trim_scale(coalesce(o.reserved, 0)) as reserved, trim_scale(coalesce(o.on_hand, 0) - coalesce(o.reserved, 0)) as available,
+         trim_scale(coalesce(mv.incoming, 0)) as incoming, trim_scale(coalesce(mv.outgoing, 0)) as outgoing,
+         trim_scale(coalesce(o.on_hand, 0) + coalesce(mv.incoming, 0) - coalesce(mv.outgoing, 0)) as forecast,
+         trim_scale(r.min_qty) as min_qty, trim_scale(r.max_qty) as max_qty,
+         case when coalesce(o.on_hand, 0) + coalesce(mv.incoming, 0) - coalesce(mv.outgoing, 0) < 0 then 'short'
+              when coalesce(o.on_hand, 0) <= 0 then 'out'
+              when r.min_qty is not null and coalesce(o.on_hand, 0) + coalesce(mv.incoming, 0) - coalesce(mv.outgoing, 0) < r.min_qty then 'low'
+              else 'ok' end as status
+    from k
+    join inventory.warehouse w on w.id = k.warehouse_id
+    join catalog.variant v on v.id = k.variant_id join catalog.product p on p.id = v.product_id
+    left join onhand o on o.company_id = k.company_id and o.warehouse_id = k.warehouse_id and o.variant_id = k.variant_id
+    left join moving mv on mv.company_id = k.company_id and mv.warehouse_id = k.warehouse_id and mv.variant_id = k.variant_id
+    left join rules r on r.company_id = k.company_id and r.warehouse_id = k.warehouse_id and r.variant_id = k.variant_id
+   where p.is_stocked and p.deleted_at is null;
+comment on view inventory.stock_status is 'Where each stocked product stands in each warehouse: on hand, reserved, available, incoming and outgoing on open transfers, the forecast, its reorder rule, and a status: short (the forecast is below zero: orders cannot all be served), out (nothing on hand), low (the forecast is under the reorder minimum) or ok.';
+
 create view inventory.movement_history with (security_invoker = true) as
   select ml.id, m.company_id, m.done_at, m.variant_id, ml.lot_id, ml.package_id, ml.quantity,
          ml.source_location_id, ls.path as source, ml.dest_location_id, ld.path as dest,

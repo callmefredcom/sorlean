@@ -11,6 +11,7 @@ import { h, icon, clear, toast, modal, emptyState, forbiddenState, fmtMoney, deb
 import { problemBox } from "../forms.js";
 import { navigate } from "../router.js";
 import { loadRegister, ticketDialog, openSessionDialog, closeSessionDialog, STATE, METHOD_ICON } from "./pos.js";
+import { openScanner, feedback, cameraAvailable } from "../scanner.js";
 
 const TONES = ["bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-violet-500", "bg-teal-500", "bg-fuchsia-500", "bg-indigo-500", "bg-orange-500", "bg-lime-600", "bg-cyan-600", "bg-pink-500"];
 const hash = (key) => { let x = 0; for (const c of String(key)) x = (x * 31 + c.charCodeAt(0)) | 0; return Math.abs(x); };
@@ -78,20 +79,38 @@ export async function renderTill(main, query = {}) {
   const search = h("input", { class: "input h-11 pl-10 text-base sm:text-sm w-full", type: "search", placeholder: "Search or scan a barcode", "aria-label": "Search products or scan a barcode",
     autocomplete: "off", enterkeyhint: "search",
     oninput: () => { q = search.value.trim().toLowerCase(); drawGrid(); },
-    onkeydown: (e) => {
+    onkeydown: async (e) => {
       if (e.key !== "Enter") return;
       e.preventDefault();
       const code = search.value.trim();
-      const exact = catalog.items.find((i) => i.barcode && i.barcode === code) || catalog.items.find((i) => i.sku && i.sku.toLowerCase() === code.toLowerCase());
+      if (!code) return;
+      // a scanner types the code and presses Enter: the database says what it is; one search hit is taken as well
+      const r = await scanned(code, { quiet: true });
+      if (r.ok) { search.value = ""; q = ""; drawGrid(); return; }
       const hits = visibleItems();
-      const pick = exact || (hits.length === 1 ? hits[0] : null);
-      if (pick) { add(pick); search.value = ""; q = ""; drawGrid(); }
+      if (hits.length === 1) { add(hits[0]); feedback(true); search.value = ""; q = ""; drawGrid(); }
+      else { feedback(false); toast(r.message, { kind: "error" }); }
     } });
+  /** A scanned code onto the ticket: catalog.find_code says which product it is, the till checks it sells it. */
+  async function scanned(code) {
+    let f;
+    try { f = await action("catalog", "find_code", { code }); } catch (e) { return { ok: false, message: e.detail || e.message }; }
+    if (f.kind === "none") return { ok: false, message: `Nothing has the code ${code}` };
+    const item = byVariant.get(f.variant_id);
+    if (!item) return { ok: false, message: `${f.name} isn't sold at this till` };
+    add(item);
+    const n = cart.filter((l) => l.item.variant_id === item.variant_id).reduce((a, l) => a + l.qty, 0);
+    return { ok: true, message: `${item.name}${n > 1 ? ` · ${n} on the ticket` : ""} · ${money(item.price)}` };
+  }
+  const camBtn = cameraAvailable() ? h("button", { type: "button", class: "h-11 px-3.5 rounded-lg border border-line bg-surface text-ink-2 hover:border-accent hover:text-ink flex items-center gap-2 shrink-0",
+    "aria-label": "Scan with the camera", title: "Scan with the camera",
+    onclick: () => openScanner({ title: "Scan products", hint: "Each product goes on the ticket", keepOpen: true, onCode: (code) => scanned(code) }) },
+    icon("camera", "w-5 h-5"), h("span", { class: "hidden sm:inline text-sm font-medium" }, "Scan")) : null;
   const chips = h("div", { class: "flex gap-2 overflow-x-auto scroll-thin pb-1 -mx-1 px-1", role: "group", "aria-label": "Categories" });
   const grid = h("div", { class: "grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-3 content-start" });
   const products = h("section", { class: "flex-1 min-w-0 flex flex-col min-h-0", "aria-label": "Products" },
     h("div", { class: "px-3 sm:px-5 pt-3 sm:pt-4 space-y-3" },
-      h("div", { class: "relative" }, h("span", { class: "absolute left-3 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" }, icon("barcode", "w-5 h-5")), search),
+      h("div", { class: "flex gap-2" }, h("div", { class: "relative flex-1 min-w-0" }, h("span", { class: "absolute left-3 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" }, icon("barcode", "w-5 h-5")), search), camBtn),
       chips),
     h("div", { class: "flex-1 min-h-0 overflow-y-auto scroll-thin px-3 sm:px-5 pt-3 pb-28 lg:pb-6" }, grid));
 

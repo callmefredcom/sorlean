@@ -4,6 +4,7 @@ import { spec, listHref, recordHref, humanize } from "../spec.js";
 import { canRead } from "../state.js";
 import { h, icon, modal, debounce } from "../ui.js";
 import { navigate } from "../router.js";
+import { openScanner, cameraAvailable } from "../scanner.js";
 
 let open = null;
 
@@ -18,7 +19,11 @@ export function openPalette(initial = "") {
   const m = modal({
     bare: true, size: "lg", top: true,
     body: h("div", { class: "flex flex-col min-h-0" },
-      h("div", { class: "flex items-center gap-2.5 px-4 border-b border-line" }, icon("search", "w-4 h-4 text-ink-3"), input, h("kbd", { class: "kbd" }, "Esc")),
+      h("div", { class: "flex items-center gap-2.5 px-4 border-b border-line" }, icon("search", "w-4 h-4 text-ink-3"), input,
+        cameraAvailable() ? h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Scan a barcode to search", title: "Scan a barcode to search",
+          onclick: () => openScanner({ title: "Scan to search", hint: "A product's barcode or SKU", onCode: (code) => { input.value = code; active = 0; search(); input.focus(); return { ok: true, message: code }; } }) },
+          icon("camera", "w-4 h-4")) : null,
+        h("kbd", { class: "kbd hidden sm:inline-flex" }, "Esc")),
       list,
       h("div", { class: "flex items-center gap-3 px-4 h-9 border-t border-line text-2xs text-ink-3" },
         h("span", { class: "flex items-center gap-1" }, h("kbd", { class: "kbd" }, "↑"), h("kbd", { class: "kbd" }, "↓"), "navigate"),

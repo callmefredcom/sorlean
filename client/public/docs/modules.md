@@ -58,6 +58,8 @@ Requests for quotation, purchase orders, vendor bills from orders, and purchase 
 
 Warehouses, locations, transfers, the stock ledger, lots, supply routes, reorder rules, carriers and landed costs.
 
+The **Inventory** screen gathers the day's work: open receipts, deliveries and transfers (each with a scan box), stock per product and warehouse with what is short, out or low (`inventory.stock_status`), and stock counts. See [Barcodes and scanning](/docs/barcodes).
+
 - **Key tables:** `inventory.warehouse`, `inventory.location`, `inventory.transfer`, `inventory.transfer_type`, `inventory.movement` (the stock ledger), `inventory.movement_line`, `inventory.stock_level` (derived, never written directly), `inventory.lot`, `inventory.supply_route`, `inventory.supply_rule`, `inventory.reorder_rule`, `inventory.carrier`, `inventory.landed_cost`.
 - **Key actions:** `inventory.transfer_confirm` (reserve stock), `inventory.transfer_validate` (execute it; leftovers go to a backorder), `inventory.transfer_return`, `inventory.transfer_cancel`, `inventory.adjust` (set a counted quantity), `inventory.scrap`, `inventory.available`, `inventory.replenish` (run the min/max rules), `inventory.landed_cost_validate`.
 

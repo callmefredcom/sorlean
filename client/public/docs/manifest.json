@@ -175,6 +175,13 @@
       ]
     },
     {
+      "slug": "barcodes",
+      "section": "Using Sorlean",
+      "title": "Barcodes and scanning",
+      "summary": "Scanners and the phone camera: scan at the till, receive and ship by scanning, count stock by scanning, print barcode labels, find products by their code.",
+      "keywords": ["barcode", "scan", "scanner", "camera", "ean", "upc", "sku", "label", "labels", "print labels", "stock count", "inventory count", "picking", "receiving", "lot", "serial"]
+    },
+    {
       "slug": "point-of-sale",
       "section": "Using Sorlean",
       "title": "The point of sale",

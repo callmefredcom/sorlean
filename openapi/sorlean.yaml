@@ -17394,6 +17394,57 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /catalog/actions/find_code:
+    post:
+      operationId: catalog_find_code
+      tags:
+      - catalog
+      summary: Read-only
+      description: 'Read-only: what a scanned or typed code is: a product variant by its barcode (UPC and EAN-13 alike) or
+        SKU, or a lot/serial number with its product. Returns {kind: variant | lot | none, variant_id, product_id, name, label,
+        barcode, sku, lot_id, lot, matched}.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: catalog.find_code
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  description: Code.
+              required:
+              - code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /catalog/actions/generate_variants:
     post:
       operationId: catalog_generate_variants
@@ -17505,6 +17556,122 @@ paths:
                     type:
                     - number
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/actions/product_assign_barcodes:
+    post:
+      operationId: catalog_product_assign_barcodes
+      tags:
+      - catalog
+      summary: Give the variants of these products that have no barcode an in-store EAN-13 (prefix 20, reserved by GS1…
+      description: 'Give the variants of these products that have no barcode an in-store EAN-13 (prefix 20, reserved by GS1
+        for use inside a company), so they can be labelled and scanned. Existing barcodes are kept. Returns how many variants
+        got one.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: catalog.product_assign_barcodes
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the products.
+                  x-references: catalog.product
+              required:
+              - product_ids
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /catalog/actions/product_labels:
+    post:
+      operationId: catalog_product_labels
+      tags:
+      - catalog
+      summary: Read-only
+      description: 'Read-only: what goes on the labels of these products, one entry per variant: name, variant, price taxes
+        included with its currency, and the code to print as bars (the barcode, else the SKU) with its symbology (ean13, upca,
+        ean8, code128; null when there is nothing to print).
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: catalog.product_labels
+      x-labels: true
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the products.
+                  x-references: catalog.product
+              required:
+              - product_ids
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -42217,6 +42384,64 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /inventory/actions/apply_count:
+    post:
+      operationId: inventory_apply_count
+      tags:
+      - inventory
+      summary: Apply the counted quantities of a location and the locations inside it
+      description: 'Apply the counted quantities of a location and the locations inside it: each counted product is adjusted
+        to its count (inventory.adjust), and its count is cleared. Products that were not counted are left as they are. Returns
+        how many were adjusted.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: inventory.apply_count
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                location_id:
+                  type: integer
+                  format: int64
+                  description: Id of the location.
+                  x-references: inventory.location
+              required:
+              - location_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /inventory/actions/available:
     post:
       operationId: inventory_available
@@ -42352,6 +42577,126 @@ paths:
                     type:
                     - number
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /inventory/actions/clear_count:
+    post:
+      operationId: inventory_clear_count
+      tags:
+      - inventory
+      summary: Throw away the counted quantities of a location (and the locations inside it) without changing stock, to…
+      description: 'Throw away the counted quantities of a location (and the locations inside it) without changing stock,
+        to start the count again. Returns how many counts were cleared.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: inventory.clear_count
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                location_id:
+                  type: integer
+                  format: int64
+                  description: Id of the location.
+                  x-references: inventory.location
+              required:
+              - location_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /inventory/actions/count_scan:
+    post:
+      operationId: inventory_count_scan
+      tags:
+      - inventory
+      summary: Count stock by scanning
+      description: 'Count stock by scanning: adds p_quantity (one by default; negative to correct a scan) to the counted quantity
+        of the scanned product (or lot) at this location. Nothing changes in stock until inventory.apply_count. Returns {name,
+        counted, on_hand, difference, message}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: inventory.count_scan
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                location_id:
+                  type: integer
+                  format: int64
+                  description: Id of the location.
+                  x-references: inventory.location
+                code:
+                  type: string
+                  description: Code.
+                quantity:
+                  type: number
+                  default: 1
+                  description: Quantity.
+              required:
+              - location_id
+              - code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -42725,6 +43070,75 @@ paths:
                     - integer
                     - 'null'
                     format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /inventory/actions/transfer_scan:
+    post:
+      operationId: inventory_transfer_scan
+      tags:
+      - inventory
+      summary: Scan a product (barcode, SKU or lot) on a receipt, delivery or internal transfer
+      description: 'Scan a product (barcode, SKU or lot) on a receipt, delivery or internal transfer: adds p_quantity (one
+        by default) to what is picked for that product, taking prepared quantities first. Validating the transfer then moves
+        exactly what was scanned, the rest going to a backorder. Fails with not_on_transfer when the product is not on it.
+        Returns {name, done, demand, complete, over, message}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: inventory.transfer_scan
+      x-when:
+        state:
+        - draft
+        - waiting
+        - ready
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transfer_id:
+                  type: integer
+                  format: int64
+                  description: Id of the transfer.
+                  x-references: inventory.transfer
+                code:
+                  type: string
+                  description: Code.
+                quantity:
+                  type: number
+                  default: 1
+                  description: Quantity.
+              required:
+              - transfer_id
+              - code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -46762,6 +47176,69 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/InventoryStockOnHand'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /inventory/stock_status:
+    get:
+      operationId: inventory_stock_status_list
+      tags:
+      - inventory
+      summary: List stock status
+      description: 'Where each stocked product stands in each warehouse: on hand, reserved, available, incoming and outgoing
+        on open transfers, the forecast, its reorder rule, and a status: short (the forecast is below zero: orders cannot
+        all be served), out (nothing on hand), low (the forecast is under the reorder minimum) or ok.
+
+
+        Returns a page of inventory.stock_status rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: sku
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where sku equals this value.
+      - name: barcode
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where barcode equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryStockStatus'
                   next_cursor:
                     type:
                     - string
@@ -82155,6 +82632,14 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+        codes:
+          type: array
+          items:
+            type: string
+          x-label: Codes
+          description: Barcodes and SKUs of the product's active variants, so that searching a code finds the product (server
+            maintained).
+          readOnly: true
     CatalogProductCombo:
       type: object
       description: Choice groups that make up a combo product.
@@ -97533,6 +98018,118 @@ components:
           - 'null'
           format: date-time
           description: Received timestamp.
+          readOnly: true
+    InventoryStockStatus:
+      type: object
+      description: 'Where each stocked product stands in each warehouse: on hand, reserved, available, incoming and outgoing
+        on open transfers, the forecast, its reorder rule, and a status: short (the forecast is below zero: orders cannot
+        all be served), out (nothing on hand), low (the forecast is under the reorder minimum) or ok.'
+      properties:
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Warehouse id.
+          readOnly: true
+        warehouse:
+          type:
+          - string
+          - 'null'
+          description: Warehouse.
+          readOnly: true
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product variant.
+          readOnly: true
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product.
+          readOnly: true
+        product:
+          type:
+          - string
+          - 'null'
+          description: Product.
+          readOnly: true
+        sku:
+          type:
+          - string
+          - 'null'
+          description: Sku.
+          readOnly: true
+        barcode:
+          type:
+          - string
+          - 'null'
+          description: Barcode.
+          readOnly: true
+        on_hand:
+          type:
+          - number
+          - 'null'
+          description: On hand.
+          readOnly: true
+        reserved:
+          type:
+          - number
+          - 'null'
+          description: Reserved.
+          readOnly: true
+        available:
+          type:
+          - number
+          - 'null'
+          description: Available.
+          readOnly: true
+        incoming:
+          type:
+          - number
+          - 'null'
+          description: Incoming.
+          readOnly: true
+        outgoing:
+          type:
+          - number
+          - 'null'
+          description: Outgoing.
+          readOnly: true
+        forecast:
+          type:
+          - number
+          - 'null'
+          description: Forecast.
+          readOnly: true
+        min_qty:
+          type:
+          - number
+          - 'null'
+          description: Min qty.
+          readOnly: true
+        max_qty:
+          type:
+          - number
+          - 'null'
+          description: Max qty.
+          readOnly: true
+        status:
+          type:
+          - string
+          - 'null'
+          description: Status.
           readOnly: true
     InventoryStorageCategory:
       type: object

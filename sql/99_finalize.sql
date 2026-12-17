@@ -61,7 +61,7 @@ insert into core.custom_field (entity, key, label, data_type, help) values
 insert into core.search_field (entity, field, weight, position) values
  ('core.party', 'name', 'A', 1), ('core.party', 'email', 'B', 2), ('core.party', 'ref', 'B', 3), ('core.party', 'vat', 'B', 4),
  ('core.party', 'additional_emails', 'C', 5), ('core.party', 'phone', 'C', 6), ('core.party', 'additional_phones', 'C', 7), ('core.party', 'city', 'D', 8),
- ('catalog.product', 'name', 'A', 1), ('catalog.product', 'sales_description', 'D', 2),
+ ('catalog.product', 'name', 'A', 1), ('catalog.product', 'sales_description', 'D', 2), ('catalog.product', 'codes', 'A', 3),
  ('catalog.variant', 'sku', 'A', 1), ('catalog.variant', 'barcode', 'A', 2),
  ('crm.lead', 'name', 'A', 1), ('crm.lead', 'company_name', 'B', 2), ('crm.lead', 'contact_name', 'B', 3), ('crm.lead', 'email', 'B', 4),
  ('sales.sales_order', 'name', 'A', 1), ('sales.sales_order', 'client_ref', 'B', 2),

@@ -9,6 +9,7 @@ import { canRead, canWrite, isShowroom } from "../state.js";
 import { h, icon, clear, toast, modal, emptyState, forbiddenState, fmtMoney, fmtDate, fmtRelative, badge, popover, debounce } from "../ui.js";
 import { problemBox } from "../forms.js";
 import { navigate } from "../router.js";
+import { openLabels, labelActionFor } from "../labels.js";
 import { viewPage, reloadOnCompanyChange } from "./entity/common.js";
 
 export const STATE = { draft: ["Open", "badge-amber"], paid: ["Paid", "badge-green"], done: ["Closed", "badge-gray"], cancelled: ["Cancelled", "badge-gray"] };
@@ -267,7 +268,8 @@ function productsPanel(regs) {
     bulk.replaceChildren(h("span", { class: "font-medium text-ink" }, `${selected.size} selected`), h("span", { class: "flex-1" }),
       h("button", { type: "button", class: "btn btn-sm", onclick: async () => { if (await setTill([...selected], true)) { toast(`${selected.size} on the till`); selected.clear(); draw(); } } }, icon("plus", "w-3.5 h-3.5"), "Put on the till"),
       h("button", { type: "button", class: "btn btn-sm", onclick: async () => { if (await setTill([...selected], false)) { toast(`${selected.size} taken off the till`); selected.clear(); draw(); } } }, icon("minus", "w-3.5 h-3.5"), "Take off"),
-      h("button", { type: "button", class: "btn btn-sm", onclick: (e) => categoryPicker(e.currentTarget, [], (ids) => setTill([...selected], null, ids), "Set for the selection") }, icon("grid", "w-3.5 h-3.5"), "Categories…"));
+      h("button", { type: "button", class: "btn btn-sm", onclick: (e) => categoryPicker(e.currentTarget, [], (ids) => setTill([...selected], null, ids), "Set for the selection") }, icon("grid", "w-3.5 h-3.5"), "Categories…"),
+      labelActionFor("catalog.product") ? h("button", { type: "button", class: "btn btn-sm", onclick: () => openLabels(labelActionFor("catalog.product"), [...selected]) }, icon("printer", "w-3.5 h-3.5"), "Print labels") : null);
     if (!products.length) { listEl.replaceChildren(h("p", { class: "px-4 py-8 text-sm text-ink-3 text-center" }, "No sellable product in the catalogue yet.")); return; }
     if (!rows.length) {
       listEl.replaceChildren(h("p", { class: "px-4 py-8 text-sm text-ink-3 text-center" },
