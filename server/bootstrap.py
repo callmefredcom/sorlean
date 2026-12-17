@@ -239,6 +239,20 @@ def prepare():
     return psycopg.conninfo.make_conninfo(**gw), owner, keys_path, site_key
 
 
+try:
+    from gunicorn.glogging import Logger as _GunicornLogger
+except ImportError:   # fetch-typst and prepare run without gunicorn
+    _GunicornLogger = None
+
+if _GunicornLogger:
+    class AccessLogger(_GunicornLogger):
+        """gunicorn's logger, minus the platform's /health probe (every 30 seconds) so the access log shows real traffic."""
+        def access(self, resp, req, environ, request_time):
+            if req.path == "/health" and environ.get("HTTP_USER_AGENT", "").startswith("RailwayHealthCheck/"):
+                return
+            super().access(resp, req, environ, request_time)
+
+
 def serve():
     ensure_typst()
     gateway_dsn, owner, keys_path, site_key = prepare()
@@ -255,7 +269,7 @@ def serve():
     say(f"starting gunicorn on port {port} with {workers} worker(s)")
     os.chdir(ROOT)
     os.execvpe(sys.executable, [sys.executable, "-m", "gunicorn", "-w", workers, "--threads", os.environ.get("SORLEAN_THREADS", "8"),
-                                "-b", f"[::]:{port}", "--timeout", "120", "--access-logfile", "-", "--forwarded-allow-ips", "*",
+                                "-b", f"[::]:{port}", "--timeout", "120", "--access-logfile", "-", "--logger-class", "server.bootstrap.AccessLogger", "--forwarded-allow-ips", "*",
                                 "server.sorlean_api:create_app()"], env)
 
 
