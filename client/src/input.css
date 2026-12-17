@@ -287,3 +287,10 @@
   .hero-link.is-drawn, .hero-alarm, .hero-ping, .hero-badge.is-pop, .hero-pop, .hero-tile.is-bump, .hero-line { animation: none; }
   .hero-cursor { display: none; }
 }
+
+/* Landing docking diagram: the next app, still to be built, breathes (and stays still for reduced motion). */
+.next-app { transform-box: fill-box; transform-origin: center; animation: next-app-breathe 3s ease-in-out infinite; }
+.next-app rect { animation: next-app-stroke 3s ease-in-out infinite; }
+@keyframes next-app-breathe { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes next-app-stroke { 0%, 100% { stroke: rgb(var(--line-strong)); } 50% { stroke: rgb(var(--accent) / .7); } }
+@media (prefers-reduced-motion: reduce) { .next-app, .next-app rect { animation: none; } }
