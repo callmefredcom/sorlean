@@ -113,6 +113,137 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/downtime_end:
+    post:
+      operationId: mfg_downtime_end
+      tags:
+      - mfg
+      summary: The work centre runs again
+      description: 'The work centre runs again: closes its open downtime, emits mfg.downtime.ended. Returns the number of
+        logs closed (0 when it was not down). Operators resume with mfg.work_order_start.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.downtime_end
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                work_center_id:
+                  type: integer
+                  format: int64
+                  description: Id of the work center.
+                  x-references: mfg.work_center
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - work_center_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/downtime_start:
+    post:
+      operationId: mfg_downtime_start
+      tags:
+      - mfg
+      summary: Report that a work centre has stopped
+      description: 'Report that a work centre has stopped: a breakdown, a changeover, waiting for material, planned maintenance
+        (the reason code decides). Opens a downtime log, closes the operators'' running time logs at that station, emits mfg.downtime.started.
+        Calling it again while the station is down returns the open log. Returns the downtime log''s id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.downtime_start
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                work_center_id:
+                  type: integer
+                  format: int64
+                  description: Id of the work center.
+                  x-references: mfg.work_center
+                reason_code:
+                  type: string
+                  description: Reason code.
+                note:
+                  type: string
+                  description: Optional.
+                equipment_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: mfg.equipment
+              required:
+              - work_center_id
+              - reason_code
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /mfg/actions/explode:
     post:
       operationId: mfg_explode
@@ -174,6 +305,129 @@ paths:
                         bom_line_id:
                           type: integer
                           format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/maintenance_request_from_downtime:
+    post:
+      operationId: mfg_maintenance_request_from_downtime
+      tags:
+      - mfg
+      summary: Raise a corrective maintenance request from a downtime log (the breakdown's equipment and station, top…
+      description: 'Raise a corrective maintenance request from a downtime log (the breakdown''s equipment and station, top
+        priority, first open stage). Returns the request, the existing one if it was already raised. The breakdown-response
+        workflow calls it as its first step.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.maintenance_request_from_downtime
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                time_log_id:
+                  type: integer
+                  format: int64
+                  description: Id of the time log.
+                  x-references: mfg.time_log
+              required:
+              - time_log_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/oee:
+    post:
+      operationId: mfg_oee
+      tags:
+      - mfg
+      summary: Read-only
+      description: 'Read-only: overall equipment effectiveness of a work centre over a period. availability = run / (run +
+        unplanned downtime); performance = standard minutes of the units reported / run minutes (capped at 100); quality =
+        good / (good + scrap); oee = the product. A factor with nothing to measure counts as 100. Planned downtime is reported
+        but not held against the station.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: mfg.oee
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                work_center_id:
+                  type: integer
+                  format: int64
+                  description: Id of the work center.
+                  x-references: mfg.work_center
+                from:
+                  type: string
+                  format: date-time
+                  description: From.
+                to:
+                  type: string
+                  format: date-time
+                  description: To.
+              required:
+              - work_center_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -503,6 +757,69 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/shift_at:
+    post:
+      operationId: mfg_shift_at
+      tags:
+      - mfg
+      summary: Read-only
+      description: 'Read-only: the shift running at a moment (now by default) in a plant, in that plant''s time zone; the
+        company-wide shifts apply where the plant has none. Null outside every shift.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: mfg.shift_at
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                at:
+                  type: string
+                  format: date-time
+                  description: 'Default: today / now.'
+                plant_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: mfg.plant
+                company_id:
+                  type: integer
+                  format: int64
+                  description: 'Default: the active company.'
+                  x-references: core.company
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /mfg/actions/unbuild:
     post:
       operationId: mfg_unbuild
@@ -567,6 +884,80 @@ paths:
                     - integer
                     - 'null'
                     format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/actions/work_order_output:
+    post:
+      operationId: mfg_work_order_output
+      tags:
+      - mfg
+      summary: Report output at an operation
+      description: 'Report output at an operation: good units, and scrap with its reason. Adds to the work order''s produced
+        and scrap quantities, feeds the quality part of OEE.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: mfg.work_order_output
+      x-when:
+        state:
+        - ready
+        - in_progress
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                work_order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the work order.
+                  x-references: mfg.work_order
+                good_qty:
+                  type: number
+                  description: Good qty.
+                scrap_qty:
+                  type: number
+                  default: 0
+                  description: Scrap qty.
+                scrap_reason_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.lookup
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - work_order_id
+              - good_qty
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1619,6 +2010,246 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /mfg/downtime_reasons:
+    get:
+      operationId: mfg_downtime_reason_list
+      tags:
+      - mfg
+      summary: List downtime reasons
+      description: 'Why a work centre stops. Unplanned reasons (a breakdown, a changeover, waiting for material) count against
+        availability; planned ones (scheduled maintenance, no production scheduled) are taken out of the planned time instead.
+
+
+        Returns a page of mfg.downtime_reason rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - breakdown
+          - setup
+          - changeover
+          - material
+          - no_operator
+          - quality
+          - planned
+          - other
+        description: Only rows where category equals this value.
+      - name: planned
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where planned equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgDowntimeReason'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: mfg_downtime_reason_create
+      tags:
+      - mfg
+      summary: Create a downtime reason
+      description: Creates a mfg.downtime_reason row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgDowntimeReasonInput'
+              - type: object
+                required:
+                - code
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgDowntimeReason'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/downtime_reasons/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_downtime_reason_get
+      tags:
+      - mfg
+      summary: Get a downtime reason
+      description: Returns one mfg.downtime_reason row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgDowntimeReason'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_downtime_reason_update
+      tags:
+      - mfg
+      summary: Update a downtime reason
+      description: Changes the given fields of a mfg.downtime_reason row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgDowntimeReasonInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgDowntimeReason'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_downtime_reason_delete
+      tags:
+      - mfg
+      summary: Delete a downtime reason
+      description: Deletes a mfg.downtime_reason row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /mfg/equipment:
     get:
       operationId: mfg_equipment_list
@@ -1856,6 +2487,64 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /mfg/floor_status:
+    get:
+      operationId: mfg_floor_status_list
+      tags:
+      - mfg
+      summary: List floor status
+      description: 'The floor right now, one row per active work centre: where it stands (plant, line, position), whether
+        it is running, idle, down or in a planned stop and since when, the open downtime and its reason, the operators and
+        operation on it, the shift, and today''s OEE against target.
+
+
+        Returns a page of mfg.floor_status rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgFloorStatus'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /mfg/maintenance_requests:
     get:
       operationId: mfg_maintenance_request_list
@@ -1939,6 +2628,13 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: downtime_log_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where downtime_log_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -2091,6 +2787,746 @@ paths:
       - mfg
       summary: Delete a maintenance request
       description: Deletes a mfg.maintenance_request row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/oee_daily:
+    get:
+      operationId: mfg_oee_daily_list
+      tags:
+      - mfg
+      summary: List oee daily
+      description: 'OEE per work centre and day (plant local time) for the last 90 days, with its three factors and the station''s
+        target.
+
+
+        Returns a page of mfg.oee_daily rows (view (read-only, derived)), filtered by the query parameters, restricted to
+        what the user may see.'
+      parameters:
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgOeeDaily'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /mfg/output_logs:
+    get:
+      operationId: mfg_output_log_list
+      tags:
+      - mfg
+      summary: List output logs
+      description: 'What an operation produced, reported from the floor: good units and scrap with its reason, by whom and
+        on which shift. The work order''s produced and scrap quantities are the sums (mfg.work_order_output).
+
+
+        Returns a page of mfg.output_log rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: work_order_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_order_id equals this value.
+      - name: work_center_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where work_center_id equals this value.
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where user_id equals this value.
+      - name: shift_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where shift_id equals this value.
+      - name: scrap_reason_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where scrap_reason_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgOutputLog'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: mfg_output_log_create
+      tags:
+      - mfg
+      summary: Create a output log
+      description: Creates a mfg.output_log row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgOutputLogInput'
+              - type: object
+                required:
+                - work_order_id
+                - work_center_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgOutputLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/output_logs/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_output_log_get
+      tags:
+      - mfg
+      summary: Get a output log
+      description: Returns one mfg.output_log row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgOutputLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_output_log_update
+      tags:
+      - mfg
+      summary: Update a output log
+      description: Changes the given fields of a mfg.output_log row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgOutputLogInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgOutputLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_output_log_delete
+      tags:
+      - mfg
+      summary: Delete a output log
+      description: Deletes a mfg.output_log row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/plants:
+    get:
+      operationId: mfg_plant_list
+      tags:
+      - mfg
+      summary: List plants
+      description: 'A production site: the building, its warehouse, its working calendar and local time zone. Production lines,
+        shifts and work centres belong to one.
+
+
+        Returns a page of mfg.plant rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where warehouse_id equals this value.
+      - name: calendar_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where calendar_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgPlant'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: mfg_plant_create
+      tags:
+      - mfg
+      summary: Create a plant
+      description: Creates a mfg.plant row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgPlantInput'
+              - type: object
+                required:
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgPlant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/plants/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_plant_get
+      tags:
+      - mfg
+      summary: Get a plant
+      description: Returns one mfg.plant row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgPlant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_plant_update
+      tags:
+      - mfg
+      summary: Update a plant
+      description: Changes the given fields of a mfg.plant row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgPlantInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgPlant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_plant_delete
+      tags:
+      - mfg
+      summary: Delete a plant
+      description: Deletes a mfg.plant row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/production_lines:
+    get:
+      operationId: mfg_production_line_list
+      tags:
+      - mfg
+      summary: List production lines
+      description: 'A line or cell of a plant: the ordered group of work centres a product flows through. A plant may also
+        hold stand-alone work centres (a workshop) outside any line.
+
+
+        Returns a page of mfg.production_line rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: plant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where plant_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: calendar_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where calendar_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgProductionLine'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: mfg_production_line_create
+      tags:
+      - mfg
+      summary: Create a production line
+      description: Creates a mfg.production_line row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgProductionLineInput'
+              - type: object
+                required:
+                - plant_id
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgProductionLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/production_lines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_production_line_get
+      tags:
+      - mfg
+      summary: Get a production line
+      description: Returns one mfg.production_line row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgProductionLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_production_line_update
+      tags:
+      - mfg
+      summary: Update a production line
+      description: Changes the given fields of a mfg.production_line row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgProductionLineInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgProductionLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_production_line_delete
+      tags:
+      - mfg
+      summary: Delete a production line
+      description: Deletes a mfg.production_line row. Refused with 409 while other rows reference it; documents with history
         (posted entries, done stock movements) can only be cancelled or reversed through their actions.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2690,6 +4126,232 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /mfg/shifts:
+    get:
+      operationId: mfg_shift_list
+      tags:
+      - mfg
+      summary: List shifts
+      description: 'A working period of a plant (or of the whole company when plant_id is empty): a name, start and end time
+        in the plant''s time zone, and the ISO weekdays (1 = Monday) it runs on. A shift whose end is before its start crosses
+        midnight. Time logs and OEE are attributed to the shift running when they start.
+
+
+        Returns a page of mfg.shift rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: plant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where plant_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MfgShift'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: mfg_shift_create
+      tags:
+      - mfg
+      summary: Create a shift
+      description: Creates a mfg.shift row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/MfgShiftInput'
+              - type: object
+                required:
+                - name
+                - start_time
+                - end_time
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgShift'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /mfg/shifts/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: mfg_shift_get
+      tags:
+      - mfg
+      summary: Get a shift
+      description: Returns one mfg.shift row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgShift'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: mfg_shift_update
+      tags:
+      - mfg
+      summary: Update a shift
+      description: Changes the given fields of a mfg.shift row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfgShiftInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfgShift'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: mfg_shift_delete
+      tags:
+      - mfg
+      summary: Delete a shift
+      description: Deletes a mfg.shift row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /mfg/time_logs:
     get:
       operationId: mfg_time_log_list
@@ -2739,7 +4401,29 @@ paths:
           - performance
           - quality
           - availability
+          - planned
         description: Only rows where loss_type equals this value.
+      - name: shift_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where shift_id equals this value.
+      - name: reason_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where reason_id equals this value.
+      - name: equipment_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where equipment_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -2917,7 +4601,7 @@ paths:
       tags:
       - mfg
       summary: List work center loads
-      description: 'Open workload and 30-day overall equipment effectiveness per work centre.
+      description: 'Open workload and 30-day overall equipment effectiveness per work centre (see mfg.oee).
 
 
         Returns a page of mfg.work_center_load rows (view (read-only, derived)), filtered by the query parameters, restricted
@@ -3025,6 +4709,20 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: plant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where plant_id equals this value.
+      - name: line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where line_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -4029,6 +5727,114 @@ components:
             type: integer
             format: int64
           description: Blocked by ids.
+    MfgDowntimeReason:
+      type: object
+      description: Why a work centre stops. Unplanned reasons (a breakdown, a changeover, waiting for material) count against
+        availability; planned ones (scheduled maintenance, no production scheduled) are taken out of the planned time instead.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        code:
+          type: string
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type: string
+          enum:
+          - breakdown
+          - setup
+          - changeover
+          - material
+          - no_operator
+          - quality
+          - planned
+          - other
+          description: Category.
+          default: other
+        planned:
+          type: boolean
+          description: 'Planned downtime is not an availability loss: the station was never expected to run.'
+          default: false
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgDowntimeReasonInput:
+      type: object
+      description: Writable fields of mfg.downtime_reason.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        code:
+          type: string
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        category:
+          type: string
+          enum:
+          - breakdown
+          - setup
+          - changeover
+          - material
+          - no_operator
+          - quality
+          - planned
+          - other
+          description: Category.
+          default: other
+        planned:
+          type: boolean
+          description: 'Planned downtime is not an availability loss: the station was never expected to run.'
+          default: false
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
     MfgEquipment:
       type: object
       description: 'Maintainable asset: machine, tool, vehicle, IT device.'
@@ -4282,6 +6088,184 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+    MfgFloorStatus:
+      type: object
+      description: 'The floor right now, one row per active work centre: where it stands (plant, line, position), whether
+        it is running, idle, down or in a planned stop and since when, the open downtime and its reason, the operators and
+        operation on it, the shift, and today''s OEE against target.'
+      properties:
+        work_center_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Work center id.
+          readOnly: true
+        work_center:
+          type:
+          - string
+          - 'null'
+          description: Work center.
+          readOnly: true
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        plant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Plant id.
+          readOnly: true
+        plant:
+          type:
+          - string
+          - 'null'
+          description: Plant.
+          readOnly: true
+        line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Line id.
+          readOnly: true
+        line:
+          type:
+          - string
+          - 'null'
+          description: Line.
+          readOnly: true
+        sequence:
+          type:
+          - integer
+          - 'null'
+          description: Display order (lower first).
+          readOnly: true
+        state:
+          type:
+          - string
+          - 'null'
+          description: Life-cycle state.
+          readOnly: true
+        since:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Since.
+          readOnly: true
+        downtime_log_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Downtime log id.
+          readOnly: true
+        downtime_reason:
+          type:
+          - string
+          - 'null'
+          description: Downtime reason.
+          readOnly: true
+        downtime_category:
+          type:
+          - string
+          - 'null'
+          description: Downtime category.
+          readOnly: true
+        equipment_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Equipment id.
+          readOnly: true
+        equipment:
+          type:
+          - string
+          - 'null'
+          description: Equipment.
+          readOnly: true
+        operators:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Operators.
+          readOnly: true
+        current_work_order_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Current work order id.
+          readOnly: true
+        current_operation:
+          type:
+          - string
+          - 'null'
+          description: Current operation.
+          readOnly: true
+        current_production:
+          type:
+          - string
+          - 'null'
+          description: Current production.
+          readOnly: true
+        shift_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Shift id.
+          readOnly: true
+        shift:
+          type:
+          - string
+          - 'null'
+          description: Shift.
+          readOnly: true
+        oee_today:
+          type:
+          - number
+          - 'null'
+          description: Oee today.
+          readOnly: true
+        availability_today:
+          type:
+          - number
+          - 'null'
+          description: Availability today.
+          readOnly: true
+        good_today:
+          type:
+          - number
+          - 'null'
+          description: Good today.
+          readOnly: true
+        scrap_today:
+          type:
+          - number
+          - 'null'
+          description: Scrap today.
+          readOnly: true
+        oee_target:
+          type:
+          - number
+          - 'null'
+          description: Oee target.
+          readOnly: true
     MfgMaintenanceRequest:
       type: object
       description: Request to fix (corrective) or service (preventive, optionally recurring via RRULE) a piece of equipment.
@@ -4412,6 +6396,14 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        downtime_log_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.time_log
+          description: The downtime this request was raised from (mfg.maintenance_request_from_downtime), when a breakdown
+            started it. Id of a mfg.time_log row.
     MfgMaintenanceRequestInput:
       type: object
       description: Writable fields of mfg.maintenance_request.
@@ -4506,6 +6498,496 @@ components:
           - string
           - 'null'
           description: Free-text description.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+        downtime_log_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.time_log
+          description: The downtime this request was raised from (mfg.maintenance_request_from_downtime), when a breakdown
+            started it. Id of a mfg.time_log row.
+    MfgOeeDaily:
+      type: object
+      description: OEE per work centre and day (plant local time) for the last 90 days, with its three factors and the station's
+        target.
+      properties:
+        work_center_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Work center id.
+          readOnly: true
+        work_center:
+          type:
+          - string
+          - 'null'
+          description: Work center.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
+        plant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Plant id.
+          readOnly: true
+        line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Line id.
+          readOnly: true
+        day:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Day.
+          readOnly: true
+        run_minutes:
+          type:
+          - number
+          - 'null'
+          description: Run minutes.
+          readOnly: true
+        downtime_minutes:
+          type:
+          - number
+          - 'null'
+          description: Downtime minutes.
+          readOnly: true
+        planned_downtime_minutes:
+          type:
+          - number
+          - 'null'
+          description: Planned downtime minutes.
+          readOnly: true
+        good_qty:
+          type:
+          - number
+          - 'null'
+          description: Good qty.
+          readOnly: true
+        scrap_qty:
+          type:
+          - number
+          - 'null'
+          description: Scrap qty.
+          readOnly: true
+        availability:
+          type:
+          - number
+          - 'null'
+          description: Availability.
+          readOnly: true
+        performance:
+          type:
+          - number
+          - 'null'
+          description: Performance.
+          readOnly: true
+        quality:
+          type:
+          - number
+          - 'null'
+          description: Quality.
+          readOnly: true
+        oee:
+          type:
+          - number
+          - 'null'
+          description: Oee.
+          readOnly: true
+        oee_target:
+          type:
+          - number
+          - 'null'
+          description: Oee target.
+          readOnly: true
+    MfgOutputLog:
+      type: object
+      description: 'What an operation produced, reported from the floor: good units and scrap with its reason, by whom and
+        on which shift. The work order''s produced and scrap quantities are the sums (mfg.work_order_output).'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        work_order_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_order
+          description: Id of a mfg.work_order row.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        shift_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.shift
+          description: Id of a mfg.shift row.
+        at:
+          type: string
+          format: date-time
+          description: At.
+        good_qty:
+          type: number
+          description: Good qty.
+          default: 0
+        scrap_qty:
+          type: number
+          description: Scrap qty.
+          default: 0
+        scrap_reason_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.lookup
+          description: A core.lookup of scope inventory.scrap_reason (the same reasons the warehouse uses). Id of a core.lookup
+            row.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    MfgOutputLogInput:
+      type: object
+      description: Writable fields of mfg.output_log.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        work_order_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_order
+          description: Id of a mfg.work_order row.
+        work_center_id:
+          type: integer
+          format: int64
+          x-references: mfg.work_center
+          description: Id of a mfg.work_center row.
+        user_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Id of a core.app_user row.
+        shift_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.shift
+          description: Id of a mfg.shift row.
+        at:
+          type: string
+          format: date-time
+          description: At.
+        good_qty:
+          type: number
+          description: Good qty.
+          default: 0
+        scrap_qty:
+          type: number
+          description: Scrap qty.
+          default: 0
+        scrap_reason_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.lookup
+          description: A core.lookup of scope inventory.scrap_reason (the same reasons the warehouse uses). Id of a core.lookup
+            row.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    MfgPlant:
+      type: object
+      description: 'A production site: the building, its warehouse, its working calendar and local time zone. Production lines,
+        shifts and work centres belong to one.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: The warehouse whose stock the plant consumes and produces into. Id of a inventory.warehouse row.
+        calendar_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.work_calendar
+          description: Id of a core.work_calendar row.
+        timezone:
+          type: string
+          description: 'IANA name (Europe/Brussels): shifts and OEE days are reckoned in the plant''s local time.'
+          default: UTC
+        address:
+          type:
+          - string
+          - 'null'
+          description: Address.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgPlantInput:
+      type: object
+      description: Writable fields of mfg.plant.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        warehouse_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.warehouse
+          description: The warehouse whose stock the plant consumes and produces into. Id of a inventory.warehouse row.
+        calendar_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.work_calendar
+          description: Id of a core.work_calendar row.
+        timezone:
+          type: string
+          description: 'IANA name (Europe/Brussels): shifts and OEE days are reckoned in the plant''s local time.'
+          default: UTC
+        address:
+          type:
+          - string
+          - 'null'
+          description: Address.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgProductionLine:
+      type: object
+      description: 'A line or cell of a plant: the ordered group of work centres a product flows through. A plant may also
+        hold stand-alone work centres (a workshop) outside any line.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        plant_id:
+          type: integer
+          format: int64
+          x-references: mfg.plant
+          description: Id of a mfg.plant row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        calendar_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.work_calendar
+          description: Id of a core.work_calendar row.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgProductionLineInput:
+      type: object
+      description: Writable fields of mfg.production_line.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        plant_id:
+          type: integer
+          format: int64
+          x-references: mfg.plant
+          description: Id of a mfg.plant row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
+        calendar_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.work_calendar
+          description: Id of a core.work_calendar row.
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -5067,6 +7549,125 @@ components:
           - string
           - 'null'
           description: Internal note.
+    MfgShift:
+      type: object
+      description: 'A working period of a plant (or of the whole company when plant_id is empty): a name, start and end time
+        in the plant''s time zone, and the ISO weekdays (1 = Monday) it runs on. A shift whose end is before its start crosses
+        midnight. Time logs and OEE are attributed to the shift running when they start.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        plant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.plant
+          description: Id of a mfg.plant row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        start_time:
+          type: string
+          format: time
+          description: Start time.
+        end_time:
+          type: string
+          format: time
+          description: End time.
+        weekdays:
+          type: array
+          items:
+            type: integer
+          description: Weekdays.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    MfgShiftInput:
+      type: object
+      description: Writable fields of mfg.shift.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        plant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.plant
+          description: Id of a mfg.plant row.
+        name:
+          type: string
+          description: Display name / title.
+        code:
+          type:
+          - string
+          - 'null'
+          description: Short unique code.
+        start_time:
+          type: string
+          format: time
+          description: Start time.
+        end_time:
+          type: string
+          format: time
+          description: End time.
+        weekdays:
+          type: array
+          items:
+            type: integer
+          description: Weekdays.
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
     MfgTimeLog:
       type: object
       description: Time spent (or lost) at a work centre, the basis for work-order duration, labour cost and OEE.
@@ -5140,13 +7741,38 @@ components:
           - performance
           - quality
           - availability
-          description: Loss type.
+          - planned
+          description: 'productive: the station runs. availability: unplanned downtime (counts against availability). planned:
+            scheduled downtime (outside planned time). performance and quality: lesser losses noted by hand.'
           default: productive
         reason:
           type:
           - string
           - 'null'
           description: Reason.
+        shift_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.shift
+          description: The shift running when the log started (server set by the downtime and work-order actions). Id of a
+            mfg.shift row.
+          readOnly: true
+        reason_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.downtime_reason
+          description: 'For downtime: the reason, from the company''s list. Id of a mfg.downtime_reason row.'
+        equipment_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.equipment
+          description: 'For a breakdown: the piece of equipment that failed. Id of a mfg.equipment row.'
     MfgTimeLogInput:
       type: object
       description: Writable fields of mfg.time_log.
@@ -5189,13 +7815,29 @@ components:
           - performance
           - quality
           - availability
-          description: Loss type.
+          - planned
+          description: 'productive: the station runs. availability: unplanned downtime (counts against availability). planned:
+            scheduled downtime (outside planned time). performance and quality: lesser losses noted by hand.'
           default: productive
         reason:
           type:
           - string
           - 'null'
           description: Reason.
+        reason_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.downtime_reason
+          description: 'For downtime: the reason, from the company''s list. Id of a mfg.downtime_reason row.'
+        equipment_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.equipment
+          description: 'For a breakdown: the piece of equipment that failed. Id of a mfg.equipment row.'
     MfgWorkCenter:
       type: object
       description: Machine or work station where operations are performed, with capacity and hourly cost.
@@ -5294,6 +7936,26 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        plant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.plant
+          description: The plant the station stands in. Set from the line when a line is given; a stand-alone station names
+            only its plant. Id of a mfg.plant row.
+        line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.production_line
+          description: The production line the station belongs to, and its position on it (sequence). Id of a mfg.production_line
+            row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
     MfgWorkCenterInput:
       type: object
       description: Writable fields of mfg.work_center.
@@ -5361,9 +8023,29 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        plant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.plant
+          description: The plant the station stands in. Set from the line when a line is given; a stand-alone station names
+            only its plant. Id of a mfg.plant row.
+        line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: mfg.production_line
+          description: The production line the station belongs to, and its position on it (sequence). Id of a mfg.production_line
+            row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+          default: 10
     MfgWorkCenterLoad:
       type: object
-      description: Open workload and 30-day overall equipment effectiveness per work centre.
+      description: Open workload and 30-day overall equipment effectiveness per work centre (see mfg.oee).
       properties:
         work_center_id:
           type:
@@ -5514,8 +8196,12 @@ components:
           description: Finished timestamp.
         produced_qty:
           type: number
-          description: Produced qty.
-          default: 0
+          description: Good units reported at this operation through mfg.work_order_output (server computed).
+          readOnly: true
+        scrap_qty:
+          type: number
+          description: Units rejected at this operation, reported through mfg.work_order_output (server computed).
+          readOnly: true
     MfgWorkOrderInput:
       type: object
       description: Writable fields of mfg.work_order.
@@ -5578,10 +8264,6 @@ components:
           - 'null'
           format: date-time
           description: Finished timestamp.
-        produced_qty:
-          type: number
-          description: Produced qty.
-          default: 0
   parameters:
     Id:
       name: id

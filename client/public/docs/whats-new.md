@@ -2,6 +2,15 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — the plant floor
+
+- **The Plant floor screen.** A live wall display in the left menu: every station as a tile in line order, coloured by state with a running timer, the reason and equipment of every stop, today's OEE against target. Report a stop or the station running again from a tile; **Wall mode** fills a shop-floor screen. See [The Plant floor screen](/docs/manufacturing#the-plant-floor-screen).
+- **Where and when.** Plants with their warehouse, calendar and time zone; production lines; work centres placed on them; shifts in local time, overnight ones included. See [Manufacturing and the plant floor](/docs/manufacturing).
+- **Stops and output from the floor.** `mfg.downtime_start` and `mfg.downtime_end` record why a station stops (the company's own reasons, planned or not) and emit events; `mfg.work_order_output` reports good units and scrap per operation.
+- **OEE that means something.** Availability, performance and quality computed from the logs, per period (`mfg.oee`), per day (`mfg.oee_daily`) and for today on the live `mfg.floor_status` view, one row per station with its state, reason, operators and shift.
+- **A breakdown answered by a workflow.** The demo's *Breakdown response* raises the maintenance request the moment a station stops for a breakdown, routes the repair to a technician and waits for the station to report back up.
+- **Diagrams in the Help Docs.** Pages can now draw a workflow as boxes and arrows (`:::flow`), as this one does.
+
 ## 18 December 2026 — Users & access
 
 - **Invite people in one step.** **Users & access** in the left menu (administrators) invites someone by name and e-mail, with their roles and companies, and mails them a sign-in link from you. No password, no generic screens to fill. See [Invite your team and manage access](/docs/users-access).

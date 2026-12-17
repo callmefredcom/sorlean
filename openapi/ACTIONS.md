@@ -171,13 +171,19 @@ Requests for quotation, purchase orders, vendor bills, agreements.
 Bills of materials, production orders, work orders, repair, maintenance.
 
 - `mfg_bom_cost` *(read)* — Standard unit cost of a BoM
+- `mfg_downtime_end` — The work centre runs again
+- `mfg_downtime_start` — Report that a work centre has stopped
 - `mfg_explode` *(read)* — Components needed to produce a quantity with a BoM, with kit sub-assemblies expanded
+- `mfg_maintenance_request_from_downtime` — Raise a corrective maintenance request from a downtime log (the breakdown's equipment and station, top…
+- `mfg_oee` *(read)* — Read-only
 - `mfg_production_availability` *(read)* — Component availability of a production order
 - `mfg_production_cancel` — Cancel a production order that is not done, releasing component reservations
 - `mfg_production_confirm` — Confirm a draft production order
 - `mfg_production_done` — Complete a production order
 - `mfg_repair_set_state` — Advance a repair order
+- `mfg_shift_at` *(read)* — Read-only
 - `mfg_unbuild` — Disassemble a quantity of a manufactured product back into its components at a location
+- `mfg_work_order_output` — Report output at an operation
 - `mfg_work_order_start` — Start (or resume) working on a work order
 - `mfg_work_order_stop` — Pause the current user's work on a work order, or finish the work order (p_finish) which makes the next…
 

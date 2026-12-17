@@ -66,6 +66,7 @@ Every table and view of the default schema, grouped by domain. Drag to pan, scro
 | `27_bank_feeds.sql` | PSD2 bank feeds: consent, sync and error states |
 | `28_signin.sql` | Magic-link sign-in: single-use, hashed, rate-capped tokens exchanged for a session |
 | `29_storefront.sql` | The public website's contract: token-gated reads and writes for a public site head (pages, shop, cart, checkout, payment, order status, blog, jobs, contact form to CRM) |
+| `30_plant_floor.sql` | The shop floor around manufacturing: plants, lines and shifts, downtime with reasons, output and scrap per operation, OEE and the live floor view |
 | `90_reference_data.sql` | Countries, currencies and languages (generated) |
 | `99_finalize.sql` | `core.apply_conventions()`, column grants, seed roles, field restrictions, jobs |
 

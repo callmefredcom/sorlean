@@ -175,6 +175,30 @@
       ]
     },
     {
+      "slug": "manufacturing",
+      "section": "Using Sorlean",
+      "title": "Manufacturing and the plant floor",
+      "summary": "Plants, lines and work centres, shifts, downtime with reasons, output and scrap, OEE, the live Plant floor screen and wall display, and the breakdown-response workflow.",
+      "keywords": [
+        "manufacturing",
+        "wall display",
+        "plant floor",
+        "plant",
+        "factory",
+        "production line",
+        "work centre",
+        "shift",
+        "downtime",
+        "breakdown",
+        "oee",
+        "scrap",
+        "equipment",
+        "maintenance",
+        "shop floor",
+        "mes"
+      ]
+    },
+    {
       "slug": "localisation",
       "section": "Using Sorlean",
       "title": "Countries, taxes and currencies",

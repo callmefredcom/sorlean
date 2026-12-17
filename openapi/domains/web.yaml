@@ -2713,7 +2713,7 @@ paths:
       operationId: web_content_progress_list
       tags:
       - web
-      summary: List content progresses
+      summary: List content progress
       description: 'A learner''s progress on one lesson.
 
 

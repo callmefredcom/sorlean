@@ -40,7 +40,8 @@ READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "
              "web.page_view", "marketing.link_click", "inventory.stock_level", "accounting.reconciliation",
              "core.workflow_run", "core.workflow_step_run"}
 PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
-                    "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries"}
+                    "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries",
+                    "floor_status": "floor_status", "oee_daily": "oee_daily"}
 # entities with a printable document: GET /{domain}/{resources}/{id}/pdf (reports/*.typ via server/pdf.py)
 PDF_DOCS = {
     "accounting.journal_entry": "the customer invoice, credit note or vendor bill (types customer_invoice, customer_credit_note, vendor_bill, vendor_credit_note; other types return 404)",
@@ -443,7 +444,7 @@ def build_resource(rel, paths, schemas):
     kind = "view (read-only, derived)" if is_view else "table"
     paths[base] = {"get": {
         "operationId": f"{op}_list", "tags": [tag],
-        "summary": f"List {plural(label)}",
+        "summary": f"List {label if PLURAL_OVERRIDES.get(name) == name else plural(label)}",   # 'equipment', 'floor status': no plural
         "description": f"{desc}\n\nReturns a page of {full} rows ({kind}), filtered by the query parameters, restricted to what the user may see.",
         "parameters": list_params,
         "responses": {"200": {"description": "A page of rows.", "content": {"application/json": {"schema": page}}}, **ERRORS_READ}}}

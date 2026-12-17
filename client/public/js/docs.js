@@ -127,6 +127,13 @@ export function renderMarkdown(md, ctx) {
       blocks.push(stepsBlock(buf, ctx));
       continue;
     }
+    if ((m = /^:::flow(?:\s+(.*))?$/.exec(line))) {
+      const buf = []; i++;
+      while (i < lines.length && !/^:::\s*$/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      blocks.push(flowBlock(buf, (m[1] || "").trim(), ctx));
+      continue;
+    }
     if ((m = /^(#{1,3})\s+(.*)$/.exec(line))) {
       const level = m[1].length, text = m[2].trim();
       i++;
@@ -218,6 +225,41 @@ function codeBlock(code, lang) {
     btn);
 }
 
+// ":::flow Caption" — a workflow diagram: one node per line, "- kind | Title | note", drawn as boxes joined by arrows
+// (a row on wide screens, a column on phones). The kind colours the box: person (someone does it), action (a call to
+// the API or a function), auto (the database does it by itself), event (something emitted), state (where the record
+// stands), decision. A line "-> words" labels the arrow after the node above it.
+const FLOW_KINDS = {
+  person:   ["userCheck", "border-violet-300 dark:border-violet-500/40 bg-violet-50 dark:bg-violet-500/10", "Someone does this"],
+  action:   ["bolt",      "border-accent/40 bg-accent-soft/60", "An action: a call to the API or a function"],
+  auto:     ["database",  "border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10", "The database does this by itself"],
+  event:    ["pulse",     "border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10", "An event other things can react to"],
+  state:    ["grid",      "border-line bg-surface", "Where the record stands"],
+  decision: ["workflow",  "border-line-strong bg-subtle", "A choice"],
+};
+function flowBlock(lines, caption, ctx) {
+  const nodes = [];
+  for (const raw of lines) {
+    const l = raw.trim();
+    let m;
+    if ((m = /^->\s*(.*)$/.exec(l)) && nodes.length) nodes[nodes.length - 1].arrow = m[1].trim();
+    else if ((m = /^- (\w+) \| ([^|]+)(?:\| (.*))?$/.exec(l))) nodes.push({ kind: FLOW_KINDS[m[1]] ? m[1] : "state", title: m[2].trim(), note: (m[3] || "").trim(), arrow: "" });
+  }
+  const items = [];
+  nodes.forEach((n, idx) => {
+    const [ic, cls, tip] = FLOW_KINDS[n.kind];
+    items.push(h("div", { class: `flex-1 min-w-[11rem] max-w-xs rounded-lg border px-3 py-2.5 ${cls}`, title: tip, role: "listitem" },
+      h("div", { class: "flex items-center gap-1.5 text-sm font-medium text-ink" }, icon(ic, "w-3.5 h-3.5 shrink-0 opacity-70"), n.title),
+      n.note ? h("p", { class: "text-xs text-ink-2 leading-5 mt-1" }, inline(n.note, ctx)) : null));
+    if (idx < nodes.length - 1) items.push(h("div", { class: "flex md:flex-col items-center gap-1 text-ink-3 self-center px-1", "aria-hidden": "true" },
+      h("span", { class: "md:hidden" }, icon("chevronDown", "w-4 h-4")), h("span", { class: "hidden md:inline" }, icon("chevronRight", "w-4 h-4")),
+      n.arrow ? h("span", { class: "text-2xs whitespace-nowrap max-w-[7rem] md:max-w-[6rem] truncate", title: n.arrow }, n.arrow) : null));
+  });
+  return h("figure", { class: "my-6" },
+    h("div", { class: "flex flex-col md:flex-row md:flex-wrap items-stretch md:items-start gap-2 rounded-xl border border-line bg-subtle/40 p-3", role: "list", "aria-label": caption || "Workflow" }, items),
+    caption ? h("figcaption", { class: "text-xs text-ink-3 mt-2" }, inline(caption, ctx)) : null);
+}
+
 // ":::steps" — one line per step: "- id | Title | link | description"
 function stepsBlock(lines, ctx) {
   const steps = lines.map((l) => /^- ([a-z0-9-]+) \| ([^|]+)\| ([^|]*)\| (.*)$/.exec(l.trim())).filter(Boolean)
@@ -286,7 +328,7 @@ export function searchIndex() {
   })().catch((e) => { indexP = null; throw e; }));
 }
 
-const plain = (s) => s.replace(/```[\s\S]*?```/g, " ").replace(/:::schema-map[\s\S]*?:::/g, " ").replace(/:::steps[\s\S]*?:::/g, (b) => b.replace(/^- [a-z0-9-]+ \|/gm, " ").replace(/\|\s*\/app\/\S*\s*\|/g, ". ").replace(/\|/g, " ").replace(/:::(steps)?/g, " ")).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+const plain = (s) => s.replace(/```[\s\S]*?```/g, " ").replace(/:::schema-map[\s\S]*?:::/g, " ").replace(/:::flow[\s\S]*?:::/g, (b) => b.replace(/^- \w+ \|/gm, " ").replace(/^->/gm, " ").replace(/\|/g, " ").replace(/:::(flow)?/g, " ")).replace(/:::steps[\s\S]*?:::/g, (b) => b.replace(/^- [a-z0-9-]+ \|/gm, " ").replace(/\|\s*\/app\/\S*\s*\|/g, ". ").replace(/\|/g, " ").replace(/:::(steps)?/g, " ")).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
   .replace(/[`*>#|]/g, " ").replace(/\[!(NOTE|TIP|WARNING)\]/g, " ").replace(/\s+/g, " ").trim();
 
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");

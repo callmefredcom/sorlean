@@ -67,8 +67,8 @@ Quantities only change by moving stock between locations, so every change has a 
 
 Bills of materials, production orders and work orders, repairs, equipment and maintenance.
 
-- **Key tables:** `mfg.bom`, `mfg.bom_line`, `mfg.bom_operation`, `mfg.production_order`, `mfg.work_order`, `mfg.work_center`, `mfg.repair_order`, `mfg.equipment`, `mfg.maintenance_request`.
-- **Key actions:** `mfg.production_confirm` (reserves components, creates work orders), `mfg.production_done` (consumes components, receives the product at actual cost), `mfg.work_order_start`, `mfg.work_order_stop`, `mfg.repair_set_state`, `mfg.unbuild`, `mfg.bom_cost`, `mfg.explode`.
+- **Key tables:** `mfg.bom`, `mfg.bom_line`, `mfg.bom_operation`, `mfg.production_order`, `mfg.work_order`, `mfg.work_center`, `mfg.repair_order`, `mfg.equipment`, `mfg.maintenance_request`; the plant floor: `mfg.plant`, `mfg.production_line`, `mfg.shift`, `mfg.downtime_reason`, `mfg.time_log`, `mfg.output_log`, with the views `mfg.floor_status` and `mfg.oee_daily`. See [Manufacturing and the plant floor](/docs/manufacturing).
+- **Key actions:** `mfg.production_confirm` (reserves components, creates work orders), `mfg.production_done` (consumes components, receives the product at actual cost), `mfg.work_order_start`, `mfg.work_order_stop`, `mfg.work_order_output` (good units and scrap), `mfg.downtime_start` and `mfg.downtime_end` (a station stops and runs again), `mfg.maintenance_request_from_downtime`, `mfg.oee`, `mfg.shift_at`, `mfg.repair_set_state`, `mfg.unbuild`, `mfg.bom_cost`, `mfg.explode`.
 
 ## Accounting
 

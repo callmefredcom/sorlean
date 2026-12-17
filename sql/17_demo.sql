@@ -237,11 +237,11 @@ create function demo.modules() returns table (code text, label text, requires te
     ('accounting', 'Bank statement and reconciliation, manual and asset entries, revaluation', '{sales,purchasing}'::text[]),
     ('hr_ops',     'Time off, attendance, expenses, recruitment, fleet',         '{people}'::text[]),
     ('project',    'Projects, milestones, tasks and sub-tasks, timesheets',      '{contacts,people}'::text[]),
-    ('mfg',        'Bills of materials, work centres, production, unbuild, repair, maintenance', '{catalog,inventory}'::text[]),
+    ('mfg',        'Bills of materials, a plant with its line, shifts and stations, production, downtime and OEE, repair, maintenance', '{catalog,inventory}'::text[]),
     ('pos',        'Register, sessions and tickets posted to the books',         '{contacts,catalog,inventory}'::text[]),
     ('web',        'Website, shop and web orders, blog, forum, e-learning, surveys', '{catalog,sales}'::text[]),
     ('marketing',  'Campaigns, mailing lists and mailings, tracked links, events', '{contacts,crm,sales}'::text[]),
-    ('workflows',  'Approval, onboarding and month-end workflows with live runs', '{people}'::text[]),
+    ('workflows',  'Approval, onboarding, month-end and breakdown-response workflows with live runs', '{people}'::text[]),
     ('assets',     'Fixed assets with depreciation, a prepaid-expense deferral, an approved budget', '{purchasing,accounting}'::text[]),
     ('collections', 'Payment reminders, a SEPA credit-transfer batch and mandate, a queued e-invoice', '{accounting}'::text[]),
     ('tax_extras', 'Early-payment discount term, EU One-Stop Shop', '{sales}'::text[]),
@@ -484,7 +484,7 @@ create function demo.default_users() returns table (login text, name text, email
    ('sue',   'Sue Vermeulen',  'sue.vermeulen',  '+32 2 675 40 22', 'Account Executive',    'internal', 'Europe/Brussels', array['employee','sales_user'],     array['crm','sales']),
    ('alex',  'Alex Dubois',    'alex.dubois',    '+32 2 675 40 30', 'Accountant',           'internal', 'Europe/Brussels', array['employee','accountant'],     array['accounting','sales','purchasing','pos']),
    ('hana',  'Hana Wouters',   'hana.wouters',   '+32 2 675 40 40', 'HR Officer',           'internal', 'Europe/Brussels', array['employee','hr_officer'],     array['people','hr_ops']),
-   ('will',  'Will De Backer', 'will.debacker',  '+32 3 541 22 10', 'Warehouse Lead',       'internal', 'Europe/Brussels', array['employee','inventory_user'], array['inventory','purchasing','mfg']),
+   ('will',  'Will De Backer', 'will.debacker',  '+32 3 541 22 10', 'Warehouse Lead',       'internal', 'Europe/Brussels', array['employee','inventory_user','mfg_user'], array['inventory','purchasing','mfg']),
    ('robo',  'Robo Assistant', 'robo',           null,              'AI agent (read-only)', 'agent',    'UTC',             array['agent_readonly'],            '{}'::text[]),
    ('globex','(first customer contact)', null,   null,              null,                   'portal',   'Europe/Brussels', array['portal'],                    array['sales','project','web'])
   ) u(login, name, email, phone, job, kind, tz, roles, relevant)
@@ -1697,6 +1697,7 @@ declare
   w inventory.warehouse := demo.warehouse(p_company); v_shared boolean := demo.shared(p_blueprint); v_cid bigint; v_unit bigint := demo.unit('Unit');
   cheap bigint[]; v_kit bigint; v_booth bigint; v_box bigint; v_frame bigint; v_kit_v bigint; v_booth_v bigint; v_box_v bigint; v_frame_v bigint;
   wc_asm bigint; wc_pack bigint; b_kit bigint; b_booth bigint; b_box bigint; op1 bigint; op2 bigint; op3 bigint; op4 bigint;
+  v_plant bigint; v_line bigint; v_line2 bigint; wc_uph bigint; wc_cnc bigint; wc_edg bigint; wc_rpr bigint; sh_m bigint; sh_a bigint; eq_saw bigint; eq_lbl bigint; v_scrap bigint; v_dt int := 0; v_out int := 0; wo2 record;
   c_desk bigint; c_chair bigint; c_arm bigint; c_panel bigint; c_dock bigint; c_note bigint; c_pen bigint; c_org bigint; c_head bigint;
   mo bigint; wo record; v_back bigint; v_mos int := 0; v_ub bigint; rep bigint; eq bigint; v_will bigint := coalesce(demo.user_by_role(p_company, 'inventory_user'), demo.admin(p_company));
   v_admin bigint := demo.admin(p_company); st_new bigint; st_prog bigint; st_done bigint; st_scrap bigint; v_cust bigint; v_sup bigint; m bigint; v_cat bigint; v_sector text := demo.bp(p_blueprint, 'sector', 'wholesale');
@@ -1815,17 +1816,104 @@ begin
   values (p_company, 'Annual inspection', eq, 'preventive', st_done, 1, v_will, v_admin, 'Warehouse', (current_date - 120)::timestamptz + interval '9 hours', 2, (current_date - 120)::timestamptz + interval '11 hours', 'Statutory inspection passed.');
   insert into mfg.equipment (company_id, name, category, serial_no, model, work_center_id, owner_id, technician_id, team, location, cost, effective_on, expected_mtbf_days)
   values (p_company, 'Panel saw', 'Workshop', 'PS-' || (7100 + p_company), 'Altendorf F45', wc_asm, v_will, v_will, 'Workshop', 'Workshop', 18500, current_date - 600, 365) returning id into eq;
+  eq_saw := eq;
   insert into mfg.maintenance_request (company_id, name, equipment_id, work_center_id, kind, stage_id, priority, owner_id, requested_by, team, scheduled_at, duration_hours, rrule, description)
   values (p_company, 'Quarterly blade change and calibration', eq, wc_asm, 'preventive', st_new, 1, v_will, v_will, 'Workshop', (current_date + 12)::timestamptz + interval '8 hours', 2, 'FREQ=MONTHLY;INTERVAL=3', 'Recurring preventive maintenance.');
   insert into mfg.equipment (company_id, name, category, serial_no, model, owner_id, technician_id, team, location, cost, effective_on)
   values (p_company, 'Label printer – dock', 'IT', 'ZBR-' || (300 + p_company), 'Zebra ZT411', v_will, v_will, 'Warehouse', 'Warehouse – dock', 1290, current_date - 400) returning id into eq;
+  eq_lbl := eq;
   insert into mfg.maintenance_request (company_id, name, equipment_id, kind, stage_id, priority, owner_id, requested_by, team, description)
   values (p_company, 'Labels smudged, print head to clean', eq, 'corrective', st_new, 0, v_will, v_will, 'Warehouse', 'Every third label is unreadable.');
   insert into mfg.equipment (company_id, name, category, serial_no, model, owner_id, technician_id, team, location, cost, effective_on, warranty_until, scrapped_on, active)
   values (p_company, 'Espresso machine – showroom (old)', 'Showroom', 'ESP-' || (20 + p_company), 'Jura X8', v_admin, v_will, 'Facilities', 'Showroom', 2400, current_date - 1500, current_date - 770, current_date - 30, false) returning id into eq;
   insert into mfg.maintenance_request (company_id, name, equipment_id, kind, stage_id, priority, owner_id, requested_by, team, closed_at, description)
   values (p_company, 'Boiler failure – beyond economic repair', eq, 'corrective', st_scrap, 1, v_admin, v_admin, 'Facilities', (current_date - 30)::timestamptz + interval '16 hours', 'Replaced by the Espresso Machine Pro from stock.');
-  return jsonb_build_object('products', 4, 'boms', 3, 'work_centers', 2, 'production_orders', v_mos, 'done', (select count(*) from mfg.production_order where company_id = p_company and state = 'done' and kind = 'manufacture'),
+  -- the plant floor: one plant in Brussels time with a line the two stations sit on, two shifts, the reasons a station stops
+  insert into mfg.plant (company_id, name, code, warehouse_id, timezone, address) values (p_company, 'Antwerp plant', 'ANT', w.id, 'Europe/Brussels', 'Noorderlaan 140, 2030 Antwerpen') returning id into v_plant;
+  insert into mfg.production_line (company_id, plant_id, name, code, sequence) values (p_company, v_plant, 'Booth line', 'L1', 10) returning id into v_line;
+  update mfg.work_center set line_id = v_line, sequence = 10 where id = wc_asm;
+  update mfg.work_center set line_id = v_line, sequence = 20 where id = wc_pack;
+  update mfg.equipment set work_center_id = wc_pack where id = eq_lbl;
+  -- the rest of the floor: upholstery between assembly and packing, a panel line feeding it, and a repair bench off any line
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, 'Upholstery', 'UPH', 1, 45, v_line, 15, 80) returning id into wc_uph;
+  insert into mfg.production_line (company_id, plant_id, name, code, sequence) values (p_company, v_plant, 'Panel line', 'L2', 20) returning id into v_line2;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, 'CNC router', 'CNC', 1, 80, v_line2, 10, 85) returning id into wc_cnc;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, 'Edge bander', 'EDG', 1, 50, v_line2, 20, 85) returning id into wc_edg;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, plant_id) values (p_company, 'Repair bench', 'RPR', 1, 40, v_plant) returning id into wc_rpr;
+  insert into mfg.shift (company_id, plant_id, name, code, start_time, end_time) values (p_company, v_plant, 'Morning', 'M', '06:00', '14:00') returning id into sh_m;
+  insert into mfg.shift (company_id, plant_id, name, code, start_time, end_time) values (p_company, v_plant, 'Afternoon', 'A', '14:00', '22:00') returning id into sh_a;
+  insert into mfg.downtime_reason (company_id, code, name, category, planned) values
+    (p_company, 'BRK', 'Breakdown', 'breakdown', false), (p_company, 'CHG', 'Changeover', 'changeover', false), (p_company, 'MAT', 'Waiting for material', 'material', false),
+    (p_company, 'NOP', 'No operator', 'no_operator', false), (p_company, 'PM', 'Planned maintenance', 'planned', true), (p_company, 'OTH', 'Other', 'other', false);
+  -- the wait for headsets at packing, now with its reason and shift; a changeover yesterday; a saw breakdown last week that took two hours
+  update mfg.time_log t set reason_id = (select id from mfg.downtime_reason where company_id = p_company and code = 'MAT'), shift_id = mfg.shift_at(t.started_at, v_plant, p_company)
+   where t.work_center_id = wc_pack and t.loss_type = 'availability';
+  insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason, reason_id, shift_id)
+  values (wc_asm, v_will, (current_date - 1)::timestamptz + interval '13 hours 35 minutes', (current_date - 1)::timestamptz + interval '14 hours', 'availability', 'Booth to box change',
+          (select id from mfg.downtime_reason where company_id = p_company and code = 'CHG'), sh_m);
+  insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason, reason_id, equipment_id, shift_id)
+  values (wc_asm, v_will, (current_date - 6)::timestamptz + interval '9 hours 10 minutes', (current_date - 6)::timestamptz + interval '11 hours 15 minutes', 'availability', 'Blade guard sensor fault',
+          (select id from mfg.downtime_reason where company_id = p_company and code = 'BRK'), eq_saw, sh_m);
+  insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason, reason_id, shift_id)
+  values (wc_asm, v_will, (current_date - 13)::timestamptz + interval '6 hours', (current_date - 13)::timestamptz + interval '8 hours', 'planned', 'Quarterly blade change',
+          (select id from mfg.downtime_reason where company_id = p_company and code = 'PM'), sh_m);
+  v_dt := 4;
+  -- the finished operations ran on the day their order was planned, in the morning shift, a little slower than standard
+  update mfg.time_log t set started_at = s.day + interval '8 hours', ended_at = s.day + interval '8 hours' + make_interval(mins => round(s.expected_minutes * 1.1)::int),
+                            shift_id = sh_m
+    from (select x.id as work_order_id, x.expected_minutes, coalesce(p.planned_start, p.created_at)::date::timestamptz as day
+            from mfg.work_order x join mfg.production_order p on p.id = x.production_id where p.company_id = p_company and x.state = 'done') s
+   where t.work_order_id = s.work_order_id;
+  update mfg.work_order x set started_at = t.started_at, finished_at = t.ended_at, actual_minutes = round(extract(epoch from t.ended_at - t.started_at) / 60.0, 2)
+    from mfg.time_log t where t.work_order_id = x.id and x.state = 'done';
+  -- today: the assembly line started the next booth's frame an hour ago; packing ran until the headsets ran out
+  for wo2 in select x.id from mfg.work_order x join mfg.production_order p on p.id = x.production_id
+             where p.company_id = p_company and x.work_center_id = wc_asm and x.state in ('pending', 'ready') and p.state = 'confirmed' order by p.id, x.sequence limit 1 loop
+    perform mfg.work_order_start(wo2.id);
+    update mfg.time_log set started_at = now() - interval '55 minutes', user_id = v_will, shift_id = mfg.shift_at(now(), v_plant, p_company) where work_order_id = wo2.id and ended_at is null;
+    update mfg.work_order set started_at = now() - interval '55 minutes' where id = wo2.id;
+    perform mfg.work_order_output(wo2.id, 1, 0, null, 'First frame of the order');
+    update mfg.output_log set at = now() - interval '20 minutes', shift_id = mfg.shift_at(now(), v_plant, p_company) where work_order_id = wo2.id;
+  end loop;
+  insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, shift_id)
+  values (wc_pack, v_will, now() - interval '5 hours', now() - interval '3 hours', 'productive', sh_m);
+  -- the assembly line ran before yesterday's changeover and before last week's breakdown
+  insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, shift_id) values
+    (wc_asm, v_will, (current_date - 1)::timestamptz + interval '8 hours', (current_date - 1)::timestamptz + interval '13 hours 30 minutes', 'productive', sh_m),
+    (wc_asm, v_will, (current_date - 6)::timestamptz + interval '6 hours 30 minutes', (current_date - 6)::timestamptz + interval '9 hours 5 minutes', 'productive', sh_m),
+    (wc_asm, v_will, (current_date - 6)::timestamptz + interval '11 hours 20 minutes', (current_date - 6)::timestamptz + interval '14 hours', 'productive', sh_m);
+  -- what the finished operations made: their quantity, with a little scrap at assembly
+  select id into v_scrap from core.lookup where scope = 'inventory.scrap_reason' order by id limit 1;
+  for wo2 in select x.id, x.work_center_id, x.finished_at, p.quantity, x.sequence from mfg.work_order x join mfg.production_order p on p.id = x.production_id
+             where p.company_id = p_company and x.state = 'done' loop
+    insert into mfg.output_log (work_order_id, work_center_id, user_id, shift_id, at, good_qty, scrap_qty, scrap_reason_id, note)
+    values (wo2.id, wo2.work_center_id, v_will, mfg.shift_at(coalesce(wo2.finished_at, now()), v_plant, p_company), coalesce(wo2.finished_at, now()),
+            wo2.quantity, case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then 1 else 0 end, case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then v_scrap end,
+            case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then 'One frame kit bent in transport' end);
+    update mfg.work_order set produced_qty = wo2.quantity, scrap_qty = case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then 1 else 0 end where id = wo2.id;
+    v_out := v_out + 1;
+  end loop;
+  -- the rest of the floor today: upholstery ran, then stopped for its scheduled service; the router ran, then began a
+  -- changeover to oak panels; the edge bander ran and now waits; the repair bench has nothing on it
+  insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, shift_id) values
+    (wc_uph, v_will, now() - interval '3 hours', now() - interval '25 minutes', 'productive', sh_m),
+    (wc_cnc, v_will, now() - interval '4 hours', now() - interval '1 hour 10 minutes', 'productive', sh_m),
+    (wc_cnc, v_will, now() - interval '1 hour 10 minutes', now() - interval '50 minutes', 'availability', sh_m),
+    (wc_cnc, v_will, now() - interval '50 minutes', now() - interval '12 minutes', 'productive', sh_m),
+    (wc_edg, v_will, now() - interval '3 hours 30 minutes', now() - interval '40 minutes', 'productive', sh_m);
+  update mfg.time_log set reason_id = (select id from mfg.downtime_reason where company_id = p_company and code = 'MAT'), reason = 'Waiting for MDF sheets'
+   where work_center_id = wc_cnc and loss_type = 'availability' and ended_at is not null and started_at > now() - interval '2 hours';
+  perform mfg.downtime_start(wc_uph, 'PM', 'Sewing machine service, as scheduled');
+  update mfg.time_log set started_at = now() - interval '25 minutes', user_id = v_will where work_center_id = wc_uph and ended_at is null;
+  perform mfg.downtime_start(wc_cnc, 'CHG', 'Switching to 18 mm oak panels');
+  update mfg.time_log set started_at = now() - interval '12 minutes', user_id = v_will where work_center_id = wc_cnc and ended_at is null;
+  v_dt := v_dt + 3;
+  -- and right now: the label printer at packing has failed (the breakdown-response workflow picks this up when seeded)
+  perform mfg.downtime_start(wc_pack, 'BRK', 'Label printer jams every second label', eq_lbl);
+  update mfg.time_log set started_at = now() - interval '35 minutes', user_id = v_will where work_center_id = wc_pack and ended_at is null and loss_type = 'availability';
+  v_dt := v_dt + 1;
+
+  return jsonb_build_object('products', 4, 'boms', 3, 'work_centers', 6, 'plants', 1, 'lines', 2, 'shifts', 2, 'downtime_logs', v_dt, 'output_logs', v_out, 'production_orders', v_mos, 'done', (select count(*) from mfg.production_order where company_id = p_company and state = 'done' and kind = 'manufacture'),
                             'work_orders', (select count(*) from mfg.work_order w2 join mfg.production_order p on p.id = w2.production_id where p.company_id = p_company), 'unbuilds', 1, 'repairs', 2,
                             'equipment', 4, 'maintenance_requests', 5);
 end $$;
@@ -2546,7 +2634,7 @@ declare
   v_standalone boolean := (select parent_id is null from core.company where id = p_company);
   r_sales bigint := (select id from core.role where code = 'sales_manager'); r_acct bigint := (select id from core.role where code = 'accountant');
   r_hr bigint := (select id from core.role where code = 'hr_officer'); r_admin bigint := (select id from core.role where code = 'admin');
-  wf_order bigint; wf_expense bigint; wf_onboard bigint; wf_close bigint; v_run bigint; v_sr bigint; v_msg0 bigint; v_act bigint; v_due date; v_user bigint;
+  wf_order bigint; wf_expense bigint; wf_onboard bigint; wf_close bigint; wf_breakdown bigint; r_mfg bigint := (select id from core.role where code = 'mfg_user'); v_dt bigint; v_run bigint; v_sr bigint; v_msg0 bigint; v_act bigint; v_due date; v_user bigint;
   o record; x record; v_exp bigint; v_ccy bigint; v_order_a bigint; v_order_b bigint; i int := 0; v_n_wf int := 0; v_n_runs int := 0;
   v_defined constant date := current_date - 120;   -- when the definitions were written
 begin
@@ -2731,6 +2819,28 @@ begin
     perform demo.workflow_dated(v_run, current_date - 1, v_msg0); v_n_runs := v_n_runs + 1;
   end if;
 
+  -- 5. breakdowns: a station stops for a breakdown -> the maintenance request is raised at once -> a technician repairs -> the station is back
+  if exists (select 1 from mfg.downtime_reason where company_id = p_company) then
+    insert into core.workflow (entity, name, description, trigger_topic, trigger_sql, manual_start, owner_id, company_id)
+    values ('mfg.time_log', 'Breakdown response',
+            'When a work centre stops for a breakdown, the maintenance request is raised at once for the equipment that failed, a technician has a day to diagnose and repair, and the run waits for the station to report back up.',
+            'mfg.downtime.started', $w$exists (select 1 from mfg.downtime_reason d where d.id = r.reason_id and d.category = 'breakdown')$w$, true, v_admin, p_company) returning id into wf_breakdown;
+    insert into core.workflow_step (workflow_id, sequence, label, mode, assignee_kind, assignee_role_id, action, action_args, condition_sql, wait_topic, due_days, escalate, instructions, show_fields) values
+      (wf_breakdown, 10, 'Raise the maintenance request', 'automated', null, null, 'mfg.maintenance_request_from_downtime', '{"p_time_log_id": "$record_id"}', null, null, null, false, null, '{}'),
+      (wf_breakdown, 20, 'Diagnose and repair', 'manual', 'role', r_mfg, null, '{}', null, null, 1, true,
+       'Open the maintenance request raised for this breakdown, diagnose, repair or replace, and note what you found. Report the station back up from the floor (mfg.downtime_end) when it runs again.', '{work_center_id,reason,equipment_id,started_at}'),
+      (wf_breakdown, 30, 'Station back up', 'wait', null, null, null, '{}', 'r.ended_at is not null', 'mfg.downtime.ended', 1, true, null, '{}');
+    perform demo.dated('core.workflow', wf_breakdown, v_defined); v_n_wf := v_n_wf + 1;
+    -- the breakdown open right now (seeded by the manufacturing module) gets its run: the request is raised, the technician is on it
+    select t.id into v_dt from mfg.time_log t join mfg.work_center w on w.id = t.work_center_id join mfg.downtime_reason d on d.id = t.reason_id
+     where w.company_id = p_company and t.ended_at is null and d.category = 'breakdown' order by t.started_at limit 1;
+    if v_dt is not null then
+      v_msg0 := (select coalesce(max(id), 0) from comms.message);
+      perform demo.as_user(v_admin); v_run := core.workflow_start(wf_breakdown, v_dt); perform demo.as_user(null);
+      perform demo.workflow_dated(v_run, current_date, v_msg0); v_n_runs := v_n_runs + 1;
+    end if;
+  end if;
+
   return jsonb_build_object('workflows', v_n_wf, 'runs', v_n_runs,
                             'tasks', (select count(*) from core.workflow_step_run sr join core.workflow_run r on r.id = sr.run_id join comms.activity a on a.id = sr.activity_id
                                        where r.company_id = p_company and a.state = 'planned'));
@@ -2791,17 +2901,18 @@ begin
       if 'group_key' = any(v_cols) then v_src := v_src || ', (select g.at from demo.backdate g where t.group_key = g.entity || '':'' || g.entity_id)'; end if;
       if 'entity' = any(v_cols) and 'entity_id' = any(v_cols) then v_src := v_src || ', (select g.at from demo.backdate g where g.entity = t.entity and g.entity_id = t.entity_id)'; end if;
       if v_pass = 3 then v_src := v_src || ', now() - (random() * 400 + 7) * interval ''1 day'''; end if;
-      -- timestamps the actions wrote as now() move along; registered rows also take the date on their date columns
+      -- timestamps the actions wrote as now() move along, all of a row's by the same offset (a log opened and closed at once
+      -- stays in order); registered rows also take the date on their date columns
       v_shift := '';
       for fk in select a.attname from pg_attribute a where a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped and a.atttypid = 'timestamptz'::regtype
                  and a.attname not in ('created_at','updated_at','deleted_at') and not a.attgenerated <> '' loop
-        v_shift := v_shift || format(', %I = case when t.%I = now() then least(now(), s.at + (random() * 3) * interval ''1 day'') else t.%I end', fk.attname, fk.attname, fk.attname);
+        v_shift := v_shift || format(', %I = case when t.%I = now() then least(now(), s.at + s.rnd * 3 * interval ''1 day'') else t.%I end', fk.attname, fk.attname, fk.attname);
       end loop;
       for fk in select a.attname from pg_attribute a where a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped and a.atttypid = 'date'::regtype and a.attname in ('date','invoiced_on') loop
         v_shift := v_shift || format(', %I = case when s.registered and t.%I = current_date then s.at::date else t.%I end', fk.attname, fk.attname, fk.attname);
       end loop;
       execute format($q$
-        with s as (select t.id, least(now(), coalesce(%s)) as at, b.at is not null as registered from %s t left join demo.backdate b on b.entity = %L and b.entity_id = t.id
+        with s as (select t.id, least(now(), coalesce(%s)) as at, b.at is not null as registered, random() as rnd from %s t left join demo.backdate b on b.entity = %L and b.entity_id = t.id
                     where %s and (t.created_at = now() or b.at is not null))
         update %s t set created_at = s.at, updated_at = least(now(), s.at + (random() * 20) * interval '1 day') %s from s where s.id = t.id and s.at is not null$q$,
         v_src, v_tbl, v_entity, replace(v_scope, '{t}', 't'), v_tbl, v_shift);

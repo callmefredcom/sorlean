@@ -168,6 +168,25 @@
   .pulse { display: none; }
 }
 
+/* Plant floor (views/floor.js): a stopped station breathes red, a station that just changed pulses once, and wall mode
+   is the floor alone on the screen with type sized for across the room. */
+@keyframes floor-alarm { 0%, 100% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0), 0 1px 2px rgb(0 0 0 / .05); } 50% { box-shadow: 0 0 0 4px rgb(244 63 94 / .18), 0 8px 28px -6px rgb(244 63 94 / .35); } }
+@keyframes floor-flash { 0% { transform: scale(.97); filter: brightness(1.25); } 60% { transform: scale(1.015); } 100% { transform: none; filter: none; } }
+.floor-alarm { animation: floor-alarm 2.4s ease-in-out infinite; }
+.floor-flash { animation: floor-flash .9s ease-out 1; }
+.floor-arc { transition: stroke-dasharray .6s ease-out; }
+.floor-bar { transition: height .5s ease-out; }
+.floor-wall { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: rgb(var(--bg)); padding: 28px 36px 40px; }
+.floor-wall .floor-title { font-size: 1.6rem; }
+.floor-wall .floor-clock { font-size: 2.4rem; line-height: 1.1; }
+.floor-wall .floor-date { font-size: .85rem; }
+.floor-wall .floor-count { font-size: 2.6rem; }
+.floor-wall .floor-timer { font-size: 2.75rem; }
+.floor-wall .floor-name { font-size: 1.05rem; }
+.floor-wall .floor-tile:hover { transform: none; }
+@media (min-width: 1600px) { .floor-wall .floor-timer { font-size: 3.4rem; } .floor-wall .floor-name { font-size: 1.2rem; } }
+@media (prefers-reduced-motion: reduce) { .floor-alarm, .floor-flash { animation: none; } .floor-arc, .floor-bar { transition: none; } }
+
 /* Website editor: Quill (vendor/quill/quill.snow.css) fitted to the workspace, light and dark */
 .card .quill-host { min-height: 420px; }
 .card .ql-toolbar.ql-snow { border: 0; border-bottom: 1px solid rgb(var(--line)); padding: 6px 8px; background: rgb(var(--subtle) / .6); font-family: inherit; }
