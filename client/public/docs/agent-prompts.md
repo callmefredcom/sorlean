@@ -1,6 +1,6 @@
 # Prompts for coding agents
 
-Sorlean is built to be extended with a coding agent: Claude Code, Codex, Cursor or any assistant that can read the repository and run commands. These prompts give the agent the project's rules up front, so its first change already looks like the rest of the code: logic in SQL, contract regenerated, tests and docs updated.
+SORlean is built to be extended with a coding agent: Claude Code, Codex, Cursor or any assistant that can read the repository and run commands. These prompts give the agent the project's rules up front, so its first change already looks like the rest of the code: logic in SQL, contract regenerated, tests and docs updated.
 
 ## How to use them
 
@@ -13,7 +13,7 @@ Every block on this page has a **Copy** button.
 ## The base prompt
 
 ```text
-You are working on Sorlean, a schema-first, headless ERP ("Schema first. Interface optional.").
+You are working on SORlean, a schema-first, headless ERP ("Schema first. Interface optional.").
 The PostgreSQL schema is the product: every business rule, permission, state machine and derived
 value lives in the database. The API gateway, the web client, the AI assistant and any other program
 are replaceable heads with no business rules in them.
@@ -47,7 +47,7 @@ RULES THAT NEVER CHANGE
    core.trust_begin() / core.trust_end(). Emit events with core.emit('domain.entity.verb', ...) and
    a literal topic. End the comment with [when column in (values)] when the action only applies in
    some states. Document states are [action-only] columns. Read-only actions are declared stable.
-4. Vocabulary is Sorlean's own: party (not partner), journal entry / journal line, stock movement,
+4. Vocabulary is SORlean's own: party (not partner), journal entry / journal line, stock movement,
    transfer, tax regime, price list. Dates end in _on, timestamps in _at, booleans start with is_,
    references end in _id or _ids, quantities are <qualifier>_qty. Actions are <entity>_<verb>.
    Never reuse another ERP's model or field names, code or data.
@@ -133,7 +133,7 @@ Document the screen in the Help Docs page it belongs to.
 ### Connect an outside service
 
 ```text
-Task: connect Sorlean to <service> in order to <purpose>.
+Task: connect SORlean to <service> in order to <purpose>.
 
 Split the work:
 - In SQL: a table for the connection's state and @action functions that receive plain JSON and do
@@ -177,7 +177,7 @@ paragraph.
 ## The review prompt
 
 ```text
-Review the current change as a Sorlean maintainer. Do not rewrite the code: report findings, most
+Review the current change as a SORlean maintainer. Do not rewrite the code: report findings, most
 severe first, each with file:line and a one-sentence fix.
 
 Check:

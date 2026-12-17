@@ -73,7 +73,7 @@ function oeeRing(value, target, size = 56) {
 }
 
 export async function renderFloor(main, query = {}) {
-  document.title = "Plant floor — Sorlean";
+  document.title = "Plant floor — SORlean";
   if (!canRead("mfg")) { clear(main).append(forbiddenState("the plant floor")); return; }
   reloadOnCompanyChange(main);
 

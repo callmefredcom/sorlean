@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 31_barcodes — scanning. One lookup for every scanned code
+-- SORlean · 31_barcodes — scanning. One lookup for every scanned code
 -- (barcode, SKU or lot), picking a transfer by scanning its products,
 -- counting a location by scanning what is on the shelf, in-store
 -- barcodes for products that have none, and what a product label shows.

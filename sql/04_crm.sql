@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 04_crm — campaigns (attribution), sales teams, leads and
+-- SORlean · 04_crm — campaigns (attribution), sales teams, leads and
 -- opportunities.
 -- =====================================================================
 

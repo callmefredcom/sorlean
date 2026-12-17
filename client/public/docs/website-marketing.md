@@ -4,7 +4,7 @@ The website and marketing domains store content and run campaign logic; renderin
 
 ## The public storefront
 
-Sorlean ships a working public website for the demo company: home and content pages, a shop with categories and search, product pages, a cart, checkout with payment, an order-status page, the blog, open positions and a contact form. It is a **second head**, separate from the admin client, and the clearest proof of "interface optional": it holds no rules and no database access, only an API key.
+SORlean ships a working public website for the demo company: home and content pages, a shop with categories and search, product pages, a cart, checkout with payment, an order-status page, the blog, open positions and a contact form. It is a **second head**, separate from the admin client, and the clearest proof of "interface optional": it holds no rules and no database access, only an API key.
 
 Start it next to the demo (it is an optional add-on; the admin side runs without it):
 
@@ -37,7 +37,7 @@ So one visitor's token never opens another visitor's cart. The storefront itself
 
 ### Payments
 
-Payment providers in **test** mode settle inside Sorlean: paying books the payment and confirms the order at once, which is what the demo's card provider does. A provider in live mode needs its own redirect and webhook integration, which is not part of Sorlean; the storefront shows it as not connected.
+Payment providers in **test** mode settle inside SORlean: paying books the payment and confirms the order at once, which is what the demo's card provider does. A provider in live mode needs its own redirect and webhook integration, which is not part of SORlean; the storefront shows it as not connected.
 
 ## Editing the website
 
@@ -118,4 +118,4 @@ A daily job (`marketing_event_remind`) sends each due reminder to each **confirm
 Questions asked at registration live on the event (`questions`); the answers land on each registration and unpivot to one row per question through `marketing.registration_answer`, ready for analysis.
 
 > [!NOTE]
-> Queued mail (mailings, cart reminders, event reminders) lands in `comms.delivery` for a send worker to pick up; the worker itself is not part of Sorlean. See [How it is built](/docs/architecture#the-gateway).
+> Queued mail (mailings, cart reminders, event reminders) lands in `comms.delivery` for a send worker to pick up; the worker itself is not part of SORlean. See [How it is built](/docs/architecture#the-gateway).

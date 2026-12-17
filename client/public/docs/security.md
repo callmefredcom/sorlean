@@ -1,6 +1,6 @@
 # Users, roles and permissions
 
-Who sees what in Sorlean is decided by PostgreSQL: row-level security on every table, column privileges for restricted fields, and actions that check the caller before they act. The client, the assistant and the API all get the same answer.
+Who sees what in SORlean is decided by PostgreSQL: row-level security on every table, column privileges for restricted fields, and actions that check the caller before they act. The client, the assistant and the API all get the same answer.
 
 ## Users
 
@@ -29,7 +29,7 @@ A role (`core.role`) is a named bundle of rights; a user holds roles through `co
 
 A role can combine grants, such as `read/all` plus `write/own` in the same domain: an employee reads every project but edits only their own. When several roles apply, the widest scope wins.
 
-Sorlean seeds these roles: `admin`, `employee`, `sales_user`, `sales_manager`, `accountant`, `billing`, `inventory_user`, `purchase_user`, `mfg_user`, `hr_officer`, `project_user`, `pos_user`, `marketing_user`, `portal`, `public` and `agent_readonly`. In the demo, Sam (`sales_user`) sees only their own and unassigned orders, while Maria (`sales_manager`) sees all of them, through the same table and the same query.
+SORlean seeds these roles: `admin`, `employee`, `sales_user`, `sales_manager`, `accountant`, `billing`, `inventory_user`, `purchase_user`, `mfg_user`, `hr_officer`, `project_user`, `pos_user`, `marketing_user`, `portal`, `public` and `agent_readonly`. In the demo, Sam (`sales_user`) sees only their own and unassigned orders, while Maria (`sales_manager`) sees all of them, through the same table and the same query.
 
 ## Row-level security on every table
 
@@ -89,7 +89,7 @@ People sign in with a **magic link**: a single-use, 15-minute token mailed to th
 - **CSRF:** not applicable by construction. The API authenticates with a bearer header and sets no cookies, so a cross-site request carries no credential. The magic-link endpoints take JSON bodies and the link's token works once.
 - **SQL injection:** the gateway builds every statement from the catalog with psycopg's composition (identifiers validated against the schema, values always bound); unknown fields, filters and sort columns are refused by name. The assistant's generated SQL runs read-only under the asking user's own rights, inside a savepoint with a statement timeout.
 - **XSS:** the client renders through a DOM helper that never uses `innerHTML`, drops `javascript:`/`data:` script URLs from attributes, and sanitises the one place external HTML appears (e-mail message bodies) through an allowlist.
-- **Headers:** every response carries a strict `Content-Security-Policy` (same-origin scripts only, no embedding), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` and a restrictive `Permissions-Policy` (no microphone or location; the camera only for Sorlean's own pages, to read barcodes, and the browser still asks).
+- **Headers:** every response carries a strict `Content-Security-Policy` (same-origin scripts only, no embedding), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` and a restrictive `Permissions-Policy` (no microphone or location; the camera only for SORlean's own pages, to read barcodes, and the browser still asks).
 - **Secrets at rest:** API keys and sign-in tokens are stored as SHA-256 hashes; the key behind a browser session is encrypted with `SORLEAN_SECRET_KEY`. Nothing secret is ever logged or returned by the API.
 - **Rate limits** cover sign-ins, failed authentications, magic-link requests, the assistant and the demo (see [Rate limits](/docs/api#rate-limits)); the magic-link caps are also enforced in the database, so they survive restarts and are shared by replicas. A server-wide daily allowance (`SORLEAN_RATE_AI_DAILY`) caps all AI requests together.
 - **Scheduled jobs run fixed commands.** `core.job.command` can only be set by a maintenance session (the SQL files, an operator in psql) or by schema code in a trust bracket; through the API an administrator can pause a job or move its next run, never change what it runs, since jobs run with the owner's privileges.

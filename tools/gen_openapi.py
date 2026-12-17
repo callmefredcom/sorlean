@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Sorlean OpenAPI 3.1 specification from the live PostgreSQL catalog.
+"""Generate the SORlean OpenAPI 3.1 specification from the live PostgreSQL catalog.
 
 The database is the single source of truth: tables, columns, types, CHECK
 enumerations, foreign keys, COMMENTs and '@action' functions become resources,
@@ -650,7 +650,7 @@ def build_action(fn, paths):
 
 
 INTRO = """\
-REST API over the Sorlean PostgreSQL schema, generated from the database catalog.
+REST API over the SORlean PostgreSQL schema, generated from the database catalog.
 
 ## How to use it (read this first)
 
@@ -965,7 +965,7 @@ def build(domains, title_suffix=""):
     comps["schemas"].update(dict(sorted(schemas.items())))
     spec = {
         "openapi": "3.1.0",
-        "info": {"title": "Sorlean API" + title_suffix, "version": "0.1.0", "description": INTRO,
+        "info": {"title": "SORlean API" + title_suffix, "version": "0.1.0", "description": INTRO,
                  "license": {"name": "MIT", "identifier": "MIT"}},
         "servers": [{"url": "https://erp.example.com/api/v1", "description": "Replace with your deployment."}],
         "security": [{"apiKey": []}],
@@ -1005,7 +1005,7 @@ if __name__ == "__main__":
         s, _ = build({d}, f" — {d}")
         write(s, os.path.join(OUT, "domains", f"{d}.yaml"))
     with open(os.path.join(OUT, "ACTIONS.md"), "w") as f:
-        f.write("# Sorlean actions\n\nEvery business operation of the API: `POST /{domain}/actions/{name}`. "
+        f.write("# SORlean actions\n\nEvery business operation of the API: `POST /{domain}/actions/{name}`. "
                 "Generated from the `@action` SQL functions. *(read)* = changes nothing.\n")
         cur = None
         for schema, fn, summary, ro in sorted(actions, key=lambda a: (SCHEMAS.index(a[0]), a[1])):

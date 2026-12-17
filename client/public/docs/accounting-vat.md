@@ -1,6 +1,6 @@
 # VAT returns and VIES checks
 
-Sorlean fills in your periodic VAT return from the books, box by box, as the official form of your country lays it out. It keeps a record of every return you file and gives you the file to upload or post, and it can check a customer's or supplier's VAT number against the European Commission's VIES register.
+SORlean fills in your periodic VAT return from the books, box by box, as the official form of your country lays it out. It keeps a record of every return you file and gives you the file to upload or post, and it can check a customer's or supplier's VAT number against the European Commission's VIES register.
 
 ## VAT return layouts
 
@@ -67,7 +67,7 @@ A filed return is an `accounting.vat_filing`. Its amounts are frozen when you pr
 
 Submitting a return refuses to go ahead when an error check failed (`vat_checks_failed`). It also moves the company's `tax_locked_until` to the end of the period: from then on, an entry carrying VAT tags dated on or before that day can no longer be posted or reset to draft (`tax_period_locked`). Untaxed entries are not affected.
 
-To correct a period you already filed, prepare it again with `"amendment": true`. Sorlean creates a new draft return linked to the original (`amends_filing_id`, `is_amendment`). Without the flag, preparing a filed period is refused with `vat_period_filed`, and a period that overlaps a filed one is refused with `vat_period_overlap`. If the correction needs new entries in the locked period, an accountant first moves `tax_locked_until` back on the company.
+To correct a period you already filed, prepare it again with `"amendment": true`. SORlean creates a new draft return linked to the original (`amends_filing_id`, `is_amendment`). Without the flag, preparing a filed period is refused with `vat_period_filed`, and a period that overlaps a filed one is refused with `vat_period_overlap`. If the correction needs new entries in the locked period, an accountant first moves `tax_locked_until` back on the company.
 
 The events `accounting.vat_filing.prepared`, `accounting.vat_filing.submitted` and `accounting.vat_filing.accepted` let workflows and integrations react, for example to remind someone to pay the VAT due.
 
@@ -89,7 +89,7 @@ POST /accounting/actions/vat_return_file
 Pass `"format": "json"` to get the structured JSON for any country.
 
 > [!WARNING]
-> Sorlean does not transmit returns. For the UK, the HMRC call needs your OAuth credentials and HMRC's fraud-prevention headers, which stay outside Sorlean. Set the filing's `period_key` from your open obligation (`GET /organisations/vat/{vrn}/obligations`) before you export; without it the export fails with `period_key_required`.
+> SORlean does not transmit returns. For the UK, the HMRC call needs your OAuth credentials and HMRC's fraud-prevention headers, which stay outside SORlean. Set the filing's `period_key` from your open obligation (`GET /organisations/vat/{vrn}/obligations`) before you export; without it the export fails with `period_key_required`.
 
 ## Check a VAT number in VIES
 
@@ -125,7 +125,7 @@ Layouts follow the official forms as published by the tax authorities. When a fo
 
 - Taxes with a `tax_point` of `payment` (cash accounting) are reported on the date of the invoice, not of its payment.
 - The Luxembourg layout covers the main codes of the periodic return; the annual return, the pro rata of deduction and the detailed exemption codes are not modelled.
-- The French layout covers mainland rates and imports; overseas departments, Corsica, petroleum products and the assimilated taxes of annex 3310-A are entered as manual lines or outside Sorlean.
+- The French layout covers mainland rates and imports; overseas departments, Corsica, petroleum products and the assimilated taxes of annex 3310-A are entered as manual lines or outside SORlean.
 - The EC sales list, the Belgian annual customer listing and the Intrastat declarations are not produced.
 
 ---

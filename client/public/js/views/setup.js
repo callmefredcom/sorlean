@@ -84,7 +84,7 @@ async function signInAs(u, onSignedIn) {
 }
 
 export async function renderSetup(root, { onSignedIn }) {
-  document.title = "Set up your company — Sorlean";
+  document.title = "Set up your company — SORlean";
   const themeBtn = h("button", { class: "btn btn-ghost btn-icon", "aria-label": "Toggle dark mode", onclick: () => { applyTheme(currentTheme() === "dark" ? "light" : "dark"); themeBtn.replaceChildren(icon(currentTheme() === "dark" ? "sun" : "moon")); } },
     icon(currentTheme() === "dark" ? "sun" : "moon"));
   const progress = h("div", { class: "mb-5" });
@@ -92,7 +92,7 @@ export async function renderSetup(root, { onSignedIn }) {
   clear(root).append(
     h("div", { class: "min-h-screen flex flex-col" },
       h("header", { class: "flex items-center justify-between px-5 h-14" },
-        h("a", { href: "/", "aria-label": "About Sorlean (landing page)", class: "rounded-md" }, logo(28)),
+        h("a", { href: "/", "aria-label": "About SORlean (landing page)", class: "rounded-md" }, logo(28)),
         h("div", { class: "flex items-center gap-1" }, h("a", { href: "/app/signin", class: "btn btn-ghost btn-sm" }, "Sign in"), themeBtn)),
       h("main", { id: "main", class: "flex-1 px-4 pb-16" },
         h("div", { class: "w-full max-w-[640px] mx-auto pt-2 sm:pt-6" }, progress, panel))));

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 28_signin.sql — passwordless sign-in by magic link
+-- SORlean · 28_signin.sql — passwordless sign-in by magic link
 --
 -- A person types their e-mail on the sign-in page; if exactly one active user
 -- carries it, the gateway mails a single-use link. Clicking it (and confirming,

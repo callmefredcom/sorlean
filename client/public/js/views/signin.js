@@ -6,7 +6,7 @@ import { prefetchSpec } from "../spec.js";
 import { seatCard } from "./setup.js";
 
 export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicToken }) {
-  document.title = "Sign in — Sorlean";
+  document.title = "Sign in — SORlean";
   const cards = h("div", { class: "grid gap-2", role: "list" },
     [0, 1, 2].map(() => h("div", { class: "skeleton h-[68px] rounded-lg" })));
   const keyInput = h("input", { id: "api-key", type: "password", class: "input font-mono", placeholder: "Paste an API key", autocomplete: "off", spellcheck: "false" });
@@ -93,7 +93,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
   /** Public demo: no e-mail sign-in (nobody has an account here); a company of one's own first, the read-only showroom second. */
   function showroomMode() {
     emailCard.replaceWith(h("div", { class: "card p-4 mb-6 border-accent/40" },
-      h("h2", { class: "text-sm font-semibold mb-1" }, "Try Sorlean with your own company"),
+      h("h2", { class: "text-sm font-semibold mb-1" }, "Try SORlean with your own company"),
       h("p", { class: "text-xs text-ink-3 mb-3" }, "Describe your business in a sentence and get a real, fully editable company in seconds. It is yours for 24 hours."),
       h("a", { href: "/app/setup", class: "btn btn-primary w-full" }, icon("sparkles", "w-4 h-4"), "Create my company")));
     document.getElementById("demo-h").textContent = "Or explore the Northwind showroom (read-only)";
@@ -107,7 +107,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
   clear(root).append(
     h("div", { class: "min-h-screen flex flex-col" },
       h("header", { class: "flex items-center justify-between px-5 h-14" },
-        h("a", { href: "/", "aria-label": "About Sorlean (landing page)", class: "rounded-md" }, logo(28)), themeBtn),
+        h("a", { href: "/", "aria-label": "About SORlean (landing page)", class: "rounded-md" }, logo(28)), themeBtn),
       h("main", { id: "main", class: "flex-1 flex items-start sm:items-center justify-center px-4 pb-16" },
         h("div", { class: "w-full max-w-[440px] animate-slide-in" },
           h("div", { class: "mb-6" }, wordmark(40, "text-3xl")),

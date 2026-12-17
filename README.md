@@ -1,4 +1,4 @@
-# Sorlean
+# SORlean
 
 **Schema first. Interface optional.**
 The headless foundation for your business operations.
@@ -12,7 +12,7 @@ https://github.com/user-attachments/assets/927ccd9d-59c5-481b-a0cc-767463e66cdc
 **The 4-minute walkthrough** ([full quality, 1080p](https://github.com/callmefredcom/sorlean/releases/download/v0.1.0/sorlean-walkthrough.mp4)) · **[Try the live demo](https://sorlean.com)**: describe
 your business and get your own company in seconds · Open source under the [MIT License](LICENSE)
 
-Sorlean is a schema-first, headless ERP. The PostgreSQL schema *is* the product: every business rule, permission and state
+SORlean is a schema-first, headless ERP. The PostgreSQL schema *is* the product: every business rule, permission and state
 machine lives in the database. Everything else, the API, the web client, the AI assistant and your own agents, is a
 replaceable head over a contract generated from that schema.
 
@@ -34,7 +34,7 @@ classes, company filters in an ORM's default scopes, and the database is a stora
 caller goes through that one application. It breaks as soon as a second program arrives: an integration, a report, a
 script, an AI agent. Each one either re-implements the rules or goes around them.
 
-Sorlean gives every rule one home, and that home is the database:
+SORlean gives every rule one home, and that home is the database:
 
 | Rule | Where it lives |
 |---|---|
@@ -148,7 +148,7 @@ optional. There is no Node: the client's CSS is built by a pinned, checksum-veri
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/sorlean?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
-One click creates your own Sorlean in your Railway account: the gateway with the web client, PostgreSQL and Redis,
+One click creates your own SORlean in your Railway account: the gateway with the web client, PostgreSQL and Redis,
 with the gateway password, the session secret and your administrator's API key generated for you. You are asked for
 two things only, your company's name and its country (`BE`, `FR`, `GB`, `LU` or `NL`, which picks the chart of accounts
 and taxes). When it is up, generate a domain for the `sorlean` service, copy `SORLEAN_ADMIN_KEY` from its Variables
@@ -204,7 +204,7 @@ SORLEAN_BASE_URL=https://erp.example.com                    # public address the
 SORLEAN_EMAIL_PROVIDER=resend                               # resend | brevo | console (console = link in the server log)
 RESEND_API_KEY=                                             # when the provider is resend
 BREVO_API_KEY=                                              # when the provider is brevo
-SORLEAN_MAIL_FROM=Sorlean <signin@erp.example.com>          # From header, a sender your provider has verified
+SORLEAN_MAIL_FROM=SORlean <signin@erp.example.com>          # From header, a sender your provider has verified
 
 # ── AI assistant and setup wizard (optional; 503 assistant_not_configured without) ─
 GROQ_API_KEY=
@@ -319,7 +319,7 @@ tools/build_reference_data.py      rebuilds the packs and reference data from of
 ## Functional coverage
 
 Every functional area gets a home and its main flow: contacts, accounting, sales, purchasing, inventory,
-manufacturing, HR, projects, point of sale, website and marketing. The vocabulary is Sorlean's own: party, journal
+manufacturing, HR, projects, point of sale, website and marketing. The vocabulary is SORlean's own: party, journal
 entry, stock movement, tax regime, price list ([vocabulary](client/public/docs/vocabulary.md)).
 
 **Accounting.** Double-entry books per company, with:
@@ -412,7 +412,7 @@ Development: `python3 server/sorlean_api.py`. Production: `gunicorn 'server.sorl
 
 ## Build on it with a coding agent
 
-Sorlean is meant to be extended with a coding agent (Claude Code, Codex, Cursor ...). Paste the base prompt below into
+SORlean is meant to be extended with a coding agent (Claude Code, Codex, Cursor ...). Paste the base prompt below into
 `CLAUDE.md`, `AGENTS.md`, a Cursor rule or your agent's system prompt: it gives the agent the project's rules, so its
 first change keeps the logic in SQL, regenerates the contract, and comes with tests and docs.
 
@@ -420,7 +420,7 @@ first change keeps the logic in SQL, regenerates the contract, and comes with te
 <summary><strong>Base prompt</strong> (copy into your agent's project instructions)</summary>
 
 ```text
-You are working on Sorlean, a schema-first, headless ERP ("Schema first. Interface optional.").
+You are working on SORlean, a schema-first, headless ERP ("Schema first. Interface optional.").
 The PostgreSQL schema is the product: every business rule, permission, state machine and derived
 value lives in the database. The API gateway, the web client, the AI assistant and any other program
 are replaceable heads with no business rules in them.
@@ -454,7 +454,7 @@ RULES THAT NEVER CHANGE
    core.trust_begin() / core.trust_end(). Emit events with core.emit('domain.entity.verb', ...) and
    a literal topic. End the comment with [when column in (values)] when the action only applies in
    some states. Document states are [action-only] columns. Read-only actions are declared stable.
-4. Vocabulary is Sorlean's own: party (not partner), journal entry / journal line, stock movement,
+4. Vocabulary is SORlean's own: party (not partner), journal entry / journal line, stock movement,
    transfer, tax regime, price list. Dates end in _on, timestamps in _at, booleans start with is_,
    references end in _id or _ids, quantities are <qualifier>_qty. Actions are <entity>_<verb>.
    Never reuse another ERP's model or field names, code or data.
@@ -501,7 +501,7 @@ Then start each task with a task prompt from
 The Help Docs are Markdown pages in [client/public/docs/](client/public/docs/), served publicly at `/docs` and inside
 the app at `/app/help`, with instant search. They cover:
 
-- the approach and how Sorlean is built;
+- the approach and how SORlean is built;
 - a guided onboarding checklist;
 - every functional area;
 - the API, with recipes;
@@ -514,7 +514,7 @@ Every feature is documented there in the same change, with an entry in
 
 Add a table starting with `LIKE core._base INCLUDING ALL` and comment it. Then re-run `select core.apply_conventions()`
 and `tools/gen_openapi.py`: the table is secured, audited and in the API. Write a function whose comment starts with
-`@action`, and it becomes an operation. See [Extending Sorlean](client/public/docs/extending.md).
+`@action`, and it becomes an operation. See [Extending SORlean](client/public/docs/extending.md).
 
 ---
 
@@ -560,11 +560,11 @@ Every area has its main flow; not every corner is covered yet. The known gaps, m
 
 ---
 
-Nothing is copied: the schema, its conventions, its vocabulary and its security model are Sorlean's own.
+Nothing is copied: the schema, its conventions, its vocabulary and its security model are SORlean's own.
 
 ## License
 
-Sorlean is open source under the [MIT License](LICENSE), copyright (c) 2026 Frederick Tubiermont. You may use, copy,
+SORlean is open source under the [MIT License](LICENSE), copyright (c) 2026 Frederick Tubiermont. You may use, copy,
 modify, merge, publish, distribute, sublicense and sell it, in commercial products too, as long as the copyright and
 permission notice stay with the copies. It comes without warranty.
 

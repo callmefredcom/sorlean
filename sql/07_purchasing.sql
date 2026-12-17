@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 07_purchasing — requests for quotation, purchase orders,
+-- SORlean · 07_purchasing — requests for quotation, purchase orders,
 -- receipts, vendor bills, blanket agreements, buy-replenishment.
 -- =====================================================================
 

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 20_statements_close — financial statements and year-end
+-- SORlean · 20_statements_close — financial statements and year-end
 -- closing.
 --   * accounting.statement: balance sheet or profit and loss in the
 --     statutory layout of the company's localisation pack (report lines

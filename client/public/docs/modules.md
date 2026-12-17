@@ -1,6 +1,6 @@
 # The business domains
 
-Sorlean covers the functional areas a business system is expected to handle, one PostgreSQL schema per domain, each with its tables, its actions and its main flow from start to finish.
+SORlean covers the functional areas a business system is expected to handle, one PostgreSQL schema per domain, each with its tables, its actions and its main flow from start to finish.
 
 Each section below names the key tables and the key actions. Actions are called over HTTP as `POST /{domain}/actions/{name}` (for example `POST /sales/actions/order_confirm`); `openapi/ACTIONS.md` lists every one. The browser client shows the same domains under *All resources* in the sidebar.
 

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 14_localisation — companies in many countries.
+-- SORlean · 14_localisation — companies in many countries.
 --   * localisation packs (chart of accounts, taxes, tax regimes,
 --     defaults) loaded per company: accounting.load_pack
 --   * tax regime detected from the party's country and VAT number

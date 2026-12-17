@@ -188,7 +188,7 @@ function viewTabs(current) {
 
 /** The whole schema on one canvas: domains as clusters, relations on hover, full screen on demand. */
 async function renderSchemaMap(main) {
-  document.title = "Schema map — Sorlean";
+  document.title = "Schema map — SORlean";
   const host = h("div", {}, h("div", { class: "skeleton h-[600px] rounded-xl" }));
   clear(main).append(h("div", { class: "px-4 sm:px-6 py-5 space-y-4 animate-fade-in max-w-[1800px]" },
     h("div", { class: "flex flex-wrap items-center gap-2" },
@@ -206,7 +206,7 @@ async function renderSchemaMap(main) {
 
 export async function renderSchema(main, query) {
   if (query.view === "map") return renderSchemaMap(main);
-  document.title = "Schema — Sorlean";
+  document.title = "Schema — SORlean";
   const m = await ensureMeta();
   if (!main.isConnected) return;
 
@@ -304,7 +304,7 @@ export async function renderSchema(main, query) {
 
 // ------------------------------------------------------------------ detail pane
 function drawDetail(detail, res, m, highlightCol) {
-  document.title = `${res.entity} — Schema — Sorlean`;
+  document.title = `${res.entity} — Schema — SORlean`;
   const searchable = !!res.search || m.search.has(res.entity);
   const incoming = incomingRefs(res);
 

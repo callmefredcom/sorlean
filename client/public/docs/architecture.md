@@ -1,6 +1,6 @@
 # How it is built
 
-Sorlean is a PostgreSQL schema loaded from plain SQL files, a generic gateway that turns HTTP into queries and action calls, and a generated OpenAPI contract that every client renders from.
+SORlean is a PostgreSQL schema loaded from plain SQL files, a generic gateway that turns HTTP into queries and action calls, and a generated OpenAPI contract that every client renders from.
 
 ## The shape of the system
 

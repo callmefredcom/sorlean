@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 18_demo_wizard — what the setup wizard needs beyond the seed
+-- SORlean · 18_demo_wizard — what the setup wizard needs beyond the seed
 -- library: visitor companies (core.company.settings -> 'demo' holds the
 -- blueprint and an expires_at) are purged once expired. demo.purge_company
 -- deletes a company's rows table by table (children first, through the

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 10_project — projects, tasks, milestones, timesheets,
+-- SORlean · 10_project — projects, tasks, milestones, timesheets,
 -- and service delivery from sales orders.
 -- =====================================================================
 

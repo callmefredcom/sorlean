@@ -105,7 +105,7 @@ Set these in the environment, or in a `.env` file at the project root (`KEY=VALU
 | `SORLEAN_RATE_<NAME>` | Overrides a rate limit, `<count>/<seconds>`; names in [Using the API](/docs/api#rate-limits) |
 | `SORLEAN_EMAIL_PROVIDER` | `resend`, `brevo` or `console` for the magic sign-in mail. Default: whichever provider key is set, else `console` (the link goes to the server log) |
 | `RESEND_API_KEY`, `BREVO_API_KEY` | The chosen provider's API key |
-| `SORLEAN_MAIL_FROM` | The From header, e.g. `Sorlean <signin@your-domain.com>` (required with a provider) |
+| `SORLEAN_MAIL_FROM` | The From header, e.g. `SORlean <signin@your-domain.com>` (required with a provider) |
 | `SORLEAN_BASE_URL` | Public address magic links point at, e.g. `https://erp.example.com` (required with a provider; never derived from the request's Host header) |
 | `SORLEAN_TRUST_PROXY` | `1` behind a proxy that sets `X-Forwarded-For`, so limits count the real client address |
 | `PGHOST`, `PGUSER` | Where and as whom `demo.sh`, `load.sh`, `test.sh` and the tests connect |
@@ -127,7 +127,7 @@ Visitor logins get a random prefix, so visitors never clash, and row-level secur
 
 Stop the server, then run `./demo.sh` again: it drops the database and loads everything from scratch, with new keys. The database cannot be dropped while the server still holds connections to it.
 
-A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired companies children-first through the foreign-key graph, or deactivates the company and its users when something cannot go. It is registered as a daily `core.job`; no timer process ships with Sorlean, so run `select demo.purge_expired();` from your scheduler.
+A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired companies children-first through the foreign-key graph, or deactivates the company and its users when something cannot go. It is registered as a daily `core.job`; no timer process ships with SORlean, so run `select demo.purge_expired();` from your scheduler.
 
 ## Running the tests
 
@@ -140,7 +140,7 @@ A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired
 
 ## In production
 
-To host Sorlean with PostgreSQL and Redis in one apply, see [Deploy on Railway](/docs/deploy). On any other platform:
+To host SORlean with PostgreSQL and Redis in one apply, see [Deploy on Railway](/docs/deploy). On any other platform:
 
 - Run the WSGI app with gunicorn behind a proxy that terminates TLS:
 

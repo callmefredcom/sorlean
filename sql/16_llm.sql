@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 16_llm — usage and cost of the AI assistant's language-model
+-- SORlean · 16_llm — usage and cost of the AI assistant's language-model
 -- calls. The gateway logs one row per provider call (SQL generation,
 -- answer summary, document ingestion) through core.llm_log, on its own
 -- short transaction so a failed or read-only request still leaves a trace.

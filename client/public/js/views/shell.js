@@ -52,7 +52,7 @@ export function renderShell(root, { onSignOut, onSwitchSeat }) {
   const nav = h("nav", { class: "flex-1 overflow-y-auto scroll-thin px-2 pb-4", "aria-label": "Main" });
   const sidebar = h("aside", { id: "sidebar", class: "fixed inset-y-0 left-0 z-50 w-64 -translate-x-full lg:translate-x-0 lg:z-20 transition-transform bg-surface lg:bg-bg border-r border-line flex flex-col" },
     h("div", { class: "h-14 flex items-center px-4 gap-2" },
-      h("a", { href: "/", "aria-label": "About Sorlean (landing page)", class: "rounded-md" }, logo(26)),
+      h("a", { href: "/", "aria-label": "About SORlean (landing page)", class: "rounded-md" }, logo(26)),
       h("span", { class: "flex-1" }),
       h("button", { class: "btn btn-ghost btn-icon btn-sm lg:hidden", "aria-label": "Close menu", onclick: () => toggleSidebar(false) }, icon("x"))),
     nav);

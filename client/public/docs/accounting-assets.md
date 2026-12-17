@@ -4,7 +4,7 @@ Track equipment from the vendor bill to its disposal, spread prepaid costs and a
 
 ## Fixed assets
 
-A fixed asset is something the business keeps and uses for more than a year: laptops, furniture, a delivery van, a machine. Sorlean records its gross value, depreciates it on a schedule and removes it from the books when it is sold or scrapped. Everything is in company currency.
+A fixed asset is something the business keeps and uses for more than a year: laptops, furniture, a delivery van, a machine. SORlean records its gross value, depreciates it on a schedule and removes it from the books when it is sold or scrapped. Everything is in company currency.
 
 An **asset category** (`accounting.asset_category`) holds what assets of one kind share:
 

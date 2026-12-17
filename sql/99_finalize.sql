@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 99_finalize — cross-cutting behaviour applied to every table
+-- SORlean · 99_finalize — cross-cutting behaviour applied to every table
 -- by convention, so no table has to repeat it:
 --   1. updated_at / updated_by maintenance
 --   2. audit trail on tables flagged "audited"

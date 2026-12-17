@@ -1,6 +1,6 @@
 import { defineRailway, github, postgres, project, redis, service } from "railway/iac";
 
-// Sorlean on Railway in one apply: the gateway with the web client, PostgreSQL and Redis.
+// SORlean on Railway in one apply: the gateway with the web client, PostgreSQL and Redis.
 //   railway init --name sorlean && railway config plan && railway config apply --yes
 // On its first start the service loads the schema, then creates the first company and an administrator whose API key
 // is the SORLEAN_ADMIN_KEY variable (Variables tab). Set SORLEAN_COMPANY_NAME and SORLEAN_COUNTRY before that first

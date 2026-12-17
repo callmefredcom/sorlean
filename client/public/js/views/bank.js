@@ -25,7 +25,7 @@ async function readText(file) {
 }
 
 export async function renderBank(main, query = {}) {
-  document.title = "Bank reconciliation — Sorlean";
+  document.title = "Bank reconciliation — SORlean";
   if (!canRead("accounting")) { clear(main).append(forbiddenState("bank reconciliation (read access to accounting is needed)")); return; }
   const canWrite = ["write", "admin"].includes(permission("accounting")?.level);
   const hasFeeds = !!spec.resources.get("accounting/bank_feeds");
@@ -331,7 +331,7 @@ export async function renderBank(main, query = {}) {
     } catch (e) { reportError(e, "Could not start the bank consent"); }
   }
   async function feedRevoke(f) {
-    const ok = await confirmDialog({ title: "Revoke this bank feed?", message: "Sorlean stops fetching transactions for this account and asks the provider to end the consent. Imported lines stay.", confirmLabel: "Revoke", danger: true });
+    const ok = await confirmDialog({ title: "Revoke this bank feed?", message: "SORlean stops fetching transactions for this account and asks the provider to end the consent. Imported lines stay.", confirmLabel: "Revoke", danger: true });
     if (!ok) return;
     try {
       try { await post(`/accounting/bank_feeds/${f.id}/revoke`, {}); }
@@ -364,11 +364,11 @@ export async function renderBank(main, query = {}) {
     modal({
       title: "Connect a bank feed",
       body: h("div", { class: "space-y-3" },
-        h("p", { class: "text-sm text-ink-2" }, "Transactions then arrive from the bank by themselves. You give consent once on your bank's site; Sorlean only reads the account (PSD2 account information, through Enable Banking)."),
+        h("p", { class: "text-sm text-ink-2" }, "Transactions then arrive from the bank by themselves. You give consent once on your bank's site; SORlean only reads the account (PSD2 account information, through Enable Banking)."),
         h("label", { class: "block" }, h("span", { class: "label" }, "Country"), country),
         h("label", { class: "block" }, h("span", { class: "label" }, "Bank"), bankSel, free), note,
         h("div", { class: "rounded-lg border border-line bg-subtle/60 p-3 space-y-1.5" },
-          h("p", { class: "text-xs font-medium text-ink" }, "First time? An administrator registers Sorlean with Enable Banking once."),
+          h("p", { class: "text-xs font-medium text-ink" }, "First time? An administrator registers SORlean with Enable Banking once."),
           h("p", { class: "text-xs text-ink-2" }, "Redirect URL to whitelist on the application:"),
           h("div", { class: "flex items-center gap-1.5 min-w-0" }, h("code", { class: "font-mono text-xs bg-surface border border-line rounded px-1.5 py-0.5 break-all min-w-0" }, `${location.origin}/app/bank/callback`),
             copyButton(`${location.origin}/app/bank/callback`, { title: "Copy the redirect URL" })),
@@ -398,7 +398,7 @@ export async function renderBank(main, query = {}) {
 
 /** /app/bank/callback: the bank sends the person back here with ?code=&state= (or ?error=); finish the consent. */
 export async function renderBankCallback(main, query = {}) {
-  document.title = "Connecting your bank — Sorlean";
+  document.title = "Connecting your bank — SORlean";
   let pending = null;
   try { pending = JSON.parse(sessionStorage.getItem(FEED_KEY) || "null"); } catch { /* storage blocked */ }
   const box = h("div", { class: "card p-6 max-w-xl" }, h("div", { class: "skeleton h-6 w-48 mb-3" }), h("div", { class: "skeleton h-4 w-full" }));

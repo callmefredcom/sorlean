@@ -1,4 +1,4 @@
-"""Sorlean AI assistant: natural-language questions -> SQL -> rows, vision ingestion of receipts, and
+"""SORlean AI assistant: natural-language questions -> SQL -> rows, vision ingestion of receipts, and
 workflow drafting (a sentence -> a core.workflow definition proposal).
 
 Mounted by sorlean_api as POST /assistant/query, POST /assistant/ingest, POST /assistant/workflow_draft
@@ -29,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Problem = None
 Raw = None
 
-USER_AGENT = "Sorlean/0.2"   # Groq's CDN rejects urllib's default agent with a 403
+USER_AGENT = "SORlean/0.2"   # Groq's CDN rejects urllib's default agent with a 403
 TIMEOUT = 60
 MAX_ROWS = 500
 MAX_RESULT_BYTES = 2 * 1024 * 1024   # of the JSON rows a question may return
@@ -328,7 +328,7 @@ class Assistant:
 
     # -------------------------------------------------------------- /assistant/query
     def _system_prompt(self):
-        return ("You translate business questions into one PostgreSQL SELECT for the Sorlean database.\n"
+        return ("You translate business questions into one PostgreSQL SELECT for the SORlean database.\n"
                 "Schema — table(column type, column type->referenced.table, ...):\n"
                 + self.digest + "\n\n"
                 "Rules:\n"
@@ -697,7 +697,7 @@ class Assistant:
 
     # -------------------------------------------------------------- /assistant/workflow_draft
     WORKFLOW_RULES = (
-        "You draft Sorlean workflows: the ordered steps a record of one entity goes through. Reply with JSON only, in the shape "
+        "You draft SORlean workflows: the ordered steps a record of one entity goes through. Reply with JSON only, in the shape "
         "of the examples. The server validates every name you use and the client creates nothing without the user's approval.\n\n"
         "Draft shape: {\"name\", \"description\", \"entity\": \"schema.table\", \"trigger_topic\": topic|null, "
         "\"trigger_filter\": filter|null, \"manual_start\": bool, \"steps\": [step...], \"notes\": [\"what you could not express\"]}.\n"

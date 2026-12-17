@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · demo/seed.sql — demo data for a fictional group:
+-- SORlean · demo/seed.sql — demo data for a fictional group:
 --   Northwind Trading (Brussels, BE, EUR)  — parent company, every module
 --   Northwind France SAS (Lyon, FR, EUR)   — subsidiary: CRM, sales, purchasing, people, workflow definitions
 --   Northwind Trading UK Ltd (Birmingham, GB, GBP) — subsidiary: CRM, sales, purchasing, people, workflow definitions
@@ -79,7 +79,7 @@ commit;
 \o
 \unset QUIET
 \echo
-\echo 'Sorlean demo data loaded: Northwind Trading (BE) + Northwind France SAS (FR) + Northwind Trading UK Ltd (GB)'
+\echo 'SORlean demo data loaded: Northwind Trading (BE) + Northwind France SAS (FR) + Northwind Trading UK Ltd (GB)'
 select c.name as company, cur.code as currency, c.settings ->> 'localisation_pack' as pack,
        (select count(*) from sales.sales_order o where o.company_id = c.id) as sales_orders,
        (select count(*) from accounting.journal_entry m where m.company_id = c.id and m.type = 'customer_invoice' and m.state = 'posted') as invoices,

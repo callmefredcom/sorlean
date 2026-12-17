@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sorlean — Schema first. Interface optional.</title>
-  <meta name="description" content="Sorlean, the headless foundation for your business operations: a brand-new PostgreSQL schema, built from the ground up without an ORM, with the structure every business system needs. Security, business rules and the API contract live in the database. Try it as nine different users.">
+  <title>SORlean — Schema first. Interface optional.</title>
+  <meta name="description" content="SORlean, the headless foundation for your business operations: a brand-new PostgreSQL schema, built from the ground up without an ORM, with the structure every business system needs. Security, business rules and the API contract live in the database. Try it as nine different users.">
   <meta name="theme-color" content="#4F46E5">
-  <meta property="og:title" content="Sorlean — Schema first. Interface optional.">
+  <meta property="og:title" content="SORlean — Schema first. Interface optional.">
   <meta property="og:description" content="The headless foundation for your business operations. A brand-new PostgreSQL schema built from the ground up, no ORM. Security, business rules and the API contract live in the database; apps and AI agents dock to it.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="/app/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:site_name" content="Sorlean">
+  <meta property="og:site_name" content="SORlean">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/app/assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/app/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,7 +25,7 @@
 
   <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 h-14 flex items-center gap-4">
-      <a href="/" class="shrink-0" aria-label="Sorlean home"><img src="/app/assets/logo.svg" alt="Sorlean" width="28" height="28"></a>
+      <a href="/" class="shrink-0" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="28" height="28"></a>
       <nav class="hidden md:flex items-center gap-1 text-sm" aria-label="Sections">
         <a href="#why" class="btn btn-ghost">Why</a>
         <a href="#prove" class="btn btn-ghost">What it proves</a>
@@ -51,7 +51,7 @@
       <div class="flex items-center gap-3 sm:gap-4">
         <img src="/app/assets/logo.svg" alt="" width="56" height="56" class="w-11 h-11 sm:w-14 sm:h-14">
         <div>
-          <p class="text-3xl sm:text-4xl tracking-tight leading-none" aria-label="Sorlean"><span class="font-extrabold">Sor</span><span class="font-light">lean</span></p>
+          <p class="text-3xl sm:text-4xl tracking-tight leading-none" aria-label="SORlean"><span class="font-extrabold">SOR</span><span class="font-light">lean</span></p>
           <p class="mt-1.5 text-xs font-semibold uppercase tracking-wider text-accent">A lean system of record · one PostgreSQL schema</p>
         </div>
       </div>
@@ -78,7 +78,7 @@
 
     <!-- Numbers -->
     <section aria-labelledby="numbers-h" class="border-y border-line bg-surface">
-      <h2 id="numbers-h" class="sr-only">Sorlean in numbers</h2>
+      <h2 id="numbers-h" class="sr-only">SORlean in numbers</h2>
       <dl class="mx-auto max-w-7xl px-4 sm:px-6 py-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-8">
         <div><dt class="text-xs text-ink-3">Tables</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">265</span><span class="block text-xs text-ink-3">plus 24 views</span></dd></div>
         <div><dt class="text-xs text-ink-3">Columns</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">4,023</span><span class="block text-xs text-ink-3">typed, constrained, documented</span></dd></div>
@@ -98,7 +98,7 @@
           <div class="mt-5 space-y-4 text-base leading-7 text-ink-2">
             <p>All-in-one ERP suites made sense when software was scarce and implementation labour was expensive. AI is collapsing the cost of building bespoke software, while the cost of bending a suite to a business keeps creeping up. For a greenfield company the question is changing from <em>what should we buy</em> to <em>what should we create</em>.</p>
             <p>Our answer is an architecture with a permanent core and disposable edges: a PostgreSQL schema that is the single source of truth, and small single-purpose apps that dock to it. The apps are cheap to generate, cheap to replace. The schema is the asset.</p>
-            <p>The obvious objection is the one an ORM answers: access rules, multi-company, archiving and audit come for free, and with raw SQL a forgotten <code class="font-mono text-sm">WHERE</code> clause is a data leak. Sorlean is our answer to that objection, tested at the scale of a full ERP.</p>
+            <p>The obvious objection is the one an ORM answers: access rules, multi-company, archiving and audit come for free, and with raw SQL a forgotten <code class="font-mono text-sm">WHERE</code> clause is a data leak. SORlean is our answer to that objection, tested at the scale of a full ERP.</p>
           </div>
         </div>
         <div class="grid gap-3 content-start">
@@ -589,7 +589,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
 
   <footer class="border-t border-line bg-surface">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row gap-6 sm:items-center justify-between text-sm text-ink-3">
-      <a href="/" aria-label="Sorlean home"><img src="/app/assets/logo.svg" alt="Sorlean" width="24" height="24"></a>
+      <a href="/" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="24" height="24"></a>
       <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Further reading">
         <a href="/docs" class="hover:text-ink font-medium text-ink-2">Help docs</a>
         <a href="/docs/start" class="hover:text-ink">Get started</a>

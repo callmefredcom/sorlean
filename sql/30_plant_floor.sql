@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 30_plant_floor — the physical shop floor around the
+-- SORlean · 30_plant_floor — the physical shop floor around the
 -- manufacturing model of 08_mfg: plants and production lines that work
 -- centres sit on, shifts, downtime with reasons, output and scrap per
 -- operation, and OEE computed from all of it. A live view of the floor.

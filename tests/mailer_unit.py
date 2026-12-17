@@ -45,14 +45,14 @@ ok(mailer.provider({"RESEND_API_KEY": "k", "BREVO_API_KEY": "k", "SORLEAN_EMAIL_
    "SORLEAN_EMAIL_PROVIDER wins over key detection")
 
 # --- From parsing
-ok(mailer._from_parts({"SORLEAN_MAIL_FROM": "Sorlean <signin@sorlean.com>"}) == ("Sorlean", "signin@sorlean.com"),
+ok(mailer._from_parts({"SORLEAN_MAIL_FROM": "SORlean <signin@sorlean.com>"}) == ("SORlean", "signin@sorlean.com"),
    "SORLEAN_MAIL_FROM with a display name parses")
 ok(mailer._from_parts({"SORLEAN_MAIL_FROM": "signin@sorlean.com"}) == ("", "signin@sorlean.com"),
    "a bare address parses")
 
 # --- resend payload
 calls, opener = capture({"id": "re_123"})
-env = {"RESEND_API_KEY": "rk", "SORLEAN_MAIL_FROM": "Sorlean <signin@sorlean.com>"}
+env = {"RESEND_API_KEY": "rk", "SORLEAN_MAIL_FROM": "SORlean <signin@sorlean.com>"}
 mid = mailer.send_signin_link("maria@northwind.example", "https://erp.example.com/app/signin?token=abc",
                               name="Maria Janssens", env=env, opener=opener)
 req = calls[0]
@@ -60,7 +60,7 @@ body = json.loads(req.data)
 ok(mid == "re_123", "resend returns the provider message id")
 ok(req.full_url == "https://api.resend.com/emails" and req.get_header("Authorization") == "Bearer rk",
    "resend endpoint and bearer header")
-ok(body["to"] == ["maria@northwind.example"] and body["from"] == "Sorlean <signin@sorlean.com>",
+ok(body["to"] == ["maria@northwind.example"] and body["from"] == "SORlean <signin@sorlean.com>",
    "resend payload carries to and from")
 ok("token=abc" in body["html"] and "token" not in body["subject"].lower() and "abc" not in body["subject"],
    "the link is in the body and the token never reaches the subject")
@@ -113,7 +113,7 @@ mailer.send_invitation("grace@users.example", "https://erp.example.com/app/signi
                        company="Acme & Co", signin_url="https://erp.example.com/app/signin",
                        env={"RESEND_API_KEY": "rk", "SORLEAN_MAIL_FROM": "f@s.c"}, opener=opener)
 body = json.loads(calls[0].data)
-ok(body["subject"] == "Ada <Admin> invited you to Sorlean" and "token" not in body["subject"], "the invitation's subject names the inviter, never the token")
+ok(body["subject"] == "Ada <Admin> invited you to SORlean" and "token" not in body["subject"], "the invitation's subject names the inviter, never the token")
 ok("Ada &lt;Admin&gt;" in body["html"] and "Acme &amp; Co" in body["html"] and "Hi Grace" in body["html"], "inviter, company and name are shown, HTML-escaped")
 ok(body["html"].count("token=tk") == 1 and 'href="https://erp.example.com/app/signin"' in body["html"],
    "one sign-in button, plus where to ask for a fresh link once it has expired")

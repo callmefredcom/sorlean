@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sorlean reference API gateway.
+"""SORlean reference API gateway.
 
 A deliberately small, generic WSGI application that implements openapi/sorlean.yaml on top
 of the PostgreSQL schema. There is no per-resource code: resources, columns, foreign keys
@@ -1275,7 +1275,7 @@ class QuietHandler(WSGIRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Sorlean reference API gateway (development server; use gunicorn in production)")
+    ap = argparse.ArgumentParser(description="SORlean reference API gateway (development server; use gunicorn in production)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8080)))
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--dsn", default=os.environ.get("SORLEAN_DSN", "dbname=sorlean"))
@@ -1287,7 +1287,7 @@ def main():
     if a.demo and a.host not in ("127.0.0.1", "localhost", "::1"):
         sys.exit("--demo hands out API keys; it is only allowed on a loopback address")
     app = create_app(a.dsn, a.spec, a.client, a.demo, loopback=True)
-    print(f"Sorlean API on http://{a.host}:{a.port}  ({len(app.catalog.resources)} resources, {len(app.catalog.actions)} actions)"
+    print(f"SORlean API on http://{a.host}:{a.port}  ({len(app.catalog.resources)} resources, {len(app.catalog.actions)} actions)"
           + (f"  client at http://{a.host}:{a.port}/app/" if app.client_dir else ""), flush=True)
     make_server(a.host, a.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler).serve_forever()
 

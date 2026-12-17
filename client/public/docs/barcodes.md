@@ -1,6 +1,6 @@
 # Barcodes and scanning
 
-Sorlean reads barcodes three ways: a **USB or Bluetooth scanner**, the **camera** of a phone, tablet or laptop, or a code typed by hand. Every screen that scans sends the code to the database, which decides what it is and whether it belongs there: the same answer on the till, a delivery, a stock count, in search and over the API.
+SORlean reads barcodes three ways: a **USB or Bluetooth scanner**, the **camera** of a phone, tablet or laptop, or a code typed by hand. Every screen that scans sends the code to the database, which decides what it is and whether it belongs there: the same answer on the till, a delivery, a stock count, in search and over the API.
 
 ## What a code can be
 
@@ -19,7 +19,7 @@ Barcodes live on each product variant (**Barcode**), and two variants can never 
 - **A USB or Bluetooth scanner** behaves like a keyboard: it types the code and presses Enter. Click (or tap) a scan box or the till's search box, and scan. Nothing to install or configure.
 - **The camera**: the **Camera** button next to a scan box, the **Scan** button on the till and the camera icon in search open the camera full screen. Hold the barcode inside the frame: a beep and a short vibration confirm each read, and a red message says when a code was refused. Each product counts **once** while the camera is open, however long it stays in view; the **−** and **+** next to the message change the quantity of what you just scanned (three identical items: scan one, tap + twice). A hardware scanner adds one per trigger press. **Torch** appears on phones that have one, and a field at the bottom takes a code typed by hand when a label is worn.
 
-The camera needs the browser's permission the first time, and a secure (https) address. Chrome and Android browsers read barcodes themselves; on an iPhone or iPad, Sorlean loads its own barcode reader (ZXing, served by your Sorlean server, nothing sent elsewhere).
+The camera needs the browser's permission the first time, and a secure (https) address. Chrome and Android browsers read barcodes themselves; on an iPhone or iPad, SORlean loads its own barcode reader (ZXing, served by your SORlean server, nothing sent elsewhere).
 
 ## At the till
 

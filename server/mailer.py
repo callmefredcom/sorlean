@@ -8,7 +8,7 @@ is called (sql/28_signin.sql). The provider is picked by environment:
                              is set, else console.
     RESEND_API_KEY           key for https://resend.com (POST /emails)
     BREVO_API_KEY            key for https://brevo.com  (POST /v3/smtp/email)
-    SORLEAN_MAIL_FROM        the From header, e.g. "Sorlean <signin@sorlean.com>".
+    SORLEAN_MAIL_FROM        the From header, e.g. "SORlean <signin@sorlean.com>".
                              Required for resend and brevo.
 
 `console` prints the message (link included) to the server log and reports
@@ -88,13 +88,13 @@ def send_invitation(to, link, name=None, inviter=None, company=None, signin_url=
              f'<a href="{later}" style="color:#4F46E5">{later}</a> and enter this address for a fresh link.</p>') if later else ""
     body = f"""\
 <div style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:440px;margin:0 auto;color:#18181b">
-  <h2 style="font-weight:650;margin:0 0 6px">You're invited to Sorlean</h2>
+  <h2 style="font-weight:650;margin:0 0 6px">You're invited to SORlean</h2>
   <p style="color:#52525b;margin:0 0 18px;font-size:14px">Hi {who} — {by} has given you access to {where}. There is no password: this link signs you in.</p>
   <a href="{url}" style="display:inline-block;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 22px;border-radius:8px">Accept and sign in</a>
   {again}
   <p style="color:#a1a1aa;margin:18px 0 0;font-size:12px">Not expecting this? You can ignore it — nothing happens unless the link is used.</p>
 </div>"""
-    return send(to, f"{inviter or 'You are'} invited you to Sorlean" if inviter else "You're invited to Sorlean", body, env=env, opener=opener)
+    return send(to, f"{inviter or 'You are'} invited you to SORlean" if inviter else "You're invited to SORlean", body, env=env, opener=opener)
 
 
 def send_signin_link(to, link, name=None, minutes=15, env=None, opener=None):
@@ -105,11 +105,11 @@ def send_signin_link(to, link, name=None, minutes=15, env=None, opener=None):
     url = _html.escape(link, quote=True)
     body = f"""\
 <div style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:440px;margin:0 auto;color:#18181b">
-  <h2 style="font-weight:650;margin:0 0 6px">Sign in to Sorlean</h2>
+  <h2 style="font-weight:650;margin:0 0 6px">Sign in to SORlean</h2>
   <p style="color:#52525b;margin:0 0 18px;font-size:14px">Hi {who} — use this link to sign in. It works once and expires in {minutes} minutes.</p>
   <a href="{url}" style="display:inline-block;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 22px;border-radius:8px">Sign in</a>
   <p style="color:#71717a;margin:18px 0 0;font-size:12px">Or paste this address into your browser:<br>
     <span style="word-break:break-all;color:#52525b">{url}</span></p>
   <p style="color:#a1a1aa;margin:18px 0 0;font-size:12px">If you didn't request this, you can safely ignore this email — nothing happens unless the link is used.</p>
 </div>"""
-    return send(to, "Sign in to Sorlean", body, env=env, opener=opener)
+    return send(to, "Sign in to SORlean", body, env=env, opener=opener)

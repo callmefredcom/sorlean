@@ -1,6 +1,6 @@
 # Using the API
 
-Everything Sorlean does is available over one REST API: rows are resources, business operations are actions, and every error tells you how to recover. The contract is generated from the database, so it never drifts from what the server actually does.
+Everything SORlean does is available over one REST API: rows are resources, business operations are actions, and every error tells you how to recover. The contract is generated from the database, so it never drifts from what the server actually does.
 
 ## Base URL and the contract
 

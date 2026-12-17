@@ -195,7 +195,7 @@ function imageDialog(quill) {
 
 // ------------------------------------------------------------------ overview
 export async function renderWebsite(main, q = {}) {
-  document.title = "Website — Sorlean";
+  document.title = "Website — SORlean";
   if (!canRead("web")) return clear(main).append(forbiddenState("the website"));
   let list;
   try { list = await sites(); } catch (e) { return clear(main).append(h("div", { class: "p-6" }, problemBox(e))); }
@@ -277,7 +277,7 @@ function newPageDialog(site) {
 
 // ------------------------------------------------------------------ page editor
 export async function renderPageEditor(main, id) {
-  document.title = "Edit page — Sorlean";
+  document.title = "Edit page — SORlean";
   if (!canRead("web")) return clear(main).append(forbiddenState("the website"));
   let page, site, versions;
   const load = async () => {
@@ -422,7 +422,7 @@ async function blogTab(body, site) {
 }
 
 export async function renderPostEditor(main, id) {
-  document.title = "Edit post — Sorlean";
+  document.title = "Edit post — SORlean";
   if (!canRead("web")) return clear(main).append(forbiddenState("the website"));
   let p, site;
   try {

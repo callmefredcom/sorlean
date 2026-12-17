@@ -1,4 +1,4 @@
-/* Sorlean storefront. Hand-written on purpose: --primary and --accent come from each site's
+/* SORlean storefront. Hand-written on purpose: --primary and --accent come from each site's
    theme (web.site.theme) at request time, which a compile-time CSS build cannot know. */
 :root {
   --primary: #1f4e79; --accent: #e8a33d;

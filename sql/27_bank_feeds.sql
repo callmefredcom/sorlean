@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 27_bank_feeds — bank feeds: a bank journal connected to the
+-- SORlean · 27_bank_feeds — bank feeds: a bank journal connected to the
 -- bank through a PSD2 account information service, so statement lines
 -- arrive without a file.
 --   * accounting.bank_feed: one connection per bank journal (pending ->

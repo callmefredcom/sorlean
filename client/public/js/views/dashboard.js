@@ -39,7 +39,7 @@ function onboardingBanner() {
 }
 
 export async function renderDashboard(main) {
-  document.title = "Dashboard — Sorlean";
+  document.title = "Dashboard — SORlean";
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const tiles = h("div", { class: "grid grid-cols-2 lg:grid-cols-4 gap-3" });

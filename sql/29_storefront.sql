@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 29_storefront.sql — the public website's contract
+-- SORlean · 29_storefront.sql — the public website's contract
 --
 -- Everything a public site head needs, as functions. The head (site/server.py)
 -- signs in as the company's `public` user, whose role reads only web and
@@ -205,7 +205,7 @@ begin
   if pr.id is null then perform core.fail('provider_unavailable', format('payment method %s is not available', p_provider_code), null, 'provider'); end if;
   if pr.state <> 'test' then
     perform core.fail('provider_not_connected', format('%s needs a payment gateway connection', pr.name),
-                      'Only providers in test mode settle inside Sorlean; live providers redirect through their own checkout.');
+                      'Only providers in test mode settle inside SORlean; live providers redirect through their own checkout.');
   end if;
   insert into accounting.payment_transaction (company_id, provider_id, reference, amount, currency_id, party_id, operation, entity, entity_id)
   values (o.company_id, pr.id, o.name || '-' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS'), o.gross_total, o.currency_id, o.party_id,

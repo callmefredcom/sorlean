@@ -1,8 +1,8 @@
-"""Sorlean storefront — the public website, as a second, independent head.
+"""SORlean storefront — the public website, as a second, independent head.
 
 It renders a company's site (pages, shop, cart, checkout, blog, jobs, contact form) as plain
 server-side HTML, with no JavaScript at all, and knows nothing about the database: every byte
-of data comes from the Sorlean API, signed in as the company's `public` user, through the
+of data comes from the SORlean API, signed in as the company's `public` user, through the
 storefront actions of sql/29_storefront.sql. Those actions check what an anonymous visitor
 proves (the visitor token kept in a cookie here, or an order's access token), so one shared
 API user never lets a visitor see someone else's cart.
@@ -289,7 +289,7 @@ class App:
   <div><strong>{E(co.get('name') or site['name'])}</strong><br>{E(co.get('address') or '').replace(chr(10), '<br>')}</div>
   <div>{f'<a href="mailto:{E(co["email"], quote=True)}">{E(co["email"])}</a><br>' if co.get('email') else ''}{E(co.get('phone') or '')}</div>
   <div class="social">{social}</div>
-  <div class="powered">Powered by <a href="https://sorlean.com" rel="noopener">Sorlean</a> — this site is one more head on the same API.</div>
+  <div class="powered">Powered by <a href="https://sorlean.com" rel="noopener">SORlean</a> — this site is one more head on the same API.</div>
 </div></footer>
 </body></html>"""
 
@@ -650,12 +650,12 @@ class QuietHandler(WSGIRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Sorlean storefront head (development server; use gunicorn in production)")
+    ap = argparse.ArgumentParser(description="SORlean storefront head (development server; use gunicorn in production)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8091)))
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
     app = create_app()
-    print(f"Sorlean storefront on http://{a.host}:{a.port}  (site {app.site_id}, API {app.api.base})", flush=True)
+    print(f"SORlean storefront on http://{a.host}:{a.port}  (site {app.site_id}, API {app.api.base})", flush=True)
     make_server(a.host, a.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler).serve_forever()
 
 

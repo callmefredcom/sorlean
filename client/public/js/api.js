@@ -1,4 +1,4 @@
-// HTTP client for the Sorlean API: auth header, company scope, idempotency keys, problem+json errors.
+// HTTP client for the SORlean API: auth header, company scope, idempotency keys, problem+json errors.
 
 const KEY = "sorlean.key";
 const COMPANIES = "sorlean.companies";
@@ -69,7 +69,7 @@ export async function api(method, path, opts = {}) {
     res = await fetch(path + qs(opts.query), { method, headers, body, signal: opts.signal });
   } catch (e) {
     if (e.name === "AbortError") throw e;
-    throw new ApiError({ status: 0, code: "network", detail: "Could not reach the server.", hint: "Check that the Sorlean API is running." });
+    throw new ApiError({ status: 0, code: "network", detail: "Could not reach the server.", hint: "Check that the SORlean API is running." });
   }
   if (res.status === 401 && opts.auth !== false) {
     window.dispatchEvent(new CustomEvent("auth:lost"));

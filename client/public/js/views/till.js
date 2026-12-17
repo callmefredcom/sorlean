@@ -28,7 +28,7 @@ const jf = (f) => JSON.stringify(f);
 const round2 = (v) => Math.round(Number(v) * 100) / 100;
 
 export async function renderTill(main, query = {}) {
-  document.title = "Till — Sorlean";
+  document.title = "Till — SORlean";
   if (!canRead("pos")) { clear(main).append(forbiddenState("the till")); return; }
   const canSell = canWrite("pos");
 

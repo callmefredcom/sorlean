@@ -151,7 +151,7 @@ export async function renderWorkflowEditor(main, id, query = {}) {
   const designer = () => isDesigner(wf.entity.split(".")[0]);
   const isNew = !id;
   const topics = await eventTopics();
-  document.title = `${isNew ? "New workflow" : wf.name} — Workflows — Sorlean`;
+  document.title = `${isNew ? "New workflow" : wf.name} — Workflows — SORlean`;
 
   // a reader who may not design: the definition as a read-only summary, no forms
   if (!isNew && !designer()) {

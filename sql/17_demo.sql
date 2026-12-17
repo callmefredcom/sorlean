@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 17_demo — demo data generator: one function per module, a
+-- SORlean · 17_demo — demo data generator: one function per module, a
 -- dependency list and demo.seed_company(blueprint) that provisions a whole
 -- company (legal entity, localisation pack, users, chosen modules, chatter,
 -- back-dating). Not an API domain: the schema is not exposed by the gateway

@@ -1,10 +1,10 @@
 # Advanced taxes and consolidation
 
-Sorlean computes cascading taxes exactly, rounds taxes per line or per document, reports cash-basis taxes when the money arrives, grants early-payment discounts the EU way, charges destination VAT on EU distance sales, settles invoices across any two currencies and consolidates groups that keep their books in different currencies.
+SORlean computes cascading taxes exactly, rounds taxes per line or per document, reports cash-basis taxes when the money arrives, grants early-payment discounts the EU way, charges destination VAT on EU distance sales, settles invoices across any two currencies and consolidates groups that keep their books in different currencies.
 
 ## Taxes that affect later taxes, prices that include them
 
-A tax with `affects_later_taxes` puts its amount into the base of the taxes that follow it (by `sequence`) when those have `affected_by_earlier_taxes`. When such taxes are included in the price, Sorlean solves the base exactly. Walking the taxes in order, every amount is an affine function `a × B + c` of the base `B`: a percent tax of rate r gives `a = r × base_a`, `c = r × base_c`; a `gross_percent` tax gives `r/(1−r)` instead of `r`; a fixed tax gives `a = 0`, `c = amount × quantity`. The price is the base plus the included taxes, so `B = (price − Σ c) / (1 + Σ a)` over the included taxes. Amounts are then rounded, and the last included tax absorbs the rounding cent so the total equals the price.
+A tax with `affects_later_taxes` puts its amount into the base of the taxes that follow it (by `sequence`) when those have `affected_by_earlier_taxes`. When such taxes are included in the price, SORlean solves the base exactly. Walking the taxes in order, every amount is an affine function `a × B + c` of the base `B`: a percent tax of rate r gives `a = r × base_a`, `c = r × base_c`; a `gross_percent` tax gives `r/(1−r)` instead of `r`; a fixed tax gives `a = 0`, `c = amount × quantity`. The price is the base plus the included taxes, so `B = (price − Σ c) / (1 + Σ a)` over the included taxes. Amounts are then rounded, and the last included tax absorbs the rounding cent so the total equals the price.
 
 Example: a 10% eco tax that affects later taxes, then 20% VAT, both included, on a price of 132: the base is 100, the eco tax 10, the VAT 22 (20% of 110).
 
@@ -37,7 +37,7 @@ PATCH /accounting/taxes/57
 
 A payment term with `early_discount_percent` and `early_discount_days` (for example 2% within 10 days, net 30) gives every invoice and bill that uses it two computed fields: `early_discount_on`, the last day of the discount, and `early_discount_total`, the amount that settles it in time.
 
-Sorlean applies the EU rule: the discount reduces the taxable base, so the tax is reduced in the same proportion. A 1,000 + 21% invoice with 2% gives an `early_discount_total` of 1,185.80 (1,210 − 20 − 4.20), and the VAT finally due is 205.80, 21% of 980. The invoice shows the full tax; the reduction is booked when the customer pays in time.
+SORlean applies the EU rule: the discount reduces the taxable base, so the tax is reduced in the same proportion. A 1,000 + 21% invoice with 2% gives an `early_discount_total` of 1,185.80 (1,210 − 20 − 4.20), and the VAT finally due is 205.80, 21% of 980. The invoice shows the full tax; the reduction is booked when the customer pays in time.
 
 `accounting.register_payment` applies the discount when the payment date is on or before `early_discount_on`, the invoice is still fully open, the payment is in the invoice currency and the amount is omitted or equals the discounted total. It posts a discount entry and reconciles it with the payment, so the invoice is paid in full:
 

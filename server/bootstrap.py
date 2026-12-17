@@ -112,7 +112,7 @@ def load_schema(conn):
 
 
 def drop_schema(conn):
-    """Demo databases only: remove every Sorlean schema and the profile roles left without privileges."""
+    """Demo databases only: remove every SORlean schema and the profile roles left without privileges."""
     for s in SCHEMAS:
         conn.execute(f'drop schema if exists "{s}" cascade')
     roles = conn.execute("select rolname from pg_roles r where rolname like 'erp\\_api\\_%' "
@@ -209,7 +209,7 @@ def prepare():
                     drop_schema(conn)
                     loaded = False
                 else:
-                    say("WARNING: the SQL files differ from the ones this database was loaded with. Sorlean has no automatic "
+                    say("WARNING: the SQL files differ from the ones this database was loaded with. SORlean has no automatic "
                         "migrations yet: apply the changes yourself, or start from a fresh database.")
             if not loaded:
                 load_schema(conn)

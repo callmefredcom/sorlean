@@ -95,7 +95,7 @@ export async function mountSchemaMap(host, opts = {}) {
   const clustersG = s("g"), nodesG = s("g"), farG = s("g", { "pointer-events": "none" });
   const scene = s("g", {}, clustersG, edgesG, hotEdgesG, nodesG, farG);
   const svg = s("svg", { class: "absolute inset-0 w-full h-full select-none touch-none cursor-grab", role: "img",
-    "aria-label": `Map of the Sorlean schema: ${model.tables.size} tables and views in ${model.domains.length} domains` }, scene);
+    "aria-label": `Map of the SORlean schema: ${model.tables.size} tables and views in ${model.domains.length} domains` }, scene);
 
   for (const b of L.boxes) {
     clustersG.append(s("g", { "data-domain": b.d.name },

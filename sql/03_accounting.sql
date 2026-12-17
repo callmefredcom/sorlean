@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 03_accounting — double-entry ledger, invoices and bills,
+-- SORlean · 03_accounting — double-entry ledger, invoices and bills,
 -- taxes, payments, bank reconciliation, analytics, online payments.
 -- One table pair (journal_entry + journal_line) holds every journal entry;
 -- everything derived (tax lines, receivable lines, totals, residuals)

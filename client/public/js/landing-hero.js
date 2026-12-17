@@ -235,7 +235,7 @@ export function mountHeroTour(host) {
   const fit = () => { stage.style.transform = `scale(${viewport.clientWidth / W})`; };
   new ResizeObserver(fit).observe(viewport);
   const caption = h("div", { class: "min-h-[4.5rem]", "aria-live": "polite" });
-  const tabs = h("div", { class: "flex flex-wrap items-center gap-1.5", role: "tablist", "aria-label": "Tour of Sorlean" });
+  const tabs = h("div", { class: "flex flex-wrap items-center gap-1.5", role: "tablist", "aria-label": "Tour of SORlean" });
   const pauseBtn = h("button", { type: "button", class: "ml-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs text-ink-2 hover:bg-muted", onclick: () => setPlaying(!playing) });
   const frame = h("div", { class: "rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-20px_rgba(0,0,0,.35)] overflow-hidden" },
     h("div", { class: "flex items-center gap-2 h-9 px-3 border-b border-line bg-subtle/70" },

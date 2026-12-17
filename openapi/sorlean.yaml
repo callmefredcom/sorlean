@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: Sorlean API
+  title: SORlean API
   version: 0.1.0
-  description: "REST API over the Sorlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+  description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
     \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\
@@ -3394,7 +3394,7 @@ paths:
       description: 'Queue a posted customer invoice or credit note for electronic delivery: builds the Peppol BIS 3.0 UBL
         (p_format peppol_bis3) or CII / Factur-X XML (factur_x), stores it as an attachment of the invoice and puts an accounting.edi_document
         in state to_send (regenerated if it is still waiting or failed; refused once sent). The connector to a Peppol access
-        point that sends it is not part of Sorlean. Returns the edi_document id.
+        point that sends it is not part of SORlean. Returns the edi_document id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat

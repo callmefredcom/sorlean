@@ -787,7 +787,7 @@ export function createChat({ compact = false, getContext = null } = {}) {
 
 // ------------------------------------------------------------------ the full-page view
 export function renderAssistant(main) {
-  document.title = "Assistant — Sorlean";
+  document.title = "Assistant — SORlean";
   const chat = createChat();
   const clearBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => chat.clearThread() },
     icon("trash", "w-3.5 h-3.5"), "Clear");

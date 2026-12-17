@@ -193,7 +193,7 @@ function jsonNode(key, value, depth, last, collapseAt) {
 
 // ------------------------------------------------------------------ the view
 export function renderPlayground(main, query) {
-  document.title = "API playground — Sorlean";
+  document.title = "API playground — SORlean";
   const ops = operations();
   if (!ops.length) {
     clear(main).append(emptyState({ icon: "code", title: "No API description loaded", message: "The playground is built from /openapi.json, which could not be read." }));
@@ -630,7 +630,7 @@ export function renderPlayground(main, query) {
     if (error || !res) {
       fill(response, h("div", { class: "p-4 space-y-2" },
         h("div", { class: "flex items-center gap-2" }, statusBadge(0), h("span", { class: "text-sm text-ink" }, "Could not reach the server")),
-        h("p", { class: "text-xs text-ink-3" }, "Check that the Sorlean API is running.")));
+        h("p", { class: "text-xs text-ink-3" }, "Check that the SORlean API is running.")));
       return;
     }
     const ct = res.headers.get("content-type") || "";

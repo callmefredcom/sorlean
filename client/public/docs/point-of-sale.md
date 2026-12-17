@@ -1,6 +1,6 @@
 # The point of sale
 
-Sorlean's point of sale is a **till** that runs in the browser, on a phone, a tablet or a counter screen, and an **overview** of every register for whoever runs the shop. Both sit on the `pos` schema: the database prices every ticket, takes the goods out of stock when it is paid, and posts the session to the books when it closes.
+SORlean's point of sale is a **till** that runs in the browser, on a phone, a tablet or a counter screen, and an **overview** of every register for whoever runs the shop. Both sit on the `pos` schema: the database prices every ticket, takes the goods out of stock when it is paid, and posts the session to the books when it closes.
 
 In the demo, sign in as **Maria Janssens** (sales manager, who also holds the **Cashier** role) and open **Point of sale** in the left menu: the *Showroom shop* has today's session open, a few tickets already paid and one waiting at the counter.
 
@@ -10,7 +10,7 @@ In the demo, sign in as **Maria Janssens** (sales manager, who also holds the **
 - person | Open the session | Count the cash in the drawer (the float): `pos.session_open`
 - action | Ring up and get paid | Each ticket is pushed whole, with its payments: `pos.sale_sync`
 - auto | Stock and change | Goods leave stock at once; an overpayment in cash comes back as change
-- person | Close the session | Count the drawer; Sorlean compares it with what it expected: `pos.session_close`
+- person | Close the session | Count the drawer; SORlean compares it with what it expected: `pos.session_close`
 - auto | Posted | One journal entry: sales by income account, taxes, money per payment method, any cash difference
 :::
 
@@ -53,7 +53,7 @@ A customer goes back for one more thing: **Park** keeps the ticket (unpaid) and 
 | Best sellers | The products that brought in the most this session |
 | Sessions | Past sessions: cashier, takings, the cash difference and the posted entry |
 
-**Open session** and **Close session** are here too. Closing shows the float, the cash taken and what the drawer should hold; type what you counted and Sorlean books any difference to the cash journal's profit or loss account.
+**Open session** and **Close session** are here too. Closing shows the float, the cash taken and what the drawer should hold; type what you counted and SORlean books any difference to the cash journal's profit or loss account.
 
 ## Who can do what
 

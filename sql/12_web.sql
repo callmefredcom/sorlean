@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 12_web — websites and pages, e-commerce, blog, forum,
+-- SORlean · 12_web — websites and pages, e-commerce, blog, forum,
 -- e-learning, surveys, gamification. Rendering is the front end's job:
 -- the database stores content and enforces the business rules.
 -- =====================================================================

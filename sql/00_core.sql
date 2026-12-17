@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 00_core — kernel: identity, tenancy, security, sequences,
+-- SORlean · 00_core — kernel: identity, tenancy, security, sequences,
 -- attachments, audit, events, jobs, units, calendars, generic lookups.
 -- Target: PostgreSQL 16+.
 --

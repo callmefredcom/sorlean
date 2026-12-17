@@ -1,6 +1,6 @@
 # Get started
 
-Welcome to Sorlean. This page walks you through the product in eight short steps, each one done for real in the live demo, so in 20 minutes you have seen how a quotation becomes cash, how work is routed to people, and how the same rules serve the browser, an AI assistant and the API.
+Welcome to SORlean. This page walks you through the product in eight short steps, each one done for real in the live demo, so in 20 minutes you have seen how a quotation becomes cash, how work is routed to people, and how the same rules serve the browser, an AI assistant and the API.
 
 ## Before you begin
 

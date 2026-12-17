@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 01_comms — one message log, one activity list and one follower
+-- SORlean · 01_comms — one message log, one activity list and one follower
 -- list for every entity, plus outbound delivery, channels, calendar and
 -- ratings.
 -- =====================================================================

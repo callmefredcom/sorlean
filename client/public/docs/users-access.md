@@ -11,7 +11,7 @@ People sign in with a **magic link**: no password, a single-use link mailed to t
 | `SORLEAN_BASE_URL` | Your public address, e.g. `https://erp.example.com` |
 | `SORLEAN_EMAIL_PROVIDER` | `resend` or `brevo` |
 | `RESEND_API_KEY` or `BREVO_API_KEY` | The matching provider key |
-| `SORLEAN_MAIL_FROM` | A sender your provider has verified, e.g. `Sorlean <signin@example.com>` |
+| `SORLEAN_MAIL_FROM` | A sender your provider has verified, e.g. `SORlean <signin@example.com>` |
 
 Without them you can still invite people: their user is created, the screen tells you no e-mail went out, and you can send the link later with **Send sign-in link**. The full list of variables is in [Deploy on Railway](/docs/deploy#the-variables).
 

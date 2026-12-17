@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 21_vat_return — official VAT returns.
+-- SORlean · 21_vat_return — official VAT returns.
 --   * accounting.vat_return_box / vat_return_check: the box layout and the
 --     consistency checks of each country's periodic VAT return, as data
 --     (BE, FR, LU, NL, GB), fed by the tax-report tags the localisation

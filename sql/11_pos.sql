@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 11_pos — point of sale: registers, sessions, tickets,
+-- SORlean · 11_pos — point of sale: registers, sessions, tickets,
 -- payments, restaurant floors. Offline-first clients push whole sales
 -- with pos.sale_sync (idempotent on the sale uuid).
 -- =====================================================================

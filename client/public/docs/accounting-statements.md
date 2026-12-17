@@ -1,6 +1,6 @@
 # Statements and year-end closing
 
-Sorlean produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, and closes fiscal years with a single action.
+SORlean produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, and closes fiscal years with a single action.
 
 ## Balance sheet and profit and loss
 

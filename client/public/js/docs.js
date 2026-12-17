@@ -517,7 +517,7 @@ export async function renderDocs(root, opts) {
           href: "#" + x.id, "data-anchor-link": x.id, class: "block -ml-px border-l border-transparent pl-3 text-ink-3 hover:text-ink hover:border-line-strong leading-5",
         }, x.text)))));
     }
-    document.title = `${page.title} — Sorlean Help`;
+    document.title = `${page.title} — SORlean Help`;
   }
 
   const mobileNav = h("details", { class: "lg:hidden mb-5 rounded-lg border border-line bg-surface" },

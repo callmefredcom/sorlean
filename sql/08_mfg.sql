@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 08_mfg — bills of materials, production orders, work orders,
+-- SORlean · 08_mfg — bills of materials, production orders, work orders,
 -- repair, equipment maintenance, and the replenishment scheduler.
 -- =====================================================================
 

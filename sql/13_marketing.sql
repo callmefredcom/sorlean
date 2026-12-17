@@ -1,5 +1,5 @@
 -- =====================================================================
--- Sorlean · 13_marketing — mailing lists and mass mailings, tracked
+-- SORlean · 13_marketing — mailing lists and mass mailings, tracked
 -- links, events with tickets, registrations, talks, sponsors and booths.
 -- (marketing.campaign is defined in 04_crm.sql.)
 -- =====================================================================

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Fictitious sample statement for Sorlean: bank code 999 and BIC LERPBEB0 are not assigned; IBANs and references carry valid check digits. -->
+<!-- Fictitious sample statement for SORlean: bank code 999 and BIC LERPBEB0 are not assigned; IBANs and references carry valid check digits. -->
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <BkToCstmrStmt>
     <GrpHdr>

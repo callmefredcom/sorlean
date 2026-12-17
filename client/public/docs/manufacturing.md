@@ -1,6 +1,6 @@
 # Manufacturing and the plant floor
 
-Manufacturing in Sorlean has two layers. **What to make** is the bill of materials, the production order and its work orders, one per routing step. **Where, when and how well it is made** is the plant floor: plants, lines and work centres, shifts, the stops and their reasons, the output and scrap each operation reports, and the OEE computed from all of it. Both live in the `mfg` schema, and every step on the floor is an action: the **Plant floor** screen, a script or a sensor call the same ones.
+Manufacturing in SORlean has two layers. **What to make** is the bill of materials, the production order and its work orders, one per routing step. **Where, when and how well it is made** is the plant floor: plants, lines and work centres, shifts, the stops and their reasons, the output and scrap each operation reports, and the OEE computed from all of it. Both live in the `mfg` schema, and every step on the floor is an action: the **Plant floor** screen, a script or a sensor call the same ones.
 
 This page uses the demo's **Antwerp plant**: two lines and six stations, two shifts, a breakdown and a changeover in progress and a planned service. Sign in as **Will De Backer** and open **Plant floor** to see it live.
 

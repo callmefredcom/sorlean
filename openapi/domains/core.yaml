@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: Sorlean API — core
+  title: SORlean API — core
   version: 0.1.0
-  description: "REST API over the Sorlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
+  description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
     \ order, post an\n   invoice, validate a transfer. They map one-to-one to SQL functions and run in one transaction.\n\

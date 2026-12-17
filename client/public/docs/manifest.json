@@ -2,7 +2,7 @@
   "sections": [
     "Getting started",
     "The product",
-    "Using Sorlean",
+    "Using SORlean",
     "Accounting",
     "Developers",
     "Reference"
@@ -44,7 +44,7 @@
       "slug": "manifesto",
       "section": "The product",
       "title": "The approach: the ERP is the schema",
-      "summary": "Why Sorlean puts every business rule in one PostgreSQL schema and treats every client as a replaceable head.",
+      "summary": "Why SORlean puts every business rule in one PostgreSQL schema and treats every client as a replaceable head.",
       "keywords": [
         "manifesto",
         "philosophy",
@@ -83,7 +83,7 @@
       "slug": "vocabulary",
       "section": "The product",
       "title": "Vocabulary and naming conventions",
-      "summary": "The words Sorlean uses (party, journal entry, stock movement, tax regime...) and the naming grammar of tables, columns and actions.",
+      "summary": "The words SORlean uses (party, journal entry, stock movement, tax regime...) and the naming grammar of tables, columns and actions.",
       "keywords": [
         "glossary",
         "naming",
@@ -96,7 +96,7 @@
     },
     {
       "slug": "modules",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "The business domains",
       "summary": "What each domain covers: contacts, CRM, sales, purchasing, inventory, manufacturing, accounting, HR, projects, POS, marketing, website.",
       "keywords": [
@@ -114,7 +114,7 @@
     },
     {
       "slug": "workflows",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "Workflows",
       "summary": "Sequential steps on a record, manual or automated: designing them, starting them, completing tasks, approvals, waits and versions.",
       "keywords": [
@@ -131,7 +131,7 @@
     },
     {
       "slug": "assistant",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "The AI assistant",
       "summary": "Ask questions in plain language, extract bills and purchase orders from documents, draft workflows, and see what it costs.",
       "keywords": [
@@ -149,7 +149,7 @@
     },
     {
       "slug": "website-marketing",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "Website and marketing",
       "summary": "Publish pages the headless-CMS way, run the shop from visit to checkout and reminder, enforce forum karma, A/B-test mailings and let event reminders run themselves.",
       "keywords": [
@@ -176,21 +176,21 @@
     },
     {
       "slug": "barcodes",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "Barcodes and scanning",
       "summary": "Scanners and the phone camera: scan at the till, receive and ship by scanning, count stock by scanning, print barcode labels, find products by their code.",
       "keywords": ["barcode", "scan", "scanner", "camera", "ean", "upc", "sku", "label", "labels", "print labels", "stock count", "inventory count", "picking", "receiving", "lot", "serial"]
     },
     {
       "slug": "point-of-sale",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "The point of sale",
       "summary": "The till on a phone, tablet or counter screen: products, barcode scanning, discounts, customers, split payments and change, parked tickets, refunds, sessions and their cash count, and the register overview.",
       "keywords": ["pos", "point of sale", "till", "cash register", "register", "shop", "counter", "cashier", "receipt", "refund", "barcode", "session", "cash count", "float"]
     },
     {
       "slug": "manufacturing",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "Manufacturing and the plant floor",
       "summary": "Plants, lines and work centres, shifts, downtime with reasons, output and scrap, OEE, the live Plant floor screen and wall display, and the breakdown-response workflow.",
       "keywords": [
@@ -214,7 +214,7 @@
     },
     {
       "slug": "localisation",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "Countries, taxes and currencies",
       "summary": "Localisation packs, charts of accounts, VAT returns, tax regimes, multi-company and multi-currency.",
       "keywords": [
@@ -232,7 +232,7 @@
     },
     {
       "slug": "security",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "Users, roles and permissions",
       "summary": "Who sees what: roles and grants, own/party/all scopes, field rules, portal users, API keys and AI agents.",
       "keywords": [
@@ -249,7 +249,7 @@
     },
     {
       "slug": "users-access",
-      "section": "Using Sorlean",
+      "section": "Using SORlean",
       "title": "Invite your team and manage access",
       "summary": "Users & access: invite people by e-mail with their roles and companies, change roles, resend sign-in links, deactivate.",
       "keywords": [
@@ -470,8 +470,8 @@
     {
       "slug": "extending",
       "section": "Developers",
-      "title": "Extending Sorlean",
-      "summary": "Add a table, an action or a custom field the Sorlean way, regenerate the contract and test it.",
+      "title": "Extending SORlean",
+      "summary": "Add a table, an action or a custom field the SORlean way, regenerate the contract and test it.",
       "keywords": [
         "extend",
         "customise",

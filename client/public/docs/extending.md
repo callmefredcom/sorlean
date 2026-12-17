@@ -1,6 +1,6 @@
-# Extending Sorlean
+# Extending SORlean
 
-You extend Sorlean in SQL: a table, a function or a row in a configuration table. Follow the conventions below and the security, audit trail, trash, search, API and contract all follow without extra code.
+You extend SORlean in SQL: a table, a function or a row in a configuration table. Follow the conventions below and the security, audit trail, trash, search, API and contract all follow without extra code.
 
 ## The workflow in one list
 
@@ -154,7 +154,7 @@ Run both before you call a change done.
 
 ## Naming and documentation
 
-Follow the house grammar so the new parts read like the old ones: singular table names, plural resource paths, `_id` for references and `_ids` for arrays of ids, `_at` for timestamps and `_on` for dates, `is_` for booleans, and actions named `<entity>_<verb>` inside their schema (`sales.order_confirm`, `accounting.journal_entry_post`). Use Sorlean's words: party, journal entry, stock movement, transfer, tax regime. The full grammar is in [Vocabulary and naming conventions](/docs/vocabulary).
+Follow the house grammar so the new parts read like the old ones: singular table names, plural resource paths, `_id` for references and `_ids` for arrays of ids, `_at` for timestamps and `_on` for dates, `is_` for booleans, and actions named `<entity>_<verb>` inside their schema (`sales.order_confirm`, `accounting.journal_entry_post`). Use SORlean's words: party, journal entry, stock movement, transfer, tax regime. The full grammar is in [Vocabulary and naming conventions](/docs/vocabulary).
 
 Working with a coding agent? [Prompts for coding agents](/docs/agent-prompts) gives it these rules in one paste.
 

@@ -1,6 +1,6 @@
 # Deploy on Railway
 
-One file, `.railway/railway.ts`, describes a complete Sorlean: the gateway serving the API and the web client, a PostgreSQL database and a Redis cache. Applying it creates all three, wires them together and generates the secrets. The first start loads the schema and creates your company.
+One file, `.railway/railway.ts`, describes a complete SORlean: the gateway serving the API and the web client, a PostgreSQL database and a Redis cache. Applying it creates all three, wires them together and generates the secrets. The first start loads the schema and creates your company.
 
 ## Deploy in one click
 
@@ -83,7 +83,7 @@ SORLEAN_BASE_URL=https://erp.example.com                    # public address the
 SORLEAN_EMAIL_PROVIDER=resend                               # resend | brevo | console (console = link in the server log)
 RESEND_API_KEY=                                             # when the provider is resend
 BREVO_API_KEY=                                              # when the provider is brevo
-SORLEAN_MAIL_FROM=Sorlean <signin@erp.example.com>          # From header, a sender your provider has verified
+SORLEAN_MAIL_FROM=SORlean <signin@erp.example.com>          # From header, a sender your provider has verified
 
 # ── AI assistant and setup wizard (optional; 503 assistant_not_configured without) ─
 GROQ_API_KEY=
@@ -164,7 +164,7 @@ A public demo runs one gunicorn worker, because the wizard keeps its provisionin
 
 ## Updating
 
-Push to the branch and Railway redeploys. On an existing database, the bootstrap compares the SQL files with the ones the database was loaded from. When they differ, it logs a warning and starts anyway. Sorlean has no automatic migrations yet, so apply schema changes to a production database yourself, after a backup. The [Extending Sorlean](/docs/extending) page shows how changes are written.
+Push to the branch and Railway redeploys. On an existing database, the bootstrap compares the SQL files with the ones the database was loaded from. When they differ, it logs a warning and starts anyway. SORlean has no automatic migrations yet, so apply schema changes to a production database yourself, after a backup. The [Extending SORlean](/docs/extending) page shows how changes are written.
 
 ## Adding the public storefront
 
