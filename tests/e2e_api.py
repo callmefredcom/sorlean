@@ -481,6 +481,23 @@ def main():
                 statuses.append(e.code); retry = retry or e.headers.get("Retry-After"); body = json.loads(e.read())
         ok(statuses[-1] == 429 and body["code"] == "rate_limited" and retry and int(retry) > 0, "sign-ins past the limit get 429 rate_limited with Retry-After")
 
+        # Users & access: invite, refuse a second invitation, roles, deactivation (POST /auth/invitations, core.user_set_*)
+        st, inv = call(ADM, "POST", "/auth/invitations", {"name": "Ines Invite", "email": "ines.invite@e2e.example", "roles": ["employee", "sales_user"]}, expect=201)
+        ok(inv["user"]["login"] == "ines.invite" and inv["user"]["roles"] == ["employee", "sales_user"], "an administrator invites someone with their roles in one call")
+        ok(inv["link_sent"] is True and "token" not in json.dumps(inv), "the first sign-in link is mailed (console here), never returned")
+        ok(psql("select count(*) from core.signin_token t join core.app_user u on u.id = t.user_id where u.login = 'ines.invite'") == "1",
+           "and exists as a single-use token for the invitee")
+        st, err = call(ADM, "POST", "/auth/invitations", {"name": "Ines Again", "email": "INES.invite@e2e.example"})
+        ok(st == 422 and err["code"] == "already_a_user" and err.get("field") == "email", "a second invitation to the same address is refused on its field")
+        st, err = call(K, "POST", "/auth/invitations", {"name": "Not Allowed", "email": "nope@e2e.example"})
+        ok(st == 403, "only administrators invite")
+        uid = inv["user"]["user_id"]
+        st, r = call(ADM, "POST", "/core/actions/user_set_roles", {"user_id": uid, "role_codes": ["employee"]}, expect=200)
+        ok(r["result"] == ["employee"], "an administrator replaces someone's roles")
+        st, r = call(ADM, "POST", "/core/actions/user_set_active", {"user_id": uid, "active": False}, expect=200)
+        ok(psql(f"select active::text from core.app_user where id = {uid}") == "false" and psql(f"select count(*) from core.signin_token where user_id = {uid}") == "0",
+           "deactivating someone also cancels their pending sign-in link")
+
         public_demo(env, K, A)
 
         print(f"\n{passed} API checks passed; every response matched the OpenAPI spec.")

@@ -1,7 +1,7 @@
 // App shell: sidebar navigation (curated workspace + every resource from the spec), top bar.
 import { session } from "../api.js";
 import { spec, listHref, humanize } from "../spec.js";
-import { state, canRead, isStaff, isShowroom, prefs, applyTheme, currentTheme, inSetup } from "../state.js";
+import { state, canRead, isStaff, isShowroom, permission, prefs, applyTheme, currentTheme, inSetup } from "../state.js";
 import { h, icon, logo, avatar, popover, menuItem, clear, fill, closePopovers, toast } from "../ui.js";
 import { openPalette } from "./palette.js";
 import { createChat, BANNER } from "./assistant.js";
@@ -24,6 +24,7 @@ export const WORKSPACE = [
   { label: "Projects", icon: "folder", res: "project/projects", module: "project" },
   { label: "Tasks", icon: "checkSquare", res: "project/tasks", module: "project" },
   { label: "Workflows", icon: "workflow", href: "/app/workflows", staff: true, domain: "core" },
+  { label: "Users & access", icon: "userCheck", href: "/app/users", admin: true },
   { label: "Assistant", icon: "sparkles", href: "/app/assistant" },
   { label: "AI usage", icon: "gauge", href: "/app/ai-usage" },
   { label: "Schema", icon: "database", href: "/app/schema" },
@@ -189,7 +190,7 @@ function hrefOf(item) {
 
 function renderNav() {
   const { nav } = els;
-  const items = WORKSPACE.filter((it) => (!it.staff || isStaff()) && (!it.domain || canRead(it.domain))
+  const items = WORKSPACE.filter((it) => (!it.staff || isStaff()) && (!it.domain || canRead(it.domain)) && (!it.admin || permission("core")?.level === "admin")
     && (!it.res || (spec.resources.get(it.res) && canRead(it.res.split("/")[0])))
     && (!state.setup || !it.module || state.setup.domains.includes(it.module)));   // a visitor's sidebar follows their setup
   const filter = h("input", { class: "input h-7 text-xs", placeholder: "Filter resources…", "aria-label": "Filter resources" });

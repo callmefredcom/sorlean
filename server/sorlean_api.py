@@ -610,6 +610,55 @@ class App:
         return 201, {"token": token, "session": rec, "user": {"id": ident.get("user_id"), "login": ident.get("login")}}, "application/json", \
             [("Cache-Control", "no-store")]
 
+    def invite(self, cur, req, ident):
+        """POST /auth/invitations: core.user_invite with the caller's rights (administrators, their own companies), then,
+        once committed, the first sign-in link by mail. The token is minted on the gateway's own connection and only
+        ever reaches the invitee's inbox: the answer says whether a mail went out, never what it contained."""
+        b = req.json()
+        allowed = {"name", "email", "kind", "roles", "company_ids", "login"}
+        if not isinstance(b, dict) or set(b) - allowed or not b.get("email") or not b.get("name"):
+            raise Problem(400, "missing_argument", "the body is {name, email, kind?, roles?, company_ids?, login?}", field="email")
+        roles, companies = b.get("roles"), b.get("company_ids")
+        if roles is not None and not (isinstance(roles, list) and all(isinstance(x, str) for x in roles)):
+            raise Problem(400, "bad_request", "roles is a list of role codes", field="roles")
+        if companies is not None and not (isinstance(companies, list) and all(isinstance(x, int) for x in companies)):
+            raise Problem(400, "bad_request", "company_ids is a list of company ids", field="company_ids")
+        user = cur.execute("select core.user_invite(%s, %s, %s, %s::text[], %s::bigint[], %s)",
+                           (str(b["name"])[:200], str(b["email"])[:254], b.get("kind") or "internal", roles if roles is not None else ["employee"],
+                            companies, (str(b["login"])[:60] if b.get("login") else None))).fetchone()[0]
+        inviter = cur.execute("select p.name from core.app_user u join core.party p on p.id = u.party_id where u.id = %s", (ident["user_id"],)).fetchone()
+        company = cur.execute("select name from core.company where id = %s", (user["company_ids"][0],)).fetchone()
+        body = {"user": user, "link_sent": False}
+        req.after_commit.append(lambda: self.send_invitation(req, user, inviter[0] if inviter else None, company[0] if company else None, body))
+        return 201, body
+
+    def send_invitation(self, req, user, inviter, company, body):
+        """Mail the invitee their first sign-in link; record the outcome in the answer (body['link_sent'], body['note'])."""
+        try:
+            base = self.signin_base_url(req)
+        except Problem:
+            body["note"] = "No sign-in link was mailed: set SORLEAN_BASE_URL and an e-mail provider. Give them an API key meanwhile."
+            return
+        if base.startswith("https://") and mailer_mod.provider() == "console" and not os.environ.get("SORLEAN_EMAIL_PROVIDER"):
+            body["note"] = "No e-mail provider is configured, so no link was mailed. Set SORLEAN_EMAIL_PROVIDER and its key."
+            return
+        with self.pool.connection() as conn:
+            issued = conn.execute("select core.signin_start(%s, %s)", (user["email"], self.client_ip(req))).fetchone()[0]
+            conn.commit()
+        if not issued:
+            body["note"] = "The sign-in link could not be issued just now (rate cap); they can ask for one on the sign-in page."
+            return
+        try:
+            mailer_mod.send_invitation(issued["email"], f"{base}/app/signin?token={issued['token']}", name=user.get("name"),
+                                       inviter=inviter, company=company, signin_url=f"{base}/app/signin", minutes=issued.get("minutes", 15))
+        except RuntimeError as e:   # logged without the link; the person exists, the mail can be retried from the screen
+            print(f"[invite] mail delivery failed: {e}", file=sys.stderr, flush=True)
+            body["note"] = "The invitation could not be mailed; try “Send sign-in link” again later."
+            return
+        body["link_sent"] = True
+        if mailer_mod.provider() == "console":
+            body["note"] = "Mail runs in console mode here: the link is in the server log."
+
     def sessions_route(self, req, parts, ident):
         """GET /auth/sessions: your live sessions. DELETE /auth/sessions/{id|current}: end one."""
         uid = ident["user_id"]
@@ -684,6 +733,7 @@ class App:
         else:
             self.limit(req, "api", req.session[1].get("user_id") if req.session else "k:" + hashlib.sha256(key.encode()).hexdigest()[:24])
         req.llm_records = []   # LLM usage of this request, written only once its transaction is over
+        req.after_commit = []  # work that must see the committed rows, or must not hold the request's transaction (mail)
         try:
             with contextlib.ExitStack() as stack:
                 try:
@@ -707,6 +757,8 @@ class App:
             # (begin_request refreshes the user's access cache): flush after commit or rollback instead
             for rec in req.llm_records:
                 self.llm_log(*req.llm_auth, rec)
+        for fn in req.after_commit:
+            fn()
         if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
             return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
         return status, body, "application/json", [("Cache-Control", "no-store")]   # authenticated answers are nobody's to cache
@@ -801,6 +853,9 @@ class App:
         reload_after = False
         if parts[:2] == ["auth", "sessions"]:
             status, body = self.sessions_route(req, parts, ident)
+        elif parts == ["auth", "invitations"] and req.method == "POST":
+            self.limit(req, "invite", ident["user_id"])
+            status, body = self.invite(cur, req, ident)
         elif parts == ["assistant", "config"] and req.method == "GET":
             status, body = 200, self.assistant.config()
         elif len(parts) == 2 and parts[0] == "assistant" and req.method == "POST":

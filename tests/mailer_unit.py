@@ -107,4 +107,15 @@ mailer.send_signin_link("x@y.example", 'https://e/app/signin?token=a"<img>',
 body = json.loads(calls[0].data)
 ok("<img>" not in body["html"] and "<b>Eve</b>" not in body["html"], "name and link are HTML-escaped")
 
+# --- the invitation
+calls, opener = capture({"id": "re_inv"})
+mailer.send_invitation("grace@users.example", "https://erp.example.com/app/signin?token=tk", name="Grace Hopper", inviter="Ada <Admin>",
+                       company="Acme & Co", signin_url="https://erp.example.com/app/signin",
+                       env={"RESEND_API_KEY": "rk", "SORLEAN_MAIL_FROM": "f@s.c"}, opener=opener)
+body = json.loads(calls[0].data)
+ok(body["subject"] == "Ada <Admin> invited you to Sorlean" and "token" not in body["subject"], "the invitation's subject names the inviter, never the token")
+ok("Ada &lt;Admin&gt;" in body["html"] and "Acme &amp; Co" in body["html"] and "Hi Grace" in body["html"], "inviter, company and name are shown, HTML-escaped")
+ok(body["html"].count("token=tk") == 1 and 'href="https://erp.example.com/app/signin"' in body["html"],
+   "one sign-in button, plus where to ask for a fresh link once it has expired")
+
 print(f"\nall {passed} mailer checks passed")

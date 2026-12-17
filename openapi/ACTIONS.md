@@ -16,6 +16,9 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 - `core_record_restore` — Take a row out of the trash
 - `core_search` *(read)* — Search every searchable entity at once (parties, products, leads, orders, invoices, tasks, employees ...)…
 - `core_set_rates` — Store exchange rates valid from a date
+- `core_user_invite` — Invite someone (administrators)
+- `core_user_set_active` — Deactivate or reactivate a user (administrators, for users of their own companies)
+- `core_user_set_roles` — Set a user's roles (administrators, for users of their own companies)
 - `core_workflow_check` — Check now
 - `core_workflow_new_version` — Create the next version of a workflow (a copy of the definition and its steps, editable) and deactivate…
 - `core_workflow_retry` — Retry a failed step of a run in attention

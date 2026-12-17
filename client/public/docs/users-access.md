@@ -1,0 +1,86 @@
+# Invite your team and manage access
+
+**Users & access** in the left menu is where an administrator brings people in, decides what they may see and do, and takes access away again. This page is the practical guide; the rules behind it are in [Users, roles and permissions](/docs/security).
+
+## Before you invite anyone
+
+People sign in with a **magic link**: no password, a single-use link mailed to their address. For links to reach real inboxes, the server needs a mail provider and its public address. On Railway, set these on the `sorlean` service (**Variables**):
+
+| Variable | Value |
+|---|---|
+| `SORLEAN_BASE_URL` | Your public address, e.g. `https://erp.example.com` |
+| `SORLEAN_EMAIL_PROVIDER` | `resend` or `brevo` |
+| `RESEND_API_KEY` or `BREVO_API_KEY` | The matching provider key |
+| `SORLEAN_MAIL_FROM` | A sender your provider has verified, e.g. `Sorlean <signin@example.com>` |
+
+Without them you can still invite people: their user is created, the screen tells you no e-mail went out, and you can send the link later with **Send sign-in link**. The full list of variables is in [Deploy on Railway](/docs/deploy#the-variables).
+
+> [!NOTE]
+> Your very first sign-in, right after deploying, uses the administrator's API key: copy `SORLEAN_ADMIN_KEY` from the service's **Variables** tab and paste it under **Sign in with an API key instead**. Then invite yourself with your own e-mail address and the **Administrator** role, so from then on you sign in by e-mail like everyone else.
+
+## Invite someone
+
+1. Open **Users & access** and press **Invite user**.
+2. Enter their **full name** and **work e-mail**. The sign-in link goes to this address, and one address belongs to one person.
+3. Choose the **kind**:
+   - **Staff** for the people of your own company.
+   - **Customer or supplier (portal)** for an outside contact who should see only their own company's orders and invoices.
+4. Tick their **roles** (see below). Staff start with **Employee**, the baseline; add what their job needs.
+5. If you work in several companies, tick the **companies** they work in. The first one ticked is their home company.
+6. Press **Send invitation**.
+
+They receive an e-mail from you with an **Accept and sign in** button. The button works once, for 15 minutes; after that, they open the sign-in page and enter their address for a fresh link, as the e-mail explains. Their person is also added to **Contacts** (or the existing contact with that address is reused).
+
+## Choose roles
+
+Roles add up, and the widest access wins. Without any role a person can sign in but sees nothing at all.
+
+| Role | For |
+|---|---|
+| **Employee** | Every staff member: contacts, messaging, their own HR records and tasks |
+| **Salesperson** | Their own leads, quotations and orders |
+| **Sales manager** | All leads and orders, price lists, teams; designs sales workflows |
+| **Accountant** | All of accounting; reads sales and purchases |
+| **Billing clerk** | Invoices and payments |
+| **Buyer** | Requests for quotation and purchase orders |
+| **Warehouse operator** | Transfers, counts and lots |
+| **Manufacturing user** | Production and work orders, maintenance |
+| **HR officer** | Employees, contracts, time off, expenses, recruitment |
+| **Project user** | Projects, tasks and timesheets |
+| **Cashier** | Point of sale |
+| **Marketer** | Campaigns, mailings, events and website content |
+| **Administrator** | Everything, including configuration, security and this screen |
+| **Portal customer** | Outside contacts only: their own company's documents |
+
+A typical salesperson is **Employee + Salesperson**; a finance lead **Employee + Accountant**. When none fits, an administrator can define a role of their own with grants per domain, level and scope: see [Roles and grants](/docs/security#roles-and-grants).
+
+## Change roles, resend a link, deactivate
+
+Each person's **⋯** menu offers:
+
+- **Edit roles.** Tick and untick, then **Save roles**. The new rights apply from their next click.
+- **Send sign-in link.** Mails a fresh link, for someone whose invitation expired or who lost it.
+- **Deactivate.** Their API keys stop working at once, their open sessions end on their next click, and pending sign-in links are cancelled. Their records, messages and history stay where they are, and **Reactivate** gives access back.
+
+To protect you from locking yourself out, you cannot remove your own Administrator role or deactivate yourself: ask another administrator.
+
+## Who can do this
+
+Only administrators see **Users & access** in the menu and can invite or change anyone, and only within the companies they belong to themselves: an administrator of one company never sees or manages the people of another. Everything is enforced by the database, so the same rules hold for the API.
+
+## Agents and scripts
+
+AI agents and scripts are not invited: they get a user of kind **agent** with narrow roles (**Read-only agent** to start with) and an API key from the `api_key_create` action. See [AI agents are users](/docs/security#ai-agents-are-users).
+
+## The same over the API
+
+Everything on this screen is an API call, so you can onboard people from a script or an HR system:
+
+```bash
+# $ADMIN holds an administrator's API key, read from your environment
+curl -s -X POST https://erp.example.com/auth/invitations \
+  -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
+  -d '{"name": "Ada Lovelace", "email": "ada@example.com", "kind": "internal", "roles": ["employee", "sales_user"]}'
+```
+
+The answer holds the new user and `link_sent`; the link itself is only ever in the invitee's inbox. Roles are replaced with `POST /core/actions/user_set_roles {"user_id": 42, "role_codes": ["employee"]}`, and access is switched with `POST /core/actions/user_set_active {"user_id": 42, "active": false}`. Details in [Using the API](/docs/api#invitations).

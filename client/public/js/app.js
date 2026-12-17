@@ -19,6 +19,7 @@ import { renderWebsite, renderPageEditor, renderPostEditor } from "./views/websi
 import { renderSchema } from "./views/schema.js";
 import { renderAssistant } from "./views/assistant.js";
 import { renderAssistantUsage } from "./views/ai_usage.js";
+import { renderUsers } from "./views/users.js";
 import { renderWork } from "./views/work.js";
 import { renderWorkflows, renderWorkflowRuns } from "./views/workflows.js";
 import { renderWorkflowEditor } from "./views/workflow_editor.js";
@@ -85,6 +86,7 @@ route("/app/help/:slug", (p) => guard((m) => renderHelp(m, /^[a-z0-9-]+$/.test(p
 route("/app/schema", (p, q) => guard((m) => renderSchema(m, q)));
 route("/app/assistant", () => guard((m) => renderAssistant(m)));
 route("/app/ai-usage", (p, q) => guard((m) => renderAssistantUsage(m, q)));
+route("/app/users", () => guard((m) => renderUsers(m)));
 route("/app/work", () => guard((m) => renderWork(m)));
 route("/app/workflows", (p, q) => guard((m) => renderWorkflows(m, q)));
 route("/app/workflows/new", (p, q) => guard((m) => renderWorkflowEditor(m, null, q)));

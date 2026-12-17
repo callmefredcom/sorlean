@@ -117,3 +117,100 @@ insert into core.job (name, command, schedule) values ('core.signin_purge', 'sel
 -- by the API role, never published as actions.
 revoke execute on function core.signin_start(text, text), core.signin_consume(text) from public;
 grant execute on function core.signin_start(text, text), core.signin_consume(text) to erp_api;
+
+-- ---------------------------------------------------------------------
+-- Inviting people and managing their access (the Users & access screen)
+-- ---------------------------------------------------------------------
+-- An administrator brings someone in with one call: a person in the contacts, a user, roles, and the companies they
+-- work in. The gateway then mails the first sign-in link (POST /auth/invitations). Administrators act within their own
+-- companies only: they invite into them, and manage users who belong to them.
+
+create function core.manageable_user(p_user_id bigint) returns core.app_user language plpgsql stable as $$
+declare u core.app_user; v_mine bigint[] := core.company_ids();
+begin
+  select * into u from core.app_user where id = p_user_id;
+  if not found or u.kind in ('system', 'public')
+     or not (u.company_id = any(v_mine) or exists (select 1 from core.user_company uc where uc.user_id = u.id and uc.company_id = any(v_mine))) then
+    perform core.fail('not_found', 'user not found', null, 'user_id');
+  end if;
+  return u;
+end $$;
+comment on function core.manageable_user(bigint) is 'The user, when the caller''s companies include theirs and they are a person or an agent (never the system or public user); not_found otherwise.';
+
+create function core.user_invite(p_name text, p_email text, p_kind text default 'internal', p_role_codes text[] default '{employee}',
+                                 p_company_ids bigint[] default null, p_login text default null)
+returns jsonb language plpgsql set app.action = 'on' as $$
+declare v_email citext := lower(trim(coalesce(p_email, ''))); v_mine bigint[] := core.company_ids();
+        v_companies bigint[] := coalesce(p_company_ids, array[core.company_id()]); v_home bigint;
+        v_roles bigint[]; v_unknown text[]; v_party bigint; v_user bigint; v_base text; v_login text; n int := 1;
+begin
+  perform core.require('core', 'admin');
+  if coalesce(trim(p_name), '') = '' then perform core.fail('name_required', 'give the person''s name', null, 'name'); end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then perform core.fail('email_invalid', 'not a valid e-mail address', null, 'email'); end if;
+  if p_kind not in ('internal', 'portal') then
+    perform core.fail('kind_invalid', 'invite staff (internal) or customer and supplier contacts (portal)',
+                      'AI agents and scripts get a user of kind agent and an API key (core.api_key_create), not an invitation.', 'kind');
+  end if;
+  if cardinality(v_companies) = 0 or not v_companies <@ v_mine then
+    perform core.fail('company_not_yours', 'you can only invite people into your own companies', null, 'company_ids');
+  end if;
+  select array_agg(c) into v_unknown from unnest(p_role_codes) c where not exists (select 1 from core.role r where r.code = c);
+  if v_unknown is not null then perform core.fail('unknown_role', format('no role %s', array_to_string(v_unknown, ', ')), null, 'role_codes'); end if;
+  select array_agg(id) into v_roles from core.role where code = any(p_role_codes) and code <> 'public';
+  if v_roles is null then perform core.fail('roles_required', 'give at least one role: without one, every table is closed to them', null, 'role_codes'); end if;
+  -- a sign-in link goes to exactly one active person per address
+  if exists (select 1 from core.app_user u join core.party p on p.id = u.party_id where p.email = v_email and u.kind in ('internal', 'portal')) then
+    perform core.fail('already_a_user', 'someone with this e-mail address already has access',
+                      'Find them in Users & access to change their roles or send a new sign-in link.', 'email');
+  end if;
+
+  v_home := v_companies[1];
+  select id into v_party from core.party where email = v_email and company_id = v_home and deleted_at is null order by id limit 1;
+  if v_party is null then
+    insert into core.party (name, kind, email, company_id) values (trim(p_name), 'person', v_email, v_home) returning id into v_party;
+  end if;
+  v_base := left(coalesce(nullif(regexp_replace(lower(coalesce(p_login, split_part(v_email, '@', 1))), '[^a-z0-9._-]+', '', 'g'), ''), 'user'), 40);
+  v_login := v_base;
+  while exists (select 1 from core.app_user where login = v_login) loop n := n + 1; v_login := v_base || n; end loop;
+
+  insert into core.app_user (login, party_id, kind, company_id) values (v_login, v_party, p_kind, v_home) returning id into v_user;
+  insert into core.user_role (user_id, role_id) select v_user, unnest(v_roles);
+  insert into core.user_company (user_id, company_id) select v_user, c from unnest(v_companies) c where c <> v_home on conflict do nothing;
+  perform core.emit('core.user.invited', 'core.app_user', v_user, jsonb_build_object('kind', p_kind, 'roles', p_role_codes), v_home);
+  return jsonb_build_object('user_id', v_user, 'login', v_login, 'party_id', v_party, 'email', v_email, 'name', trim(p_name),
+                            'kind', p_kind, 'roles', (select jsonb_agg(code order by code) from core.role where id = any(v_roles)), 'company_ids', to_jsonb(v_companies));
+end $$;
+comment on function core.user_invite(text, text, text, text[], bigint[], text) is '@action Invite someone (administrators): creates the person in the contacts (or reuses the one with that e-mail), a user of kind internal (staff) or portal (customer or supplier contact), their roles and the companies they work in, the first company being their home. Over POST /auth/invitations the first sign-in link is mailed too. Returns the user''s id and login.';
+
+create function core.user_set_roles(p_user_id bigint, p_role_codes text[]) returns jsonb language plpgsql set app.action = 'on' as $$
+declare u core.app_user; v_roles bigint[]; v_unknown text[];
+begin
+  perform core.require('core', 'admin');
+  u := core.manageable_user(p_user_id);
+  select array_agg(c) into v_unknown from unnest(p_role_codes) c where not exists (select 1 from core.role r where r.code = c);
+  if v_unknown is not null then perform core.fail('unknown_role', format('no role %s', array_to_string(v_unknown, ', ')), null, 'role_codes'); end if;
+  select coalesce(array_agg(id), '{}') into v_roles from core.role where code = any(p_role_codes) and code <> 'public';
+  if u.id = core.uid() and not exists (select 1 from core.role where id = any(v_roles) and code = 'admin') then
+    perform core.fail('own_admin_role', 'you cannot remove your own administrator role', 'Ask another administrator to do it.', 'role_codes');
+  end if;
+  delete from core.user_role where user_id = u.id and role_id <> all(v_roles);
+  insert into core.user_role (user_id, role_id) select u.id, unnest(v_roles) on conflict do nothing;
+  perform core.emit('core.user.roles_changed', 'core.app_user', u.id, jsonb_build_object('roles', p_role_codes), u.company_id);
+  return (select jsonb_agg(code order by code) from core.role where id = any(v_roles));
+end $$;
+comment on function core.user_set_roles(bigint, text[]) is '@action Set a user''s roles (administrators, for users of their own companies). The list replaces the current roles; an empty list closes everything to them. You cannot remove your own administrator role.';
+
+create function core.user_set_active(p_user_id bigint, p_active boolean) returns boolean language plpgsql set app.action = 'on' as $$
+declare u core.app_user;
+begin
+  perform core.require('core', 'admin');
+  u := core.manageable_user(p_user_id);
+  if u.id = core.uid() and not p_active then
+    perform core.fail('own_account', 'you cannot deactivate yourself', 'Ask another administrator to do it.', 'user_id');
+  end if;
+  update core.app_user set active = p_active where id = u.id;
+  if not p_active then delete from core.signin_token where user_id = u.id; end if;   -- pending sign-in links die with the access
+  perform core.emit(case when p_active then 'core.user.reactivated' else 'core.user.deactivated' end, 'core.app_user', u.id, '{}', u.company_id);
+  return p_active;
+end $$;
+comment on function core.user_set_active(bigint, boolean) is '@action Deactivate or reactivate a user (administrators, for users of their own companies). A deactivated user''s API keys stop working at once, their browser sessions end on their next request and pending sign-in links are cancelled; their records and history stay. You cannot deactivate yourself.';

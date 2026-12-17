@@ -171,6 +171,8 @@ On its first start, `server/bootstrap.py` does the setup:
 4. creates an administrator whose key is the `SORLEAN_ADMIN_KEY` variable;
 5. starts gunicorn.
 
+Then sign in with `SORLEAN_ADMIN_KEY`, set a mail provider, and invite your team from **Users & access**: one form per person (name, e-mail, roles, companies), and they get a sign-in link by e-mail. See `/docs/users-access`.
+
 `SORLEAN_SEED_DEMO=1` loads the Northwind demo instead. Add `SORLEAN_PUBLIC_DEMO=1` for a public showcase: visitors
 get a company of their own from the setup wizard, the shared demo company is a read-only showroom, and a daily
 ceiling caps AI costs. `SORLEAN_STOREFRONT_HOST` serves the public storefront from the same service on a second

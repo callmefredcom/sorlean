@@ -187,6 +187,112 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /auth/invitations:
+    post:
+      operationId: auth_invite
+      tags:
+      - core
+      summary: 'Invite someone: create their user and mail the first sign-in link'
+      description: 'Administrators only, into their own companies. Runs `core.user_invite` (a person in the contacts, a user
+        of kind `internal` or `portal`, their roles, the companies they work in, the first being their home), then mails the
+        invitee a single-use sign-in link. The link never appears in the answer: `link_sent` says whether a mail went out
+        and `note` says why not (no mail provider, no public address, rate cap). Refused with 409-style business codes such
+        as `already_a_user`, `unknown_role`, `company_not_yours`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - email
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                kind:
+                  type: string
+                  enum:
+                  - internal
+                  - portal
+                  default: internal
+                roles:
+                  type: array
+                  items:
+                    type: string
+                  description: 'Role codes, e.g. ["employee", "sales_user"]. Default: ["employee"].'
+                company_ids:
+                  type: array
+                  items:
+                    type: integer
+                  description: 'Default: your current company.'
+                login:
+                  type: string
+                  description: 'Default: derived from the e-mail address.'
+      responses:
+        '201':
+          description: Invited.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      user_id:
+                        type: integer
+                      login:
+                        type: string
+                      party_id:
+                        type: integer
+                      email:
+                        type: string
+                      name:
+                        type: string
+                      kind:
+                        type: string
+                      roles:
+                        type: array
+                        items:
+                          type: string
+                      company_ids:
+                        type: array
+                        items:
+                          type: integer
+                  link_sent:
+                    type: boolean
+                  note:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not an administrator, or a read-only demo seat.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Refused by a rule (already_a_user, unknown_role, roles_required, company_not_yours, email_invalid,
+            kind_invalid).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /auth/signin:
     post:
       operationId: auth_signin_request
@@ -1007,6 +1113,205 @@ paths:
                     type:
                     - integer
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/user_invite:
+    post:
+      operationId: core_user_invite
+      tags:
+      - core
+      summary: Invite someone (administrators)
+      description: 'Invite someone (administrators): creates the person in the contacts (or reuses the one with that e-mail),
+        a user of kind internal (staff) or portal (customer or supplier contact), their roles and the companies they work
+        in, the first company being their home. Over POST /auth/invitations the first sign-in link is mailed too. Returns
+        the user''s id and login.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.user_invite
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: Name.
+                email:
+                  type: string
+                  description: Email.
+                kind:
+                  type: string
+                  default: internal
+                  description: Kind.
+                role_codes:
+                  type: array
+                  items:
+                    type: string
+                  description: Role codes.
+                company_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Optional.
+                  x-references: core.company
+                login:
+                  type: string
+                  description: Optional.
+              required:
+              - name
+              - email
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/user_set_active:
+    post:
+      operationId: core_user_set_active
+      tags:
+      - core
+      summary: Deactivate or reactivate a user (administrators, for users of their own companies)
+      description: 'Deactivate or reactivate a user (administrators, for users of their own companies). A deactivated user''s
+        API keys stop working at once, their browser sessions end on their next request and pending sign-in links are cancelled;
+        their records and history stay. You cannot deactivate yourself.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.user_set_active
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: integer
+                  format: int64
+                  description: Id of the user.
+                  x-references: core.app_user
+                active:
+                  type: boolean
+                  description: Active.
+              required:
+              - user_id
+              - active
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - boolean
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/user_set_roles:
+    post:
+      operationId: core_user_set_roles
+      tags:
+      - core
+      summary: Set a user's roles (administrators, for users of their own companies)
+      description: 'Set a user''s roles (administrators, for users of their own companies). The list replaces the current
+        roles; an empty list closes everything to them. You cannot remove your own administrator role.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.user_set_roles
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: integer
+                  format: int64
+                  description: Id of the user.
+                  x-references: core.app_user
+                role_codes:
+                  type: array
+                  items:
+                    type: string
+                  description: Role codes.
+              required:
+              - user_id
+              - role_codes
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

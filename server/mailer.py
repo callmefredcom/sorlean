@@ -76,6 +76,27 @@ def send(to, subject, html_body, env=None, opener=None):
     return str(data.get("id") or data.get("messageId") or "sent")
 
 
+def send_invitation(to, link, name=None, inviter=None, company=None, signin_url=None, minutes=15, env=None, opener=None):
+    """The invitation: who invited them to what, one button, and what to do once the link has expired (invitations are
+    often opened hours later; the sign-in page sends a fresh link to the same address)."""
+    who = _html.escape((name or "").split(" ")[0] or "there")
+    by = _html.escape(inviter or "An administrator")
+    where = _html.escape(company or "their workspace")
+    url = _html.escape(link, quote=True)
+    later = _html.escape(signin_url or "", quote=True)
+    again = (f'<p style="color:#71717a;margin:18px 0 0;font-size:12px">The button works once, for {minutes} minutes. After that, open '
+             f'<a href="{later}" style="color:#4F46E5">{later}</a> and enter this address for a fresh link.</p>') if later else ""
+    body = f"""\
+<div style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:440px;margin:0 auto;color:#18181b">
+  <h2 style="font-weight:650;margin:0 0 6px">You're invited to Sorlean</h2>
+  <p style="color:#52525b;margin:0 0 18px;font-size:14px">Hi {who} — {by} has given you access to {where}. There is no password: this link signs you in.</p>
+  <a href="{url}" style="display:inline-block;background:#4F46E5;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:11px 22px;border-radius:8px">Accept and sign in</a>
+  {again}
+  <p style="color:#a1a1aa;margin:18px 0 0;font-size:12px">Not expecting this? You can ignore it — nothing happens unless the link is used.</p>
+</div>"""
+    return send(to, f"{inviter or 'You are'} invited you to Sorlean" if inviter else "You're invited to Sorlean", body, env=env, opener=opener)
+
+
 def send_signin_link(to, link, name=None, minutes=15, env=None, opener=None):
     """The magic sign-in mail: one button, the bare URL as fallback, and the
     expiry. The token stays out of the subject — subjects leak into notification

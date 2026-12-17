@@ -10,6 +10,7 @@ One file, `.railway/railway.ts`, describes a complete Sorlean: the gateway servi
 2. **Answer two questions:** `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY` (BE, FR, GB, LU or NL: the localisation pack with the chart of accounts, taxes and tax regimes). The gateway password, the session secret and the administrator's key are generated for you.
 3. **Deploy.** The first start installs the PDF engine, loads the schema and creates your company, in a minute or two.
 4. **Give it an address** (**Settings → Networking → Generate Domain** on the `sorlean` service), copy `SORLEAN_ADMIN_KEY` from its **Variables** tab, and sign in at `https://<your-domain>/app/`.
+5. **Invite your team.** Set the mail variables (`SORLEAN_BASE_URL`, `SORLEAN_EMAIL_PROVIDER` and its key, `SORLEAN_MAIL_FROM`), then open **Users & access** and invite people with their roles, yourself included. See [Invite your team and manage access](/docs/users-access).
 
 The rest of this page does the same from the command line, with the setup kept as code.
 

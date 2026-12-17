@@ -52,6 +52,16 @@ People sign in without a password or key. `POST /auth/signin {"email": ...}` mai
 - Only the SHA-256 of the token is stored, like API keys. Behind the session, consuming the link mints an ordinary 7-day API key that is kept encrypted on the server and never shown.
 - Delivery goes through Resend or Brevo (`SORLEAN_EMAIL_PROVIDER`); without a provider key the link is printed to the server log — the development flow. See [Run and configure the demo](/docs/demo#environment-variables).
 
+### Invitations
+
+Administrators bring people in with `POST /auth/invitations`. One call creates the person in the contacts (or reuses the one with that address), a user of kind `internal` or `portal`, their roles and the companies they work in, then mails the first sign-in link:
+
+```json
+{"name": "Ada Lovelace", "email": "ada@example.com", "kind": "internal", "roles": ["employee", "sales_user"], "company_ids": [1]}
+```
+
+The answer is `201` with the new `user` and `link_sent`; when no mail went out (no provider or public address configured, a rate cap), `note` says why. The link itself never appears in an answer. Refusals carry the field at fault: `already_a_user` (`email`), `unknown_role` and `roles_required` (`role_codes`), `company_not_yours` (`company_ids`), `kind_invalid` (`kind`). Afterwards, `core.user_set_roles {user_id, role_codes}` replaces someone's roles and `core.user_set_active {user_id, active}` deactivates or reactivates them. All three are for administrators, within their own companies. The screen behind them is described in [Invite your team and manage access](/docs/users-access).
+
 ### Browser sessions
 
 A browser should not keep an API key. `POST /auth/sessions` exchanges an API key — or a magic link's token — for a session token; the web client does this when you sign in, and keeps only the token, in that tab:

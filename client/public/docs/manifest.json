@@ -210,6 +210,25 @@
       ]
     },
     {
+      "slug": "users-access",
+      "section": "Using Sorlean",
+      "title": "Invite your team and manage access",
+      "summary": "Users & access: invite people by e-mail with their roles and companies, change roles, resend sign-in links, deactivate.",
+      "keywords": [
+        "users",
+        "invite",
+        "invitation",
+        "team",
+        "access",
+        "roles",
+        "sign in",
+        "magic link",
+        "deactivate",
+        "onboarding",
+        "admin"
+      ]
+    },
+    {
       "slug": "accounting",
       "section": "Accounting",
       "title": "Accounting",

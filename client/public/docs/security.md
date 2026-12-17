@@ -4,6 +4,9 @@ Who sees what in Sorlean is decided by PostgreSQL: row-level security on every t
 
 ## Users
 
+> [!TIP]
+> To invite people, change their roles or deactivate them, use **Users & access** in the left menu: see [Invite your team and manage access](/docs/users-access). This page explains the rules behind it.
+
 Everyone and everything that signs in is a row of `core.app_user`, with a `kind`:
 
 | Kind | Who |

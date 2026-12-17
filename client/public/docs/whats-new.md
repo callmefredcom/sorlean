@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — Users & access
+
+- **Invite people in one step.** **Users & access** in the left menu (administrators) invites someone by name and e-mail, with their roles and companies, and mails them a sign-in link from you. No password, no generic screens to fill. See [Invite your team and manage access](/docs/users-access).
+- **Manage access afterwards.** Each person's menu edits their roles, sends a fresh sign-in link, or deactivates them: keys stop at once, sessions end on the next click, pending links are cancelled, history stays. You cannot lock yourself out.
+- **The same over the API.** `POST /auth/invitations`, plus the `user_set_roles` and `user_set_active` actions, for onboarding from a script or an HR system. See [Invitations](/docs/api#invitations).
+
 ## 18 December 2026 — security sweep
 
 - **Job commands are fixed.** `core.job.command` is no longer writable through the API (an administrator could schedule SQL that the job runner executes with the owner's privileges); pausing and rescheduling still are. See [Security](/docs/security#what-the-platform-enforces).

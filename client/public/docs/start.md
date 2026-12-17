@@ -28,6 +28,7 @@ The demo runs a fictional group, **Northwind**, with a Belgian parent company an
 - **Learn the screens.** [A tour of the workspace](/docs/tour) covers every page of the browser client.
 - **Build on it.** [Using the API](/docs/api) and [API recipes](/docs/api-recipes) take you from your first request to a full quote-to-cash flow.
 - **Run your own copy.** [Run and configure the demo](/docs/demo) covers installation, the AI settings and the setup wizard, which provisions a company that looks like your own business.
+- **Bring your team in.** [Invite your team and manage access](/docs/users-access) shows how an administrator invites people by e-mail, gives them roles and takes access away.
 
 ## Getting help in the workspace
 

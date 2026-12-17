@@ -866,6 +866,31 @@ def build(domains, title_suffix=""):
             "ip": {"type": "string"}, "user_agent": {"type": "string"},
             "current": {"type": "boolean", "description": "Listing only: the session this request was made with."}}}
         problem = {"content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        extra_paths["/auth/invitations"] = {"post": {
+            "operationId": "auth_invite", "tags": ["core"], "summary": "Invite someone: create their user and mail the first sign-in link",
+            "description": "Administrators only, into their own companies. Runs `core.user_invite` (a person in the contacts, a user of kind "
+                           "`internal` or `portal`, their roles, the companies they work in, the first being their home), then mails the "
+                           "invitee a single-use sign-in link. The link never appears in the answer: `link_sent` says whether a mail went "
+                           "out and `note` says why not (no mail provider, no public address, rate cap). Refused with 409-style business "
+                           "codes such as `already_a_user`, `unknown_role`, `company_not_yours`.",
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "required": ["name", "email"], "additionalProperties": False,
+                "properties": {"name": {"type": "string"}, "email": {"type": "string", "format": "email"},
+                               "kind": {"type": "string", "enum": ["internal", "portal"], "default": "internal"},
+                               "roles": {"type": "array", "items": {"type": "string"}, "description": "Role codes, e.g. [\"employee\", \"sales_user\"]. Default: [\"employee\"]."},
+                               "company_ids": {"type": "array", "items": {"type": "integer"}, "description": "Default: your current company."},
+                               "login": {"type": "string", "description": "Default: derived from the e-mail address."}}}}}},
+            "responses": {"201": {"description": "Invited.", "content": {"application/json": {"schema": {
+                "type": "object", "properties": {
+                    "user": {"type": "object", "properties": {"user_id": {"type": "integer"}, "login": {"type": "string"}, "party_id": {"type": "integer"},
+                             "email": {"type": "string"}, "name": {"type": "string"}, "kind": {"type": "string"},
+                             "roles": {"type": "array", "items": {"type": "string"}}, "company_ids": {"type": "array", "items": {"type": "integer"}}}},
+                    "link_sent": {"type": "boolean"}, "note": {"type": "string"}}}}}},
+                "400": {"$ref": "#/components/responses/BadRequest"}, "401": {"$ref": "#/components/responses/Unauthorized"},
+                "403": {"description": "Not an administrator, or a read-only demo seat.", **problem},
+                "404": {"description": "Not found.", **problem},
+                "422": {"description": "Refused by a rule (already_a_user, unknown_role, roles_required, company_not_yours, email_invalid, kind_invalid).", **problem},
+                "429": {"$ref": "#/components/responses/TooManyRequests"}}}}
         extra_paths["/auth/signin"] = {"post": {
             "operationId": "auth_signin_request", "tags": ["core"], "summary": "Request a magic sign-in link by e-mail",
             "description": "Mails a single-use sign-in link (valid 15 minutes) when the address belongs to exactly one active internal or "

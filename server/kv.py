@@ -39,6 +39,7 @@ DEFAULT_LIMITS = {
     "provision": (5, 3600),        # setup wizard provisioning, per client IP
     "bank_feed": (30, 600),        # calls to the bank feed provider, per user
     "vies": (30, 600),             # VAT number checks against the EU's VIES service, per user
+    "invite": (30, 3600),          # invitations sent, per administrator
     "storefront": (300, 60),       # the storefront's in-process API calls, per shop visitor (3-4 per page view)
     "ai_daily": (1_000_000, 86400),  # AI requests for the whole server per day (assistant + wizard); public demos set a real ceiling
 }
