@@ -9,6 +9,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **Stops and output from the floor.** `mfg.downtime_start` and `mfg.downtime_end` record why a station stops (the company's own reasons, planned or not) and emit events; `mfg.work_order_output` reports good units and scrap per operation.
 - **OEE that means something.** Availability, performance and quality computed from the logs, per period (`mfg.oee`), per day (`mfg.oee_daily`) and for today on the live `mfg.floor_status` view, one row per station with its state, reason, operators and shift.
 - **A breakdown answered by a workflow.** The demo's *Breakdown response* raises the maintenance request the moment a station stops for a breakdown, routes the repair to a technician and waits for the station to report back up.
+- **A floor that fits the business.** A company made by the setup wizard with manufacturing gets its own plant, lines, stations, machines and stops, described for what it makes: a shoemaker gets a cutting room and a sole press, not a booth line.
 - **Diagrams in the Help Docs.** Pages can now draw a workflow as boxes and arrows (`:::flow`), as this one does.
 
 ## 18 December 2026 — Users & access

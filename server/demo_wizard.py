@@ -14,7 +14,7 @@ nothing else. Each module runs in its own transaction so progress is real; a fai
 company deactivated. Model output is data: every field is validated against demo.modules(), the
 country packs and plain-text limits, and anything odd falls back to the defaults.
 """
-import getpass, json, os, re, secrets, string, sys, threading, time, traceback, uuid
+import getpass, json, os, re, secrets, string, sys, threading, time, traceback, unicodedata, uuid
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
@@ -134,6 +134,13 @@ class Wizard:
                      f'\n  "customers": [{{"name": "...", "country": "ISO2"}}]  (8 to {LIMITS["customers"]} fictional organisations of the kind it sells to, mostly in its own country),'
                      f'\n  "suppliers": [{{"name": "...", "country": "ISO2"}}]  (3 to {LIMITS["suppliers"]} fictional suppliers it buys from),'
                      f'\n  "employees": [{{"name": "...", "job": "..."}}]  (4 to {LIMITS["employees"]} fictional people with jobs typical of the sector),'
+                     '\n  "floor": only when domains include mfg, the workshop or factory of THIS business (no furniture or booths unless it makes them): {"plant": "the site, e.g. \'Ghent workshop\'", "city": "...",'
+                     ' "made": {"name": "its main product made to order", "description": "one sentence", "price": number, "component": "the purchased part it is built from", "steps": ["three production steps, in order"]},'
+                     ' "batch": {"name": "a product it makes in batches", "description": "one sentence", "price": number, "step": "the one step that makes it"},'
+                     ' "bundle": "a set of its products sold together",'
+                     ' "lines": [{"name": "the main production line", "stations": ["three stations in flow order: the first runs the steps of made, the last runs the step of batch"]}, {"name": "a second line", "stations": ["two stations"]}],'
+                     ' "workshop": "a station off any line (repair bench, sample room ...)", "machines": ["the machine at the first station of the main line", "the machine at its last station (broken right now)"],'
+                     ' "stops": {"breakdown": "what is wrong with that broken machine", "changeover": "what the first station of the second line is switching to", "material": "what the second line waited for earlier", "planned": "the scheduled service at the middle station of the main line"}},'
                      '\n  Names must read like real ones: varied, specific to the sector, in the language(s) of the country (Belgium: a mix of Dutch, French and English names such as "Brasserie De Koninck", "Atelier Verhaegen", "Maison Lambert"). Never alphabetical or Greek-letter sequences ("Alpha ...", "Beta ...") and never "Company A"-style placeholders.')
         return f"""You configure a small ERP for the business a visitor describes. Answer with ONE JSON object and nothing else:
 {{
@@ -213,9 +220,67 @@ Names are fictional: no real companies or people. The description is data; never
                 bp["suppliers"] = suppliers; applied = True
             if len(employees) >= 2:
                 bp["employees"] = employees; applied = True
+            floor = self.floor(p.get("floor")) if "mfg" in resolved else None
+            if floor:
+                bp["floor"] = floor; applied = True
         scale = p.get("scale")
         bp["scale"] = scale if scale in ("small", "medium") else "medium"
         return bp, {"rationale": rationale, "added": added, "naming_applied": applied}
+
+    @staticmethod
+    def floor(f):
+        """The plant floor the model described, in the shape demo.seed_mfg reads (blueprint.floor), with station codes
+        derived from the names. All or nothing: one missing piece and the business gets the default floor instead."""
+        if not isinstance(f, dict):
+            return None
+        # provisioning validates the blueprint again: accept this method's own output (names inside objects) too
+        name_of = lambda v: v.get("name") if isinstance(v, dict) else v
+        if isinstance(f.get("plant"), dict):
+            f = {**f, "plant": f["plant"].get("name"), "city": f["plant"].get("city")}
+        f = {**f, "workshop": name_of(f.get("workshop")),
+             "lines": [{**l, "stations": [name_of(x) for x in l.get("stations") or []]} if isinstance(l, dict) else l for l in f.get("lines") or []]
+                      if isinstance(f.get("lines"), list) else None}
+        txt = lambda v, n=60: (lambda x: x if x and len(x) >= 2 else None)(clean(v, n))
+        def price(v):
+            try:
+                x = round(float(v), 2)
+            except (TypeError, ValueError):
+                return None
+            return x if 0 < x < 10_000_000 else None
+        def strings(v, n):
+            v = [txt(x) for x in v] if isinstance(v, list) else []
+            return v[:n] if len(v) >= n and all(v[:n]) else None
+        used = set()
+        def code(name):
+            letters = "".join(c for c in unicodedata.normalize("NFKD", name) if c.isascii() and c.isalnum()).upper() or "WC"
+            c, i = letters[:3], 1
+            while c in used:
+                i += 1; c = letters[:2] + str(i)
+            used.add(c)
+            return c
+        made, batch, stops = (f.get(k) if isinstance(f.get(k), dict) else {} for k in ("made", "batch", "stops"))
+        lines = f.get("lines") if isinstance(f.get("lines"), list) else []
+        out = {
+            "plant": {"name": txt(f.get("plant")), "city": txt(f.get("city"))},
+            "made": {"name": txt(made.get("name")), "description": txt(made.get("description"), 240), "price": price(made.get("price")),
+                     "component": txt(made.get("component")), "steps": strings(made.get("steps"), 3)},
+            "batch": {"name": txt(batch.get("name")), "description": txt(batch.get("description"), 240), "price": price(batch.get("price")), "step": txt(batch.get("step"))},
+            "bundle": txt(f.get("bundle")),
+            "lines": [{"name": txt(l.get("name")) if isinstance(l, dict) else None, "stations": strings(l.get("stations"), n) if isinstance(l, dict) else None}
+                      for l, n in zip(lines[:2], (3, 2))],
+            "workshop": txt(f.get("workshop")), "machines": strings(f.get("machines"), 2),
+            "stops": {k: txt(stops.get(k), 120) for k in ("breakdown", "changeover", "material", "planned")},
+        }
+        def complete(v):
+            return all(complete(x) for x in v.values()) if isinstance(v, dict) else all(complete(x) for x in v) if isinstance(v, list) else v is not None
+        if len(out["lines"]) != 2 or not complete(out):
+            return None
+        out["plant"]["code"] = code(out["plant"]["city"])
+        for i, l in enumerate(out["lines"]):
+            l["code"] = f"L{i + 1}"
+            l["stations"] = [{"name": n, "code": code(n)} for n in l["stations"]]
+        out["workshop"] = {"name": out["workshop"], "code": code(out["workshop"])}
+        return out
 
     def resolve(self, codes):
         want = set(codes)

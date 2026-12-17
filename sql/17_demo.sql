@@ -64,6 +64,10 @@ $$ select demo.dated(p_entity, p_id, demo.ts(p_on)) $$;
 -- blueprint access: demo.bp(bp, 'company.name', 'default')
 create function demo.bp(p_bp jsonb, p_path text, p_default text default null) returns text language sql immutable as
 $$ select coalesce(p_bp #>> string_to_array(p_path, '.'), p_default) $$;
+-- the plant floor the wizard described for this business (blueprint.floor: plant, products made, lines, stations, machines,
+-- what the stops are about), else Northwind's own
+create function demo.fl(p_bp jsonb, p_path text, p_default text) returns text language sql immutable as
+$$ select demo.bp(p_bp, 'floor.' || p_path, p_default) $$;
 -- volume of a module: counts.<key> wins, else the scale preset (small = 30 % of medium)
 create function demo.n(p_bp jsonb, p_key text, p_medium int) returns int language sql immutable as $$
   select coalesce((p_bp -> 'counts' ->> p_key)::int,
@@ -1702,6 +1706,12 @@ declare
   mo bigint; wo record; v_back bigint; v_mos int := 0; v_ub bigint; rep bigint; eq bigint; v_will bigint := coalesce(demo.user_by_role(p_company, 'inventory_user'), demo.admin(p_company));
   v_admin bigint := demo.admin(p_company); st_new bigint; st_prog bigint; st_done bigint; st_scrap bigint; v_cust bigint; v_sup bigint; m bigint; v_cat bigint; v_sector text := demo.bp(p_blueprint, 'sector', 'wholesale');
   v_mo_names text[] := '{}';
+  v_own boolean := jsonb_typeof(p_blueprint -> 'floor') = 'object';   -- a floor described for this business
+  v_price numeric := coalesce((p_blueprint #>> '{floor,made,price}')::numeric, 3490); v_batch_price numeric := coalesce((p_blueprint #>> '{floor,batch,price}')::numeric, 249);
+  v_made text := demo.fl(p_blueprint, 'made.name', 'Acoustic Phone Booth'); v_batch text := demo.fl(p_blueprint, 'batch.name', 'Onboarding Welcome Box');
+  v_machine text := demo.fl(p_blueprint, 'machines.0', 'Panel saw'); v_printer text := demo.fl(p_blueprint, 'machines.1', 'Label printer – dock');
+  v_tz text := case demo.bp(p_blueprint, 'company.country', 'BE') when 'FR' then 'Europe/Paris' when 'GB' then 'Europe/London' when 'LU' then 'Europe/Luxembourg'
+                                                                  when 'NL' then 'Europe/Amsterdam' else 'Europe/Brussels' end;
 begin
   if w.id is null then return jsonb_build_object('production_orders', 0); end if;
   v_cid := case when v_shared then null else p_company end;
@@ -1724,35 +1734,37 @@ begin
 
   -- products made here: a kit sold as its components, a booth assembled to order, a welcome box packed in batches, a purchased frame kit
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, sales_description, can_sell, can_purchase, is_published, company_id, extra)
-  values ('Hybrid Desk Bundle', 'goods', false, v_cat, v_unit, 1190, 'Sit-stand desk, ergonomic chair and dual monitor arm, delivered as one bundle.', true, false, true, v_cid, '{"warranty_years": 5}') returning id into v_kit;
+  values (demo.fl(p_blueprint, 'bundle', 'Hybrid Desk Bundle'), 'goods', false, v_cat, v_unit, 1190,
+          case when v_own then 'Three of our products, delivered as one set.' else 'Sit-stand desk, ergonomic chair and dual monitor arm, delivered as one bundle.' end, true, false, true, v_cid, '{"warranty_years": 5}') returning id into v_kit;
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, sales_description, can_sell, can_purchase, is_published, weight, company_id, extra)
-  values ('Acoustic Phone Booth', 'goods', true, v_cat, v_unit, 3490, 'Single-person acoustic booth assembled in our workshop: felt panels, ventilated frame, connected worktop.', true, false, true, 95, v_cid, '{"warranty_years": 5, "eco_label": true}') returning id into v_booth;
+  values (v_made, 'goods', true, v_cat, v_unit, v_price, demo.fl(p_blueprint, 'made.description', 'Single-person acoustic booth assembled in our workshop: felt panels, ventilated frame, connected worktop.'),
+          true, false, true, case when v_own then null else 95 end, v_cid, '{"warranty_years": 5, "eco_label": true}') returning id into v_booth;
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, sales_description, can_sell, can_purchase, is_pos_available, weight, company_id)
-  values ('Onboarding Welcome Box', 'goods', true, (select id from catalog.category where name in ('Office Supplies','Products') order by (name = 'Office Supplies') desc, id limit 1), v_unit, 249,
-          'Everything a new colleague needs on day one, packed by our team.', true, false, true, 2.4, v_cid) returning id into v_box;
+  values (v_batch, 'goods', true, (select id from catalog.category where name in ('Office Supplies','Products') order by (name = 'Office Supplies') desc, id limit 1), v_unit, v_batch_price,
+          demo.fl(p_blueprint, 'batch.description', 'Everything a new colleague needs on day one, packed by our team.'), true, false, true, case when v_own then null else 2.4 end, v_cid) returning id into v_box;
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, can_sell, can_purchase, weight, company_id)
-  values ('Booth frame & door kit', 'goods', true, v_cat, v_unit, 0, false, true, 38, v_cid) returning id into v_frame;
+  values (demo.fl(p_blueprint, 'made.component', 'Booth frame & door kit'), 'goods', true, v_cat, v_unit, 0, false, true, case when v_own then null else 38 end, v_cid) returning id into v_frame;
   update catalog.variant set sku = 'MFG-KIT-DESK', cost = 0 where product_id = v_kit returning id into v_kit_v;
-  update catalog.variant set sku = 'MFG-BOOTH-1P', cost = 1900, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_booth returning id into v_booth_v;
-  update catalog.variant set sku = 'MFG-BOX-WLC', cost = 120, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_box returning id into v_box_v;
-  update catalog.variant set sku = 'CMP-FRAME-KIT', cost = 480, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_frame returning id into v_frame_v;
+  update catalog.variant set sku = 'MFG-BOOTH-1P', cost = case when v_own then round(v_price * 0.54) else 1900 end, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_booth returning id into v_booth_v;
+  update catalog.variant set sku = 'MFG-BOX-WLC', cost = case when v_own then round(v_batch_price * 0.48, 2) else 120 end, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_box returning id into v_box_v;
+  update catalog.variant set sku = 'CMP-FRAME-KIT', cost = case when v_own then round(v_price * 0.14) else 480 end, barcode = '54' || lpad((1000000000 + id * 7919)::text, 11, '0') where product_id = v_frame returning id into v_frame_v;
   if v_sup is not null then
-    insert into catalog.supplier_price (party_id, product_id, price, currency_id, min_qty, lead_days, sequence, supplier_sku) values (v_sup, v_frame, 480, (select id from core.currency where code = 'EUR'), 0, 21, 1, 'FRM-KIT-01');
+    insert into catalog.supplier_price (party_id, product_id, price, currency_id, min_qty, lead_days, sequence, supplier_sku) values (v_sup, v_frame, case when v_own then round(v_price * 0.14) else 480 end, (select id from core.currency where code = 'EUR'), 0, 21, 1, 'FRM-KIT-01');
   end if;
   m := inventory.adjust(v_frame_v, w.stock_location_id, 14, null, 'Opening inventory'); perform demo.dated('inventory.movement', m, (current_date - 366)::date);
 
   -- work centres and bills of materials
-  insert into mfg.work_center (company_id, name, code, capacity, efficiency_percent, cost_per_hour, setup_minutes, cleanup_minutes, oee_target) values (p_company, 'Assembly line', 'ASM', 2, 95, 60, 15, 10, 85) returning id into wc_asm;
-  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, setup_minutes, cleanup_minutes) values (p_company, 'Packing station', 'PCK', 1, 35, 5, 5) returning id into wc_pack;
+  insert into mfg.work_center (company_id, name, code, capacity, efficiency_percent, cost_per_hour, setup_minutes, cleanup_minutes, oee_target) values (p_company, demo.fl(p_blueprint, 'lines.0.stations.0.name', 'Assembly line'), demo.fl(p_blueprint, 'lines.0.stations.0.code', 'ASM'), 2, 95, 60, 15, 10, 85) returning id into wc_asm;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, setup_minutes, cleanup_minutes) values (p_company, demo.fl(p_blueprint, 'lines.0.stations.2.name', 'Packing station'), demo.fl(p_blueprint, 'lines.0.stations.2.code', 'PCK'), 1, 35, 5, 5) returning id into wc_pack;
   insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id) values (p_company, v_kit, 'BOM-KIT-DESK', 'kit', 1, v_unit) returning id into b_kit;
   insert into mfg.bom_line (bom_id, variant_id, quantity, unit_id, sequence) values (b_kit, c_desk, 1, v_unit, 10), (b_kit, c_chair, 1, v_unit, 20), (b_kit, c_arm, 1, v_unit, 30);
   insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id, consumption, lead_days) values (p_company, v_booth, 'BOM-BOOTH', 'manufacture', 1, v_unit, 'warning', 5) returning id into b_booth;
-  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, 'Frame assembly', wc_asm, 10, 90, 'Bolt the frame kit, fit the door and the ventilation unit.') returning id into op1;
-  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, 'Panel mounting', wc_asm, 20, 60, 'Mount six felt panels, cable the worktop.') returning id into op2;
-  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, 'Quality check', wc_asm, 30, 20, 'Door seal, light, ventilation, acoustic test.') returning id into op3;
+  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, demo.fl(p_blueprint, 'made.steps.0', 'Frame assembly'), wc_asm, 10, 90, case when v_own then null else 'Bolt the frame kit, fit the door and the ventilation unit.' end) returning id into op1;
+  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, demo.fl(p_blueprint, 'made.steps.1', 'Panel mounting'), wc_asm, 20, 60, case when v_own then null else 'Mount six felt panels, cable the worktop.' end) returning id into op2;
+  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, demo.fl(p_blueprint, 'made.steps.2', 'Quality check'), wc_asm, 30, 20, case when v_own then null else 'Door seal, light, ventilation, acoustic test.' end) returning id into op3;
   insert into mfg.bom_line (bom_id, variant_id, quantity, unit_id, sequence, operation_id) values (b_booth, v_frame_v, 1, v_unit, 10, op1), (b_booth, c_panel, 6, v_unit, 20, op2), (b_booth, c_dock, 1, v_unit, 30, op2);
   insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id, consumption) values (p_company, v_box, 'BOM-BOX-10', 'manufacture', 10, v_unit, 'strict') returning id into b_box;
-  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes) values (b_box, 'Packing', wc_pack, 10, 40) returning id into op4;
+  insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes) values (b_box, demo.fl(p_blueprint, 'batch.step', 'Packing'), wc_pack, 10, 40) returning id into op4;
   insert into mfg.bom_line (bom_id, variant_id, quantity, unit_id, sequence, operation_id) values (b_box, c_note, 10, v_unit, 10, op4), (b_box, c_pen, 10, v_unit, 20, op4), (b_box, c_org, 10, v_unit, 30, op4), (b_box, c_head, 10, v_unit, 40, op4);
   insert into mfg.bom_byproduct (bom_id, variant_id, quantity, unit_id, cost_share_percent) select b_booth, va.id, 1, v_unit, 2 from catalog.variant va where va.id = c_org and c_org <> c_dock limit 1;
 
@@ -1762,8 +1774,9 @@ begin
     values (p_company, case when mo in (1, 3, 5, 7) then v_booth_v else v_box_v end, case mo when 1 then 2 when 2 then 25 when 3 then 1 when 4 then 30 when 5 then 3 when 6 then 20 else 1 end,
             case when mo in (1, 3, 5, 7) then b_booth else b_box end, w.id,
             (current_date - (array[200, 150, 90, 10, -7, -20, 120])[mo])::timestamptz + interval '8 hours', (current_date - (array[195, 145, 85, 5, -12, -25, 115])[mo])::timestamptz,
-            v_will, case mo when 1 then 'Showroom order' when 3 then 'Customer order' when 5 then 'Customer order (3 booths)' else null end, case when mo = 5 then 1 else 0 end,
-            case mo when 7 then 'Cancelled: customer changed the colour, re-planned as a new order.' when 2 then 'First batch of welcome boxes; 5 postponed for missing headsets.' end)
+            v_will, case mo when 1 then 'Showroom order' when 3 then 'Customer order' when 5 then case when v_own then 'Customer order (3 units)' else 'Customer order (3 booths)' end else null end, case when mo = 5 then 1 else 0 end,
+            case mo when 7 then 'Cancelled: customer changed the colour, re-planned as a new order.' when 2 then case when v_own then 'First batch; 5 postponed for missing ' || (select p.name from catalog.variant va join catalog.product p on p.id = va.product_id where va.id = c_head) || '.'
+                                     else 'First batch of welcome boxes; 5 postponed for missing headsets.' end end)
     returning id into m;
     perform demo.dated('mfg.production_order', m, (current_date - (array[200, 150, 90, 10, -7, -20, 120])[mo])::date);
     v_mos := v_mos + 1;
@@ -1773,7 +1786,7 @@ begin
     continue when mo = 5;                      -- confirmed, components reserved, planned next week
     if mo = 4 then                             -- in progress: the first operation has started
       for wo in select id from mfg.work_order where production_id = m order by sequence limit 1 loop perform mfg.work_order_start(wo.id); end loop;
-      insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason) values (wc_pack, v_will, now() - interval '3 hours', now() - interval '2 hours 20 minutes', 'availability', 'Waiting for headsets from receiving');
+      insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason) values (wc_pack, v_will, now() - interval '3 hours', now() - interval '2 hours 20 minutes', 'availability', case when v_own then 'Waiting for ' || (select p.name from catalog.variant va join catalog.product p on p.id = va.product_id where va.id = c_head) || ' from receiving' else 'Waiting for headsets from receiving' end);
       continue;
     end if;
     for wo in select id from mfg.work_order where production_id = m order by sequence loop
@@ -1794,13 +1807,13 @@ begin
 
   -- repairs: a customer's chair under warranty (done), one waiting for parts
   insert into mfg.repair_order (company_id, party_id, variant_id, quantity, location_id, under_warranty, owner_id, scheduled_at, note)
-  values (p_company, v_cust, c_chair, 1, w.stock_location_id, true, v_will, (current_date - 45)::timestamptz + interval '9 hours', 'Gas lift lost pressure; replaced under warranty.') returning id into rep;
+  values (p_company, v_cust, c_chair, 1, w.stock_location_id, true, v_will, (current_date - 45)::timestamptz + interval '9 hours', case when v_own then 'Returned under warranty; the faulty part replaced.' else 'Gas lift lost pressure; replaced under warranty.' end) returning id into rep;
   insert into inventory.movement (company_id, variant_id, unit_id, demand_qty, source_location_id, dest_location_id, repair_order_id, repair_part_action, origin)
   values (p_company, c_arm, v_unit, 1, w.stock_location_id, inventory.virtual_location('production', p_company), rep, 'add', 'Repair part');
   perform mfg.repair_set_state(rep, 'confirmed'); perform mfg.repair_set_state(rep, 'under_repair'); perform mfg.repair_set_state(rep, 'done');
   perform demo.dated('mfg.repair_order', rep, (current_date - 45)::date);
   insert into mfg.repair_order (company_id, party_id, variant_id, quantity, location_id, under_warranty, owner_id, scheduled_at, note)
-  select p_company, c.party_id, c_desk, 1, w.stock_location_id, false, v_will, (current_date + 4)::timestamptz + interval '9 hours', 'Desk motor noisy; quote sent for the controller.'
+  select p_company, c.party_id, c_desk, 1, w.stock_location_id, false, v_will, (current_date + 4)::timestamptz + interval '9 hours', case when v_own then 'Customer reports a fault; quote sent for the repair.' else 'Desk motor noisy; quote sent for the controller.' end
     from demo.customers(p_company) c order by idx desc limit 1 returning id into rep;
   perform mfg.repair_set_state(rep, 'confirmed');
   perform demo.dated('mfg.repair_order', rep, (current_date - 3)::date);
@@ -1815,31 +1828,33 @@ begin
   insert into mfg.maintenance_request (company_id, name, equipment_id, kind, stage_id, priority, owner_id, requested_by, team, scheduled_at, duration_hours, closed_at, description)
   values (p_company, 'Annual inspection', eq, 'preventive', st_done, 1, v_will, v_admin, 'Warehouse', (current_date - 120)::timestamptz + interval '9 hours', 2, (current_date - 120)::timestamptz + interval '11 hours', 'Statutory inspection passed.');
   insert into mfg.equipment (company_id, name, category, serial_no, model, work_center_id, owner_id, technician_id, team, location, cost, effective_on, expected_mtbf_days)
-  values (p_company, 'Panel saw', 'Workshop', 'PS-' || (7100 + p_company), 'Altendorf F45', wc_asm, v_will, v_will, 'Workshop', 'Workshop', 18500, current_date - 600, 365) returning id into eq;
+  values (p_company, v_machine, 'Workshop', 'PS-' || (7100 + p_company), case when v_own then null else 'Altendorf F45' end, wc_asm, v_will, v_will, 'Workshop', 'Workshop', 18500, current_date - 600, 365) returning id into eq;
   eq_saw := eq;
   insert into mfg.maintenance_request (company_id, name, equipment_id, work_center_id, kind, stage_id, priority, owner_id, requested_by, team, scheduled_at, duration_hours, rrule, description)
-  values (p_company, 'Quarterly blade change and calibration', eq, wc_asm, 'preventive', st_new, 1, v_will, v_will, 'Workshop', (current_date + 12)::timestamptz + interval '8 hours', 2, 'FREQ=MONTHLY;INTERVAL=3', 'Recurring preventive maintenance.');
+  values (p_company, case when v_own then 'Quarterly service and calibration' else 'Quarterly blade change and calibration' end, eq, wc_asm, 'preventive', st_new, 1, v_will, v_will, 'Workshop', (current_date + 12)::timestamptz + interval '8 hours', 2, 'FREQ=MONTHLY;INTERVAL=3', 'Recurring preventive maintenance.');
   insert into mfg.equipment (company_id, name, category, serial_no, model, owner_id, technician_id, team, location, cost, effective_on)
-  values (p_company, 'Label printer – dock', 'IT', 'ZBR-' || (300 + p_company), 'Zebra ZT411', v_will, v_will, 'Warehouse', 'Warehouse – dock', 1290, current_date - 400) returning id into eq;
+  values (p_company, v_printer, case when v_own then 'Workshop' else 'IT' end, 'ZBR-' || (300 + p_company), case when v_own then null else 'Zebra ZT411' end, v_will, v_will, 'Warehouse', 'Warehouse – dock', 1290, current_date - 400) returning id into eq;
   eq_lbl := eq;
   insert into mfg.maintenance_request (company_id, name, equipment_id, kind, stage_id, priority, owner_id, requested_by, team, description)
-  values (p_company, 'Labels smudged, print head to clean', eq, 'corrective', st_new, 0, v_will, v_will, 'Warehouse', 'Every third label is unreadable.');
+  values (p_company, case when v_own then 'Intermittent fault, to inspect' else 'Labels smudged, print head to clean' end, eq, 'corrective', st_new, 0, v_will, v_will, 'Warehouse',
+          case when v_own then 'Stops now and then during the shift.' else 'Every third label is unreadable.' end);
   insert into mfg.equipment (company_id, name, category, serial_no, model, owner_id, technician_id, team, location, cost, effective_on, warranty_until, scrapped_on, active)
   values (p_company, 'Espresso machine – showroom (old)', 'Showroom', 'ESP-' || (20 + p_company), 'Jura X8', v_admin, v_will, 'Facilities', 'Showroom', 2400, current_date - 1500, current_date - 770, current_date - 30, false) returning id into eq;
   insert into mfg.maintenance_request (company_id, name, equipment_id, kind, stage_id, priority, owner_id, requested_by, team, closed_at, description)
   values (p_company, 'Boiler failure – beyond economic repair', eq, 'corrective', st_scrap, 1, v_admin, v_admin, 'Facilities', (current_date - 30)::timestamptz + interval '16 hours', 'Replaced by the Espresso Machine Pro from stock.');
   -- the plant floor: one plant in Brussels time with a line the two stations sit on, two shifts, the reasons a station stops
-  insert into mfg.plant (company_id, name, code, warehouse_id, timezone, address) values (p_company, 'Antwerp plant', 'ANT', w.id, 'Europe/Brussels', 'Noorderlaan 140, 2030 Antwerpen') returning id into v_plant;
-  insert into mfg.production_line (company_id, plant_id, name, code, sequence) values (p_company, v_plant, 'Booth line', 'L1', 10) returning id into v_line;
+  insert into mfg.plant (company_id, name, code, warehouse_id, timezone, address) values (p_company, demo.fl(p_blueprint, 'plant.name', 'Antwerp plant'), demo.fl(p_blueprint, 'plant.code', 'ANT'), w.id, v_tz,
+          demo.fl(p_blueprint, 'plant.city', 'Noorderlaan 140, 2030 Antwerpen')) returning id into v_plant;
+  insert into mfg.production_line (company_id, plant_id, name, code, sequence) values (p_company, v_plant, demo.fl(p_blueprint, 'lines.0.name', 'Booth line'), 'L1', 10) returning id into v_line;
   update mfg.work_center set line_id = v_line, sequence = 10 where id = wc_asm;
   update mfg.work_center set line_id = v_line, sequence = 20 where id = wc_pack;
   update mfg.equipment set work_center_id = wc_pack where id = eq_lbl;
   -- the rest of the floor: upholstery between assembly and packing, a panel line feeding it, and a repair bench off any line
-  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, 'Upholstery', 'UPH', 1, 45, v_line, 15, 80) returning id into wc_uph;
-  insert into mfg.production_line (company_id, plant_id, name, code, sequence) values (p_company, v_plant, 'Panel line', 'L2', 20) returning id into v_line2;
-  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, 'CNC router', 'CNC', 1, 80, v_line2, 10, 85) returning id into wc_cnc;
-  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, 'Edge bander', 'EDG', 1, 50, v_line2, 20, 85) returning id into wc_edg;
-  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, plant_id) values (p_company, 'Repair bench', 'RPR', 1, 40, v_plant) returning id into wc_rpr;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, demo.fl(p_blueprint, 'lines.0.stations.1.name', 'Upholstery'), demo.fl(p_blueprint, 'lines.0.stations.1.code', 'UPH'), 1, 45, v_line, 15, 80) returning id into wc_uph;
+  insert into mfg.production_line (company_id, plant_id, name, code, sequence) values (p_company, v_plant, demo.fl(p_blueprint, 'lines.1.name', 'Panel line'), 'L2', 20) returning id into v_line2;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, demo.fl(p_blueprint, 'lines.1.stations.0.name', 'CNC router'), demo.fl(p_blueprint, 'lines.1.stations.0.code', 'CNC'), 1, 80, v_line2, 10, 85) returning id into wc_cnc;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, line_id, sequence, oee_target) values (p_company, demo.fl(p_blueprint, 'lines.1.stations.1.name', 'Edge bander'), demo.fl(p_blueprint, 'lines.1.stations.1.code', 'EDG'), 1, 50, v_line2, 20, 85) returning id into wc_edg;
+  insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, plant_id) values (p_company, demo.fl(p_blueprint, 'workshop.name', 'Repair bench'), demo.fl(p_blueprint, 'workshop.code', 'RPR'), 1, 40, v_plant) returning id into wc_rpr;
   insert into mfg.shift (company_id, plant_id, name, code, start_time, end_time) values (p_company, v_plant, 'Morning', 'M', '06:00', '14:00') returning id into sh_m;
   insert into mfg.shift (company_id, plant_id, name, code, start_time, end_time) values (p_company, v_plant, 'Afternoon', 'A', '14:00', '22:00') returning id into sh_a;
   insert into mfg.downtime_reason (company_id, code, name, category, planned) values
@@ -1849,13 +1864,13 @@ begin
   update mfg.time_log t set reason_id = (select id from mfg.downtime_reason where company_id = p_company and code = 'MAT'), shift_id = mfg.shift_at(t.started_at, v_plant, p_company)
    where t.work_center_id = wc_pack and t.loss_type = 'availability';
   insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason, reason_id, shift_id)
-  values (wc_asm, v_will, (current_date - 1)::timestamptz + interval '13 hours 35 minutes', (current_date - 1)::timestamptz + interval '14 hours', 'availability', 'Booth to box change',
+  values (wc_asm, v_will, (current_date - 1)::timestamptz + interval '13 hours 35 minutes', (current_date - 1)::timestamptz + interval '14 hours', 'availability', case when v_own then 'Changeover to ' || v_batch else 'Booth to box change' end,
           (select id from mfg.downtime_reason where company_id = p_company and code = 'CHG'), sh_m);
   insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason, reason_id, equipment_id, shift_id)
-  values (wc_asm, v_will, (current_date - 6)::timestamptz + interval '9 hours 10 minutes', (current_date - 6)::timestamptz + interval '11 hours 15 minutes', 'availability', 'Blade guard sensor fault',
+  values (wc_asm, v_will, (current_date - 6)::timestamptz + interval '9 hours 10 minutes', (current_date - 6)::timestamptz + interval '11 hours 15 minutes', 'availability', case when v_own then 'Fault on the ' || lower(v_machine) else 'Blade guard sensor fault' end,
           (select id from mfg.downtime_reason where company_id = p_company and code = 'BRK'), eq_saw, sh_m);
   insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, reason, reason_id, shift_id)
-  values (wc_asm, v_will, (current_date - 13)::timestamptz + interval '6 hours', (current_date - 13)::timestamptz + interval '8 hours', 'planned', 'Quarterly blade change',
+  values (wc_asm, v_will, (current_date - 13)::timestamptz + interval '6 hours', (current_date - 13)::timestamptz + interval '8 hours', 'planned', case when v_own then 'Quarterly service' else 'Quarterly blade change' end,
           (select id from mfg.downtime_reason where company_id = p_company and code = 'PM'), sh_m);
   v_dt := 4;
   -- the finished operations ran on the day their order was planned, in the morning shift, a little slower than standard
@@ -1872,7 +1887,7 @@ begin
     perform mfg.work_order_start(wo2.id);
     update mfg.time_log set started_at = now() - interval '55 minutes', user_id = v_will, shift_id = mfg.shift_at(now(), v_plant, p_company) where work_order_id = wo2.id and ended_at is null;
     update mfg.work_order set started_at = now() - interval '55 minutes' where id = wo2.id;
-    perform mfg.work_order_output(wo2.id, 1, 0, null, 'First frame of the order');
+    perform mfg.work_order_output(wo2.id, 1, 0, null, case when v_own then 'First unit of the order' else 'First frame of the order' end);
     update mfg.output_log set at = now() - interval '20 minutes', shift_id = mfg.shift_at(now(), v_plant, p_company) where work_order_id = wo2.id;
   end loop;
   insert into mfg.time_log (work_center_id, user_id, started_at, ended_at, loss_type, shift_id)
@@ -1889,7 +1904,7 @@ begin
     insert into mfg.output_log (work_order_id, work_center_id, user_id, shift_id, at, good_qty, scrap_qty, scrap_reason_id, note)
     values (wo2.id, wo2.work_center_id, v_will, mfg.shift_at(coalesce(wo2.finished_at, now()), v_plant, p_company), coalesce(wo2.finished_at, now()),
             wo2.quantity, case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then 1 else 0 end, case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then v_scrap end,
-            case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then 'One frame kit bent in transport' end);
+            case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then case when v_own then 'One ' || lower(demo.fl(p_blueprint, 'made.component', 'part')) || ' damaged in transport' else 'One frame kit bent in transport' end end);
     update mfg.work_order set produced_qty = wo2.quantity, scrap_qty = case when wo2.work_center_id = wc_asm and wo2.sequence = 10 then 1 else 0 end where id = wo2.id;
     v_out := v_out + 1;
   end loop;
@@ -1901,15 +1916,15 @@ begin
     (wc_cnc, v_will, now() - interval '1 hour 10 minutes', now() - interval '50 minutes', 'availability', sh_m),
     (wc_cnc, v_will, now() - interval '50 minutes', now() - interval '12 minutes', 'productive', sh_m),
     (wc_edg, v_will, now() - interval '3 hours 30 minutes', now() - interval '40 minutes', 'productive', sh_m);
-  update mfg.time_log set reason_id = (select id from mfg.downtime_reason where company_id = p_company and code = 'MAT'), reason = 'Waiting for MDF sheets'
+  update mfg.time_log set reason_id = (select id from mfg.downtime_reason where company_id = p_company and code = 'MAT'), reason = demo.fl(p_blueprint, 'stops.material', 'Waiting for MDF sheets')
    where work_center_id = wc_cnc and loss_type = 'availability' and ended_at is not null and started_at > now() - interval '2 hours';
-  perform mfg.downtime_start(wc_uph, 'PM', 'Sewing machine service, as scheduled');
+  perform mfg.downtime_start(wc_uph, 'PM', demo.fl(p_blueprint, 'stops.planned', 'Sewing machine service, as scheduled'));
   update mfg.time_log set started_at = now() - interval '25 minutes', user_id = v_will where work_center_id = wc_uph and ended_at is null;
-  perform mfg.downtime_start(wc_cnc, 'CHG', 'Switching to 18 mm oak panels');
+  perform mfg.downtime_start(wc_cnc, 'CHG', demo.fl(p_blueprint, 'stops.changeover', 'Switching to 18 mm oak panels'));
   update mfg.time_log set started_at = now() - interval '12 minutes', user_id = v_will where work_center_id = wc_cnc and ended_at is null;
   v_dt := v_dt + 3;
   -- and right now: the label printer at packing has failed (the breakdown-response workflow picks this up when seeded)
-  perform mfg.downtime_start(wc_pack, 'BRK', 'Label printer jams every second label', eq_lbl);
+  perform mfg.downtime_start(wc_pack, 'BRK', demo.fl(p_blueprint, 'stops.breakdown', 'Label printer jams every second label'), eq_lbl);
   update mfg.time_log set started_at = now() - interval '35 minutes', user_id = v_will where work_center_id = wc_pack and ended_at is null and loss_type = 'availability';
   v_dt := v_dt + 1;
 
