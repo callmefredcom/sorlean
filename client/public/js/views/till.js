@@ -99,8 +99,16 @@ export async function renderTill(main, query = {}) {
     const item = byVariant.get(f.variant_id);
     if (!item) return { ok: false, message: `${f.name} isn't sold at this till` };
     add(item);
-    const n = cart.filter((l) => l.item.variant_id === item.variant_id).reduce((a, l) => a + l.qty, 0);
-    return { ok: true, message: `${item.name}${n > 1 ? ` · ${n} on the ticket` : ""} · ${money(item.price)}` };
+    const count = () => cart.filter((l) => l.item.variant_id === item.variant_id).reduce((a, l) => a + l.qty, 0);
+    const say = () => (count() ? item.name : `${item.name}: removed from the ticket`);
+    // − / + on the camera screen: the line of the product just scanned (one with no discount or note, like add() uses)
+    const adjust = (d) => {
+      const line = cart.find((l) => l.item.variant_id === item.variant_id && !l.discount && !l.note) || cart.find((l) => l.item.variant_id === item.variant_id);
+      if (d > 0) add(item);
+      else if (line) { line.qty -= 1; if (line.qty <= 0) cart = cart.filter((x) => x !== line); changed(); }
+      return { ok: true, message: say(), quantity: count() };
+    };
+    return { ok: true, message: `${item.name} · ${money(item.price)}`, quantity: count(), adjust };
   }
   const camBtn = cameraAvailable() ? h("button", { type: "button", class: "h-11 px-3.5 rounded-lg border border-line bg-surface text-ink-2 hover:border-accent hover:text-ink flex items-center gap-2 shrink-0",
     "aria-label": "Scan with the camera", title: "Scan with the camera",

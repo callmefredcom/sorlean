@@ -112,7 +112,7 @@ language plpgsql set app.action = 'on' as $$
 declare t inventory.transfer; f jsonb; m inventory.movement; l record; v numeric := p_quantity; v_lot bigint; v_unit bigint; v_done numeric; v_demand numeric; v_line bigint;
 begin
   perform core.require_row('inventory.transfer', p_transfer_id, 'write');
-  if p_quantity is null or p_quantity <= 0 then perform core.fail('invalid_quantity', 'scan a positive quantity', null, 'quantity'); end if;
+  if p_quantity is null or p_quantity = 0 then perform core.fail('invalid_quantity', 'scan a quantity', null, 'quantity'); end if;
   select * into t from inventory.transfer where id = p_transfer_id for update;
   if t.state in ('done', 'cancelled') then perform core.fail('transfer_closed', format('%s is already %s', t.name, t.state)); end if;
   if t.state = 'draft' then perform core.trust_begin(); perform inventory.transfer_confirm(t.id); perform core.trust_end(); end if;
@@ -126,6 +126,25 @@ begin
     perform core.fail('not_on_transfer', format('%s is not on %s', f ->> 'name', t.name), 'Set it aside: it is not part of this transfer.', 'code');
   end if;
   select p.unit_id into v_unit from catalog.variant va join catalog.product p on p.id = va.product_id where va.id = m.variant_id;
+  -- a negative quantity takes back what was scanned too many: picked lines become prepared again, newest first
+  if v < 0 then
+    v := -v;
+    if v > coalesce((select sum(quantity) from inventory.movement_line where movement_id = m.id and picked and (v_lot is null or lot_id = v_lot)), 0) then
+      perform core.fail('invalid_quantity', format('only %s of %s were scanned', trim_scale(coalesce((select sum(quantity) from inventory.movement_line where movement_id = m.id and picked), 0)), f ->> 'name'), null, 'quantity');
+    end if;
+    for l in select * from inventory.movement_line where movement_id = m.id and picked and (v_lot is null or lot_id = v_lot) order by id desc loop
+      exit when v <= 0;
+      if l.quantity <= v then
+        update inventory.movement_line set picked = false where id = l.id;
+        v := v - l.quantity;
+      else
+        update inventory.movement_line set quantity = quantity - v where id = l.id;
+        insert into inventory.movement_line (movement_id, company_id, variant_id, quantity, lot_id, lot_name, package_id, result_package_id, owner_id, source_location_id, dest_location_id, picked, is_reserved)
+        values (l.movement_id, l.company_id, l.variant_id, v, l.lot_id, l.lot_name, l.package_id, l.result_package_id, l.owner_id, l.source_location_id, l.dest_location_id, false, l.is_reserved);
+        v := 0;
+      end if;
+    end loop;
+  end if;
   -- what was prepared comes first (the scanned lot's lines, then lines without a lot); a line is split when only part of it is scanned
   for l in select * from inventory.movement_line where movement_id = m.id and not picked and (v_lot is null or lot_id = v_lot or lot_id is null)
             order by (lot_id is not distinct from v_lot) desc, id loop
@@ -157,7 +176,7 @@ begin
                             'message', format('%s: %s of %s%s', f ->> 'name', trim_scale(v_done), trim_scale(v_demand),
                                               case when v_done > v_demand then ' (more than expected)' when v_done = v_demand then ' ✓' else '' end));
 end $$;
-comment on function inventory.transfer_scan(bigint, text, numeric) is '@action Scan a product (barcode, SKU or lot) on a receipt, delivery or internal transfer: adds p_quantity (one by default) to what is picked for that product, taking prepared quantities first. Validating the transfer then moves exactly what was scanned, the rest going to a backorder. Fails with not_on_transfer when the product is not on it. Returns {name, done, demand, complete, over, message}. [when state in (draft, waiting, ready)]';
+comment on function inventory.transfer_scan(bigint, text, numeric) is '@action Scan a product (barcode, SKU or lot) on a receipt, delivery or internal transfer: adds p_quantity (one by default; negative to take back units scanned too many) to what is picked for that product, taking prepared quantities first. Validating the transfer then moves exactly what was scanned, the rest going to a backorder. Fails with not_on_transfer when the product is not on it. Returns {name, done, demand, complete, over, message}. [when state in (draft, waiting, ready)]';
 
 -- ---------------------------------------------------------------------
 -- counting a location by scanning

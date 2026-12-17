@@ -88,13 +88,15 @@ export async function decodeImage(source) {
 
 /**
  * openScanner({title, hint, onCode, keepOpen}): the camera full screen with a viewfinder. Each code read is handed to
- * onCode(code), which may return {ok, message} (or a promise of it) to show under the viewfinder. The same code counts
- * again only after it has left the picture: holding a product in front of the camera scans it once. keepOpen scans one item after another (a count, a delivery); otherwise the first
+ * onCode(code), which may return {ok, message, adjust} (or a promise of it) to show under the viewfinder. A code is read
+ * once: the camera ignores the same code again until another one is scanned, so holding a product in front of it adds
+ * one. adjust(delta), when given, puts − and + next to the message to change the quantity of what was just scanned; it
+ * returns {ok, message, quantity} too, and quantity (when known) is shown between the buttons. keepOpen scans one item after another (a ticket, a delivery, a count); otherwise the first
  * accepted code closes the camera. A field to type the code is always there, for a worn label or a refused camera.
  * Returns close().
  */
 export function openScanner({ title = "Scan a barcode", hint = "Hold the barcode inside the frame.", onCode, keepOpen = false } = {}) {
-  let stream = null, timer = null, closed = false, busy = false, last = { code: null, goneAt: null }, torch = false;
+  let stream = null, timer = null, closed = false, busy = false, last = null, torch = false;
   const video = h("video", { class: "absolute inset-0 w-full h-full object-cover", playsinline: "", muted: "", autoplay: "" });
   video.muted = true; video.setAttribute("playsinline", "");
   const status = h("div", { class: "min-h-[2.75rem] flex items-center justify-center", "aria-live": "polite" });
@@ -120,19 +122,37 @@ export function openScanner({ title = "Scan a barcode", hint = "Hold the barcode
   const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
   document.addEventListener("keydown", onKey, true);
 
-  function say(text, tone = "info") {
+  function say(text, tone = "info", adjust = null, quantity = null) {
     const cls = { ok: "bg-emerald-500 text-white", error: "bg-rose-500 text-white", info: "bg-white/15 text-white" }[tone];
-    status.replaceChildren(h("span", { class: `inline-flex items-center gap-2 max-w-full px-4 py-2.5 rounded-full text-sm font-medium ${cls}` },
-      tone === "ok" ? icon("check", "w-4 h-4 shrink-0") : tone === "error" ? icon("alert", "w-4 h-4 shrink-0") : null, h("span", { class: "truncate" }, text)));
+    const mark = tone === "ok" ? icon("check", "w-4 h-4 shrink-0 mt-0.5") : tone === "error" ? icon("alert", "w-4 h-4 shrink-0 mt-0.5") : null;
+    if (!adjust) {
+      status.replaceChildren(h("span", { class: `inline-flex items-start gap-2 max-w-full px-4 py-2.5 rounded-2xl text-sm font-medium ${cls}` }, mark, h("span", { class: "line-clamp-2 text-left" }, text)));
+      return;
+    }
+    // what was just scanned, and its quantity with − / + to change it
+    const step = (d, label) => h("button", { type: "button", class: "w-11 h-11 rounded-full bg-black/20 hover:bg-black/30 active:scale-95 grid place-items-center shrink-0",
+      "aria-label": label, onclick: async () => {
+        if (busy) return;
+        busy = true;
+        try { const r = (await adjust(d)) || { ok: true }; if (r.ok === false) feedback(false); say(r.message || text, r.ok === false ? "error" : "ok", adjust, r.quantity ?? (r.ok === false ? quantity : null)); }
+        catch (e) { feedback(false); say(e?.detail || e?.message || String(e), "error", adjust, quantity); }
+        finally { busy = false; }
+      } }, icon(d < 0 ? "minus" : "plus", "w-5 h-5"));
+    status.replaceChildren(h("div", { class: `flex items-center gap-3 w-full max-w-md mx-auto px-3 py-2.5 rounded-2xl ${cls}` },
+      mark, h("span", { class: "flex-1 min-w-0 text-sm font-medium leading-snug line-clamp-2 text-left" }, text),
+      step(-1, "One less"),
+      quantity !== null && quantity !== undefined ? h("span", { class: "min-w-[2ch] text-center text-xl font-semibold tabular-nums", "aria-label": `Quantity ${quantity}` }, String(quantity)) : null,
+      step(1, "One more")));
   }
   async function handle(code, fromCamera = true) {
-    // the camera sees a code in many frames: the same one again needs to have been out of sight for a moment
-    if (busy || (fromCamera && code === last.code && !(last.goneAt && Date.now() - last.goneAt > 700))) { if (code === last.code) last.goneAt = null; return; }
-    last = { code, goneAt: null }; busy = true;
+    // the camera sees a code in every frame while it is in view: a code counts once, until another one is scanned
+    // (the − / + next to the message change the quantity); a code typed or from a hardware scanner always counts
+    if (busy || (fromCamera && code === last)) return;
+    last = code; busy = true;
     try {
       const r = (await onCode?.(code)) || { ok: true };
       feedback(r.ok !== false);
-      say(r.message || code, r.ok === false ? "error" : "ok");
+      say(r.message || code, r.ok === false ? "error" : "ok", r.ok !== false ? r.adjust || null : null, r.quantity ?? null);
       if (r.ok !== false && !keepOpen) setTimeout(close, 350);
     } catch (e) {
       feedback(false); say(e?.detail || e?.message || String(e), "error");
@@ -164,7 +184,6 @@ export function openScanner({ title = "Scan a barcode", hint = "Hold the barcode
       if (!busy && video.readyState >= 2) {
         const code = await detect(video).catch(() => null);
         if (code) await handle(code.trim());
-        else if (last.code && !last.goneAt) last.goneAt = Date.now();
       }
       timer = setTimeout(loop, 120);
     };

@@ -43091,9 +43091,9 @@ paths:
       - inventory
       summary: Scan a product (barcode, SKU or lot) on a receipt, delivery or internal transfer
       description: 'Scan a product (barcode, SKU or lot) on a receipt, delivery or internal transfer: adds p_quantity (one
-        by default) to what is picked for that product, taking prepared quantities first. Validating the transfer then moves
-        exactly what was scanned, the rest going to a backorder. Fails with not_on_transfer when the product is not on it.
-        Returns {name, done, demand, complete, over, message}.
+        by default; negative to take back units scanned too many) to what is picked for that product, taking prepared quantities
+        first. Validating the transfer then moves exactly what was scanned, the rest going to a backorder. Fails with not_on_transfer
+        when the product is not on it. Returns {name, done, demand, complete, over, message}.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat

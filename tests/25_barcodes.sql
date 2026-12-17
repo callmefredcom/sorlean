@@ -44,6 +44,10 @@ begin
   perform pg_temp.eq(r ->> 'message', (select name from catalog.product where id = 3) || ': 1 of 5', 'a scan picks one and says where the line stands');
   r := inventory.transfer_scan(t, 'BOLT-M8');
   perform pg_temp.eq((r ->> 'done')::numeric, 2::numeric, 'scanning the SKU picks the second');
+  r := inventory.transfer_scan(t, 'BOLT-M8', 2);
+  r := inventory.transfer_scan(t, 'BOLT-M8', -2);
+  perform pg_temp.eq((r ->> 'done')::numeric, 2::numeric, 'a negative scan takes back units scanned too many');
+  perform pg_temp.denied(format('select inventory.transfer_scan(%s, %L, -5)', t, 'BOLT-M8'), 'invalid_quantity', 'not more than was scanned');
   perform pg_temp.denied(format('select inventory.transfer_scan(%s, %L)', t, '5400000000011'), 'not_on_transfer', 'a product not on the receipt is refused');
   perform pg_temp.denied(format('select inventory.transfer_scan(%s, %L)', t, 'nothing-here'), 'unknown_code', 'an unknown code is refused');
   back := inventory.transfer_validate(t);

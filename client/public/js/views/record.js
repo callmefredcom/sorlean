@@ -298,8 +298,16 @@ export async function renderRecord(main, res, id) {
       if (qty) args.quantity = Number(qty.value) || 1;
       try {
         const r = await callAction(a.domain, a.name, args);
-        const entry = { ok: true, code, message: r?.message || "Scanned" };
+        const entry = { ok: true, code, message: r?.message || "Scanned", quantity: r?.done ?? r?.counted ?? null };
         entries.unshift(entry); draw(); refreshAfterScan();
+        // on the camera screen, − / + change the quantity of what was just scanned (the action takes a quantity)
+        if (qtyParam) entry.adjust = async (d) => {
+          try {
+            const x = await callAction(a.domain, a.name, { [a.idParam]: row.id, code, quantity: d });
+            entries.unshift({ ok: true, code, message: x?.message || "Changed" }); draw(); refreshAfterScan();
+            return { ok: true, message: x?.message || "Changed", quantity: x?.done ?? x?.counted ?? null };
+          } catch (e) { return { ok: false, message: e.detail || e.message }; }
+        };
         return entry;
       } catch (e) {
         const entry = { ok: false, code, message: e.detail || e.message, hint: e.hint };

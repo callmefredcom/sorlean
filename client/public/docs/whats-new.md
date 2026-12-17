@@ -4,7 +4,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 
 ## 18 December 2026 — barcodes and scanning
 
-- **Scan with the camera.** The till, every receipt and delivery, stock counts and search open the phone or laptop camera to read barcodes, with a beep and a vibration; iPhones use a reader bundled with Sorlean. USB and Bluetooth scanners work everywhere there is a scan box. See [Barcodes and scanning](/docs/barcodes).
+- **Scan with the camera.** The till, every receipt and delivery, stock counts and search open the phone or laptop camera to read barcodes, with a beep and a vibration; a product counts once however long it stays in view, and − / + on the camera screen change its quantity. iPhones use a reader bundled with Sorlean. USB and Bluetooth scanners work everywhere there is a scan box. See [Barcodes and scanning](/docs/barcodes).
 - **Receive and ship by scanning.** A scan box on each open transfer: every scan says where the line stands (*2 of 17*), refuses what isn't on it, and validating moves exactly what was scanned.
 - **Count stock by scanning.** Scan a shelf, see counted against expected, then **Apply count**; nothing moves before that.
 - **Print labels.** A4 sheets or label rolls, with the price, in EAN-13, UPC-A, EAN-8 or Code 128; **Assign barcodes** gives in-store EAN-13 codes to products without one.

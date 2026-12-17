@@ -17,7 +17,7 @@ Barcodes live on each product variant (**Barcode**), and two variants can never 
 ## Scanners and the camera
 
 - **A USB or Bluetooth scanner** behaves like a keyboard: it types the code and presses Enter. Click (or tap) a scan box or the till's search box, and scan. Nothing to install or configure.
-- **The camera**: the **Camera** button next to a scan box, the **Scan** button on the till and the camera icon in search open the camera full screen. Hold the barcode inside the frame: a beep and a short vibration confirm each read, and a red message says when a code was refused. Holding a product in front of the camera counts it once; take it out of the picture to scan it again. **Torch** appears on phones that have one, and a field at the bottom takes a code typed by hand when a label is worn.
+- **The camera**: the **Camera** button next to a scan box, the **Scan** button on the till and the camera icon in search open the camera full screen. Hold the barcode inside the frame: a beep and a short vibration confirm each read, and a red message says when a code was refused. Each product counts **once** while the camera is open, however long it stays in view; the **−** and **+** next to the message change the quantity of what you just scanned (three identical items: scan one, tap + twice). A hardware scanner adds one per trigger press. **Torch** appears on phones that have one, and a field at the bottom takes a code typed by hand when a label is worn.
 
 The camera needs the browser's permission the first time, and a secure (https) address. Chrome and Android browsers read barcodes themselves; on an iPhone or iPad, Sorlean loads its own barcode reader (ZXing, served by your Sorlean server, nothing sent elsewhere).
 
@@ -76,7 +76,7 @@ curl -s -X POST https://erp.example.com/inventory/actions/apply_count -H "Author
 | Action | What it does |
 |---|---|
 | `catalog.find_code` | Read-only: what a code is (variant by barcode or SKU, or lot) |
-| `inventory.transfer_scan` | Adds a scanned product to what is picked on a transfer; `not_on_transfer` when it does not belong |
+| `inventory.transfer_scan` | Adds a scanned product to what is picked on a transfer (a negative quantity takes back units scanned too many); `not_on_transfer` when it does not belong |
 | `inventory.count_scan` | Adds to the counted quantity of a product at a location |
 | `inventory.apply_count` / `inventory.clear_count` | Apply a location's count to stock, or throw it away |
 | `catalog.product_assign_barcodes` | In-store EAN-13 barcodes for variants without one |
