@@ -346,6 +346,62 @@ begin
 end $$;
 comment on function pos.sale_refund(bigint, jsonb) is '@action Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>": qty}). Pay it with pos.sale_pay using negative amounts to return the money and restock the goods. Returns the refund ticket id. [when state in (paid, done)]';
 
+create function pos.sale_cancel(p_sale_id bigint, p_reason text default null) returns text language plpgsql set app.action = 'on' as $$
+declare o pos.sale;
+begin
+  perform core.require_row('pos.sale', p_sale_id, 'write');
+  select * into o from pos.sale where id = p_sale_id for update;
+  if o.state = 'cancelled' then return o.state; end if;
+  if o.state <> 'draft' then perform core.fail('order_not_draft', 'only an unpaid ticket can be cancelled', 'Refund a paid ticket with pos.sale_refund.'); end if;
+  update pos.sale set state = 'cancelled', note = nullif(concat_ws(' — ', note, p_reason), '') where id = o.id;
+  perform core.emit('pos.sale.cancelled', 'pos.sale', o.id, jsonb_build_object('gross_total', o.gross_total), o.company_id);
+  return 'cancelled';
+end $$;
+comment on function pos.sale_cancel(bigint, text) is '@action Cancel an unpaid (draft) ticket, e.g. a parked ticket the customer left; nothing was paid or taken from stock. Idempotent. [when state in (draft)]';
+
+-- what a till needs before anything is sold: the register's products with their prices, taxes included
+create function pos.till_catalog(p_register_id bigint) returns jsonb language sql stable as $$
+  with c as (select r.*, coalesce((select currency_id from catalog.price_list where id = r.price_list_id), (select currency_id from core.company where id = r.company_id)) as ccy
+               from pos.register r where r.id = p_register_id),
+  items as (
+    select v.id as variant_id, p.id as product_id, p.name, p.kind, v.barcode, v.sku, p.pos_category_ids, cat.name as category,
+           (select string_agg(av.name, ', ' order by av.id) from catalog.variant_attribute_value vav join catalog.attribute_value av on av.id = vav.attribute_value_id where vav.variant_id = v.id) as label,
+           catalog.price(v.id, 1, c.price_list_id, current_date) as unit_price, accounting.default_taxes(v.id, 'sale', c.company_id, c.tax_regime_id) as tax_ids, c.ccy, p.sequence
+      from c join catalog.product p on p.is_pos_available and p.active and p.can_sell and p.deleted_at is null and (p.company_id is null or p.company_id = c.company_id)
+      join catalog.variant v on v.product_id = p.id and v.active
+      left join catalog.category cat on cat.id = p.category_id)
+  select jsonb_build_object(
+    'currency', (select code from core.currency where id = (select ccy from c)),
+    'categories', coalesce((select jsonb_agg(jsonb_build_object('id', pc.id, 'name', pc.name, 'color', pc.color) order by pc.sequence, pc.name) from pos.category pc
+                              where exists (select 1 from items i where pc.id = any(i.pos_category_ids))), '[]'),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('variant_id', i.variant_id, 'product_id', i.product_id, 'name', i.name, 'label', i.label, 'kind', i.kind,
+                                                           'barcode', i.barcode, 'sku', i.sku, 'categories', to_jsonb(i.pos_category_ids), 'category', i.category, 'unit_price', i.unit_price,
+                                                           'price', (accounting.compute_taxes(i.tax_ids, i.unit_price, 1, i.ccy) ->> 'total_included')::numeric)
+                                        order by i.sequence, i.name, i.label nulls first) from items i), '[]'))
+$$;
+comment on function pos.till_catalog(bigint) is '@action Read-only: what a register sells, for a till screen: the products available in POS with their variants, screen categories, barcode, the register''s price and the price taxes included, and the currency.';
+
+-- the ticket a till is building, priced exactly as pos.sale_line will price it, without writing anything
+create function pos.price_preview(p_register_id bigint, p_lines jsonb) returns jsonb language sql stable as $$
+  with c as (select r.*, coalesce((select currency_id from catalog.price_list where id = r.price_list_id), (select currency_id from core.company where id = r.company_id)) as ccy
+               from pos.register r where r.id = p_register_id),
+  l as (select (x ->> 'variant_id')::bigint as variant_id, coalesce((x ->> 'quantity')::numeric, 1) as quantity, coalesce((x ->> 'discount')::numeric, 0) as discount,
+               (x ->> 'unit_price')::numeric as given, ord
+          from jsonb_array_elements(coalesce(p_lines, '[]')) with ordinality t(x, ord)),
+  priced as (select l.*, coalesce(l.given, catalog.price(l.variant_id, abs(l.quantity), c.price_list_id, current_date)) as unit_price,
+                    accounting.default_taxes(l.variant_id, 'sale', c.company_id, c.tax_regime_id) as tax_ids, c.ccy
+               from l cross join c),
+  t as (select p.*, accounting.compute_taxes(p.tax_ids, p.unit_price * (1 - p.discount / 100.0), p.quantity, p.ccy) as tx from priced p)
+  select jsonb_build_object(
+    'lines', coalesce(jsonb_agg(jsonb_build_object('variant_id', variant_id, 'quantity', quantity, 'discount', discount, 'unit_price', unit_price,
+                                                   'net', (tx ->> 'total_excluded')::numeric, 'gross', (tx ->> 'total_included')::numeric) order by ord), '[]'),
+    'net', coalesce(sum((tx ->> 'total_excluded')::numeric), 0),
+    'tax', coalesce(sum((tx ->> 'total_included')::numeric - (tx ->> 'total_excluded')::numeric), 0),
+    'gross', coalesce(sum((tx ->> 'total_included')::numeric), 0))
+  from t
+$$;
+comment on function pos.price_preview(bigint, jsonb) is '@action Read-only: price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity, discount?, unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as pos.sale_line will compute them.';
+
 create function pos.session_close(p_session_id bigint, p_cash_counted numeric default null, p_note text default null) returns bigint
 language plpgsql set app.action = 'on' as $$
 declare s pos.session; c pos.register; v_entry bigint; v_expected numeric; v_diff numeric; r record; v_ccy bigint; v_journal bigint; v_recv bigint; v_cash_journal accounting.journal; v_total numeric := 0;

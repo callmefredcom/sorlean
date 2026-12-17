@@ -22,6 +22,8 @@ import { renderAssistantUsage } from "./views/ai_usage.js";
 import { renderUsers } from "./views/users.js";
 import { renderWork } from "./views/work.js";
 import { renderFloor } from "./views/floor.js";
+import { renderPos } from "./views/pos.js";
+import { renderTill } from "./views/till.js";
 import { renderWorkflows, renderWorkflowRuns } from "./views/workflows.js";
 import { renderWorkflowEditor } from "./views/workflow_editor.js";
 
@@ -90,6 +92,8 @@ route("/app/ai-usage", (p, q) => guard((m) => renderAssistantUsage(m, q)));
 route("/app/users", () => guard((m) => renderUsers(m)));
 route("/app/work", () => guard((m) => renderWork(m)));
 route("/app/floor", (p, q) => guard((m) => renderFloor(m, q)));
+route("/app/pos", () => guard((m) => renderPos(m)));
+route("/app/pos/till", (p, q) => guard((m) => renderTill(m, q)));
 route("/app/workflows", (p, q) => guard((m) => renderWorkflows(m, q)));
 route("/app/workflows/new", (p, q) => guard((m) => renderWorkflowEditor(m, null, q)));
 route("/app/workflows/:id", (p, q) => guard((m) => (/^\d+$/.test(p.id) ? renderWorkflowEditor(m, Number(p.id), q) : notFound(m, "That workflow address isn't valid."))));

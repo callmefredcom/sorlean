@@ -41,7 +41,7 @@ READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "
              "core.workflow_run", "core.workflow_step_run"}
 PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
                     "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries",
-                    "floor_status": "floor_status", "oee_daily": "oee_daily"}
+                    "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis"}
 # entities with a printable document: GET /{domain}/{resources}/{id}/pdf (reports/*.typ via server/pdf.py)
 PDF_DOCS = {
     "accounting.journal_entry": "the customer invoice, credit note or vendor bill (types customer_invoice, customer_credit_note, vendor_bill, vendor_credit_note; other types return 404)",

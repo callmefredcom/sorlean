@@ -40,7 +40,7 @@ EXPIRES_HOURS = 24
 LIMITS = {"products": 12, "customers": 15, "suppliers": 8, "employees": 8}
 # how each seat is explained on the "choose your seat" cards, by the login without its prefix
 SEATS = {"admin": "Administrator: every domain of your company.",
-         "maria": "Sales manager: all leads and orders, price lists.",
+         "maria": "Sales manager: all leads and orders, price lists, and the shop till.",
          "sam": "Salesperson: only their own leads and orders.",
          "sue": "Salesperson: only their own leads and orders.",
          "alex": "Accountant: the books, plus read access to sales and purchases.",

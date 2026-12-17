@@ -17,7 +17,7 @@ select json_agg(json_build_object('login', u.login, 'name', p.name, 'kind', u.ki
          'roles', (select json_agg(r.code order by r.code) from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id),
          'key', core.api_key_create(u.id, 'demo')) order by d.ord)
   from (values ('admin',  1, 'Administrator: every company and every domain.'),
-               ('maria',  2, 'Sales manager: all leads and orders, price lists.'),
+               ('maria',  2, 'Sales manager: all leads and orders, price lists, and the shop till.'),
                ('sam',    3, 'Salesperson: only their own leads and orders.'),
                ('sue',    4, 'Salesperson: only their own leads and orders.'),
                ('alex',   5, 'Accountant: the books, plus read access to sales and purchases.'),

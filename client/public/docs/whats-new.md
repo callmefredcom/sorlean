@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — the point of sale
+
+- **A till in the browser.** Ring up sales on a phone, a tablet or a counter screen: product tiles by category, search and barcode scanning, quantities, discounts and notes, a customer for an invoice or their account, payment split across methods with the change worked out, a receipt to print. See [The point of sale](/docs/point-of-sale).
+- **Park, resume, refund.** Keep a ticket for later and finish it, cancel an abandoned one, refund some or all of a paid ticket in cash or by card.
+- **The register overview.** **Point of sale** in the left menu: today's takings, tickets and average, the cash expected in the drawer, payments by method, sales by hour, best sellers, recent tickets and past sessions with their cash difference. Open and close sessions with a guided cash count.
+- **Exact prices before the sale.** Two read-only actions, `pos.till_catalog` and `pos.price_preview`, price products and tickets as the database will; `pos.sale_cancel` cancels an unpaid ticket. In the demo, Maria now holds the **Cashier** role.
+
 ## 18 December 2026 — the plant floor
 
 - **The Plant floor screen.** A live wall display in the left menu: every station as a tile in line order, coloured by state with a running timer, the reason and equipment of every stop, today's OEE against target. Report a stop or the station running again from a tile; **Wall mode** fills a shop-floor screen. See [The Plant floor screen](/docs/manufacturing#the-plant-floor-screen).

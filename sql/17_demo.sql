@@ -483,7 +483,7 @@ $$;
 create function demo.default_users() returns table (login text, name text, email text, phone text, job text, kind text, tz text, roles text[], relevant text[]) language sql immutable as $$
   select * from (values
    ('admin', 'Olivia Peeters', 'olivia.peeters', '+32 2 675 40 01', 'Managing Director',    'internal', 'Europe/Brussels', array['admin'],                     '{}'::text[]),
-   ('maria', 'Maria Janssens', 'maria.janssens', '+32 2 675 40 20', 'Head of Sales',        'internal', 'Europe/Brussels', array['employee','sales_manager'],  array['crm','sales','web','marketing','pos']),
+   ('maria', 'Maria Janssens', 'maria.janssens', '+32 2 675 40 20', 'Head of Sales',        'internal', 'Europe/Brussels', array['employee','sales_manager','pos_user'],  array['crm','sales','web','marketing','pos']),
    ('sam',   'Sam Claes',      'sam.claes',      '+32 2 675 40 21', 'Account Executive',    'internal', 'Europe/Brussels', array['employee','sales_user'],     array['crm','sales']),
    ('sue',   'Sue Vermeulen',  'sue.vermeulen',  '+32 2 675 40 22', 'Account Executive',    'internal', 'Europe/Brussels', array['employee','sales_user'],     array['crm','sales']),
    ('alex',  'Alex Dubois',    'alex.dubois',    '+32 2 675 40 30', 'Accountant',           'internal', 'Europe/Brussels', array['employee','accountant'],     array['accounting','sales','purchasing','pos']),
@@ -1996,10 +1996,12 @@ begin
   select cash_opening + coalesce((select sum(p.amount) from pos.payment p join pos.sale x on x.id = p.sale_id where x.session_id = ses and p.payment_method_id = pm_cash), 0) into v_total from pos.session where id = ses;
   v_entry := pos.session_close(ses, case when v_cashj.profit_account_id is not null then v_total + 2.50 else v_total end, 'Counted twice. Receipt roll replaced.');
   if v_entry is not null then perform demo.dated('accounting.journal_entry', v_entry, (v_day)::date); end if;
-  -- today's session, still open
+  update pos.session set opened_at = v_day + interval '8 hours 45 minutes', closed_at = v_day + interval '18 hours 5 minutes' where id = ses;
+  -- today's session, still open (its times are set, so the back-dating leaves them on today)
   ses := pos.session_open(cfg, 150);
+  update pos.session set opened_at = now() - interval '2 hours 40 minutes' where id = ses;
   for i in 1 .. least(4, v_n) loop
-    insert into pos.sale (session_id, party_id, ordered_at) values (ses, case when i = 2 and cardinality(contacts) > 0 then contacts[1] end, current_date::timestamp + make_interval(hours => 9 + i, mins => 15 * i)) returning id into o;
+    insert into pos.sale (session_id, party_id, ordered_at) values (ses, case when i = 2 and cardinality(contacts) > 0 then contacts[1] end, now() - make_interval(mins => (5 - i) * 31)) returning id into o;
     insert into pos.sale_line (sale_id, variant_id, quantity) values (o, items[1 + (i * 7) % cardinality(items)], i), (o, items[1 + (i * 11) % cardinality(items)], 1);
     select gross_total into v_total from pos.sale where id = o;
     if i = 2 then perform pos.sale_pay(o, jsonb_build_array(jsonb_build_object('payment_method_id', pm_acct, 'amount', v_total)));   -- on the customer's account

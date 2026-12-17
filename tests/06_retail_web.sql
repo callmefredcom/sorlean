@@ -17,6 +17,19 @@ begin
                                               'payments', jsonb_build_array(jsonb_build_object('payment_method_id', cash, 'amount', 250))));
   perform pg_temp.eq((select state||'/'||gross_total||'/'||paid_amount from pos.sale where id = o), 'paid/242.00/242.00', 'POS ticket paid, change returned');
   perform pg_temp.eq((select on_hand from inventory.available(w)), 48::numeric, 'POS sale leaves stock immediately');
+  -- the till: its catalogue and the ticket it is building are priced as the ticket will be
+  update catalog.product set is_pos_available = true where id = 1;
+  res := pos.till_catalog(cfg);
+  perform pg_temp.eq((select (i ->> 'price')::numeric from jsonb_array_elements(res -> 'items') i where (i ->> 'variant_id')::bigint = w), 121.00, 'till catalogue: the price taxes included');
+  res := pos.price_preview(cfg, jsonb_build_array(jsonb_build_object('variant_id', w, 'quantity', 2), jsonb_build_object('variant_id', w, 'quantity', 1, 'discount', 50)));
+  perform pg_temp.eq((res ->> 'gross')::numeric, 302.50, 'price preview: 2 at 121 and one at half price');
+  perform pg_temp.eq((res ->> 'tax')::numeric, 52.50, 'price preview: the tax of the ticket');
+  -- a parked ticket the customer left is cancelled, and closing the session is no longer blocked by it
+  o := pos.sale_sync(ses, jsonb_build_object('uuid', gen_random_uuid(), 'lines', jsonb_build_array(jsonb_build_object('variant_id', w, 'quantity', 1))));
+  perform pg_temp.eq((select state from pos.sale where id = o), 'draft', 'a ticket synced without payment stays parked');
+  perform pg_temp.eq(pos.sale_cancel(o, 'Customer left'), 'cancelled', 'a parked ticket is cancelled');
+  perform pg_temp.eq(pos.sale_cancel(o), 'cancelled', 'cancelling twice changes nothing');
+  o := (select min(id) from pos.sale where session_id = ses);
   je := pos.session_close(ses, 340);
   perform pg_temp.eq((select sum(debit) from accounting.journal_line where journal_entry_id = je), 244.00, 'session entry: 242 sales + 2 cash difference... debit side');
   perform pg_temp.eq((select state from pos.sale where id = o), 'done', 'ticket done after closing');

@@ -102,7 +102,9 @@ Confirming a sales order with service products set to create work opens the proj
 Registers, cashier sessions, tickets, payments and restaurant floors.
 
 - **Key tables:** `pos.register`, `pos.session`, `pos.sale`, `pos.sale_line`, `pos.payment`, `pos.payment_method`, `pos.floor`, `pos.dining_table`.
-- **Key actions:** `pos.session_open`, `pos.sale_pay`, `pos.sale_sync` (push a whole ticket from an offline till; syncing it twice is harmless), `pos.sale_refund`, `pos.session_close` (posts one summarised journal entry and any cash difference).
+- **Key actions:** `pos.session_open`, `pos.till_catalog`, `pos.price_preview`, `pos.sale_cancel`, `pos.sale_pay`, `pos.sale_sync` (push a whole ticket from an offline till; syncing it twice is harmless), `pos.sale_refund`, `pos.session_close` (posts one summarised journal entry and any cash difference).
+
+The **Point of sale** screen and the till are described in [The point of sale](/docs/point-of-sale).
 
 ## Marketing
 

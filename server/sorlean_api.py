@@ -56,7 +56,7 @@ READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "
              "core.workflow_run", "core.workflow_step_run"}
 PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
                     "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries",
-                    "floor_status": "floor_status", "oee_daily": "oee_daily"}
+                    "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis"}
 BASE_COLS = {"id", "created_at", "updated_at", "created_by", "updated_by", "deleted_at"}
 INTERNAL_COLS = {"search_vector"}   # maintained by the database, never returned
 SERVER_SET = re.compile(r"server[ -](computed|maintained|set)|\(server |^Server (computed|set)", re.I)

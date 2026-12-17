@@ -175,6 +175,13 @@
       ]
     },
     {
+      "slug": "point-of-sale",
+      "section": "Using Sorlean",
+      "title": "The point of sale",
+      "summary": "The till on a phone, tablet or counter screen: products, barcode scanning, discounts, customers, split payments and change, parked tickets, refunds, sessions and their cash count, and the register overview.",
+      "keywords": ["pos", "point of sale", "till", "cash register", "register", "shop", "counter", "cashier", "receipt", "refund", "barcode", "session", "cash count", "float"]
+    },
+    {
       "slug": "manufacturing",
       "section": "Using Sorlean",
       "title": "Manufacturing and the plant floor",

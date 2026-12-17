@@ -19,6 +19,7 @@ export const WORKSPACE = [
   { label: "Finance", icon: "pulse", href: "/app/finance", domain: "accounting", module: "accounting" },
   { label: "Bank", icon: "bank", href: "/app/bank", domain: "accounting", module: "accounting" },
   { label: "Products", icon: "box", res: "catalog/products", module: "catalog" },
+  { label: "Point of sale", icon: "store", href: "/app/pos", staff: true, domain: "pos", module: "pos" },
   { label: "Plant floor", icon: "gauge", href: "/app/floor", staff: true, domain: "mfg", module: "mfg" },
   { label: "Website", icon: "globe", href: "/app/website", domain: "web", module: "web" },
   { label: "Employees", icon: "badge", res: "hr/employees", module: "people" },

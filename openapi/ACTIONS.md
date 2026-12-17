@@ -214,11 +214,14 @@ Projects, tasks, milestones, timesheets.
 
 Point of sale: registers, sessions, tickets, payments, restaurant floors.
 
+- `pos_price_preview` *(read)* — Read-only
+- `pos_sale_cancel` — Cancel an unpaid (draft) ticket, e.g
 - `pos_sale_pay` — Pay a POS ticket
 - `pos_sale_refund` — Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>"
 - `pos_sale_sync` — Push a complete ticket from an (offline) POS client in one call
 - `pos_session_close` — Close a POS session
 - `pos_session_open` — Open a session on a register with the counted opening cash (returns the already-open session if there is one)
+- `pos_till_catalog` *(read)* — Read-only
 
 ## web
 

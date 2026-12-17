@@ -57648,6 +57648,125 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /pos/actions/price_preview:
+    post:
+      operationId: pos_price_preview
+      tags:
+      - pos
+      summary: Read-only
+      description: 'Read-only: price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity,
+        discount?, unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as
+        pos.sale_line will compute them.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: pos.price_preview
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                register_id:
+                  type: integer
+                  format: int64
+                  description: Id of the register.
+                  x-references: pos.register
+                lines:
+                  description: Lines.
+              required:
+              - register_id
+              - lines
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/actions/sale_cancel:
+    post:
+      operationId: pos_sale_cancel
+      tags:
+      - pos
+      summary: Cancel an unpaid (draft) ticket, e.g
+      description: 'Cancel an unpaid (draft) ticket, e.g. a parked ticket the customer left; nothing was paid or taken from
+        stock. Idempotent.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: pos.sale_cancel
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sale_id:
+                  type: integer
+                  format: int64
+                  description: Id of the sale.
+                  x-references: pos.sale
+                reason:
+                  type: string
+                  description: Optional.
+              required:
+              - sale_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /pos/actions/sale_pay:
     post:
       operationId: pos_sale_pay
@@ -57954,6 +58073,58 @@ paths:
                     - integer
                     - 'null'
                     format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /pos/actions/till_catalog:
+    post:
+      operationId: pos_till_catalog
+      tags:
+      - pos
+      summary: Read-only
+      description: 'Read-only: what a register sells, for a till screen: the products available in POS with their variants,
+        screen categories, barcode, the register''s price and the price taxes included, and the currency.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: pos.till_catalog
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                register_id:
+                  type: integer
+                  format: int64
+                  description: Id of the register.
+                  x-references: pos.register
+              required:
+              - register_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -59312,12 +59483,12 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
-  /pos/sale_analysises:
+  /pos/sale_analysis:
     get:
       operationId: pos_sale_analysis_list
       tags:
       - pos
-      summary: List sale analysises
+      summary: List sale analysis
       description: 'POS ticket lines flattened for sales analysis.
 
 
