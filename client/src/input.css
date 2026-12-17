@@ -254,3 +254,36 @@
   #print-labels .lbl { outline: none; }
   #print-labels .lbl-page { break-after: page; }
 }
+
+/* Landing hero tour (js/landing-hero.js): scenes cross-fade; links flow toward core.party; a cursor clicks; tiles bump. */
+.hero-scene { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
+.hero-scene.is-active { opacity: 1; visibility: visible; transition: opacity .45s ease; }
+.hero-link { opacity: 0; transition: opacity .4s ease; }
+.hero-link.is-drawn { opacity: .9; animation: hero-flow 1s linear infinite; }
+@keyframes hero-flow { to { stroke-dashoffset: -14; } }
+.hero-table { transition: box-shadow .3s, border-color .3s, color .3s; }
+.hero-table.is-hot { border-color: rgb(var(--accent) / .7); color: rgb(var(--ink)); box-shadow: 0 0 0 2px rgb(var(--accent) / .25); }
+.hero-tip, .hero-toast, .hero-paid { opacity: 0; transform: translateY(6px) scale(.98); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+.is-on > .hero-tip, .is-on > .hero-toast, .is-on > .hero-paid { opacity: 1; transform: none; }
+.hero-cursor { transition: transform .6s cubic-bezier(.3,.7,.3,1); }
+.hero-ripple { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 9999px; background: rgb(var(--accent) / .35); transform: scale(0); opacity: 0; }
+.hero-cursor.is-click .hero-ripple { animation: hero-ripple .45s ease-out; }
+@keyframes hero-ripple { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.hero-btn, .hero-charge { transition: transform .15s; }
+.hero-btn.is-pressed, .hero-charge.is-pressed { transform: scale(.94); }
+.hero-badge.is-pop { animation: hero-pop .4s cubic-bezier(.2,.9,.3,1.4); }
+.hero-pop { animation: hero-pop .45s cubic-bezier(.2,.9,.3,1.4); }
+@keyframes hero-pop { from { transform: scale(.6); } to { transform: none; } }
+.hero-tile.is-bump { animation: till-bump .25s ease-out; }
+.hero-line { animation: slide-in .25s ease-out; }
+.hero-alarm { animation: floor-alarm 2.4s ease-in-out infinite; }
+.hero-ping { animation: hero-blink 1.6s ease-in-out infinite; }
+@keyframes hero-blink { 50% { opacity: .35; } }
+.hero-progress { width: 0; animation: hero-progress linear forwards; }
+.hero-progress.is-paused { animation-play-state: paused; }
+@keyframes hero-progress { to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-scene, .hero-link, .hero-tip, .hero-toast, .hero-paid, .hero-cursor { transition: none; }
+  .hero-link.is-drawn, .hero-alarm, .hero-ping, .hero-badge.is-pop, .hero-pop, .hero-tile.is-bump, .hero-line { animation: none; }
+  .hero-cursor { display: none; }
+}

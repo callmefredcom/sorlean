@@ -46,7 +46,8 @@
 
   <main id="main">
     <!-- Hero -->
-    <section class="mx-auto max-w-6xl px-4 sm:px-6 pt-12 sm:pt-20 pb-14">
+    <section class="mx-auto max-w-7xl px-4 sm:px-6 pt-12 sm:pt-16 pb-14 grid gap-12 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+      <div class="min-w-0">
       <div class="flex items-center gap-3 sm:gap-4">
         <img src="/app/assets/logo.svg" alt="" width="56" height="56" class="w-11 h-11 sm:w-14 sm:h-14">
         <div>
@@ -54,9 +55,9 @@
           <p class="mt-1.5 text-xs font-semibold uppercase tracking-wider text-accent">A lean system of record · one PostgreSQL schema</p>
         </div>
       </div>
-      <h1 class="mt-10 sm:mt-12 text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.05] max-w-4xl">Schema first. Interface&nbsp;optional.</h1>
+      <h1 class="mt-10 sm:mt-12 text-4xl sm:text-6xl lg:text-[3.4rem] xl:text-[3.75rem] font-semibold tracking-tight leading-[1.05] max-w-4xl">Schema first. Interface&nbsp;optional.</h1>
       <p class="mt-4 text-xl sm:text-2xl font-medium tracking-tight text-ink">The headless foundation for your business operations.</p>
-      <p class="mt-6 text-lg sm:text-xl leading-relaxed text-ink-2 max-w-3xl">
+      <p class="mt-6 text-lg sm:text-xl lg:text-lg xl:text-xl leading-relaxed text-ink-2 max-w-3xl">
         We built a brand-new PostgreSQL schema from the ground up, with no ORM and all the structure a business system is
         expected to have, designed from first principles and from what mature ERPs have to cover. Business rules, security
         and the API contract live in the database, so every small app and AI agent that docks to it
@@ -68,6 +69,11 @@
       </div>
       <p class="mt-5 text-sm text-ink-2">Describe your business and we spin up your own company in seconds — <a href="/app/setup" class="text-accent hover:underline">set up your company</a> — or explore the standard demo.</p>
       <p id="demo-status" class="mt-2 text-sm text-ink-3">Nine demo users, three companies and a year of business data. Pick a scenario and you are signed in as the right person.</p>
+      </div>
+      <!-- A short tour drawn in code (js/landing-hero.js): the schema, then three screens built on it -->
+      <div id="hero-tour" class="min-w-0">
+        <div class="rounded-2xl border border-line bg-surface aspect-[560/416]" aria-hidden="true"></div>
+      </div>
     </section>
 
     <!-- Numbers -->

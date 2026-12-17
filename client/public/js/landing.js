@@ -1,5 +1,9 @@
 // Landing page: theme toggle (shared with the app) and the "Try as ..." links, which need demo sign-in.
 import { applyTheme, currentTheme } from "./state.js";
+import { mountHeroTour } from "./landing-hero.js";
+
+const tour = document.getElementById("hero-tour");
+if (tour) mountHeroTour(tour);
 
 document.getElementById("theme")?.addEventListener("click", () => applyTheme(currentTheme() === "dark" ? "light" : "dark"));
 
