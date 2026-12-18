@@ -70,7 +70,7 @@ function gallery(res, id, slot, urls) {
     else api("GET", `/core/attachments/${a.id}/content`, { blob: true })
       .then((blob) => { const u = URL.createObjectURL(new Blob([blob], { type: a.mime_type })); urls.add(u); img.src = u; })
       .catch(() => img.replaceWith(h("div", { class: "w-full aspect-square rounded-md bg-subtle grid place-items-center text-ink-3" }, icon("alert", "w-5 h-5"))));
-    const alt = h("input", { class: "input h-7 text-xs", value: a.alt_text || "", placeholder: "Describe the image", "aria-label": `Description of ${a.name}`, disabled: !editable });
+    const alt = h("input", { class: "input h-7 text-xs", value: a.alt_text || "", placeholder: "Alt text", title: "What the image shows, for screen readers and when it cannot load", "aria-label": `Description of ${a.name}`, disabled: !editable });
     alt.addEventListener("change", async () => {
       try { await patch(`/core/attachments/${a.id}`, { alt_text: alt.value.trim() || null }); a.alt_text = alt.value.trim() || null; toast("Description saved"); }
       catch (e) { reportError(e, "Could not save the description"); }
@@ -81,8 +81,8 @@ function gallery(res, id, slot, urls) {
       h("div", { class: "relative" }, img,
         i === 0 && slot.max_count !== 1 ? h("span", { class: "absolute top-1.5 left-1.5 badge badge-blue" }, "Main") : null),
       images ? alt : null,
-      h("div", { class: "flex items-center gap-1" },
-        h("span", { class: "text-2xs text-ink-3 truncate flex-1", title: a.name }, `${fmtBytes(a.size_bytes)}${a.is_public ? " · public" : ""}`),
+      h("p", { class: "text-2xs text-ink-3 truncate", title: a.name }, `${fmtBytes(a.size_bytes)}${a.is_public ? " · public" : ""}`),
+      h("div", { class: "flex items-center justify-end gap-0.5 -mr-1" },
         editable && rows.length > 1 ? move(i - 1) : null, editable && rows.length > 1 ? move(i + 1) : null,
         editable ? h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": `Delete ${a.name}`, onclick: () => remove(a) }, icon("trash", "w-3.5 h-3.5")) : null));
   }
