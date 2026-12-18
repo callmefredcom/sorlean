@@ -2,6 +2,9 @@
 
 SORlean is built to be extended with a coding agent: Claude Code, Codex, Cursor or any assistant that can read the repository and run commands. These prompts give the agent the project's rules up front, so its first change already looks like the rest of the code: logic in SQL, contract regenerated, tests and docs updated.
 
+> [!TIP]
+> Starting from scratch? The [prompt builder](/prompt-builder) asks a few questions about your business and writes the first prompt for you: it copies SORlean into your own repository, installs the base prompt below, plans your schema with you, builds a first Flask app for your team and ends with the steps to put it online.
+
 ## How to use them
 
 1. **Install the base prompt once.** Paste it into your agent's project instructions: `CLAUDE.md` or `AGENTS.md` at the repository root, a Cursor rule, or the system prompt of your own agent. It describes the project and the rules that never change.

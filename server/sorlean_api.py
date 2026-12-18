@@ -743,10 +743,14 @@ class App:
                 return 200, self.demo_keys, "application/json", [("Cache-Control", "no-store")]
             if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
                 return self.static(["landing.html"], req)   # what the demo is and what to try in it
+            if self.client_dir and parts == ["prompt-builder"]:
+                return self.static(["prompt-builder.html"], req)   # a custom build prompt for a coding agent, from a few answers
             if self.client_dir and parts and parts[0] == "docs" and len(parts) <= 2:
                 return self.static(["docs.html"], req)   # the public Help Docs (pages are fetched from /app/docs/)
             if self.client_dir and (not parts or parts[0] == "app"):
                 return self.static(parts[1:] if parts else [], req)
+        if parts == ["prompt-builder", "built"] and req.method == "POST":
+            return self.prompt_built(req)
         if parts == ["auth", "signin"] and req.method == "POST":
             return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":
@@ -800,6 +804,22 @@ class App:
         if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
             return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
         return status, body, "application/json", [("Cache-Control", "no-store")]   # authenticated answers are nobody's to cache
+
+    def prompt_built(self, req):
+        """POST /prompt-builder/built: the prompt builder says a prompt was made, with what it covers and never what the
+        visitor wrote (modules, country, agent, options). Handed to the add-ons as a prompt_built event; answers 204."""
+        self.limit(req, "demo", self.client_ip(req))
+        b = req.json()
+        if not isinstance(b, dict):
+            raise Problem(400, "bad_request", "the body is {modules, country, agent, options}")
+        known = {m["code"] for m in self.wizard.modules} if self.wizard else None
+        code = re.compile(r"[a-z][a-z0-9_]{0,40}")
+        modules = sorted({m for m in b.get("modules") or [] if isinstance(m, str) and code.fullmatch(m) and (known is None or m in known)})[:40]
+        country = b.get("country") if isinstance(b.get("country"), str) and re.fullmatch(r"[A-Z]{2}|other", b.get("country")) else None
+        agent = b.get("agent") if b.get("agent") in ("claude", "codex") else None
+        options = sorted({o for o in b.get("options") or [] if isinstance(o, str) and code.fullmatch(o)})[:20]
+        self.emit("prompt_built", modules=modules, country=country, agent=agent, options=options)
+        return 204, None, None, [("Cache-Control", "no-store")]
 
     def proposal(self, req, parts):
         """POST /demo/setup through the wizard, handed to the add-ons as a proposal event with what the visitor described."""

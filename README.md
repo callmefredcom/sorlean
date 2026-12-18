@@ -283,7 +283,7 @@ client/public/docs/                the Help Docs, served at /docs and inside the
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds
-tests/e2e_api.py                   126 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   129 checks over HTTP as AI agents; every response validated against the spec
 tools/gen_openapi.py               regenerates the contract from a loaded database
 tools/gen_stats.py                 measures the figures this README, the landing page and the docs quote (run by test.sh)
 tools/gen_demo_media.py            draws the demo's product photos and staff portraits (demo/media) with an image model

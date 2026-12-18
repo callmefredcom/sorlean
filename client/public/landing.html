@@ -36,6 +36,7 @@
         <a href="/docs" class="btn btn-ghost">Docs</a>
       </nav>
       <div class="ml-auto flex items-center gap-2">
+        <a href="/prompt-builder" class="btn btn-ghost hidden sm:inline-flex">Build your own</a>
         <button type="button" id="theme" class="btn btn-ghost btn-icon" aria-label="Toggle dark mode">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
@@ -161,7 +162,7 @@
             <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">5</span>
             <div>
               <h3 class="text-lg font-medium">An agent can read every rule.</h3>
-              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,078 database assertions and 126 API checks to tell it when it got something wrong.</p>
+              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,078 database assertions and 129 API checks to tell it when it got something wrong.</p>
             </div>
           </li>
         </ol>
@@ -579,7 +580,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
         </div>
         <ul class="grid gap-3">
           <li class="card p-4"><p class="font-medium">Not a finished product.</p><p class="mt-1 text-sm text-ink-2 leading-6">Every functional area has its tables and its main flow works; many details are simplified, and the project's README lists them, most important first.</p></li>
-          <li class="card p-4"><p class="font-medium">Tested at smoke-test level.</p><p class="mt-1 text-sm text-ink-2 leading-6">1,078 database assertions and 126 API checks on small datasets. No load test at production scale, and no migration of real company data yet.</p></li>
+          <li class="card p-4"><p class="font-medium">Tested at smoke-test level.</p><p class="mt-1 text-sm text-ink-2 leading-6">1,078 database assertions and 129 API checks on small datasets. No load test at production scale, and no migration of real company data yet.</p></li>
           <li class="card p-4"><p class="font-medium">Localisation is starter data.</p><p class="mt-1 text-sm text-ink-2 leading-6">Charts of accounts and taxes for Belgium, France, the UK, Luxembourg and the Netherlands are a starting point and need an accountant's review. Nothing is filed electronically.</p></li>
           <li class="card p-4"><p class="font-medium">No payroll, no workers.</p><p class="mt-1 text-sm text-ink-2 leading-6">Payroll is out of scope. Sending e-mail, rendering PDFs and delivering webhooks are left to worker processes that read the database's queues.</p></li>
         </ul>
