@@ -50,7 +50,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 | `SORLEAN_ADMIN_KEY` | Generated, readable | API key of the first administrator. Read it once, then create personal keys with `api_key_create` and revoke this one |
 | `SORLEAN_COMPANY_NAME`, `SORLEAN_COUNTRY` | `My Company`, `BE` | The first company and its localisation pack (chart of accounts, taxes, tax regimes) |
 
-`SORLEAN_TRUST_PROXY` needs no entry: the bootstrap sets it to `1`, so rate limits count the address Railway's proxy saw.
+`SORLEAN_TRUST_PROXY` needs no entry: the bootstrap sets it to `1`, so rate limits count the address Railway's proxy saw. Railway's edge rewrites `X-Forwarded-For` as *the address it saw, then its own internal hop*, so on Railway the gateway reads the second entry from the end (`SORLEAN_PROXY_HOPS`, 2 there by default, 1 elsewhere).
 
 Variables the file leaves alone are yours to set in the dashboard:
 

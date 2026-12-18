@@ -79,6 +79,7 @@ def from_cloudflare(addr):
         ip = ipaddress.ip_address(addr)
     except ValueError:
         return False
+    ip = getattr(ip, "ipv4_mapped", None) or ip   # ::ffff:172.68.x.x is a Cloudflare IPv4 edge too
     return any(ip in n for n in CLOUDFLARE_NETS if n.version == ip.version)
 MAX_EXPAND = 10
 
@@ -464,6 +465,7 @@ class App:
         # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
         self.kv = kv_mod.KV()
         self.trust_proxy = os.environ.get("SORLEAN_TRUST_PROXY") == "1"
+        self.proxy_hops = max(1, int(os.environ.get("SORLEAN_PROXY_HOPS") or (2 if os.environ.get("RAILWAY_ENVIRONMENT_ID") else 1)))
         self.trust_cloudflare = os.environ.get("SORLEAN_TRUST_CLOUDFLARE") == "1"
         # public demo: the shared demo seats (Northwind) browse read-only; visitors edit their own wizard companies
         self.showroom = set(showroom or ())
@@ -501,8 +503,8 @@ class App:
     # --- shared state: client address, rate limits, sessions
     def client_ip(self, req):
         """The caller's address. Behind a proxy that sets X-Forwarded-For (Railway, a load balancer), set
-        SORLEAN_TRUST_PROXY=1 to use the address the proxy saw: the last entry, the one the proxy appended (earlier
-        entries come from the client and can be forged). Never trust the header when clients reach the gateway directly."""
+        SORLEAN_TRUST_PROXY=1 to use the address the proxy saw (see peer: entries the client sent come earlier and are
+        never used). Never trust the header when clients reach the gateway directly."""
         peer = self.peer(req)
         # Behind Cloudflare's proxy every request comes from a Cloudflare edge: take the visitor's address from
         # CF-Connecting-IP, but only when the request really came from Cloudflare (anyone can send the header).
@@ -515,12 +517,14 @@ class App:
         return peer
 
     def peer(self, req):
-        """The address that connected to us: the socket's, or the last X-Forwarded-For entry behind a trusted proxy."""
+        """The address that connected to our outermost trusted proxy: the socket's, or, behind SORLEAN_TRUST_PROXY=1, the
+        X-Forwarded-For entry that proxy wrote: SORLEAN_PROXY_HOPS from the end (default 1; 2 on Railway, whose edge
+        rewrites the header as [the address it saw, its own internal hop], so the last entry is Railway itself)."""
         peer = req.environ.get("REMOTE_ADDR", "?")
         if self.trust_proxy:
-            fwd = req.headers.get("x-forwarded-for", "")
+            fwd = [x.strip() for x in req.headers.get("x-forwarded-for", "").split(",") if x.strip()]
             if fwd:
-                peer = fwd.split(",")[-1].strip()
+                peer = fwd[-min(self.proxy_hops, len(fwd))]
         return peer
 
     def visitor_country(self, req):

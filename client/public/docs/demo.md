@@ -108,6 +108,7 @@ Set these in the environment, or in a `.env` file at the project root (`KEY=VALU
 | `SORLEAN_MAIL_FROM` | The From header, e.g. `SORlean <signin@your-domain.com>` (required with a provider) |
 | `SORLEAN_BASE_URL` | Public address magic links point at, e.g. `https://erp.example.com` (required with a provider; never derived from the request's Host header) |
 | `SORLEAN_TRUST_PROXY` | `1` behind a proxy that sets `X-Forwarded-For`, so limits count the real client address |
+| `SORLEAN_PROXY_HOPS` | How many trusted proxies write `X-Forwarded-For` entries: the client address is that many from the end. Default 1, or 2 on Railway (its edge adds an internal hop after the address it saw) |
 | `PGHOST`, `PGUSER` | Where and as whom `demo.sh`, `load.sh`, `test.sh` and the tests connect |
 
 Without the AI keys everything works except the assistant and the wizard's blueprint proposal, which return 503 `assistant_not_configured`. `GET /assistant/config` shows which models are configured, by name only. Every provider call is logged with its tokens and cost on [/app/ai-usage](/app/ai-usage); see [The AI assistant](/docs/assistant).

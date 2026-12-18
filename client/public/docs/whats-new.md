@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — the right visitor address on Railway
+
+- **Per-visitor limits count visitors again on Railway.** Railway's edge writes `X-Forwarded-For` as the address it saw followed by its own internal hop, and the gateway took that hop for the visitor, so behind Railway every visitor shared the same sign-in, failed-login and setup-wizard allowances, and Cloudflare's `CF-Connecting-IP` was never believed. The gateway now reads the entry Railway's edge wrote (`SORLEAN_PROXY_HOPS`, 2 on Railway). See [Deploy on Railway](/docs/deploy).
+
 ## 18 December 2026 — private add-ons
 
 - **Run your own code beside the gateway.** An add-on in `addons/<name>/` can answer its own routes, receive platform events (sign-ins, setup-wizard proposals, companies created, AI calls) and add scripts to the pages, without living in this repository. Hosted deployments download them from GitHub at start with `SORLEAN_ADDONS`. See [Extending SORlean](/docs/extending#private-add-ons).
