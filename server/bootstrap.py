@@ -3,7 +3,8 @@
     python server/bootstrap.py fetch-typst   build step: the pinned PDF engine (same binary and checksums as tools/get-typst.sh)
     python server/bootstrap.py prepare       load the schema when the database is empty, set the gateway's password,
                                              create the first company and administrator (or load the demo)
-    python server/bootstrap.py serve         install typst if the build did not, prepare, then replace this process with gunicorn on $PORT
+    python server/bootstrap.py serve         install typst if the build did not and any private add-ons, prepare, then replace this
+                                             process with gunicorn on $PORT
 
 Everything runs on the owner connection (DATABASE_URL) under an advisory lock, so replicas starting together wait for
 each other. The gateway itself never uses that connection: it signs in as erp_gateway, a role with no privileges of
@@ -26,8 +27,10 @@ Environment:
     SORLEAN_RATE_AI_DAILY      AI requests per day for the whole server, e.g. 1000/86400 (default for a public demo: 1000/86400)
     WEB_CONCURRENCY            gunicorn workers (default 2; always 1 for a public demo, whose wizard jobs live in memory)
     PORT                       port to listen on (Railway sets it)
+    SORLEAN_ADDONS             private add-ons to install at start, owner/repo[@ref],... (see fetch_addons)
+    SORLEAN_ADDONS_TOKEN       a GitHub token that may read those repositories
 """
-import glob, hashlib, io, json, lzma, os, re, sys, tarfile, urllib.request
+import glob, hashlib, io, json, lzma, os, re, shutil, sys, tarfile, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCK = 7_270_001                     # advisory lock id held while preparing
@@ -88,6 +91,39 @@ def ensure_typst():
         fetch_typst()
     except Exception as e:
         say(f"typst could not be installed ({type(e).__name__}): PDF documents will answer 503 pdf_unavailable")
+
+
+# ------------------------------------------------------------------ private add-ons
+def fetch_addons():
+    """SORLEAN_ADDONS=owner/repo[@ref],...: download each add-on from GitHub into addons/<repo>/, where the gateway loads
+    it (server/sorlean_api.py, load_addons). SORLEAN_ADDONS_TOKEN reads private repositories (a fine-grained token with
+    read access to their contents only). A download that fails is logged and the server starts without that add-on."""
+    token = os.environ.get("SORLEAN_ADDONS_TOKEN", "").strip()
+    for item in [x.strip() for x in os.environ.get("SORLEAN_ADDONS", "").split(",") if x.strip()]:
+        repo, _, ref = item.partition("@")
+        name = repo.rsplit("/", 1)[-1]
+        try:
+            req = urllib.request.Request(f"https://api.github.com/repos/{repo}/tarball" + (f"/{ref}" if ref else ""),
+                                         headers={"Accept": "application/vnd.github+json", "User-Agent": "sorlean-bootstrap",
+                                                  **({"Authorization": f"Bearer {token}"} if token else {})})
+            data = urllib.request.urlopen(req, timeout=60).read()
+            dest = os.path.join(ROOT, "addons", name)
+            shutil.rmtree(dest, ignore_errors=True)
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+                for m in tar.getmembers():   # files and folders only, below the archive's top folder, never outside dest
+                    rel = m.name.split("/", 1)[1] if "/" in m.name else ""
+                    if not rel or not (m.isfile() or m.isdir()) or rel.startswith("/") or ".." in rel.split("/"):
+                        continue
+                    out = os.path.join(dest, rel)
+                    if m.isdir():
+                        os.makedirs(out, exist_ok=True)
+                        continue
+                    os.makedirs(os.path.dirname(out), exist_ok=True)
+                    with open(out, "wb") as f:
+                        f.write(tar.extractfile(m).read())
+            say(f"add-on {name} installed from {repo}" + (f"@{ref}" if ref else ""))
+        except Exception as e:   # no token or URL in the message
+            say(f"add-on {repo} could not be installed ({type(e).__name__}{f' {e.code}' if hasattr(e, 'code') else ''}): starting without it")
 
 
 # ------------------------------------------------------------------ database
@@ -220,6 +256,8 @@ def prepare():
                 conn.execute("delete from public.sorlean_install")
                 conn.execute("insert into public.sorlean_install (sql_hash, mode) values (%s, %s)", (current, "demo" if demo else "empty"))
             conn.execute(S.SQL("alter role erp_gateway password {}").format(S.Literal(gw_pass)))
+            for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "prepare.sql"))):   # private add-ons' own tables
+                conn.execute(open(path, encoding="utf-8").read())
             if not demo and not conn.execute("select exists (select 1 from core.company)").fetchone()[0]:
                 if len(admin_key) < 32:
                     fail("SORLEAN_ADMIN_KEY must be set (32 characters or more) to create the first administrator")
@@ -255,6 +293,7 @@ if _GunicornLogger:
 
 def serve():
     ensure_typst()
+    fetch_addons()
     gateway_dsn, owner, keys_path, site_key = prepare()
     env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=os.environ.get("SORLEAN_TRUST_PROXY", "1"),
                SORLEAN_JOBS_DSN=owner)   # the job ticker (scheduled work) runs on the owner connection, nothing else does

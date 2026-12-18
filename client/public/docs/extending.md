@@ -122,6 +122,16 @@ insert into core.hook (topic, handler) values ('crm.competitor.threat_changed', 
 
 Outside the database, consumers poll `GET /core/events`; see [Using the API](/docs/api#companies-idempotency-and-events).
 
+## Private add-ons
+
+Code you keep out of this repository (your own dashboards, integrations or reports) can run inside the gateway as an add-on: a folder `addons/<name>/` with an `addon.py` whose `setup(gateway, api)` returns an object with any of:
+
+- `route(req, parts)`: answer a request, as `(status, body, content type, headers)`, or return `None` to let the gateway carry on. It sees every request first, so it should return `None` quickly for paths that are not its own.
+- `event(kind, actor, ok, detail)`: platform events as they happen: `signin` (who, by key or e-mail link, a demo seat or not), `proposal` (a setup-wizard proposal, with the description the visitor typed), `provision` (a company created or failed) and `ai` (one language-model call, with tokens). A failing add-on is logged and never breaks the request.
+- `head`: script URLs the gateway adds to every HTML page it serves.
+
+An optional `addons/<name>/prepare.sql` runs as the database owner on every start (`server/bootstrap.py`, `demo.sh`); put the add-on's own tables in their own schema, which a demo rebuild leaves alone. `addons/` is ignored by git. On a hosted deployment, `SORLEAN_ADDONS=owner/repo[@ref]` downloads add-ons from GitHub at start, with `SORLEAN_ADDONS_TOKEN` (a fine-grained token that may only read those repositories) for private ones; a failed download is logged and the server starts without it.
+
 ## Custom fields without DDL
 
 Every row has an `extra` object. An administrator declares a key in `core.custom_field`, and it is accepted and type-checked on every write; undeclared keys are refused with 422 `unknown_custom_field`, and wrong values with 422 `invalid_custom_value`.

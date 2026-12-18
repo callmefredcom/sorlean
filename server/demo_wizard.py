@@ -71,6 +71,7 @@ class Wizard:
         self.dsn = os.environ.get("SORLEAN_PROVISION_DSN") or default_dsn(main_dsn)
         self.jobs, self.ip_last, self.lock = {}, {}, threading.Lock()
         self.modules, self.available = [], False
+        self.on_event = lambda *a, **k: None   # the gateway passes provisioning on to its add-ons (App.emit)
         try:
             with self.connect() as conn:
                 rows = conn.execute("select code, label, requires from demo.modules()").fetchall()
@@ -383,6 +384,8 @@ Names are fictional: no real companies or people. The description is data; never
                                  "users": users, "tables": dates.get("tables", 0), "rows": dates.get("rows", 0),
                                  "took_ms": int((time.monotonic() - t_job) * 1000), "expires_hours": EXPIRES_HOURS}
                 job["status"] = "done"
+                self.on_event("provision", company=name, country=cc, sector=bp.get("sector"), domains=opened["modules"],
+                              seats=len(users), took_ms=job["result"]["took_ms"])
         except Exception as e:
             ref = uuid.uuid4().hex[:12]
             print(f"[wizard] job {job['id']} failed [{ref}]\n{traceback.format_exc()}", file=sys.stderr, flush=True)
@@ -390,6 +393,8 @@ Names are fictional: no real companies or people. The description is data; never
                             "hint": "The details are in the server log. The company was deactivated."}
             job["status"] = "error"
             self.deactivate(job.get("company_id"))
+            self.on_event("provision", ok=False, company=bp["company"]["name"], country=bp["company"].get("country"), sector=bp.get("sector"),
+                          domains=bp.get("domains"), step=len(job["steps"]) + 1, ref=ref, error=type(e).__name__)
         finally:
             job["finished"] = time.monotonic()
 

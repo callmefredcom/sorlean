@@ -87,6 +87,13 @@ class MemoryStore:
             for k in ks:
                 self._d.pop(k, None); self._exp.pop(k, None)
 
+    def take(self, k):
+        """Get and delete in one step (a single-use token can be redeemed once)."""
+        with self._lock:
+            v = self._d.get(k) if self._alive(k, time.time()) else None
+            self._d.pop(k, None); self._exp.pop(k, None)
+            return v
+
     def expire(self, k, ttl):
         with self._lock:
             if self._alive(k, time.time()):
@@ -132,6 +139,7 @@ class RedisStore:
     def get(self, k): return self.r.get(k)
     def set(self, k, v, ttl=None): self.r.set(k, v, ex=int(ttl) if ttl else None)
     def delete(self, *ks): ks and self.r.delete(*ks)
+    def take(self, k): return self.r.getdel(k)
     def expire(self, k, ttl): self.r.expire(k, int(ttl))
 
     def incr_window(self, k, window):
@@ -230,6 +238,23 @@ class KV:
         self._safe(lambda: self.store.delete(self._k("cache", key)))
 
     # --- sessions
+    # --- short-lived secrets kept under a token's hash, for add-ons: single-use links, their own sessions
+    def stash(self, name, token, value, ttl):
+        """Keep `value` for `ttl` seconds under the hash of `token`. False when the store is unreachable."""
+        return self._safe(lambda: (self.store.set(self._k(name, self._hash(token)), json.dumps(value), ttl), True)[1], False)
+
+    def peek(self, name, token):
+        raw = self._safe(lambda: self.store.get(self._k(name, self._hash(token))))
+        return json.loads(raw) if raw else None
+
+    def take(self, name, token):
+        """The value kept under `token`, removed in the same step: it can be taken once."""
+        raw = self._safe(lambda: self.store.take(self._k(name, self._hash(token))))
+        return json.loads(raw) if raw else None
+
+    def drop(self, name, token):
+        self._safe(lambda: self.store.delete(self._k(name, self._hash(token))))
+
     TOKEN_PREFIX = "sorsess_"
 
     @staticmethod

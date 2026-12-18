@@ -104,6 +104,8 @@ SORLEAN_SESSION_IDLE=43200                                  # session idle timeo
 SORLEAN_SESSION_MAX=604800                                  # session absolute lifetime, seconds
 SORLEAN_JOBS_EVERY=600                                      # seconds between runs of the scheduled jobs (0 = off)
 # SORLEAN_RATE_API=1200/60                                  # override any rate limit as <count>/<seconds>
+# SORLEAN_ADDONS=owner/repo[@ref]                           # private add-ons installed at start (see /docs/extending#private-add-ons)
+# SORLEAN_ADDONS_TOKEN=                                     # a GitHub token that may read them
 
 # ── Public storefront, served by this same service (optional) ───────────────
 # SORLEAN_STOREFRONT_HOST=shop.example.com                  # requests for this host get the storefront; point a domain at the service

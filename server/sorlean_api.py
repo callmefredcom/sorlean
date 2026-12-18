@@ -469,6 +469,10 @@ class App:
         self.showroom = set(showroom or ())
         if self.wizard:
             self.wizard.showroom = bool(self.showroom)
+            self.wizard.on_event = self.emit
+        # private add-ons (addons/<name>/addon.py): extra routes, platform events, scripts on the public pages
+        self.addons = load_addons(self)
+        self.addon_head = "".join(f'  <script src="{src}" defer></script>\n' for a in self.addons for src in getattr(a, "head", ())).encode()
 
     # --- WSGI plumbing
     def __call__(self, environ, start_response):
@@ -499,11 +503,7 @@ class App:
         """The caller's address. Behind a proxy that sets X-Forwarded-For (Railway, a load balancer), set
         SORLEAN_TRUST_PROXY=1 to use the address the proxy saw: the last entry, the one the proxy appended (earlier
         entries come from the client and can be forged). Never trust the header when clients reach the gateway directly."""
-        peer = req.environ.get("REMOTE_ADDR", "?")
-        if self.trust_proxy:
-            fwd = req.headers.get("x-forwarded-for", "")
-            if fwd:
-                peer = fwd.split(",")[-1].strip()
+        peer = self.peer(req)
         # Behind Cloudflare's proxy every request comes from a Cloudflare edge: take the visitor's address from
         # CF-Connecting-IP, but only when the request really came from Cloudflare (anyone can send the header).
         if self.trust_cloudflare and from_cloudflare(peer):
@@ -513,6 +513,22 @@ class App:
             except ValueError:
                 pass
         return peer
+
+    def peer(self, req):
+        """The address that connected to us: the socket's, or the last X-Forwarded-For entry behind a trusted proxy."""
+        peer = req.environ.get("REMOTE_ADDR", "?")
+        if self.trust_proxy:
+            fwd = req.headers.get("x-forwarded-for", "")
+            if fwd:
+                peer = fwd.split(",")[-1].strip()
+        return peer
+
+    def visitor_country(self, req):
+        """The visitor's country from Cloudflare's CF-IPCountry, believed only for requests that came through Cloudflare."""
+        if not (self.trust_cloudflare and from_cloudflare(self.peer(req))):
+            return None
+        cc = req.headers.get("cf-ipcountry", "").strip().upper()
+        return cc if re.fullmatch(r"[A-Z]{2}", cc) and cc not in ("XX", "T1") else None
 
     def limit(self, req, name, principal):
         """Count the request against limit `name`; 429 with Retry-After when it is exceeded."""
@@ -608,6 +624,9 @@ class App:
         except RuntimeError:
             raise Problem(503, "session_store_unavailable", "sessions cannot be stored right now",
                           "Try again shortly, or call the API with the key itself (Authorization: Bearer <key>).")
+        seats = {u.get("login") for u in self.demo_keys or []}
+        self.emit("signin", ident.get("login"), via="link" if "token" in body else "key", seat=ident.get("login") in seats,
+                       user_kind=ident.get("kind"), company_id=ident.get("company_id"))
         return 201, {"token": token, "session": rec, "user": {"id": ident.get("user_id"), "login": ident.get("login")}}, "application/json", \
             [("Cache-Control", "no-store")]
 
@@ -689,8 +708,13 @@ class App:
             self.limit(req, "provision" if parts == ["demo", "provision"] and req.method == "POST" else "demo", self.client_ip(req))
             if parts == ["demo", "setup"] and req.method == "POST":   # the proposal is written by the language model
                 self.ai_budget(req)
+                return self.proposal(req, parts)
             status, body = self.wizard.handle(req, parts)
             return status, body, "application/json", [("Cache-Control", "no-store")]
+        for addon in self.addons:
+            res = addon.route(req, parts) if hasattr(addon, "route") else None
+            if res is not None:
+                return res
         if req.method == "GET":
             if parts in (["openapi.yaml"], ["openapi"]) and self.spec_path:
                 return 200, open(self.spec_path, "rb").read(), "application/yaml", []
@@ -758,11 +782,38 @@ class App:
             # (begin_request refreshes the user's access cache): flush after commit or rollback instead
             for rec in req.llm_records:
                 self.llm_log(*req.llm_auth, rec)
+                self.emit("ai", req.session[1].get("login") if req.session else None, ok=not rec["error_code"], feature=rec["feature"],
+                               model=rec["model"], input_tokens=rec["input_tokens"] or 0, output_tokens=rec["output_tokens"] or 0,
+                               latency_ms=rec["latency_ms"], error_code=rec["error_code"])
         for fn in req.after_commit:
             fn()
         if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
             return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
         return status, body, "application/json", [("Cache-Control", "no-store")]   # authenticated answers are nobody's to cache
+
+    def proposal(self, req, parts):
+        """POST /demo/setup through the wizard, handed to the add-ons as a proposal event with what the visitor described."""
+        body = req.json()
+        desc = str(body.get("description") or "")[:1000] if isinstance(body, dict) else ""
+        try:
+            status, res = self.wizard.handle(req, parts)
+        except Problem as p:
+            self.emit("proposal", ok=False, description=desc, code=p.code)
+            raise
+        bp = res.get("blueprint") or {}
+        self.emit("proposal", description=desc, company=(bp.get("company") or {}).get("name"), country=(bp.get("company") or {}).get("country"),
+                       sector=bp.get("sector"), domains=bp.get("domains"))
+        return status, res, "application/json", [("Cache-Control", "no-store")]
+
+    def emit(self, kind, actor=None, ok=True, **detail):
+        """Hand a platform event to the add-ons: signin, proposal, provision (from the wizard's thread) or ai. An add-on's
+        failure is logged and never reaches the request that caused the event."""
+        for addon in self.addons:
+            if hasattr(addon, "event"):
+                try:
+                    addon.event(kind, actor, ok, detail)
+                except Exception as e:
+                    print(f"[addons] {type(addon).__module__} failed on {kind}: {type(e).__name__}", file=sys.stderr, flush=True)
 
     def openapi_json(self):
         """The spec as JSON, gzipped and tagged, built once per process (a few seconds for 3 MB of YAML: the start-up
@@ -794,6 +845,8 @@ class App:
         cached = self._static.get((path, etag))
         if cached is None:
             raw = open(path, "rb").read()
+            if self.addon_head and path.endswith(".html"):   # an add-on's scripts on every page (a tracker, say)
+                raw = raw.replace(b"</head>", self.addon_head + b"</head>", 1)
             cached = (raw, gzip.compress(raw, 6) if text and len(raw) > 1024 else None)
             if len(self._static) > 512:
                 self._static.clear()
@@ -1185,6 +1238,24 @@ def inprocess_opener(app):
             raise urllib.error.HTTPError(req.full_url, out["status"], STATUS_TEXT.get(out["status"], ""), dict(out["headers"]), io.BytesIO(data))
         return io.BytesIO(data)
     return opener
+
+
+def load_addons(gateway):
+    """Private add-ons: every addons/<name>/addon.py, which this repository does not contain (server/bootstrap.py
+    downloads them at start when SORLEAN_ADDONS is set). Its setup(gateway, api) returns an object with any of:
+    route(req, parts) -> (status, body, content type, headers) or None to pass; event(kind, actor, ok, detail);
+    head, the script URLs to add to every HTML page. addons/<name>/prepare.sql runs as the owner on every start."""
+    out, base = [], os.path.join(ROOT, "addons")
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        path = os.path.join(base, name, "addon.py")
+        if not os.path.isfile(path):
+            continue
+        spec = importlib.util.spec_from_file_location(f"sorlean_addon_{name}", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        out.append(mod.setup(gateway, sys.modules[__name__]))
+        print(f"[addons] {name} loaded", file=sys.stderr, flush=True)
+    return out
 
 
 def load_storefront(gateway):

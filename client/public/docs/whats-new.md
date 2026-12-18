@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — private add-ons
+
+- **Run your own code beside the gateway.** An add-on in `addons/<name>/` can answer its own routes, receive platform events (sign-ins, setup-wizard proposals, companies created, AI calls) and add scripts to the pages, without living in this repository. Hosted deployments download them from GitHub at start with `SORLEAN_ADDONS`. See [Extending SORlean](/docs/extending#private-add-ons).
+
 ## 18 December 2026 — figures that stay true
 
 - **Every figure on the site is measured.** The landing page, the README and the Help Docs quote tables, columns, actions, API operations, tests and what each demo user sees; `./test.sh` now measures them on a fresh database with the demo after every clean pass and writes them in, so they follow each change. The landing page's schema scene shows the real table and column counts. See [Run and configure the demo](/docs/demo).
