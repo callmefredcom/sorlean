@@ -308,11 +308,11 @@ declare
   c_admin_write constant text[] := array['core.rls_rule','core.app_user','core.user_company','core.role','core.role_grant','core.user_role','core.company','core.setting',
         'core.setting_definition','core.sequence','core.job','core.webhook','core.automation','core.hook','core.custom_field','core.currency','core.country',
         'core.region','core.language','core.certificate','core.device','core.audit_log','core.event','core.report_template',
-        'core.llm_price','core.llm_call','core.workflow_run','core.workflow_step_run'];
+        'core.llm_price','core.llm_call','core.workflow_run','core.workflow_step_run','core.attachment_slot'];
   c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential'];
   -- tables every signed-in user may read whatever their roles (reference data needed to use anything)
   c_public_read constant text[] := array['core.currency','core.country','core.region','core.language','core.unit','core.lookup','core.stage','core.tag',
-        'core.setting_definition','core.custom_field','core.translation','core.currency_rate','core.llm_price'];
+        'core.setting_definition','core.custom_field','core.translation','core.currency_rate','core.llm_price','core.attachment_slot'];
   r record; v_tbl text; v_cols text[]; v_flags text; v_dom text; v_parent record; v_own text; v_party text; v_company text;
   v_read text; v_write text; v_n int := 0; v_idx int := 0; v_sel text; v_lr text; v_lw text; v_default text; col record; v_missing text;
   v_skip text; v_search text; v_internal text[] := '{}'; v_visible text;

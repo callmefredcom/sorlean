@@ -36,7 +36,7 @@ export default defineRailway(() => {
       ignore: ["RAILWAY_*", "GROQ_*", "HF_*", "ENABLEBANKING_*", "SORLEAN_SEED_DEMO", "SORLEAN_PUBLIC_DEMO", "SORLEAN_RATE_*",
                "SORLEAN_SESSION_*", "SORLEAN_POOL_SIZE", "SORLEAN_THREADS", "WEB_CONCURRENCY",
                "RESEND_API_KEY", "BREVO_API_KEY", "SORLEAN_EMAIL_PROVIDER", "SORLEAN_MAIL_FROM", "SORLEAN_BASE_URL",
-               "SORLEAN_ADDONS", "SORLEAN_ADDONS_TOKEN"],
+               "SORLEAN_ADDONS", "SORLEAN_ADDONS_TOKEN", "R2_*"],
     },
     resources: [db, cache, web],
   });

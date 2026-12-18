@@ -19387,6 +19387,78 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /catalog/product_images:
+    get:
+      operationId: catalog_product_image_list
+      tags:
+      - catalog
+      summary: List product images
+      description: 'The images of products and their variants (core.attachment rows in the image slot), in display order:
+        position 1 of a product without variant_id is its main image. public_url is set when the file is served from the public
+        bucket; otherwise fetch it from GET /core/attachments/{id}/content. Upload with POST /core/attachments {entity: catalog.product,
+        entity_id, field: image, name, mime_type} then PUT the bytes; reorder with core.attachments_reorder.
+
+
+        Returns a page of catalog.product_image rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: in_object_storage
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where in_object_storage equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogProductImage'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /catalog/product_options:
     get:
       operationId: catalog_product_option_list
@@ -24603,6 +24675,75 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /core/actions/attachments_reorder:
+    post:
+      operationId: core_attachments_reorder
+      tags:
+      - core
+      summary: Put the files of one record's slot in a new order
+      description: 'Put the files of one record''s slot in a new order: the ids listed come first, in that order (the first
+        is a product''s main image); the others follow in their current order.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.attachments_reorder
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entity:
+                  type: string
+                  description: Entity.
+                entity_id:
+                  type: integer
+                  format: int64
+                  description: Id of the entity.
+                field:
+                  type: string
+                  description: Field.
+                attachment_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the attachments.
+                  x-references: core.attachment
+              required:
+              - entity
+              - entity_id
+              - field
+              - attachment_ids
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /core/actions/company_open:
     post:
       operationId: core_company_open
@@ -26021,6 +26162,148 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /core/attachment_slots:
+    get:
+      operationId: core_attachment_slot_list
+      tags:
+      - core
+      summary: List attachment slots
+      description: 'Named places for files on a kind of record: a product''s images, a contact''s logo. Rows of core.attachment
+        with that entity and field follow its rules, checked by the database: the accepted types (MIME types, type/* allowed),
+        the largest file, how many files, and whether they are public (images shown on the online shop). Clients build their
+        galleries from these rows.
+
+
+        Returns a page of core.attachment_slot rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: entity
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where entity equals this value.
+      - name: is_public
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_public equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreAttachmentSlot'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_attachment_slot_create
+      tags:
+      - core
+      summary: Create a attachment slot
+      description: Creates a core.attachment_slot row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreAttachmentSlotInput'
+              - type: object
+                required:
+                - entity
+                - field
+                - label
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreAttachmentSlot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_attachment_slot_delete
+      tags:
+      - core
+      summary: Remove a attachment slot
+      description: Deletes the core.attachment_slot row identified by its key columns.
+      parameters:
+      - name: entity
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: field
+        in: query
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /core/attachments:
     get:
       operationId: core_attachment_list
@@ -26028,7 +26311,7 @@ paths:
       - core
       summary: List attachments
       description: 'A file, stored inline or in object storage, optionally attached to any row. field names a logical slot
-        such as image or signature.
+        such as image or signature; core.attachment_slot holds the rules of each slot (types, size, count, public).
 
 
         Returns a page of core.attachment rows (table), filtered by the query parameters, restricted to what the user may
@@ -67638,7 +67921,8 @@ paths:
       - web
       summary: The shop's published, sellable products for a site — optionally one shop category or a search — with the…
       description: 'The shop''s published, sellable products for a site — optionally one shop category or a search — with
-        the lowest list price, plus the category tree with product counts. Read-only; never returns costs.
+        the lowest list price and the main image (url when it is served from the public bucket, else fetch it by id), plus
+        the category tree with product counts. Read-only; never returns costs.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -67699,14 +67983,76 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/actions/shop_image:
+    post:
+      operationId: web_shop_image
+      tags:
+      - web
+      summary: True when the attachment is a public image of a product the site sells
+      description: 'True when the attachment is a public image of a product the site sells: the storefront serves it then
+        (GET /core/attachments/{id}/content), for images that are not in the public bucket. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.shop_image
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                attachment_id:
+                  type: integer
+                  format: int64
+                  description: Id of the attachment.
+                  x-references: core.attachment
+              required:
+              - site_id
+              - attachment_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - boolean
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/shop_product_detail:
     post:
       operationId: web_shop_product_detail
       tags:
       - web
       summary: One published product of a site by its web slug (or id)
-      description: 'One published product of a site by its web slug (or id): description, variants with list price and stock
-        availability, rating and shop categories. Null when it is not for sale online. Read-only.
+      description: 'One published product of a site by its web slug (or id): description, images (the product''s first, then
+        its variants''), variants with list price and stock availability, rating and shop categories. Null when it is not
+        for sale online. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -82676,6 +83022,91 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+    CatalogProductImage:
+      type: object
+      description: 'The images of products and their variants (core.attachment rows in the image slot), in display order:
+        position 1 of a product without variant_id is its main image. public_url is set when the file is served from the public
+        bucket; otherwise fetch it from GET /core/attachments/{id}/content. Upload with POST /core/attachments {entity: catalog.product,
+        entity_id, field: image, name, mime_type} then PUT the bytes; reorder with core.attachments_reorder.'
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product.
+          readOnly: true
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product variant.
+          readOnly: true
+        position:
+          type:
+          - integer
+          - 'null'
+          description: Position.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        alt_text:
+          type:
+          - string
+          - 'null'
+          description: Alt text.
+          readOnly: true
+        mime_type:
+          type:
+          - string
+          - 'null'
+          description: Mime type.
+          readOnly: true
+        size_bytes:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Size bytes.
+          readOnly: true
+        public_url:
+          type:
+          - string
+          - 'null'
+          description: Public url.
+          readOnly: true
+        in_object_storage:
+          type:
+          - boolean
+          - 'null'
+          description: In object storage.
+          readOnly: true
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Created timestamp.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
     CatalogProductInput:
       type: object
       description: Writable fields of catalog.product.
@@ -85744,7 +86175,7 @@ components:
     CoreAttachment:
       type: object
       description: A file, stored inline or in object storage, optionally attached to any row. field names a logical slot
-        such as image or signature.
+        such as image or signature; core.attachment_slot holds the rules of each slot (types, size, count, public).
       properties:
         id:
           type: integer
@@ -85817,23 +86248,42 @@ components:
           type:
           - string
           - 'null'
-          description: Storage url.
+          description: 'Public address of the file: set by the upload endpoint for public files when the server has a public
+            bucket, or a link to a file stored elsewhere.'
+        storage_key:
+          type:
+          - string
+          - 'null'
+          description: Key of the object in the server's object storage (Cloudflare R2 or another S3-compatible store), set
+            by the upload endpoint (server set).
+          readOnly: true
         content:
           type:
           - string
           - 'null'
           format: byte
-          description: Inline bytes for small files; upload/download through the dedicated endpoints. NULL with no storage_url
-            = created, content not uploaded yet.
+          description: Inline bytes, when the server keeps files in the database; upload/download through the dedicated endpoints
+            (PUT and GET /core/attachments/{id}/content). NULL with no storage_key = created, content not uploaded yet.
         is_public:
           type: boolean
-          description: True when public.
+          description: Anyone may fetch the file without signing in (product images on the online shop). Defaults from the
+            slot; fixed once the content is uploaded.
           default: false
         access_token:
           type:
           - string
           - 'null'
           description: Secret token giving link-based access to this row.
+        sequence:
+          type: integer
+          description: 'Order within its record and slot: the lowest comes first (a product''s main image). core.attachments_reorder
+            sets it.'
+          default: 10
+        alt_text:
+          type:
+          - string
+          - 'null'
+          description: Text alternative for an image, read aloud by screen readers and shown when the image cannot load.
         company_id:
           type:
           - integer
@@ -85885,23 +86335,35 @@ components:
           type:
           - string
           - 'null'
-          description: Storage url.
+          description: 'Public address of the file: set by the upload endpoint for public files when the server has a public
+            bucket, or a link to a file stored elsewhere.'
         content:
           type:
           - string
           - 'null'
           format: byte
-          description: Inline bytes for small files; upload/download through the dedicated endpoints. NULL with no storage_url
-            = created, content not uploaded yet.
+          description: Inline bytes, when the server keeps files in the database; upload/download through the dedicated endpoints
+            (PUT and GET /core/attachments/{id}/content). NULL with no storage_key = created, content not uploaded yet.
         is_public:
           type: boolean
-          description: True when public.
+          description: Anyone may fetch the file without signing in (product images on the online shop). Defaults from the
+            slot; fixed once the content is uploaded.
           default: false
         access_token:
           type:
           - string
           - 'null'
           description: Secret token giving link-based access to this row.
+        sequence:
+          type: integer
+          description: 'Order within its record and slot: the lowest comes first (a product''s main image). core.attachments_reorder
+            sets it.'
+          default: 10
+        alt_text:
+          type:
+          - string
+          - 'null'
+          description: Text alternative for an image, read aloud by screen readers and shown when the image cannot load.
         company_id:
           type:
           - integer
@@ -85909,6 +86371,83 @@ components:
           format: int64
           x-references: core.company
           description: Id of a core.company row.
+    CoreAttachmentSlot:
+      type: object
+      description: 'Named places for files on a kind of record: a product''s images, a contact''s logo. Rows of core.attachment
+        with that entity and field follow its rules, checked by the database: the accepted types (MIME types, type/* allowed),
+        the largest file, how many files, and whether they are public (images shown on the online shop). Clients build their
+        galleries from these rows.'
+      properties:
+        entity:
+          type: string
+          description: The kind of record, schema.table.
+        field:
+          type: string
+          description: The slot's name, stored in core.attachment.field.
+        label:
+          type: string
+          description: What clients call it, e.g. Images.
+        accept:
+          type: array
+          items:
+            type: string
+          description: Accepted MIME types; type/* accepts a whole family, */* anything.
+        max_count:
+          type:
+          - integer
+          - 'null'
+          description: Most files a record may hold in this slot; null = no limit.
+        max_bytes:
+          type: integer
+          format: int64
+          description: Largest file, in bytes.
+          default: 20971520
+        is_public:
+          type: boolean
+          description: 'Files in this slot are public: fetched without signing in, served from the public bucket when the
+            server has one.'
+          default: false
+        position:
+          type: integer
+          description: Order of the slots on a record's page.
+          default: 10
+    CoreAttachmentSlotInput:
+      type: object
+      description: Writable fields of core.attachment_slot.
+      properties:
+        entity:
+          type: string
+          description: The kind of record, schema.table.
+        field:
+          type: string
+          description: The slot's name, stored in core.attachment.field.
+        label:
+          type: string
+          description: What clients call it, e.g. Images.
+        accept:
+          type: array
+          items:
+            type: string
+          description: Accepted MIME types; type/* accepts a whole family, */* anything.
+        max_count:
+          type:
+          - integer
+          - 'null'
+          description: Most files a record may hold in this slot; null = no limit.
+        max_bytes:
+          type: integer
+          format: int64
+          description: Largest file, in bytes.
+          default: 20971520
+        is_public:
+          type: boolean
+          description: 'Files in this slot are public: fetched without signing in, served from the public bucket when the
+            server has one.'
+          default: false
+        position:
+          type: integer
+          description: Order of the slots on a record's page.
+          default: 10
     CoreAuditLog:
       type: object
       description: 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column:

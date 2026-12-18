@@ -12,6 +12,7 @@ import { stageImage } from "./assistant.js";
 import { workflowPanel, startWorkflowControl, taskDialog } from "./workflow_panel.js";
 import { openScanner, feedback, cameraAvailable } from "../scanner.js";
 import { openLabels } from "../labels.js";
+import { galleries } from "../gallery.js";
 import { action as callAction } from "../api.js";
 
 const PRIMARY_ACTION = /(confirm|post|won|validate|done|approve|convert|send|hire|start|register_payment|create_invoice)/;
@@ -345,15 +346,16 @@ export async function renderRecord(main, res, id) {
   // refresh() in turn reloads the panel, so the two stay in step without a second round trip.
   const workflow = workflowPanel(res, id, { onChange: () => refresh() });
   const timeline = timelinePanel(res, id, { onTaskDone: () => refresh() });
+  const media = galleries(res, id);   // the entity's attachment slots (a product's images ...), from core.attachment_slot
   drawHeader(); drawFields(); drawChildren();
   const onKey = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && !saveBar.hidden) { e.preventDefault(); save(); } };
   document.addEventListener("keydown", onKey);
-  main.addEventListener("view:leave", () => { timeline.dispose(); workflow.dispose(); }, { once: true });
+  main.addEventListener("view:leave", () => { timeline.dispose(); workflow.dispose(); media.dispose(); }, { once: true });
   main.addEventListener("view:leave", () => document.removeEventListener("keydown", onKey), { once: true });
 
   clear(main).append(h("div", { class: "animate-fade-in" }, header,
     h("div", { class: "grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 px-4 sm:px-6 py-5" },
-      h("div", { class: "min-w-0 space-y-4" }, ...scanBoxes.map((b) => b.el), form, related, saveBar),
+      h("div", { class: "min-w-0 space-y-4" }, ...scanBoxes.map((b) => b.el), form, media.el, related, saveBar),
       h("aside", { class: "min-w-0 xl:sticky xl:top-[72px] xl:self-start space-y-4" }, workflow.el, timeline.el))));
 }
 

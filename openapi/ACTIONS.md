@@ -7,6 +7,7 @@ Every business operation of the API: `POST /{domain}/actions/{name}`. Generated 
 Kernel: parties, companies, users and roles, reference data, attachments, events, settings.
 
 - `core_api_key_create` — Create an API key for a user (yourself, or anyone if you are an administrator)
+- `core_attachments_reorder` — Put the files of one record's slot in a new order
 - `core_company_open` — Create a company (legal entity) in a country
 - `core_custom_field_promote` — Turn a custom field into a real column of its table
 - `core_event_topics` *(read)* — Every business event topic the system emits (sales.sales_order.confirmed, accounting.journal_entry.paid,…
@@ -256,6 +257,7 @@ Websites, pages, e-commerce, blog, forum, e-learning, surveys, gamification.
 - `web_page_restore` — Copy a frozen version back into the page's draft (the published version is untouched until the next publish)
 - `web_page_unpublish` — Take a page offline
 - `web_shop_catalog` *(read)* — The shop's published, sellable products for a site — optionally one shop category or a search — with the…
+- `web_shop_image` *(read)* — True when the attachment is a public image of a product the site sells
 - `web_shop_product_detail` *(read)* — One published product of a site by its web slug (or id)
 - `web_storefront` *(read)* — Everything a public site needs around its pages
 - `web_survey_submit` — Submit the answers of a survey response identified by its token

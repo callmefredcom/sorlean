@@ -21,7 +21,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-266 tables · 27 views · 4,029 columns · 204 business actions · 1,040 row-level security policies · 1,464 API operations
+268 tables · 28 views · 4,043 columns · 206 business actions · 1,044 row-level security policies · 1,470 API operations
 
 ---
 
@@ -226,6 +226,14 @@ SORLEAN_SESSION_MAX=604800                                  # session absolute l
 SORLEAN_JOBS_EVERY=600                                      # seconds between runs of the scheduled jobs (0 = off)
 # SORLEAN_RATE_API=1200/60                                  # override any rate limit as <count>/<seconds>
 
+# ── Files in Cloudflare R2 (optional; without it files stay in the database) ─
+# R2_ACCOUNT_ID=                                            # see /docs/files: two buckets, one API token with Object Read & Write
+# R2_ACCESS_KEY_ID=
+# R2_SECRET_ACCESS_KEY=
+# R2_BUCKET=sorlean-files                                   # private files, read through the server
+# R2_PUBLIC_BUCKET=sorlean-media                            # public files (product images)
+# R2_PUBLIC_URL=https://media.example.com                   # the public bucket's custom domain
+
 # ── Public storefront, served by this same service (optional) ───────────────
 # SORLEAN_STOREFRONT_HOST=shop.example.com                  # requests for this host get the storefront; point a domain at the service
 # SORLEAN_SITE_ID=1                                         # the web.site it shows
@@ -259,11 +267,12 @@ sql/99_finalize.sql                conventions applied to every table: RLS, audi
 packs/be|fr|gb|lu|nl.json          charts of accounts, taxes and tax regimes, built from official national sources
 server/sorlean_api.py              the generic gateway (WSGI)
 server/kv.py                       rate limits, browser sessions and caches: Redis, or in-process without it
+server/storage.py                  attachment bytes in Cloudflare R2 or another S3-compatible store (rules: sql/32_media.sql)
 server/bootstrap.py                first start on a hosted platform: schema, gateway password, company, gunicorn
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (746 paths, 1,464 operations), generated
+openapi/sorlean.yaml               the whole API (750 paths, 1,470 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
-openapi/ACTIONS.md                 one-line index of the 204 business actions
+openapi/ACTIONS.md                 one-line index of the 206 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
 storefront/, site.sh               the public storefront: a second, script-free head on the same API
 client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website editor's rich text mode: vendored, its

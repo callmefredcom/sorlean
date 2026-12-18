@@ -107,6 +107,14 @@ SORLEAN_JOBS_EVERY=600                                      # seconds between ru
 # SORLEAN_ADDONS=owner/repo[@ref]                           # private add-ons installed at start (see /docs/extending#private-add-ons)
 # SORLEAN_ADDONS_TOKEN=                                     # a GitHub token that may read them
 
+# ── Files in Cloudflare R2 (optional; without it files stay in the database) ─
+# R2_ACCOUNT_ID=                                            # see /docs/files: two buckets, one API token with Object Read & Write
+# R2_ACCESS_KEY_ID=
+# R2_SECRET_ACCESS_KEY=
+# R2_BUCKET=sorlean-files                                   # private files, read through the server
+# R2_PUBLIC_BUCKET=sorlean-media                            # public files (product images)
+# R2_PUBLIC_URL=https://media.example.com                   # the public bucket's custom domain
+
 # ── Public storefront, served by this same service (optional) ───────────────
 # SORLEAN_STOREFRONT_HOST=shop.example.com                  # requests for this host get the storefront; point a domain at the service
 # SORLEAN_SITE_ID=1                                         # the web.site it shows

@@ -1320,7 +1320,8 @@ paths:
       - web
       summary: The shop's published, sellable products for a site — optionally one shop category or a search — with the…
       description: 'The shop''s published, sellable products for a site — optionally one shop category or a search — with
-        the lowest list price, plus the category tree with product counts. Read-only; never returns costs.
+        the lowest list price and the main image (url when it is served from the public bucket, else fetch it by id), plus
+        the category tree with product counts. Read-only; never returns costs.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -1381,14 +1382,76 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /web/actions/shop_image:
+    post:
+      operationId: web_shop_image
+      tags:
+      - web
+      summary: True when the attachment is a public image of a product the site sells
+      description: 'True when the attachment is a public image of a product the site sells: the storefront serves it then
+        (GET /core/attachments/{id}/content), for images that are not in the public bucket. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: web.shop_image
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site_id:
+                  type: integer
+                  format: int64
+                  description: Id of the site.
+                  x-references: web.site
+                attachment_id:
+                  type: integer
+                  format: int64
+                  description: Id of the attachment.
+                  x-references: core.attachment
+              required:
+              - site_id
+              - attachment_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - boolean
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /web/actions/shop_product_detail:
     post:
       operationId: web_shop_product_detail
       tags:
       - web
       summary: One published product of a site by its web slug (or id)
-      description: 'One published product of a site by its web slug (or id): description, variants with list price and stock
-        availability, rating and shop categories. Null when it is not for sale online. Read-only.
+      description: 'One published product of a site by its web slug (or id): description, images (the product''s first, then
+        its variants''), variants with list price and stock availability, rating and shop categories. Null when it is not
+        for sale online. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

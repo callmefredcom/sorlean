@@ -56,6 +56,10 @@ main.wrap > :last-child, main.wrap > * > :last-child { margin-bottom: 0; }
 .ribbon { position: absolute; top: 18px; left: 18px; background: var(--accent); color: #111; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: .04em; }
 .tile { aspect-ratio: 4 / 3; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 1.6rem; color: rgb(255 255 255 / .92); letter-spacing: .04em; }
 .tile.big { font-size: 3rem; }
+.shot { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--line); display: block; }
+.shot.big { aspect-ratio: 1 / 1; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin-top: 8px; }
+.thumbs img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
 .t0 { background: linear-gradient(135deg, #1f4e79, #3b7cb8); } .t1 { background: linear-gradient(135deg, #7c3aed, #a78bfa); }
 .t2 { background: linear-gradient(135deg, #0f766e, #2dd4bf); } .t3 { background: linear-gradient(135deg, #b45309, #f59e0b); }
 .t4 { background: linear-gradient(135deg, #be123c, #fb7185); } .t5 { background: linear-gradient(135deg, #334155, #94a3b8); }

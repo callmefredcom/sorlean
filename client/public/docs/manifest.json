@@ -182,6 +182,13 @@
       "keywords": ["barcode", "scan", "scanner", "camera", "ean", "upc", "sku", "label", "labels", "print labels", "stock count", "inventory count", "picking", "receiving", "lot", "serial"]
     },
     {
+      "slug": "files",
+      "section": "Using SORlean",
+      "title": "Files and images",
+      "summary": "Product images and other files: the slots and their rules, public and private files, the API, and storing them in Cloudflare R2.",
+      "keywords": ["images", "photos", "pictures", "gallery", "attachments", "uploads", "files", "r2", "cloudflare", "s3", "storage", "media", "logo"]
+    },
+    {
       "slug": "point-of-sale",
       "section": "Using SORlean",
       "title": "The point of sale",

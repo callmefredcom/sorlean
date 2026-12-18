@@ -2054,6 +2054,78 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /catalog/product_images:
+    get:
+      operationId: catalog_product_image_list
+      tags:
+      - catalog
+      summary: List product images
+      description: 'The images of products and their variants (core.attachment rows in the image slot), in display order:
+        position 1 of a product without variant_id is its main image. public_url is set when the file is served from the public
+        bucket; otherwise fetch it from GET /core/attachments/{id}/content. Upload with POST /core/attachments {entity: catalog.product,
+        entity_id, field: image, name, mime_type} then PUT the bytes; reorder with core.attachments_reorder.
+
+
+        Returns a page of catalog.product_image rows (view (read-only, derived)), filtered by the query parameters, restricted
+        to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: in_object_storage
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where in_object_storage equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CatalogProductImage'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /catalog/product_options:
     get:
       operationId: catalog_product_option_list
@@ -4599,6 +4671,91 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+    CatalogProductImage:
+      type: object
+      description: 'The images of products and their variants (core.attachment rows in the image slot), in display order:
+        position 1 of a product without variant_id is its main image. public_url is set when the file is served from the public
+        bucket; otherwise fetch it from GET /core/attachments/{id}/content. Upload with POST /core/attachments {entity: catalog.product,
+        entity_id, field: image, name, mime_type} then PUT the bytes; reorder with core.attachments_reorder.'
+      properties:
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Primary key.
+          readOnly: true
+        product_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product.
+          readOnly: true
+        variant_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Product variant.
+          readOnly: true
+        position:
+          type:
+          - integer
+          - 'null'
+          description: Position.
+          readOnly: true
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+          readOnly: true
+        alt_text:
+          type:
+          - string
+          - 'null'
+          description: Alt text.
+          readOnly: true
+        mime_type:
+          type:
+          - string
+          - 'null'
+          description: Mime type.
+          readOnly: true
+        size_bytes:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Size bytes.
+          readOnly: true
+        public_url:
+          type:
+          - string
+          - 'null'
+          description: Public url.
+          readOnly: true
+        in_object_storage:
+          type:
+          - boolean
+          - 'null'
+          description: In object storage.
+          readOnly: true
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Created timestamp.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company the row belongs to (defaults to the active company).
+          readOnly: true
     CatalogProductInput:
       type: object
       description: Writable fields of catalog.product.

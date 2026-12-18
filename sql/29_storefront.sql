@@ -102,7 +102,11 @@ begin
         select jsonb_build_object('id', p.id, 'name', p.name, 'slug', coalesce(p.web_slug, p.id::text), 'ribbon', p.ribbon,
                                   'teaser', left(coalesce(p.web_description, p.sales_description, ''), 160),
                                   'price', (select min(catalog.price(v.id)) from catalog.variant v where v.product_id = p.id and v.active),
-                                  'variants', (select count(*) from catalog.variant v where v.product_id = p.id and v.active)) as x
+                                  'variants', (select count(*) from catalog.variant v where v.product_id = p.id and v.active),
+                                  'image', (select jsonb_build_object('id', a.id, 'url', case when a.is_public then a.storage_url end, 'alt', coalesce(a.alt_text, p.name))
+                                              from core.attachment a where a.entity = 'catalog.product' and a.entity_id = p.id and a.field = 'image' and a.is_public
+                                               and (a.content is not null or a.storage_key is not null)
+                                             order by a.sequence, a.id limit 1)) as x
           from catalog.product p
          where p.is_published and p.can_sell and p.active and coalesce(p.company_id, s.company_id) = s.company_id
            and (p_category_id is null or exists (select 1 from web.shop_category_product cp where cp.product_id = p.id and cp.category_id = p_category_id))
@@ -110,7 +114,7 @@ begin
          order by p.name limit least(greatest(p_limit, 1), 96) offset greatest(p_offset, 0)) q), '[]'),
     'currency', (select code from core.currency where id = (select currency_id from core.company where id = s.company_id)));
 end $$;
-comment on function web.shop_catalog(bigint, bigint, text, int, int) is '@action The shop''s published, sellable products for a site — optionally one shop category or a search — with the lowest list price, plus the category tree with product counts. Read-only; never returns costs.';
+comment on function web.shop_catalog(bigint, bigint, text, int, int) is '@action The shop''s published, sellable products for a site — optionally one shop category or a search — with the lowest list price and the main image (url when it is served from the public bucket, else fetch it by id), plus the category tree with product counts. Read-only; never returns costs.';
 
 create function web.shop_product_detail(p_site_id bigint, p_slug text) returns jsonb
 language plpgsql stable security definer set search_path = web, catalog, inventory, core, pg_temp as $$
@@ -130,6 +134,13 @@ begin
                                  'sku', v.sku, 'price', catalog.price(v.id),
                                  'in_stock', coalesce((select available from inventory.available(v.id)), 0) > 0 or not p.is_stocked) order by v.id)
                             from catalog.variant v where v.product_id = p.id and v.active), '[]'),
+    'images', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'url', case when a.is_public then a.storage_url end,
+                                                              'alt', coalesce(a.alt_text, p.name), 'variant_id', case when a.entity = 'catalog.variant' then a.entity_id end)
+                                           order by a.entity = 'catalog.variant', a.sequence, a.id)
+                          from core.attachment a
+                         where a.field = 'image' and a.is_public and (a.content is not null or a.storage_key is not null)
+                           and ((a.entity = 'catalog.product' and a.entity_id = p.id)
+                                or (a.entity = 'catalog.variant' and a.entity_id in (select id from catalog.variant where product_id = p.id and active)))), '[]'),
     'rating', (select round(avg(r.score), 1) from comms.rating r where r.entity = 'catalog.product' and r.entity_id = p.id and r.is_published),
     'rating_count', (select count(*) from comms.rating r where r.entity = 'catalog.product' and r.entity_id = p.id and r.is_published),
     'categories', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name))
@@ -137,7 +148,7 @@ begin
                              where cp.product_id = p.id and c.site_id = s.id), '[]'),
     'currency', (select code from core.currency where id = (select currency_id from core.company where id = s.company_id)));
 end $$;
-comment on function web.shop_product_detail(bigint, text) is '@action One published product of a site by its web slug (or id): description, variants with list price and stock availability, rating and shop categories. Null when it is not for sale online. Read-only.';
+comment on function web.shop_product_detail(bigint, text) is '@action One published product of a site by its web slug (or id): description, images (the product''s first, then its variants''), variants with list price and stock availability, rating and shop categories. Null when it is not for sale online. Read-only.';
 
 -- ---------------------------------------------------------------- cart
 create function web.cart_of(p_site_id bigint, p_visitor_token text) returns sales.sales_order language sql stable security definer

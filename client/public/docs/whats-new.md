@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — product images and Cloudflare R2
+
+- **Images on products.** Open a product: the **Images** card adds several at once, puts them in order (the first is the main one), describes each for screen readers, and deletes with a confirmation. Variants can have their own. The online shop now shows the main image on product cards and a gallery on the product page, instead of initials. See [Files and images](/docs/files).
+- **Rules in the database.** Slots (`core.attachment_slot`) say which records hold which files: a product's images, a contact's logo, an employee's photo, with their types, size, number and visibility. The database refuses what breaks them, and checks the real type of every upload from its first bytes, so a page renamed `.png` is refused.
+- **Files in Cloudflare R2.** Set the `R2_*` variables and uploads go to R2: public images to a public bucket on your own domain, everything else to a private one read through the server after the access check. Deleted and replaced files are removed from the bucket by the job ticker. Without R2, files stay in the database as before.
+- **Public files without signing in.** `GET /media/{id}` serves files marked public (product images) to anyone; private files answer 404 there.
+
 ## 18 December 2026 — the right visitor address on Railway
 
 - **Per-visitor limits count visitors again on Railway.** Railway's edge writes `X-Forwarded-For` as the address it saw followed by its own internal hop, and the gateway took that hop for the visitor, so behind Railway every visitor shared the same sign-in, failed-login and setup-wizard allowances, and Cloudflare's `CF-Connecting-IP` was never believed. The gateway now reads the entry Railway's edge wrote (`SORLEAN_PROXY_HOPS`, 2 on Railway). See [Deploy on Railway](/docs/deploy).

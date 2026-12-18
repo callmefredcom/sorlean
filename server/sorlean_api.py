@@ -17,7 +17,7 @@ and the action functions' own checks decide what happens. Column restrictions of
 caller's roles (core.field_permission) are applied here, when rows are projected and written.
 The gateway holds no business logic and no privileges.
 """
-import argparse, base64, contextlib, gzip, hashlib, hmac, importlib.util, io, ipaddress, json, mimetypes, os, re, sys, threading, time, traceback, uuid
+import argparse, base64, contextlib, gzip, hashlib, hmac, importlib.util, io, ipaddress, json, mimetypes, os, re, secrets, sys, threading, time, traceback, uuid
 mimetypes.add_type("text/markdown", ".md")   # the Help Docs pages
 from socketserver import ThreadingMixIn
 import urllib.parse
@@ -38,6 +38,7 @@ try:
     from . import bank_feeds as feeds_mod
     from . import kv as kv_mod
     from . import mailer as mailer_mod
+    from . import storage as storage_mod
 except ImportError:
     import assistant as assistant_mod          # development: python3 server/sorlean_api.py
     import pdf as pdf_mod
@@ -46,6 +47,7 @@ except ImportError:
     import bank_feeds as feeds_mod
     import kv as kv_mod
     import mailer as mailer_mod
+    import storage as storage_mod
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing",
@@ -464,6 +466,8 @@ class App:
         self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
         # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
         self.kv = kv_mod.KV()
+        # attachment bytes: in the database, or in Cloudflare R2 / another S3-compatible bucket (server/storage.py)
+        self.storage = storage_mod.from_env()
         self.trust_proxy = os.environ.get("SORLEAN_TRUST_PROXY") == "1"
         self.proxy_hops = max(1, int(os.environ.get("SORLEAN_PROXY_HOPS") or (2 if os.environ.get("RAILWAY_ENVIRONMENT_ID") else 1)))
         self.trust_cloudflare = os.environ.get("SORLEAN_TRUST_CLOUDFLARE") == "1"
@@ -719,6 +723,8 @@ class App:
             res = addon.route(req, parts) if hasattr(addon, "route") else None
             if res is not None:
                 return res
+        if req.method == "GET" and len(parts) == 2 and parts[0] == "media":
+            return self.public_file(req, parts[1])
         if req.method == "GET":
             if parts in (["openapi.yaml"], ["openapi"]) and self.spec_path:
                 return 200, open(self.spec_path, "rb").read(), "application/yaml", []
@@ -818,6 +824,35 @@ class App:
                     addon.event(kind, actor, ok, detail)
                 except Exception as e:
                     print(f"[addons] {type(addon).__module__} failed on {kind}: {type(e).__name__}", file=sys.stderr, flush=True)
+
+    def public_file(self, req, rid):
+        """GET /media/{id}: a public attachment (core.attachment.is_public: product images) without sign-in, from the row or
+        the bucket. Private files answer 404 here whatever the caller. Images display inline; anything else downloads."""
+        self.limit(req, "media", self.client_ip(req))
+        if not rid.isdigit():
+            raise Problem(404, "not_found", "no such file")
+        with self.pool.connection() as conn:
+            row = conn.execute("select * from core.public_file(%s)", (int(rid),)).fetchone()
+        if not row:
+            raise Problem(404, "not_found", "no such public file")
+        content, mime, key, name, digest = row
+        etag = f'"{digest[:24]}"' if digest else None
+        headers = [("Cache-Control", "public, max-age=86400"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "default-src 'none'; sandbox")]
+        if etag:
+            headers.append(("ETag", etag))
+            if req.headers.get("if-none-match") == etag:
+                return 304, None, None, headers
+        if content is None:
+            if not self.storage:
+                raise Problem(503, "storage_not_configured", "this file is in object storage, which this server is not connected to")
+            try:
+                content = self.storage.get(key, True)
+            except storage_mod.StorageError as e:
+                raise Problem(502, "storage_unavailable", str(e), "Try again in a moment.")
+        ctype = mime if mime and MIME_RE.fullmatch(mime) else "application/octet-stream"
+        inline = ctype in storage_mod.EXTENSIONS and ctype.startswith("image/")
+        filename = re.sub(r"[^A-Za-z0-9._-]+", "-", name or "").strip("-") or f"file-{rid}"
+        return 200, bytes(content), ctype, headers + [("Content-Disposition", f'{"inline" if inline else "attachment"}; filename="{filename}"')]
 
     def openapi_json(self):
         """The spec as JSON, gzipped and tagged, built once per process (a few seconds for 3 MB of YAML: the start-up
@@ -1171,25 +1206,59 @@ class App:
         return 200, Raw('{"result": ' + res + "}")
 
     def attachment(self, cur, req, rid):
+        """GET/PUT /core/attachments/{id}/content. The row is read and written as the caller (row-level security and the
+        slot rules of sql/32_media.sql decide); the bytes live in the row or in object storage (server/storage.py)."""
         if not rid.isdigit():
             raise Problem(400, "bad_request", "id must be an integer")
         if req.method == "GET":
-            row = cur.execute("select content, mime_type, storage_url, name from core.attachment where id = %s", (int(rid),)).fetchone()
+            row = cur.execute("select content, mime_type, storage_url, name, storage_key, is_public from core.attachment where id = %s", (int(rid),)).fetchone()
             if not row:
                 raise Problem(404, "not_found", "attachment not found or not visible to you")
-            if row[0] is None and row[2] is None:
+            content, mime, url, name, key, public = row
+            if content is None and key is None:
+                if url:
+                    raise Problem(409, "stored_externally", "this file lives elsewhere", f"Fetch it from {url}.")
                 raise Problem(409, "not_uploaded", "this attachment has no content yet", f"Upload it with PUT /core/attachments/{rid}/content.")
-            if row[0] is None:
-                raise Problem(409, "stored_externally", "this file lives in object storage", f"Fetch it from {row[2]}.")
-            ctype = row[1] if row[1] and MIME_RE.fullmatch(row[1]) else "application/octet-stream"   # the row's text is not a header
-            filename = re.sub(r"[^A-Za-z0-9._-]+", "-", row[3] or "").strip("-") or f"attachment-{rid}"
-            return 200, (bytes(row[0]), ctype, [("Content-Disposition", f'attachment; filename="{filename}"'), ("X-Content-Type-Options", "nosniff")])
+            if content is None:
+                if not self.storage:
+                    raise Problem(503, "storage_not_configured", "this file is in object storage, which this server is not connected to",
+                                  "Set the R2_* variables (see /docs/files).")
+                try:
+                    content = self.storage.get(key, public)
+                except storage_mod.StorageError as e:
+                    raise Problem(502, "storage_unavailable", str(e), "Try again in a moment.")
+            ctype = mime if mime and MIME_RE.fullmatch(mime) else "application/octet-stream"   # the row's text is not a header
+            filename = re.sub(r"[^A-Za-z0-9._-]+", "-", name or "").strip("-") or f"attachment-{rid}"
+            return 200, (bytes(content), ctype, [("Content-Disposition", f'attachment; filename="{filename}"'), ("X-Content-Type-Options", "nosniff")])
         if req.method == "PUT":
             data = req.body
-            n = cur.execute("update core.attachment set content = %s, size_bytes = %s, sha256 = %s where id = %s",
-                            (data, len(data), hashlib.sha256(data).hexdigest(), int(rid))).rowcount
-            if not n:
+            row = cur.execute("select mime_type, is_public, company_id, entity from core.attachment where id = %s", (int(rid),)).fetchone()
+            if not row:
                 raise Problem(404, "not_found", "attachment not found or you may not change it")
+            declared, public, company, entity = row
+            # the type the bytes prove wins over the declared one; a file that claims a type it does not have is refused
+            proven = storage_mod.sniff(data)
+            if data and proven is None and (declared or "").lower() in storage_mod.EXTENSIONS:
+                raise Problem(422, "content_mismatch", f"the file is not the {declared} it says it is", "Upload the file itself, not a renamed one.", field="mime_type")
+            mime = proven or declared or "application/octet-stream"
+            digest = hashlib.sha256(data).hexdigest()
+            if self.storage and data:
+                key = f"{company or 'shared'}/{(entity or 'files').replace('.', '/')}/{rid}-{secrets.token_hex(8)}{storage_mod.EXTENSIONS.get(mime, '')}"
+                # the row first: the slot rules (type, size) refuse it before any byte leaves; the object second, so a
+                # bucket that fails rolls the row back; a replaced object is queued for deletion by the database
+                n = cur.execute("update core.attachment set content = null, storage_key = %s, storage_url = %s, size_bytes = %s, sha256 = %s, mime_type = %s where id = %s",
+                                (key, self.storage.public_address(key, public), len(data), digest, mime, int(rid))).rowcount
+                if not n:
+                    raise Problem(404, "not_found", "attachment not found or you may not change it")
+                try:
+                    self.storage.put(key, data, mime, public)
+                except storage_mod.StorageError as e:
+                    raise Problem(502, "storage_unavailable", str(e), "Nothing was saved; try again in a moment.")
+            else:
+                n = cur.execute("update core.attachment set content = %s, storage_key = null, size_bytes = %s, sha256 = %s, mime_type = %s where id = %s",
+                                (data, len(data), digest, mime, int(rid))).rowcount
+                if not n:
+                    raise Problem(404, "not_found", "attachment not found or you may not change it")
             return 204, None
         raise Problem(400, "bad_request", f"{req.method} is not supported here")
 
@@ -1197,9 +1266,11 @@ class App:
 # Sent on every response. The client is same-origin only (its own JS modules, CSS, fonts and
 # images), so the policy is strict: no outside scripts, no embedding, no MIME sniffing. Inline
 # style attributes stay allowed — the client sets widths and chart geometry through them.
+_MEDIA = urllib.parse.urlparse(os.environ.get("R2_PUBLIC_URL", "").strip())
+MEDIA_ORIGIN = f"{_MEDIA.scheme}://{_MEDIA.netloc}" if _MEDIA.scheme == "https" and _MEDIA.netloc else ""   # public images
 SECURITY_HEADERS = [
     ("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
+                                f"img-src 'self' data: blob:{' ' + MEDIA_ORIGIN if MEDIA_ORIGIN else ''}; font-src 'self'; connect-src 'self'; "
                                 "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"),
     ("X-Content-Type-Options", "nosniff"),
     ("X-Frame-Options", "DENY"),
@@ -1297,9 +1368,31 @@ class HostSwitch:
         return getattr(self.gateway, name)
 
 
+def purge_storage(conn, store, limit=200):
+    """Delete the objects of deleted or replaced attachments (core.storage_purge, filled by the database), then their queue
+    rows. A bucket that fails stops this round; the rest waits for the next tick."""
+    try:
+        rows = conn.execute("select storage_key, is_public from core.storage_purge order by queued_at limit %s", (limit,)).fetchall()
+    except psycopg.errors.UndefinedTable:
+        return
+    done = 0
+    for key, public in rows:
+        try:
+            store.delete(key, public)
+        except storage_mod.StorageError as e:
+            print(f"[storage] purge paused: {e}", file=sys.stderr, flush=True)
+            break
+        conn.execute("delete from core.storage_purge where storage_key = %s", (key,))
+        done += 1
+    if done:
+        print(f"[storage] deleted {done} unused object(s)", file=sys.stderr, flush=True)
+
+
 def start_job_ticker(dsn, every):
     """Runs core.run_due_jobs() every `every` seconds on the owner connection (scheduled posting, accruals, purges, workflow
-    escalation, expired demo companies). An advisory lock lets one worker tick at a time; the gateway has no timer otherwise."""
+    escalation, expired demo companies), then deletes unused objects from object storage. An advisory lock lets one worker
+    tick at a time; the gateway has no timer otherwise."""
+    store = storage_mod.from_env()
     def loop():
         time.sleep(min(60, every))
         while True:
@@ -1308,6 +1401,8 @@ def start_job_ticker(dsn, every):
                     if c.execute("select pg_try_advisory_lock(hashtext('sorlean.run_due_jobs'))").fetchone()[0]:
                         try:
                             n = c.execute("select core.run_due_jobs()").fetchone()[0]
+                            if store:
+                                purge_storage(c, store)
                             failed = c.execute("select count(*) from core.job where last_status = 'failed' and last_run_at > now() - make_interval(secs => %s)",
                                                (every,)).fetchone()[0]
                             if n:

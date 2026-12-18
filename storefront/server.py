@@ -71,6 +71,17 @@ class Api:
         except urllib.error.URLError:
             raise ApiError(503, "api_unreachable", "the shop is unavailable right now") from None
 
+    def file(self, attachment_id):
+        """A public attachment's bytes and type (GET /media/{id}: public files need no key)."""
+        req = urllib.request.Request(f"{self.base}/media/{int(attachment_id)}")
+        try:
+            with self.opener(req, timeout=30) as r:
+                return r.read(), r.headers.get("Content-Type", "application/octet-stream")
+        except urllib.error.HTTPError as e:
+            raise ApiError(e.code, "file", "the image is not available") from None
+        except urllib.error.URLError:
+            raise ApiError(503, "api_unreachable", "the shop is unavailable right now") from None
+
 
 # ------------------------------------------------------------------ HTML hygiene
 class Sanitizer(HTMLParser):
@@ -210,6 +221,9 @@ class App:
             return self.shop(req)
         if p.startswith("/shop/"):
             return self.product(req, p[len("/shop/"):])
+        m = re.fullmatch(r"/media/(\d+)", p)
+        if m:
+            return self.media(int(m.group(1)))
         if p == "/cart":
             return self.cart(req)
         if p == "/checkout":
@@ -323,7 +337,7 @@ class App:
                        for c in data["categories"] if c["count"])
         cards = "".join(
             f'''<a class="card" href="/shop/{E(urllib.parse.quote(p["slug"]), quote=True)}">
-                  <div class="tile t{p["id"] % 8}" aria-hidden="true">{E("".join(w[0] for w in p["name"].split()[:2]).upper())}</div>
+                  {self.picture(p.get("image"), p)}
                   {f'<span class="ribbon">{E(p["ribbon"])}</span>' if p.get("ribbon") else ""}
                   <h3>{E(p["name"])}</h3><p>{E(p.get("teaser") or "")}</p>
                   <strong>{"from " if (p.get("variants") or 1) > 1 else ""}{money(p.get("price"), cur)}</strong></a>'''
@@ -339,6 +353,37 @@ class App:
             return self.cms(req, "/shop")
         self.visitor(req)
         return 200, self.page(req, "Shop", f'<h1>Shop</h1>{self.catalog_html(req)}'), []
+
+    # --- product images: the public bucket's address when there is one, else served here (/media/<id>)
+    @staticmethod
+    def image_src(img):
+        return img["url"] or f"/media/{int(img['id'])}"
+
+    def picture(self, img, p, big=False):
+        """The product's main image, or its initials on a colour tile when it has none."""
+        if img:
+            lazy = "" if big else ' loading="lazy"'   # the first image of a product page loads at once
+            return (f'<img class="shot{" big" if big else ""}" src="{E(self.image_src(img), quote=True)}" alt="{E(img.get("alt") or p["name"], quote=True)}"'
+                    f'{lazy} decoding="async">')
+        return f'<div class="tile{" big" if big else ""} t{p["id"] % 8}" aria-hidden="true">{E("".join(w[0] for w in p["name"].split()[:2]).upper())}</div>'
+
+    def gallery(self, p):
+        """The main image, then thumbnails linking to the others (no script: each opens full size)."""
+        imgs = p.get("images") or []
+        if not imgs:
+            return f'<div>{self.picture(None, p, big=True)}</div>'
+        thumbs = "".join(f'<a href="{E(self.image_src(i), quote=True)}"><img src="{E(self.image_src(i), quote=True)}" alt="{E(i.get("alt") or p["name"], quote=True)}" loading="lazy" decoding="async"></a>'
+                         for i in imgs[1:8])
+        return f'<div>{self.picture(imgs[0], p, big=True)}{f"<div class=thumbs>{thumbs}</div>" if thumbs else ""}</div>'
+
+    def media(self, attachment_id):
+        """A product image that is not in a public bucket, served only when it belongs to a product this shop sells."""
+        if not self.api.act("shop_image", site_id=self.site_id, attachment_id=attachment_id):
+            raise NotFound()
+        data, ctype = self.api.file(attachment_id)
+        if not ctype.startswith("image/"):
+            raise NotFound()
+        return 200, data, [("Content-Type", ctype), ("Cache-Control", "public, max-age=86400")]
 
     def product(self, req, slug):
         slug = urllib.parse.unquote(slug)[:200]
@@ -361,7 +406,7 @@ class App:
         rating = f'<p class="muted">★ {p["rating"]} · {p["rating_count"]} reviews</p>' if p.get("rating_count") else ""
         crumbs = "".join(f' / <a href="/shop?c={c["id"]}">{E(c["name"])}</a>' for c in p["categories"][:1])
         body = f'''<p class="crumbs"><a href="/shop">Shop</a>{crumbs}</p>
-          <div class="pdp"><div class="tile big t{p["id"] % 8}" aria-hidden="true">{E("".join(w[0] for w in p["name"].split()[:2]).upper())}</div>
+          <div class="pdp">{self.gallery(p)}
           <div><h1>{E(p["name"])}</h1>{rating}<p class="price">{price}</p><p class="muted">{stock}</p>
           <div class="desc">{E(p.get("description") or "").replace(chr(10), "<br>")}</div>
           <form method="post" action="/cart/add" class="buy">

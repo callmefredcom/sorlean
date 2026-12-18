@@ -37,6 +37,7 @@ DEFAULT_LIMITS = {
     "assistant": (30, 60),         # LLM-backed endpoints, per user (cost)
     "demo": (60, 60),              # public demo endpoints, per client IP
     "provision": (5, 3600),        # setup wizard provisioning, per client IP
+    "media": (600, 60),            # public files (GET /media/{id}), per client IP
     "bank_feed": (30, 600),        # calls to the bank feed provider, per user
     "vies": (30, 600),             # VAT number checks against the EU's VIES service, per user
     "invite": (30, 3600),          # invitations sent, per administrator

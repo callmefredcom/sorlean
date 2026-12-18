@@ -742,13 +742,21 @@ create table core.attachment (
   size_bytes  bigint,
   sha256      text,
   storage_url text,
+  storage_key text,
   content     bytea,
   is_public   boolean not null default false,
   access_token text,
+  sequence    int not null default 10,
+  alt_text    text,
   company_id  bigint references core.company
 );
-comment on table core.attachment is 'A file, stored inline or in object storage, optionally attached to any row. field names a logical slot such as image or signature.';
-comment on column core.attachment.content is 'Inline bytes for small files; upload/download through the dedicated endpoints. NULL with no storage_url = created, content not uploaded yet.';
+comment on table core.attachment is 'A file, stored inline or in object storage, optionally attached to any row. field names a logical slot such as image or signature; core.attachment_slot holds the rules of each slot (types, size, count, public).';
+comment on column core.attachment.content is 'Inline bytes, when the server keeps files in the database; upload/download through the dedicated endpoints (PUT and GET /core/attachments/{id}/content). NULL with no storage_key = created, content not uploaded yet.';
+comment on column core.attachment.storage_key is 'Key of the object in the server''s object storage (Cloudflare R2 or another S3-compatible store), set by the upload endpoint (server set).';
+comment on column core.attachment.storage_url is 'Public address of the file: set by the upload endpoint for public files when the server has a public bucket, or a link to a file stored elsewhere.';
+comment on column core.attachment.is_public is 'Anyone may fetch the file without signing in (product images on the online shop). Defaults from the slot; fixed once the content is uploaded.';
+comment on column core.attachment.sequence is 'Order within its record and slot: the lowest comes first (a product''s main image). core.attachments_reorder sets it.';
+comment on column core.attachment.alt_text is 'Text alternative for an image, read aloud by screen readers and shown when the image cannot load.';
 create index on core.attachment (entity, entity_id);
 
 create table core.audit_log (
