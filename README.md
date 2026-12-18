@@ -21,7 +21,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-265 tables · 27 views · 4,023 columns · 204 business actions · 1,040 row-level security policies · 1,464 API operations
+266 tables · 27 views · 4,029 columns · 204 business actions · 1,040 row-level security policies · 1,464 API operations
 
 ---
 
@@ -274,8 +274,9 @@ client/public/docs/                the Help Docs, served at /docs and inside the
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds
-tests/e2e_api.py                   98 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   126 checks over HTTP as AI agents; every response validated against the spec
 tools/gen_openapi.py               regenerates the contract from a loaded database
+tools/gen_stats.py                 measures the figures this README, the landing page and the docs quote (run by test.sh)
 tools/build_reference_data.py      rebuilds the packs and reference data from official sources
 .railway/railway.ts                one-apply deployment on Railway: gateway, PostgreSQL, Redis
 ```

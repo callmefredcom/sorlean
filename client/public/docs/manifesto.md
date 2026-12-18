@@ -24,7 +24,7 @@ Because the rules are in the database, they apply to whoever connects. There is 
 
 The browser client, the AI assistant, the PDF renderer, an agent with `curl` and "your next app" are all heads. None of them contains a business rule:
 
-- The **API gateway** (`server/sorlean_api.py`, under 1,000 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
+- The **API gateway** (`server/sorlean_api.py`, about 1,150 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
 - The **browser client** knows nothing about invoices or deliveries. It reads `/openapi.json` and renders lists, forms, action buttons and locks from it. Rewrite it in another framework and not one rule moves.
 - **AI agents** are users with API keys and roles. A read-only agent can read everything its role allows and is refused every action, by the same functions that refuse a person.
 - The **assistant's SQL** runs on the asking user's own connection, read-only, under their row-level security. The same question returns fewer rows for a salesperson than for a sales manager.
@@ -48,7 +48,7 @@ Direct SQL is also easier to read and to verify. A permission is a policy you ca
 
 ## The contract is generated
 
-The OpenAPI 3.1 specification is not written; `tools/gen_openapi.py` produces it from the live catalog. Tables become resources, `CHECK` lists become enums, foreign keys become references, comments become descriptions, `@action` functions become operations. The result is 1,464 operations over 265 tables, 27 views and 204 actions, plus one self-contained spec per domain so an agent can load only what it needs.
+The OpenAPI 3.1 specification is not written; `tools/gen_openapi.py` produces it from the live catalog. Tables become resources, `CHECK` lists become enums, foreign keys become references, comments become descriptions, `@action` functions become operations. The result is 1,464 operations over 266 tables, 27 views and 204 actions, plus one self-contained spec per domain so an agent can load only what it needs.
 
 Schema and contract cannot drift apart, and the end-to-end tests validate every HTTP response against the generated spec.
 

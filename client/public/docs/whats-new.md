@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — figures that stay true
+
+- **Every figure on the site is measured.** The landing page, the README and the Help Docs quote tables, columns, actions, API operations, tests and what each demo user sees; `./test.sh` now measures them on a fresh database with the demo after every clean pass and writes them in, so they follow each change. The landing page's schema scene shows the real table and column counts. See [Run and configure the demo](/docs/demo).
+
 ## 18 December 2026 — barcodes and scanning
 
 - **Scan with the camera.** The till, every receipt and delivery, stock counts and search open the phone or laptop camera to read barcodes, with a beep and a vibration; a product counts once however long it stays in view, and − / + on the camera screen change its quantity. iPhones use a reader bundled with SORlean. USB and Bluetooth scanners work everywhere there is a scan box. See [Barcodes and scanning](/docs/barcodes).

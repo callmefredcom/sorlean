@@ -3,6 +3,7 @@
 // stays sharp and readable on a phone. Scenes advance on their own (pausable, and never when the visitor prefers reduced
 // motion); the tabs under the window jump to one.
 import { h, icon } from "./ui.js";
+import { STATS } from "./stats.js";
 
 const W = 560, H = 380;
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -11,7 +12,7 @@ const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DOMAINS = [
   { key: "core", x: 16, y: 44, w: 168, tone: "indigo", tables: ["party", "company", "app_user", "country", "currency"] },
   { key: "accounting", x: 196, y: 44, w: 168, tone: "amber", tables: ["journal_entry", "journal_line", "tax", "account"] },
-  { key: "sales", x: 376, y: 44, w: 168, tone: "lime", tables: ["sales_order", "order_line", "price_list"] },
+  { key: "sales", x: 376, y: 44, w: 168, tone: "lime", tables: ["sales_order", "sales_order_line", "quote_template"] },
   { key: "inventory", x: 16, y: 214, w: 168, tone: "orange", tables: ["transfer", "movement", "stock_level", "location"] },
   { key: "mfg", x: 196, y: 214, w: 168, tone: "rose", tables: ["production_order", "work_order", "work_center"] },
   { key: "pos", x: 376, y: 214, w: 168, tone: "sky", tables: ["sale", "session", "register"] },
@@ -47,15 +48,15 @@ function schemaScene() {
     return p;
   });
   const boxes = DOMAINS.map((d) => h("div", { class: `absolute rounded-lg border ${TONE[d.tone]}`, style: `left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${HEAD + 12 + d.tables.length * ROW}px` },
-    h("div", { class: "flex items-center justify-between px-2 h-[22px] text-[10px] font-semibold" }, h("span", {}, d.key), h("span", { class: "opacity-70 font-normal" }, `${d.tables.length * 7 + 3} tables`)),
+    h("div", { class: "flex items-center justify-between px-2 h-[22px] text-[10px] font-semibold" }, h("span", {}, d.key), h("span", { class: "opacity-70 font-normal" }, `${STATS.domain_tables[d.key]} tables`)),
     ...d.tables.map((t, i) => h("div", { class: "hero-table absolute flex items-center justify-between rounded border border-line bg-surface px-1.5 text-[9.5px] font-mono text-ink-2",
-      "data-key": `${d.key}.${t}`, style: `left:8px;top:${HEAD + 6 + i * ROW}px;width:${d.w - 16}px;height:16px` }, h("span", { class: "truncate" }, t), h("span", { class: "text-ink-3" }, String(8 + ((t.length * 7) % 30)))))));
+      "data-key": `${d.key}.${t}`, style: `left:8px;top:${HEAD + 6 + i * ROW}px;width:${d.w - 16}px;height:16px` }, h("span", { class: "truncate" }, t), h("span", { class: "text-ink-3" }, String(STATS.table_columns[`${d.key}.${t}`]))))));
   const tip = h("div", { class: "hero-tip absolute rounded-xl border border-line bg-surface shadow-pop px-3.5 py-3 w-[250px]", style: "left:150px;top:118px" },
     h("div", { class: "flex items-center gap-2 font-mono text-[12px] font-semibold text-ink" }, h("span", { class: "w-2 h-2 rounded-full bg-indigo-500" }), "core.party"),
     h("p", { class: "mt-1.5 text-[11px] leading-snug text-ink-2" }, "Any legal or natural person the business deals with: customers, suppliers, contacts."),
-    h("p", { class: "mt-1.5 text-[10.5px] text-ink-3" }, "44 columns · referenced by 63 tables"));
+    h("p", { class: "mt-1.5 text-[10.5px] text-ink-3" }, `${STATS.table_columns["core.party"]} columns · referenced by ${STATS.party_refs} tables`));
   const head = h("div", { class: "absolute left-4 right-4 top-2.5 flex items-center gap-2 text-[11px] text-ink-3" },
-    h("span", { class: "font-semibold text-ink" }, "Schema"), "265 tables · 14 domains · row-level security on every one");
+    h("span", { class: "font-semibold text-ink" }, "Schema"), `${STATS.tables} tables · ${STATS.domains} domains · row-level security on every one`);
   const stage = h("div", { class: "absolute inset-0" }, head, ...boxes, svg, tip);
   return {
     url: "sorlean.com/app/schema", el: stage,
