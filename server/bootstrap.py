@@ -30,7 +30,7 @@ Environment:
     SORLEAN_ADDONS             private add-ons to install at start, owner/repo[@ref],... (see fetch_addons)
     SORLEAN_ADDONS_TOKEN       a GitHub token that may read those repositories
 """
-import glob, hashlib, io, json, lzma, os, re, shutil, sys, tarfile, urllib.request
+import glob, hashlib, io, json, lzma, os, re, shutil, subprocess, sys, tarfile, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCK = 7_270_001                     # advisory lock id held while preparing
@@ -124,6 +124,18 @@ def fetch_addons():
             say(f"add-on {name} installed from {repo}" + (f"@{ref}" if ref else ""))
         except Exception as e:   # no token or URL in the message
             say(f"add-on {repo} could not be installed ({type(e).__name__}{f' {e.code}' if hasattr(e, 'code') else ''}): starting without it")
+
+
+def install_addon_requirements():
+    """An add-on's own Python packages (addons/<name>/requirements.txt), installed with pip into this environment, so
+    they never enter this repository's requirements. Already installed packages make it a no-op. A failure is logged
+    and the server starts; the add-on decides what to do without the package."""
+    for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "requirements.txt"))):
+        name = os.path.basename(os.path.dirname(path))
+        res = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", path],
+                             capture_output=True, text=True)
+        say(f"add-on {name}: requirements installed" if res.returncode == 0 else
+            f"add-on {name}: requirements could not be installed (pip exit {res.returncode}): {res.stderr.strip().splitlines()[-1][:200] if res.stderr.strip() else ''}")
 
 
 # ------------------------------------------------------------------ database
@@ -294,6 +306,7 @@ if _GunicornLogger:
 def serve():
     ensure_typst()
     fetch_addons()
+    install_addon_requirements()
     gateway_dsn, owner, keys_path, site_key = prepare()
     env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=os.environ.get("SORLEAN_TRUST_PROXY", "1"),
                SORLEAN_JOBS_DSN=owner)   # the job ticker (scheduled work) runs on the owner connection, nothing else does

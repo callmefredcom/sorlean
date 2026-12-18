@@ -130,7 +130,7 @@ Code you keep out of this repository (your own dashboards, integrations or repor
 - `event(kind, actor, ok, detail)`: platform events as they happen: `signin` (who, by key or e-mail link, a demo seat or not), `proposal` (a setup-wizard proposal, with the description the visitor typed), `provision` (a company created or failed) and `ai` (one language-model call, with tokens). A failing add-on is logged and never breaks the request.
 - `head`: script URLs the gateway adds to every HTML page it serves.
 
-An optional `addons/<name>/prepare.sql` runs as the database owner on every start (`server/bootstrap.py`, `demo.sh`); put the add-on's own tables in their own schema, which a demo rebuild leaves alone. `addons/` is ignored by git. On a hosted deployment, `SORLEAN_ADDONS=owner/repo[@ref]` downloads add-ons from GitHub at start, with `SORLEAN_ADDONS_TOKEN` (a fine-grained token that may only read those repositories) for private ones; a failed download is logged and the server starts without it.
+An add-on's own Python packages go in `addons/<name>/requirements.txt`, which `server/bootstrap.py` installs with pip at start, so they never enter this repository's requirements. An optional `addons/<name>/prepare.sql` runs as the database owner on every start (`server/bootstrap.py`, `demo.sh`); put the add-on's own tables in their own schema, which a demo rebuild leaves alone. `addons/` is ignored by git. On a hosted deployment, `SORLEAN_ADDONS=owner/repo[@ref]` downloads add-ons from GitHub at start, with `SORLEAN_ADDONS_TOKEN` (a fine-grained token that may only read those repositories) for private ones; a failed download is logged and the server starts without it.
 
 ## Custom fields without DDL
 
