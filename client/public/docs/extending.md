@@ -5,10 +5,11 @@ You extend SORlean in SQL: a table, a function or a row in a configuration table
 ## The workflow in one list
 
 1. Write the change as SQL: a new `sql/NN_*.sql` file, or an addition to the domain file it belongs in.
-2. Run `select core.apply_conventions();` to attach triggers, indexes, row-level security and grants.
-3. Regenerate the contract with `tools/gen_openapi.py`.
-4. Restart the API server: it reads the catalog at start-up.
-5. Add tests, then document the feature in these Help Docs.
+2. Write the migration that brings an existing database to the same schema: `migrations/NNNN_<what>.sql` ([Upgrade safely](/docs/upgrades#write-a-migration)).
+3. Run `select core.apply_conventions();` to attach triggers, indexes, row-level security and grants.
+4. Regenerate the contract with `tools/gen_openapi.py`, and check it with `tools/contract_check.py`.
+5. Restart the API server: it reads the catalog at start-up.
+6. Add tests, then document the feature in these Help Docs.
 
 `core.apply_conventions()` is idempotent; run it after every migration. `load.sh` loads the files in `sql/` in name order, and `sql/99_finalize.sql` runs it at the end of a full load.
 
@@ -132,6 +133,20 @@ Code you keep out of this repository (your own dashboards, integrations or repor
 
 An add-on's own Python packages go in `addons/<name>/requirements.txt`, which `server/bootstrap.py` installs with pip at start, so they never enter this repository's requirements. An optional `addons/<name>/prepare.sql` runs as the database owner on every start (`server/bootstrap.py`, `demo.sh`); put the add-on's own tables in their own schema, which a demo rebuild leaves alone. `addons/` is ignored by git. On a hosted deployment, `SORLEAN_ADDONS=owner/repo[@ref]` downloads add-ons from GitHub at start, with `SORLEAN_ADDONS_TOKEN` (a fine-grained token that may only read those repositories) for private ones; a failed download is logged and the server starts without it.
 
+## Add-ons with their own schema
+
+An add-on that adds business rules keeps them in SQL, in its own schema, with its own versioned migrations in `addons/<name>/migrations/NNNN_<what>.sql`. `server/bootstrap.py` applies them after SORlean's own, all pending ones in one transaction, recorded per add-on in `public.sorlean_addon_migration`, under the same rules: in order, never edited once applied. `demo.sh` applies them too.
+
+To keep working across SORlean upgrades, an add-on uses SORlean only through its public surface and never alters SORlean's objects:
+
+- its own tables, with foreign keys to SORlean's rows;
+- SORlean's actions, `core.fail` for refusals, `core.require_row` and `core.perm_scope` for permissions, `core.emit` for its own events;
+- rows in `core.hook` to react to SORlean's events, in the same transaction. A hook that raises refuses the action that emitted the event, and rolls it back.
+
+An add-on that altered a SORlean table or function would make the next upgrade refuse: the upgrade compares SORlean's schema with a fresh install's.
+
+`examples/addons/order_approval/` is a complete example: an order above its company's threshold cannot be confirmed until a sales manager approves it (`approval_required`, then `POST /approval/orders/{id}/approve`). `tests/upgrade.py` installs it on the previous release, uses it through that release's gateway, upgrades SORlean, and uses it again through the new one.
+
 ## Custom fields without DDL
 
 Every row has an `extra` object. An administrator declares a key in `core.custom_field`, and it is accepted and type-checked on every write; undeclared keys are refused with 422 `unknown_custom_field`, and wrong values with 422 `invalid_custom_value`.
@@ -159,8 +174,11 @@ It writes `openapi/sorlean.yaml`, one spec per domain in `openapi/domains/`, and
 
 - **SQL tests** go in `tests/NN_*.sql`. Each file sets `app.user_id` and `app.company_ids`, defines a small `pg_temp.eq(actual, expected, message)` assertion, and drives the feature through its actions. Copy the header of an existing file. `./test.sh <db>` reloads the schema and runs them all.
 - **API tests** go in `tests/e2e_api.py`, which starts the server on a fresh database and checks every response against the generated contract. A new route or status that is not in the contract fails the test.
+- **Upgrade tests:** `tests/upgrade.py` migrates the previous release, populated, to this one and compares it with a fresh install ([Upgrade safely](/docs/upgrades)).
+- **Contention and failure:** `tests/concurrency.py` runs the demo business under simultaneous requests, retries, failing actions and hostile callers, and checks the invariants after each scenario. Its company-isolation sweep calls every action with another company's ids, so a new action that forgets its row check fails it.
+- **Integrations:** `tests/integration.py` runs the example client and webhook receiver against a gateway and the worker.
 
-Run both before you call a change done.
+Run them before you call a change done.
 
 ## Naming and documentation
 

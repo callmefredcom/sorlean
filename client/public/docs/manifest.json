@@ -475,6 +475,63 @@
       ]
     },
     {
+      "slug": "upgrades",
+      "section": "Developers",
+      "title": "Upgrade safely",
+      "summary": "Migrations move an existing company to a new release in one transaction, checked against a fresh install before they commit; how to recover, and how to write one.",
+      "keywords": [
+        "upgrade",
+        "migration",
+        "migrate",
+        "ledger",
+        "schema change",
+        "rollback",
+        "recovery",
+        "version",
+        "baseline"
+      ]
+    },
+    {
+      "slug": "operations",
+      "section": "Developers",
+      "title": "Run it in production",
+      "summary": "The background worker, what failed and whether a retry is safe, business invariants, backups, a restore drill and capacity figures.",
+      "keywords": [
+        "operations",
+        "monitoring",
+        "worker",
+        "webhooks",
+        "e-mail",
+        "queue",
+        "retry",
+        "invariants",
+        "backup",
+        "restore",
+        "benchmark",
+        "health",
+        "ops status"
+      ]
+    },
+    {
+      "slug": "api-compatibility",
+      "section": "Developers",
+      "title": "API compatibility and integrations",
+      "summary": "What stays stable between releases, how breaking changes are announced, scoped keys, webhooks with signatures and replay, and a client that recovers from errors.",
+      "keywords": [
+        "compatibility",
+        "deprecation",
+        "breaking change",
+        "versioning",
+        "webhooks",
+        "signature",
+        "replay",
+        "idempotency",
+        "retry",
+        "integration",
+        "scope"
+      ]
+    },
+    {
       "slug": "extending",
       "section": "Developers",
       "title": "Extending SORlean",

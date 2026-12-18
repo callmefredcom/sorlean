@@ -78,7 +78,7 @@ Every API call authenticates with a key in `Authorization: Bearer sor_xxxxxxxx`.
 
 - `core.api_key_create` (`POST /core/actions/api_key_create`) creates a key for yourself, or for anyone if you are an administrator. The key is shown once; only its SHA-256 hash is stored, with an optional name and expiry.
 - An unknown, expired or disabled key, or a key of an inactive user, gets 401.
-- A key may carry a scope string, which is stored but not yet enforced by the gateway; narrow an integration through its user's roles instead.
+- A key may carry a **scope**: `domain:level` pairs such as `"sales:write catalog:read"` (`write` includes `read`, `*` means every domain). The key can then do at most that, and never more than its user's roles: a salesperson's key scoped `sales:admin` still sees only their own orders. The scope applies in the database, to row-level security and to every action's check, and `GET /me` reports it with the permissions it leaves (`key_scope`). A scoped key can only create keys within its own scope. Give each integration its own user and a scoped key; see [API compatibility](/docs/api-compatibility#scope-a-key-to-what-an-integration-needs).
 
 ## Sign-in and sessions
 

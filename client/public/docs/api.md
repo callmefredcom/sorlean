@@ -17,7 +17,7 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 | [/app/api](/app/api) | The API playground: run any request as the signed-in user. |
 | [/app/schema](/app/schema) | The schema explorer: every table, column, relation and row-security policy, rendered from `/openapi.json`. |
 
-The contract covers 750 paths and 1,470 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
+The contract covers 758 paths and 1,478 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
 
 ## Authentication
 
@@ -196,7 +196,7 @@ curl -X POST "$BASE/sales/actions/order_confirm" -H "Authorization: Bearer $KEY"
 # {"result": "S00116"}
 ```
 
-Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 206 actions is in `openapi/ACTIONS.md`.
+Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 212 actions is in `openapi/ACTIONS.md`.
 
 ## Companies, idempotency and events
 
@@ -204,7 +204,7 @@ Actions marked `x-read-only: true` in the contract change nothing and are safe t
 
 **Idempotency-Key.** Send any unique string (up to 200 characters) on creates, deletes and actions. A retry with the same key returns the first response instead of repeating the change, even when the retries arrive at the same time. Reusing a key for a different request returns 422 `idempotency_key_reused`.
 
-**Events.** Every business action writes an event (`sales.sales_order.confirmed`, `accounting.journal_entry.posted`, `accounting.journal_entry.paid` ...). React to change by polling `GET /core/events?filter={"id":{"gt":<last id>}}`; `POST /core/actions/event_topics` lists every topic. Administrators can register subscriptions in `/core/webhooks` (`topic_pattern`, `url`, `secret`). The delivery worker that posts them is not part of this repository, so polling `/core/events` is the way to consume events out of the box.
+**Events.** Every business action writes an event (`sales.sales_order.confirmed`, `accounting.journal_entry.posted`, `accounting.journal_entry.paid` ...). React to change by polling `GET /core/events?filter={"id":{"gt":<last id>}}`; `POST /core/actions/event_topics` lists every topic. Administrators can register webhooks in `/core/webhooks` (`topic_pattern`, `url`, `secret`): each event of their company is queued in the transaction that emits it, signed, and delivered at least once with retries; deliveries can be replayed. See [Webhooks](/docs/api-compatibility#webhooks), and [API compatibility](/docs/api-compatibility) for what stays stable between releases.
 
 ## Errors
 

@@ -21,7 +21,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-268 tables · 28 views · 4,043 columns · 206 business actions · 1,044 row-level security policies · 1,470 API operations
+269 tables · 28 views · 4,060 columns · 212 business actions · 1,048 row-level security policies · 1,478 API operations
 
 ---
 
@@ -224,6 +224,8 @@ SORLEAN_POOL_SIZE=10                                        # database connectio
 SORLEAN_SESSION_IDLE=43200                                  # session idle timeout, seconds
 SORLEAN_SESSION_MAX=604800                                  # session absolute lifetime, seconds
 SORLEAN_JOBS_EVERY=600                                      # seconds between runs of the scheduled jobs (0 = off)
+SORLEAN_WORKER_EVERY=5                                      # seconds between webhook and e-mail rounds (0 = off)
+# SORLEAN_AUTO_MIGRATE=0                                    # refuse to start while migrations are pending (upgrade by hand)
 # SORLEAN_RATE_API=1200/60                                  # override any rate limit as <count>/<seconds>
 
 # ── Files in Cloudflare R2 (optional; without it files stay in the database) ─
@@ -262,17 +264,21 @@ sql/20 … 24_*.sql                  accounting: statements and closing, VAT ret
 sql/25 … 27_*.sql                  bank reconciliation: statement import, matching, PSD2 bank feeds
 sql/28_signin.sql                  magic-link sign-in
 sql/29_storefront.sql              the public website's contract: token-gated shop, cart, checkout, leads
+sql/33_operations.sql              business invariants, webhook delivery queue, e-mail claims, operations status
 sql/90_reference_data.sql          251 countries, 152 currencies, 126 languages (from Unicode CLDR)
 sql/99_finalize.sql                conventions applied to every table: RLS, audit, guards, indexes, grants, roles
+migrations/                        one file per schema change since the baseline, the schema a fresh load gives
+                                   (schema.json) and the baseline's (baseline.json): see /docs/upgrades
 packs/be|fr|gb|lu|nl.json          charts of accounts, taxes and tax regimes, built from official national sources
 server/sorlean_api.py              the generic gateway (WSGI)
 server/kv.py                       rate limits, browser sessions and caches: Redis, or in-process without it
 server/storage.py                  attachment bytes in Cloudflare R2 or another S3-compatible store (rules: sql/32_media.sql)
-server/bootstrap.py                first start on a hosted platform: schema, gateway password, company, gunicorn
+server/bootstrap.py                start on a hosted platform: schema or migrations, gateway password, company, gunicorn
+server/worker.py                   sends what the database queued: webhooks (signed, retried) and e-mail
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (750 paths, 1,470 operations), generated
+openapi/sorlean.yaml               the whole API (758 paths, 1,478 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
-openapi/ACTIONS.md                 one-line index of the 206 business actions
+openapi/ACTIONS.md                 one-line index of the 212 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
 storefront/, site.sh               the public storefront: a second, script-free head on the same API
 client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website editor's rich text mode: vendored, its
@@ -283,8 +289,14 @@ client/public/docs/                the Help Docs, served at /docs and inside the
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds
-tests/e2e_api.py                   129 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   134 checks over HTTP as AI agents; every response validated against the spec
+tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
+tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
+tests/integration.py               the example client and webhook receiver against a gateway and the worker
+examples/                          an integration client and webhook receiver; an add-on with its own migrations
 tools/gen_openapi.py               regenerates the contract from a loaded database
+tools/contract_check.py            lists what would break an existing client between two versions of the contract
+tools/bench.py, restore_drill.py   capacity under concurrent users; backup, restore and proof the copy is the business
 tools/gen_stats.py                 measures the figures this README, the landing page and the docs quote (run by test.sh)
 tools/gen_demo_media.py            draws the demo's product photos and staff portraits (demo/media) with an image model
 tools/build_reference_data.py      rebuilds the packs and reference data from official sources
@@ -408,6 +420,9 @@ Errors map as follows:
   references, `count`.
 - **Retries:** an `Idempotency-Key` is claimed in the database before the work runs, so concurrent retries replay
   the first response.
+- **Key scopes:** a key scoped `"sales:write catalog:read"` can do at most that, enforced by the database.
+- **Upgrades:** a start applies pending migrations in one transaction, checked against a fresh install before
+  committing ([Upgrade safely](client/public/docs/upgrades.md)).
 - **Sessions:** `POST /auth/sessions` exchanges a key for an `sorsess_` token. The key stays on the server,
   encrypted, and the session slides with use until it expires or is revoked.
 - **Rate limits:** per user for API calls, the assistant and bank feeds; per address for sign-ins, failed
@@ -484,13 +499,16 @@ RULES THAT NEVER CHANGE
 DEFINITION OF DONE
 1. ./test.sh <scratch_db> passes: every assertion ok, no ERROR. Every new rule has assertions in a
    tests/NN_*.sql file, including the refusal paths and a check with a user who lacks the permission.
-2. The contract is regenerated: python3 tools/gen_openapi.py <db> openapi/ , and the generated files
-   are committed with the SQL that produced them.
-3. HTTP-visible changes have checks in tests/e2e_api.py, and python3 tests/e2e_api.py <scratch_db>
-   passes.
-4. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page
+2. A schema change comes with a migration, migrations/NNNN_<what>.sql, that brings an existing
+   database to the same schema, and python3 tests/upgrade.py passes. Never edit a released migration.
+3. The contract is regenerated: python3 tools/gen_openapi.py <db> openapi/ , and the generated files
+   are committed with the SQL that produced them. python3 tools/contract_check.py lists no breaking
+   change, or the break follows the deprecation rules in client/public/docs/api-compatibility.md.
+4. HTTP-visible changes have checks in tests/e2e_api.py, and python3 tests/e2e_api.py <scratch_db>
+   passes. A new action that takes a record id passes python3 tests/concurrency.py (company isolation).
+5. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page
    registered in manifest.json), plus an entry in whats-new.md.
-5. Your report says what you changed, what you ran and the results, and plainly what you did not
+6. Your report says what you changed, what you ran and the results, and plainly what you did not
    verify.
 ```
 
@@ -534,14 +552,13 @@ and `tools/gen_openapi.py`: the table is secured, audited and in the API. Write 
 Every area has its main flow; not every corner is covered yet. The known gaps, most important first:
 
 **Platform**
-- **Migrations.** There are none yet. The bootstrap loads the schema into an empty database and warns when the SQL
-  files change under an existing one. Demo databases are rebuilt.
-- **Background workers.** Sending e-mail, delivering webhooks and fetching exchange rates are worker processes that
-  read the queue tables. They are not included. Scheduled jobs (`core.job`) do run: a hosted service calls
-  `core.run_due_jobs()` every `SORLEAN_JOBS_EVERY` seconds; elsewhere, call it from pg_cron or any scheduler.
-- **API key scopes** are stored but not enforced by the gateway.
+- **Migrations** start at the baseline (commit 685159a): databases loaded earlier than that are rebuilt, or adopted
+  by hand. Demo databases are rebuilt rather than migrated.
+- **Background workers** deliver webhooks and send e-mail. SMS, push and post deliveries stay queued, and exchange
+  rates are entered by hand or by your own feed (`core.set_rates`).
 - **Translations** are stored but not substituted in lists.
-- **Testing** has been done on small datasets only, with no load testing.
+- **Load** has been measured on one laptop with the demo grown to a few thousand orders
+  ([Run it in production](client/public/docs/operations.md#capacity)), not on production hardware.
 
 **Accounting**
 - **Review before use.** Have an accountant review a localisation pack before keeping statutory books.

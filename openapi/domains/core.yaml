@@ -67,8 +67,8 @@ paths:
       tags:
       - core
       summary: Who am I
-      description: Returns the authenticated user, their roles, permissions per domain and companies. Call it first to learn
-        what you may do.
+      description: Returns the authenticated user, their roles, permissions per domain (narrowed to the API key's scope) and
+        companies. Call it first to learn what you may do.
       responses:
         '200':
           description: The current user.
@@ -106,6 +106,12 @@ paths:
                     type: array
                     items:
                       type: integer
+                  key_scope:
+                    type:
+                    - string
+                    - 'null'
+                    description: The scope of the API key in use (e.g. "sales:write inventory:read"), or null when the key
+                      may do all its user's roles allow.
                   showroom:
                     type: boolean
                     description: 'Public demos only: true for the shared demo seats, whose changes the server refuses with
@@ -513,6 +519,8 @@ paths:
       summary: Create an API key for a user (yourself, or anyone if you are an administrator)
       description: 'Create an API key for a user (yourself, or anyone if you are an administrator). The key is returned once
         and only its hash is stored — keep it safe. Use a dedicated user of kind agent with narrow roles for each AI agent.
+        p_scope narrows the key below its user''s roles: "domain:level" pairs such as "sales:write inventory:read" (write
+        implies read, * means every domain); a key with a scope can only create keys within it.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -626,6 +634,69 @@ paths:
                 type: object
                 properties:
                   result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/check_invariants:
+    post:
+      operationId: core_check_invariants
+      tags:
+      - core
+      summary: Check the invariants no business state may break
+      description: 'Check the invariants no business state may break: posted entries balance, no line is reconciled beyond
+        its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open
+        movements hold, done transfers have nothing left to move, cancelled orders ship nothing. Returns one row per violation
+        (none: all is well), limited to the rows you may see. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: core.check_invariants
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        check_name:
+                          type: string
+                        company_id:
+                          type: integer
+                          format: int64
+                        entity:
+                          type: string
+                        entity_id:
+                          type: integer
+                          format: int64
+                        detail:
+                          type: string
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -866,6 +937,57 @@ paths:
                     type:
                     - string
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/ops_status:
+    post:
+      operationId: core_ops_status
+      tags:
+      - core
+      summary: What an operator needs to know, for the companies of the request
+      description: 'What an operator needs to know, for the companies of the request: webhook and e-mail queues (pending,
+        retrying, dead, failed, oldest), failed and overdue jobs, the last event, and a list of problems, each with whether
+        retrying is safe and what to do. status is ok, degraded or failing. p_with_invariants also runs core.check_invariants()
+        (slower). Administrators only; read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: core.ops_status
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                with_invariants:
+                  type: boolean
+                  default: false
+                  description: With invariants.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1383,6 +1505,134 @@ paths:
                 type: object
                 properties:
                   result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/webhook_delivery_retry:
+    post:
+      operationId: core_webhook_delivery_retry
+      tags:
+      - core
+      summary: Try one delivery again now, from its first attempt
+      description: 'Try one delivery again now, from its first attempt.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.webhook_delivery_retry
+      x-when:
+        status:
+        - pending
+        - delivered
+        - dead
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_id:
+                  type: integer
+                  format: int64
+                  description: Id of the delivery.
+                  x-references: core.webhook_delivery
+              required:
+              - delivery_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/webhook_replay:
+    post:
+      operationId: core_webhook_replay
+      tags:
+      - core
+      summary: Send events to a webhook again
+      description: 'Send events to a webhook again. Without a range: every dead delivery (after the endpoint is fixed). With
+        p_from_event_id / p_to_event_id: every matching event in the range, delivered or not, including events from before
+        the webhook existed (to rebuild a receiver). Receivers deduplicate by X-Sorlean-Event-Id. Returns the number of deliveries
+        queued.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.webhook_replay
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                webhook_id:
+                  type: integer
+                  format: int64
+                  description: Id of the webhook.
+                  x-references: core.webhook
+                from_event_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.event
+                to_event_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.event
+              required:
+              - webhook_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -9890,6 +10140,127 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /core/webhook_deliveries:
+    get:
+      operationId: core_webhook_delivery_list
+      tags:
+      - core
+      summary: List webhook deliveries
+      description: 'One event to send to one webhook, with its attempts. pending (waiting for its next attempt) -> delivering
+        (a worker holds it until next_attempt_at) -> delivered, or dead after the last attempt. Replay with core.webhook_replay
+        or core.webhook_delivery_retry.
+
+
+        Returns a page of core.webhook_delivery rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: webhook_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where webhook_id equals this value.
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where event_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - delivering
+          - delivered
+          - dead
+        description: Only rows where status equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreWebhookDelivery'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /core/webhook_deliveries/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_webhook_delivery_get
+      tags:
+      - core
+      summary: Get a webhook delivery
+      description: Returns one core.webhook_delivery row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreWebhookDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /core/webhooks:
     get:
       operationId: core_webhook_list
@@ -9897,7 +10268,8 @@ paths:
       - core
       summary: List webhooks
       description: 'Subscription delivering core.event rows whose topic matches topic_pattern (SQL LIKE) to an HTTP endpoint,
-        signed with secret.
+        signed with secret. Each event is queued for each matching webhook in the transaction that emits it (core.webhook_delivery)
+        and sent by the worker (server/worker.py), retried with backoff until it succeeds or is dead.
 
 
         Returns a page of core.webhook rows (table), filtered by the query parameters, restricted to what the user may see.'
@@ -9921,6 +10293,13 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -9928,6 +10307,7 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Count'
       - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
       - $ref: '#/components/parameters/Companies'
       responses:
         '200':
@@ -10012,6 +10392,7 @@ paths:
       description: Returns one core.webhook row by id.
       parameters:
       - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
       - $ref: '#/components/parameters/Companies'
       responses:
         '200':
@@ -12609,7 +12990,9 @@ components:
           type:
           - string
           - 'null'
-          description: Optional restriction of an API key to listed domains, e.g. "sales:read inventory:write".
+          description: 'Optional restriction of an API key to listed domains and levels, e.g. "sales:write inventory:read"
+            (write implies read; * means every domain). The key can then do at most that, and never more than its user''s
+            roles. NULL: the user''s roles.'
         expires_at:
           type:
           - string
@@ -12657,7 +13040,9 @@ components:
           type:
           - string
           - 'null'
-          description: Optional restriction of an API key to listed domains, e.g. "sales:read inventory:write".
+          description: 'Optional restriction of an API key to listed domains and levels, e.g. "sales:write inventory:read"
+            (write implies read; * means every domain). The key can then do at most that, and never more than its user''s
+            roles. NULL: the user''s roles.'
         expires_at:
           type:
           - string
@@ -15540,7 +15925,8 @@ components:
     CoreWebhook:
       type: object
       description: Subscription delivering core.event rows whose topic matches topic_pattern (SQL LIKE) to an HTTP endpoint,
-        signed with secret.
+        signed with secret. Each event is queued for each matching webhook in the transaction that emits it (core.webhook_delivery)
+        and sent by the worker (server/worker.py), retried with backoff until it succeeds or is dead.
       properties:
         id:
           type: integer
@@ -15588,22 +15974,126 @@ components:
           type:
           - string
           - 'null'
-          description: Secret.
+          description: Key of the HMAC-SHA256 signature sent with every delivery (header X-Sorlean-Signature); write-only,
+            never returned by the API.
+          writeOnly: true
         headers:
           description: Headers.
         last_event_id:
           type: integer
           format: int64
-          description: Last event id.
+          description: Highest event id delivered so far; deliveries move it forward.
           default: 0
         failure_count:
           type: integer
-          description: Failure count.
+          description: Failed delivery attempts since the last success; a success sets it back to 0.
           default: 0
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'The company whose events it receives. Set to the request''s company when left empty: only the schema
+            owner registers a webhook for every company. Id of a core.company row.'
+    CoreWebhookDelivery:
+      type: object
+      description: One event to send to one webhook, with its attempts. pending (waiting for its next attempt) -> delivering
+        (a worker holds it until next_attempt_at) -> delivered, or dead after the last attempt. Replay with core.webhook_replay
+        or core.webhook_delivery_retry.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        webhook_id:
+          type: integer
+          format: int64
+          x-references: core.webhook
+          description: Id of a core.webhook row.
+        event_id:
+          type: integer
+          format: int64
+          x-references: core.event
+          description: Id of a core.event row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        status:
+          type: string
+          enum:
+          - pending
+          - delivering
+          - delivered
+          - dead
+          description: pending, delivering, delivered or dead (server set).
+          readOnly: true
+        attempts:
+          type: integer
+          description: Attempts made so far (server set); a delivery is dead after 10.
+          readOnly: true
+        next_attempt_at:
+          type: string
+          format: date-time
+          description: When it is tried next; while delivering, when the worker's hold on it lapses (server set).
+          readOnly: true
+        delivered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Delivered timestamp.
+        last_status_code:
+          type:
+          - integer
+          - 'null'
+          description: HTTP status of the last attempt; empty when the endpoint could not be reached (server set).
+          readOnly: true
+        last_error:
+          type:
+          - string
+          - 'null'
+          description: Last error.
+        history:
+          description: 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).'
+          readOnly: true
     CoreWebhookInput:
       type: object
       description: Writable fields of core.webhook.
@@ -15623,22 +16113,32 @@ components:
           type:
           - string
           - 'null'
-          description: Secret.
+          description: Key of the HMAC-SHA256 signature sent with every delivery (header X-Sorlean-Signature); write-only,
+            never returned by the API.
+          writeOnly: true
         headers:
           description: Headers.
         last_event_id:
           type: integer
           format: int64
-          description: Last event id.
+          description: Highest event id delivered so far; deliveries move it forward.
           default: 0
         failure_count:
           type: integer
-          description: Failure count.
+          description: Failed delivery attempts since the last success; a success sets it back to 0.
           default: 0
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'The company whose events it receives. Set to the request''s company when left empty: only the schema
+            owner registers a webhook for every company. Id of a core.company row.'
     CoreWorkCalendar:
       type: object
       description: Working schedule (weekly pattern) used for employees, work centres and lead-time maths.

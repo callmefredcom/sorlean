@@ -264,7 +264,7 @@ comment on function catalog.price(bigint, numeric, bigint, date, int) is '@actio
 create function catalog.generate_variants(p_product_id bigint) returns int language plpgsql as $$
 declare v_combo bigint[]; v_key text; n int := 0; v_id bigint;
 begin
-  perform core.require('catalog', 'write');
+  perform core.require_row('catalog.product', p_product_id, 'write');
   for v_combo in
     with recursive attrs as (
       select av.attribute_id, array_agg(av.id order by av.sequence, av.id) as vals,

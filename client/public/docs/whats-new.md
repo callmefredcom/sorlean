@@ -2,6 +2,16 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — upgrades, integrations and operations you can rely on
+
+- **Upgrades without rebuilding.** A start now applies the release's migrations to an existing database, all in one transaction, and checks the result against a fresh install before committing: the database is upgraded exactly, or not at all. A database loaded before migrations existed is adopted when its schema is the baseline's. `SORLEAN_AUTO_MIGRATE=0` lets you upgrade by hand after a backup. See [Upgrade safely](/docs/upgrades).
+- **API key scopes are enforced.** `"sales:write catalog:read"` limits a key in the database itself, never above its user's roles, and `GET /me` reports it. See [Security](/docs/security#api-keys).
+- **Webhooks are delivered.** Each event is queued for each matching webhook in the transaction that emits it, signed with HMAC-SHA256, retried with backoff, recorded attempt by attempt in `/core/webhook_deliveries`, and replayable (`core.webhook_replay`). A webhook receives its own company's events only. E-mail queued by the database is sent through your provider. See [API compatibility and integrations](/docs/api-compatibility#webhooks).
+- **What failed, and whether to retry.** `core.ops_status` lists queues, dead deliveries, refused or uncertain e-mails, failed and overdue jobs, each with whether a retry is safe and what to do; `core.check_invariants` proves the books balance and stock adds up. See [Run it in production](/docs/operations).
+- **Blocked invoices explain themselves.** Drafts that cannot be posted are listed under **Needs attention** on the Invoices board, with every reason (no customer, a locked period, an archived account ...), the field to fix and how. `accounting.journal_entry_blockers` makes the same checks as posting, in the same order.
+- **Fixes found by the new contention tests.** Two clerks paying the same invoice at the same moment recorded two payments; now the second is refused as a retry would be. Three actions let an administrator of one company change another's records (variants, workflow versions, fiscal years); they now check the company. Simultaneous first requests after a change of field permissions could fail; they now wait for each other.
+- **E-mails queued before this release** (when nothing sent them) are marked failed by the upgrade instead of going out weeks late: `ops_status` lists them and `comms.delivery_retry` sends the ones still wanted.
+
 ## 18 December 2026 — thumbnails and image sizes
 
 - **Thumbnails in tables.** Every list whose records have images (products, employees) shows the main one beside the name; a click opens the record's images in a lightbox. See [Files and images](/docs/files).

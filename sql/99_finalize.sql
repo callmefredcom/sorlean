@@ -236,6 +236,11 @@ begin
   if v_read is null and v_write is null then return 'erp_api'; end if;
   v_name := 'erp_api_' || left(md5(current_database() || '|' || coalesce(v_read::text, '') || '|' || coalesce(v_write::text, '')), 16);
   if exists (select 1 from core.request_profile where name = v_name) then return v_name; end if;
+  -- requests preparing profiles at the same time would grant columns of the same tables at once ("tuple concurrently
+  -- updated"): one prepares its role while the others wait, then find theirs ready or prepare it in turn (rare: once per
+  -- profile, after a change of field permissions)
+  perform pg_advisory_xact_lock(hashtext('sorlean.request_role'));
+  if exists (select 1 from core.request_profile where name = v_name) then return v_name; end if;
   if not exists (select 1 from pg_roles where rolname = v_name) then
     begin
       execute format('create role %I nologin in role erp_api', v_name);
@@ -308,8 +313,8 @@ declare
   c_admin_write constant text[] := array['core.rls_rule','core.app_user','core.user_company','core.role','core.role_grant','core.user_role','core.company','core.setting',
         'core.setting_definition','core.sequence','core.job','core.webhook','core.automation','core.hook','core.custom_field','core.currency','core.country',
         'core.region','core.language','core.certificate','core.device','core.audit_log','core.event','core.report_template',
-        'core.llm_price','core.llm_call','core.workflow_run','core.workflow_step_run','core.attachment_slot'];
-  c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential'];
+        'core.llm_price','core.llm_call','core.workflow_run','core.workflow_step_run','core.attachment_slot','core.webhook_delivery'];
+  c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential','core.webhook_delivery'];
   -- tables every signed-in user may read whatever their roles (reference data needed to use anything)
   c_public_read constant text[] := array['core.currency','core.country','core.region','core.language','core.unit','core.lookup','core.stage','core.tag',
         'core.setting_definition','core.custom_field','core.translation','core.currency_rate','core.llm_price','core.attachment_slot'];

@@ -185,6 +185,66 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /comms/actions/delivery_retry:
+    post:
+      operationId: comms_delivery_retry
+      tags:
+      - comms
+      summary: Queue failed e-mails again, or e-mails stuck in sending after a worker stopped
+      description: 'Queue failed e-mails again, or e-mails stuck in sending after a worker stopped. A failed e-mail was refused
+        by the provider and is safe to retry; one in sending may already have been sent: check the provider''s log first.
+        Returns the number queued.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: comms.delivery_retry
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the deliverys.
+                  x-references: comms.delivery
+              required:
+              - delivery_ids
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /comms/actions/post_message:
     post:
       operationId: comms_post_message
@@ -2529,6 +2589,7 @@ paths:
           type: string
           enum:
           - queued
+          - sending
           - sent
           - delivered
           - read
@@ -5170,13 +5231,15 @@ components:
           type: string
           enum:
           - queued
+          - sending
           - sent
           - delivered
           - read
           - bounced
           - failed
           - cancelled
-          description: queued -> sent -> delivered -> read, or bounced / failed / cancelled.
+          description: 'queued -> sending (a worker has it) -> sent -> delivered -> read, or bounced / failed / cancelled.
+            A delivery left in sending has an unknown outcome: the provider may have accepted it.'
           default: queued
         failure_reason:
           type:
@@ -5254,13 +5317,15 @@ components:
           type: string
           enum:
           - queued
+          - sending
           - sent
           - delivered
           - read
           - bounced
           - failed
           - cancelled
-          description: queued -> sent -> delivered -> read, or bounced / failed / cancelled.
+          description: 'queued -> sending (a worker has it) -> sent -> delivered -> read, or bounced / failed / cancelled.
+            A delivery left in sending has an unknown outcome: the provider may have accepted it.'
           default: queued
         failure_reason:
           type:

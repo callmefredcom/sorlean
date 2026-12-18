@@ -77,7 +77,7 @@ create table comms.delivery (
   channel     text not null check (channel in ('inbox','email','sms','push','post','whatsapp')),
   party_id  bigint references core.party on delete cascade,
   address     text,
-  state       text not null default 'queued' check (state in ('queued','sent','delivered','read','bounced','failed','cancelled')),
+  state       text not null default 'queued' check (state in ('queued','sending','sent','delivered','read','bounced','failed','cancelled')),
   failure_reason text,
   provider_ref text,
   server_id   bigint,
@@ -87,7 +87,7 @@ create table comms.delivery (
   cost        numeric
 );
 comment on table comms.delivery is 'One recipient x transport of a message: the outbound queue and the per-recipient status / inbox. Workers pick rows in state queued.';
-comment on column comms.delivery.state is 'queued -> sent -> delivered -> read, or bounced / failed / cancelled.';
+comment on column comms.delivery.state is 'queued -> sending (a worker has it) -> sent -> delivered -> read, or bounced / failed / cancelled. A delivery left in sending has an unknown outcome: the provider may have accepted it.';
 create index on comms.delivery (state, scheduled_at) where state = 'queued';
 create index on comms.delivery (party_id, channel) where read_at is null;
 

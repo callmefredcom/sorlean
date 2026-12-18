@@ -891,6 +891,7 @@ comment on function core.workflow_check(bigint) is '@action Check now: re-evalua
 create function core.workflow_new_version(p_workflow_id bigint) returns bigint language plpgsql set app.action = 'on' set app.workflow_copy = 'on' as $$
 declare w core.workflow; v_new bigint; v_version int; s core.workflow_step; v_sid bigint; v_map jsonb := '{}';
 begin
+  perform core.require_row('core.workflow', p_workflow_id, 'write');   -- another company's workflow is not found
   select * into w from core.workflow where id = p_workflow_id and deleted_at is null;
   if not found then perform core.fail('not_found', format('workflow %s not found', p_workflow_id)); end if;
   if not (core.is_maintenance() or core.is_trusted() or core.workflow_designer_of(w.id)) then

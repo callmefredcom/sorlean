@@ -323,7 +323,7 @@ create table core.credential (
 create unique index credential_api_key_hash on core.credential (secret_hash) where kind = 'api_key' and secret_hash is not null;   -- core.authenticate, every request
 comment on table core.credential is 'Extra sign-in factors and API keys. Agents authenticate with kind = api_key.';
 comment on column core.credential.secret_hash is 'Hash of the secret; never returned by the API.';
-comment on column core.credential.scope is 'Optional restriction of an API key to listed domains, e.g. "sales:read inventory:write".';
+comment on column core.credential.scope is 'Optional restriction of an API key to listed domains and levels, e.g. "sales:write inventory:read" (write implies read; * means every domain). The key can then do at most that, and never more than its user''s roles. NULL: the user''s roles.';
 
 create table core.role (
   like core._base including all,
@@ -349,11 +349,21 @@ create table core.user_role (
 );
 comment on table core.user_role is 'Roles held by a user.';
 
+create function core.scope_allows(p_scope text, p_domain text, p_level text) returns boolean language sql immutable parallel safe as $$
+  select p_scope is null or exists (
+    select 1 from regexp_split_to_table(btrim(p_scope), '[\s,]+') t
+     where split_part(t, ':', 1) in (p_domain, '*')
+       and array_position(array['read','write','admin'], split_part(t, ':', 2)) >= array_position(array['read','write','admin'], p_level))
+$$;
+comment on function core.scope_allows(text, text, text) is 'True when an API key scope ("sales:write inventory:read", "*:read"; NULL = no restriction) allows the level in the domain. write implies read, admin implies both.';
+
 -- plpgsql rather than sql: its statements' plans are cached, which matters because row-level security evaluates
 -- this once per query, and core.can_see runs one query per attached row
 create function core.perm_scope(p_domain text, p_level text) returns text
 language plpgsql stable security definer set search_path = core, pg_temp as $$
 begin
+  -- a scoped API key narrows its user's roles, whatever they are (set by core.begin_request for the transaction)
+  if not core.scope_allows(nullif(current_setting('app.key_scope', true), ''), p_domain, p_level) then return null; end if;
   if (select kind from core.app_user where id = core.uid()) = 'system' then return 'all'; end if;
   return (select g.scope
             from core.user_role ur
@@ -365,7 +375,7 @@ begin
            order by array_position(array['all','own','party'], g.scope)
            limit 1);
 end $$;
-comment on function core.perm_scope(text, text) is 'Widest row scope (all > own > party) the current user has in a domain at the given level; NULL = no access.';
+comment on function core.perm_scope(text, text) is 'Widest row scope (all > own > party) the current user has in a domain at the given level, within the scope of the API key in use; NULL = no access.';
 
 create function core.my_party_id() returns bigint
 language sql stable security definer set search_path = core, pg_temp as
@@ -829,6 +839,10 @@ begin
     execute format('select %s($1, $2)', h.handler::regproc) using p_entity_id, p_payload;
     perform core.trust_end();
   end loop;
+  -- webhooks get the event in this same transaction (sql/33_operations.sql): delivered if and only if it commits
+  if to_regproc('core.webhook_enqueue') is not null then
+    perform core.webhook_enqueue(v_id, p_topic, coalesce(p_company_id, core.company_id()));
+  end if;
   -- workflows start and advance on events (sql/19_workflow.sql); resolved at run time so this file loads on its own
   if to_regproc('core.workflow_on_event') is not null then
     perform core.trust_begin();
@@ -837,7 +851,7 @@ begin
   end if;
   perform pg_notify('erp_event', json_build_object('id', v_id, 'topic', p_topic, 'entity', p_entity, 'entity_id', p_entity_id)::text);
 end $$;
-comment on function core.emit(text, text, bigint, jsonb, bigint) is 'Record a business event in the outbox, run in-database hooks, and NOTIFY listeners.';
+comment on function core.emit(text, text, bigint, jsonb, bigint) is 'Record a business event in the outbox, queue it for matching webhooks, run in-database hooks and workflows, and NOTIFY listeners.';
 
 create table core.webhook (
   like core._base including all,
@@ -848,9 +862,21 @@ create table core.webhook (
   headers     jsonb not null default '{}',
   last_event_id bigint not null default 0,
   failure_count int not null default 0,
-  active      boolean not null default true
+  active      boolean not null default true,
+  company_id  bigint references core.company default core.company_id()
 );
-comment on table core.webhook is 'Subscription delivering core.event rows whose topic matches topic_pattern (SQL LIKE) to an HTTP endpoint, signed with secret.';
+comment on table core.webhook is 'Subscription delivering core.event rows whose topic matches topic_pattern (SQL LIKE) to an HTTP endpoint, signed with secret. Each event is queued for each matching webhook in the transaction that emits it (core.webhook_delivery) and sent by the worker (server/worker.py), retried with backoff until it succeeds or is dead.';
+comment on column core.webhook.secret is 'Key of the HMAC-SHA256 signature sent with every delivery (header X-Sorlean-Signature); write-only, never returned by the API.';
+comment on column core.webhook.last_event_id is 'Highest event id delivered so far; deliveries move it forward.';
+comment on column core.webhook.failure_count is 'Failed delivery attempts since the last success; a success sets it back to 0.';
+comment on column core.webhook.company_id is 'The company whose events it receives. Set to the request''s company when left empty: only the schema owner registers a webhook for every company.';
+
+create function core.webhook_company() returns trigger language plpgsql as $$
+begin
+  if new.company_id is null and not core.is_maintenance() then new.company_id := core.company_id(); end if;
+  return new;
+end $$;
+create trigger webhook_company before insert or update of company_id on core.webhook for each row execute function core.webhook_company();
 
 create table core.automation (
   like core._base including all,

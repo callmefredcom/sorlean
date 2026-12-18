@@ -897,47 +897,75 @@ create constraint trigger journal_line_balanced after insert or update or delete
 -- =====================================================================
 -- Actions: posting, reversing, reconciling, paying
 -- =====================================================================
+create function accounting.lock_date(p_company_id bigint, p_journal_type text) returns date language sql stable as $$
+  select greatest(c.books_locked_until, case when p_journal_type = 'sale' then c.sales_locked_until end,
+                  case when p_journal_type = 'purchase' then c.purchases_locked_until end)
+    from core.company c where c.id = p_company_id
+$$;
+comment on function accounting.lock_date(bigint, text) is 'Last locked day for entries of a journal type in a company (books, plus sales or purchases); null when nothing is locked.';
+
 create function accounting.check_lock_date(p_company_id bigint, p_date date, p_journal_type text) returns void language plpgsql stable as $$
-declare c core.company;
 begin
-  select * into c from core.company where id = p_company_id;
-  if p_date <= coalesce(c.books_locked_until, '-infinity')
-     or (p_journal_type = 'sale' and p_date <= coalesce(c.sales_locked_until, '-infinity'))
-     or (p_journal_type = 'purchase' and p_date <= coalesce(c.purchases_locked_until, '-infinity')) then
+  if p_date <= coalesce(accounting.lock_date(p_company_id, p_journal_type), '-infinity') then
     perform core.fail('period_locked', format('the accounting period containing %s is locked', p_date),
                       'Use a later accounting date or ask an accountant to change the lock date.');
   end if;
 end $$;
 
+create function accounting.journal_entry_blockers(p_journal_entry_ids bigint[])
+returns table (journal_entry_id bigint, code text, message text, hint text, field text) language sql stable as $$
+  -- what stops each draft entry from being posted, in the order accounting.journal_entry_post checks it
+  select x.id, x.code, x.message, x.hint, x.field from (
+    select m.id, 1 as rank, 'party_required' as code, 'an invoice needs a party' as message,
+           case when m.type like 'customer_%' then 'Choose the customer.' else 'Choose the vendor.' end as hint, 'party_id' as field
+      from accounting.journal_entry m where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type <> 'entry' and m.party_id is null
+    union all
+    select m.id, 2, 'negative_total', 'an invoice total cannot be negative', 'Create a credit note instead.', 'gross_total'
+      from accounting.journal_entry m where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type <> 'entry' and m.gross_total < 0
+    union all
+    select m.id, 3, 'move_empty', 'the entry has no lines', 'Add at least one line.', 'lines'
+      from accounting.journal_entry m where m.id = any(p_journal_entry_ids) and m.state = 'draft'
+       and not exists (select 1 from accounting.journal_line l where l.journal_entry_id = m.id and l.kind not in ('section','note'))
+    union all
+    select m.id, 4, 'period_locked', format('the accounting period containing %s is locked', m.date),
+           format('Use a date after %s, or ask an accountant to change the lock date.', accounting.lock_date(m.company_id, j.type)), 'date'
+      from accounting.journal_entry m join accounting.journal j on j.id = m.journal_id
+     where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.date <= coalesce(accounting.lock_date(m.company_id, j.type), '-infinity')
+    union all
+    select m.id, 5, 'entry_unbalanced', format('debits and credits differ by %s', sum(l.debit - l.credit)), 'Add or correct a line so the entry balances.', 'lines'
+      from accounting.journal_entry m join accounting.journal_line l on l.journal_entry_id = m.id
+     where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type = 'entry' group by m.id having sum(l.debit - l.credit) <> 0
+    union all
+    select m.id, 6, 'account_inactive', format('the entry uses the archived account %s %s', min(a.code), min(a.name)),
+           'Choose an active account on that line, or reactivate the account.', 'lines'
+      from accounting.journal_entry m join accounting.journal_line l on l.journal_entry_id = m.id join accounting.account a on a.id = l.account_id and not a.active
+     where m.id = any(p_journal_entry_ids) and m.state = 'draft' group by m.id
+  ) x order by x.id, x.rank
+$$;
+comment on function accounting.journal_entry_blockers(bigint[]) is '@action Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party, a negative total, no line, a locked period, unbalanced lines, an archived account. The same checks, in the same order, as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.';
+
 create function accounting.journal_entry_post(p_journal_entry_id bigint) returns text language plpgsql set app.action = 'on' as $$
-declare m accounting.journal_entry; j accounting.journal; v_diff numeric; v_prev text; v_name text;
+declare m accounting.journal_entry; j accounting.journal; v_diff numeric; v_prev text; v_name text; b record;
 begin
   perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
   select * into m from accounting.journal_entry where id = p_journal_entry_id for update;
   if not found then perform core.fail('not_found', format('journal entry %s not found', p_journal_entry_id)); end if;
   if m.state <> 'draft' then perform core.fail('entry_not_draft', format('entry is %s, only draft entries can be posted', m.state)); end if;
   select * into j from accounting.journal where id = m.journal_id;
+  -- the checks are accounting.journal_entry_blockers, so a screen can list every problem before anyone posts
+  select * into b from accounting.journal_entry_blockers(array[m.id]) x where x.code = 'party_required';
+  if found then perform core.fail(b.code, b.message, b.hint, b.field); end if;
   if m.type <> 'entry' then
-    if m.party_id is null then perform core.fail('party_required', 'an invoice needs a party'); end if;
     if m.invoiced_on is null then
       update accounting.journal_entry set invoiced_on = current_date where id = m.id;
     end if;
     perform accounting.journal_entry_sync(m.id);
     select * into m from accounting.journal_entry where id = p_journal_entry_id;
-    if m.type like 'vendor_%' and m.gross_total < 0 or m.type like 'customer_%' and m.gross_total < 0 then
-      perform core.fail('negative_total', 'an invoice total cannot be negative', 'Create a credit note instead.');
-    end if;
   end if;
-  if not exists (select 1 from accounting.journal_line where journal_entry_id = m.id and kind not in ('section','note')) then
-    perform core.fail('move_empty', 'the entry has no lines');
-  end if;
-  perform accounting.check_lock_date(m.company_id, m.date, j.type);
+  select * into b from accounting.journal_entry_blockers(array[m.id]) x limit 1;
+  if found then perform core.fail(b.code, b.message, b.hint, b.field); end if;
   select sum(debit - credit) into v_diff from accounting.journal_line where journal_entry_id = m.id;
-  if v_diff <> 0 then perform core.fail('entry_unbalanced', format('debits and credits differ by %s', v_diff)); end if;
-  if exists (select 1 from accounting.journal_line l join accounting.account a on a.id = l.account_id
-              where l.journal_entry_id = m.id and not a.active) then
-    perform core.fail('account_inactive', 'the entry uses an archived account');
-  end if;
+  if v_diff <> 0 then perform core.fail('entry_unbalanced', format('debits and credits differ by %s', v_diff)); end if;   -- an invoice whose lines do not balance after syncing
 
   v_name := coalesce(m.name, core.next_number('accounting.' || j.code || case when m.type like '%credit_note' then '.refund' else '' end, m.company_id, m.date,
                  case when m.type like '%credit_note' then 'R' else '' end || j.code || '/{year}/', 'yearly'));
@@ -1304,6 +1332,9 @@ declare v record; v_pay bigint; v_entry bigint; v_lines bigint[]; v_acc bigint; 
         v_disc_due numeric; v_any boolean; v_inv bigint; v_de bigint;
 begin
   perform core.require('accounting', 'write');
+  perform core.require_row('accounting.journal_entry', x, 'read') from unnest(p_journal_entry_ids) x;
+  -- clerks paying the same invoice at once: the second waits here, then reads what the first left due (nothing_to_pay)
+  perform 1 from accounting.journal_entry where id = any(p_journal_entry_ids) order by id for update;
   select count(distinct (m.company_id, core.account_holder(m.party_id), m.currency_id, m.type like 'customer_%' = (m.type not like '%credit_note'))) as n,
          min(m.company_id) as company_id, min(m.party_id) as party_id, min(m.currency_id) as currency_id,
          sum(case when m.type in ('customer_invoice','vendor_credit_note','customer_receipt') then m.balance_due else -m.balance_due end) as due,
@@ -1314,7 +1345,6 @@ begin
   if v.n > 1 then perform core.fail('payment_mixed', 'invoices paid together must share company, party, currency and direction'); end if;
   if not v.all_posted then perform core.fail('entry_not_posted', 'only posted invoices can be paid'); end if;
   if v.due = 0 then perform core.fail('nothing_to_pay', 'the invoices are already fully paid'); end if;
-  perform core.require_row('accounting.journal_entry', x, 'read') from unnest(p_journal_entry_ids) x;
   select array_agg(l.id), min(l.account_id) into v_lines, v_acc
     from accounting.journal_line l where l.journal_entry_id = any(p_journal_entry_ids) and l.kind = 'payment_term' and l.balance_due <> 0;
   v_cur := coalesce(p_currency_id, v.currency_id);

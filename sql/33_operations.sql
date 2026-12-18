@@ -1,0 +1,284 @@
+-- =====================================================================
+-- Operations: the invariants every business must keep, whatever happened (concurrent requests, retries, failed
+-- actions, upgrades). Tests run core.check_invariants() after contention and failure; operators run it after a
+-- restore or an upgrade, and the gateway's /health/ready reports it.
+-- =====================================================================
+
+create function core.check_invariants() returns table (check_name text, company_id bigint, entity text, entity_id bigint, detail text)
+language sql stable as $$
+  -- 1. every posted entry balances
+  select 'entry_unbalanced', m.company_id, 'accounting.journal_entry', m.id, format('%s: debits - credits = %s', m.name, sum(l.debit - l.credit))
+    from accounting.journal_entry m join accounting.journal_line l on l.journal_entry_id = m.id
+   where m.state = 'posted' group by m.id having sum(l.debit - l.credit) <> 0
+  union all
+  -- 2. a line never has more left to settle than it carries, nor the opposite sign (over-reconciled)
+  select 'over_reconciled', l.company_id, 'accounting.journal_line', l.id, format('balance %s, still due %s', l.debit - l.credit, l.balance_due)
+    from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+   where l.balance_due <> 0 and (sign(l.balance_due) <> sign(l.debit - l.credit) or abs(l.balance_due) > abs(l.debit - l.credit))
+  union all
+  -- 3. a fully matched group has nothing left due
+  select 'matched_but_due', l.company_id, 'accounting.journal_line', l.id, format('matching %s but %s still due', l.matching_ref, l.balance_due)
+    from accounting.journal_line l where l.matching_ref is not null and l.balance_due <> 0
+  union all
+  -- 4. stock on hand is the sum of the stock movements done
+  select 'stock_drift', coalesce(s.company_id, n.company_id), 'inventory.stock_level', s.id,
+         format('variant %s at location %s: on hand %s, movements say %s', coalesce(s.variant_id, n.variant_id), coalesce(s.location_id, n.location_id),
+                coalesce(s.quantity, 0), coalesce(n.qty, 0))
+    from (select q.*, coalesce(q.lot_id, 0) as k_lot, coalesce(q.package_id, 0) as k_pack, coalesce(q.owner_id, 0) as k_owner
+            from inventory.stock_level q) s
+    full join (select x.company_id, x.variant_id, x.location_id, coalesce(x.lot_id, 0) as k_lot, coalesce(x.package_id, 0) as k_pack,
+                      coalesce(x.owner_id, 0) as k_owner, sum(x.qty) as qty
+                 from (select ml.company_id, ml.variant_id, ml.source_location_id as location_id, ml.lot_id, ml.package_id, ml.owner_id, -ml.quantity as qty
+                         from inventory.movement_line ml join inventory.movement m on m.id = ml.movement_id and m.state = 'done'
+                       union all
+                       select ml.company_id, ml.variant_id, ml.dest_location_id, ml.lot_id, coalesce(ml.result_package_id, ml.package_id), ml.owner_id, ml.quantity
+                         from inventory.movement_line ml join inventory.movement m on m.id = ml.movement_id and m.state = 'done') x
+                 join inventory.location lo on lo.id = x.location_id and lo.kind in ('internal', 'transit')
+                 join catalog.variant v on v.id = x.variant_id join catalog.product p on p.id = v.product_id and p.is_stocked
+                group by 1, 2, 3, 4, 5, 6) n
+      on n.variant_id = s.variant_id and n.location_id = s.location_id and n.k_lot = s.k_lot and n.k_pack = s.k_pack and n.k_owner = s.k_owner
+   where coalesce(s.quantity, 0) <> coalesce(n.qty, 0)
+  union all
+  -- 5. what is reserved is what open movements hold
+  select 'reservation_drift', coalesce(s.company_id, r.company_id), 'inventory.stock_level', s.id,
+         format('variant %s at location %s: reserved %s, open movements hold %s', coalesce(s.variant_id, r.variant_id), coalesce(s.location_id, r.location_id),
+                coalesce(s.reserved_qty, 0), coalesce(r.qty, 0))
+    from (select q.*, coalesce(q.lot_id, 0) as k_lot, coalesce(q.package_id, 0) as k_pack, coalesce(q.owner_id, 0) as k_owner
+            from inventory.stock_level q) s
+    full join (select ml.company_id, ml.variant_id, ml.source_location_id as location_id, coalesce(ml.lot_id, 0) as k_lot, coalesce(ml.package_id, 0) as k_pack,
+                      coalesce(ml.owner_id, 0) as k_owner, sum(ml.quantity) as qty
+                 from inventory.movement_line ml join inventory.movement m on m.id = ml.movement_id and m.state not in ('done', 'cancelled')
+                where ml.is_reserved group by 1, 2, 3, 4, 5, 6) r
+      on r.variant_id = s.variant_id and r.location_id = s.location_id and r.k_lot = s.k_lot and r.k_pack = s.k_pack and r.k_owner = s.k_owner
+   where coalesce(s.reserved_qty, 0) <> coalesce(r.qty, 0)
+  union all
+  -- 6. a done transfer has nothing left to move
+  select 'transfer_half_done', t.company_id, 'inventory.transfer', t.id, format('%s is done but %s of its movements are not', t.name, count(*))
+    from inventory.transfer t join inventory.movement m on m.transfer_id = t.id and m.state not in ('done', 'cancelled')
+   where t.state = 'done' group by t.id
+  union all
+  -- 7. a cancelled order ships nothing more
+  select 'order_open_moves', o.company_id, 'sales.sales_order', o.id, format('%s is cancelled but movement %s is %s', o.name, m.id, m.state)
+    from sales.sales_order o join inventory.transfer t on t.group_key = 'sales.sales_order:' || o.id
+    join inventory.movement m on m.transfer_id = t.id and m.state not in ('done', 'cancelled')
+   where o.state = 'cancelled'
+$$;
+comment on function core.check_invariants() is '@action Check the invariants no business state may break: posted entries balance, no line is reconciled beyond its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open movements hold, done transfers have nothing left to move, cancelled orders ship nothing. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.';
+
+-- =====================================================================
+-- Webhook delivery: a queue filled in the transaction that emits the event (core.emit), emptied by the worker
+-- (server/worker.py) on the owner connection. At least once: a receiver deduplicates by X-Sorlean-Event-Id.
+-- =====================================================================
+create table core.webhook_delivery (
+  like core._base including all,
+  webhook_id      bigint not null references core.webhook on delete cascade,
+  event_id        bigint not null references core.event on delete cascade,
+  company_id      bigint references core.company,
+  status          text not null default 'pending' check (status in ('pending','delivering','delivered','dead')),
+  attempts        int not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  delivered_at    timestamptz,
+  last_status_code int,
+  last_error      text,
+  history         jsonb not null default '[]',
+  unique (webhook_id, event_id)
+);
+comment on table core.webhook_delivery is 'One event to send to one webhook, with its attempts. pending (waiting for its next attempt) -> delivering (a worker holds it until next_attempt_at) -> delivered, or dead after the last attempt. Replay with core.webhook_replay or core.webhook_delivery_retry.';
+comment on column core.webhook_delivery.status is 'pending, delivering, delivered or dead (server set).';
+comment on column core.webhook_delivery.attempts is 'Attempts made so far (server set); a delivery is dead after 10.';
+comment on column core.webhook_delivery.next_attempt_at is 'When it is tried next; while delivering, when the worker''s hold on it lapses (server set).';
+comment on column core.webhook_delivery.last_status_code is 'HTTP status of the last attempt; empty when the endpoint could not be reached (server set).';
+comment on column core.webhook_delivery.history is 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).';
+create index on core.webhook_delivery (next_attempt_at) where status in ('pending', 'delivering');
+create index on core.webhook_delivery (webhook_id, status);
+
+create function core.webhook_enqueue(p_event_id bigint, p_topic text, p_company_id bigint) returns void language sql as $$
+  insert into core.webhook_delivery (webhook_id, event_id, company_id)
+  select w.id, p_event_id, p_company_id from core.webhook w
+   where w.active and p_topic like w.topic_pattern and (w.company_id is null or w.company_id = p_company_id)
+$$;
+comment on function core.webhook_enqueue(bigint, text, bigint) is 'core.emit: queue an event for every active webhook of its company whose pattern matches.';
+
+create function core.webhook_claim(p_limit int default 20, p_hold interval default '2 minutes')
+returns table (delivery_id bigint, url text, secret text, headers jsonb, attempt int, body jsonb) language plpgsql as $$
+begin
+  -- due deliveries, plus those a worker took and never reported on (its hold has lapsed); other workers skip the locked ones
+  return query
+  with due as (
+    select d.id from core.webhook_delivery d join core.webhook w on w.id = d.webhook_id and w.active
+     where d.status in ('pending', 'delivering') and d.next_attempt_at <= now()
+     order by d.next_attempt_at, d.id limit p_limit for update of d skip locked),
+  taken as (
+    update core.webhook_delivery d set status = 'delivering', attempts = d.attempts + 1, next_attempt_at = now() + p_hold
+      from due where d.id = due.id returning d.id, d.webhook_id, d.event_id, d.attempts)
+  select t.id, w.url, w.secret, w.headers, t.attempts,
+         jsonb_build_object('id', e.id, 'topic', e.topic, 'entity', e.entity, 'entity_id', e.entity_id, 'company_id', e.company_id,
+                            'occurred_at', e.occurred_at, 'payload', e.payload)
+    from taken t join core.webhook w on w.id = t.webhook_id join core.event e on e.id = t.event_id
+   order by t.id;
+end $$;
+comment on function core.webhook_claim(integer, interval) is 'Worker use: take up to p_limit due deliveries for p_hold, with what to send. Safe with several workers.';
+
+create function core.webhook_result(p_delivery_id bigint, p_status_code int, p_error text default null, p_ms int default null)
+returns text language plpgsql as $$
+declare d core.webhook_delivery; v_ok boolean := p_status_code between 200 and 299; v_status text;
+begin
+  select * into d from core.webhook_delivery where id = p_delivery_id for update;
+  if not found or d.status <> 'delivering' then return null; end if;   -- its hold lapsed and another worker took it
+  v_status := case when v_ok then 'delivered' when d.attempts >= 10 then 'dead' else 'pending' end;
+  update core.webhook_delivery set status = v_status,
+         delivered_at = case when v_ok then now() end,
+         -- 1, 2, 4 ... minutes between attempts, at most 6 hours: ten attempts span about eight and a half hours
+         next_attempt_at = case when v_status = 'pending' then now() + least(interval '1 minute' * power(2, d.attempts - 1), interval '6 hours') else now() end,
+         last_status_code = p_status_code, last_error = left(p_error, 500),
+         history = (jsonb_build_array(jsonb_build_object('at', now(), 'attempt', d.attempts, 'status_code', p_status_code, 'error', left(p_error, 200), 'ms', p_ms))
+                    || d.history) - 20
+   where id = d.id;
+  update core.webhook set failure_count = case when v_ok then 0 else failure_count + 1 end,
+         last_event_id = case when v_ok then greatest(last_event_id, d.event_id) else last_event_id end
+   where id = d.webhook_id;
+  return v_status;
+end $$;
+comment on function core.webhook_result(bigint, integer, text, integer) is 'Worker use: record an attempt. 2xx: delivered; otherwise pending again with exponential backoff, or dead after the tenth attempt. Returns the new status, or null when the worker no longer held the delivery.';
+
+create function core.webhook_replay(p_webhook_id bigint, p_from_event_id bigint default null, p_to_event_id bigint default null)
+returns int language plpgsql set app.action = 'on' as $$
+declare w core.webhook; n int;
+begin
+  perform core.require_row('core.webhook', p_webhook_id, 'write');
+  select * into w from core.webhook where id = p_webhook_id;
+  if p_from_event_id is null and p_to_event_id is null then   -- what gave up: send it again
+    update core.webhook_delivery set status = 'pending', attempts = 0, next_attempt_at = now() where webhook_id = w.id and status = 'dead';
+  else   -- a range of events, delivered or not, or older than the webhook itself
+    insert into core.webhook_delivery as d (webhook_id, event_id, company_id)
+    select w.id, e.id, e.company_id from core.event e
+     where e.id between coalesce(p_from_event_id, 0) and coalesce(p_to_event_id, 9223372036854775807)
+       and e.topic like w.topic_pattern and (w.company_id is null or e.company_id = w.company_id)
+    on conflict (webhook_id, event_id) do update set status = 'pending', attempts = 0, next_attempt_at = now() where d.status <> 'delivering';
+  end if;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+comment on function core.webhook_replay(bigint, bigint, bigint) is '@action Send events to a webhook again. Without a range: every dead delivery (after the endpoint is fixed). With p_from_event_id / p_to_event_id: every matching event in the range, delivered or not, including events from before the webhook existed (to rebuild a receiver). Receivers deduplicate by X-Sorlean-Event-Id. Returns the number of deliveries queued.';
+
+create function core.webhook_delivery_retry(p_delivery_id bigint) returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('core.webhook_delivery', p_delivery_id, 'write');
+  update core.webhook_delivery set status = 'pending', attempts = 0, next_attempt_at = now() where id = p_delivery_id and status <> 'delivering';
+end $$;
+comment on function core.webhook_delivery_retry(bigint) is '@action Try one delivery again now, from its first attempt. [when status in (pending, delivered, dead)]';
+
+-- =====================================================================
+-- E-mail delivery: the worker claims queued e-mails (state sending), hands them to the provider and records the
+-- outcome. Not retried by itself: an e-mail left in sending may have reached the provider, so an operator decides.
+-- =====================================================================
+create function comms.mail_claim(p_limit int default 20) returns table (delivery_id bigint, address text, subject text, body text, body_format text)
+language plpgsql as $$
+begin
+  -- reserved domains (RFC 2606: .example, .test, .invalid, .localhost; the demo's addresses) have no mailbox: cancelled
+  update comms.delivery d set state = 'cancelled', failure_reason = 'reserved domain (RFC 2606): no mailbox, not sent'
+   where d.channel = 'email' and d.state = 'queued' and d.scheduled_at <= now()
+     and lower(coalesce(d.address, (select p.email::text from core.party p where p.id = d.party_id))) ~ '\.(example|test|invalid|localhost)\.?$';
+  return query
+  with due as (
+    select d.id from comms.delivery d
+     where d.channel = 'email' and d.state = 'queued' and d.scheduled_at <= now()
+     order by d.scheduled_at, d.id limit p_limit for update skip locked),
+  taken as (update comms.delivery d set state = 'sending' from due where d.id = due.id returning d.id, d.message_id, d.party_id, d.address)
+  select t.id, coalesce(t.address, p.email::text), m.subject, m.body, m.body_format
+    from taken t left join comms.message m on m.id = t.message_id left join core.party p on p.id = t.party_id order by t.id;
+end $$;
+comment on function comms.mail_claim(integer) is 'Worker use: take up to p_limit queued e-mails (state sending) with their address and content. E-mails to reserved domains (.example, .test, .invalid, .localhost) are cancelled instead: they have no mailbox.';
+
+create function comms.mail_result(p_delivery_id bigint, p_provider_ref text, p_error text default null) returns void language sql as $$
+  update comms.delivery set state = case when p_error is null then 'sent' else 'failed' end,
+         sent_at = case when p_error is null then now() end, provider_ref = p_provider_ref, failure_reason = left(p_error, 500)
+   where id = p_delivery_id and state = 'sending'
+$$;
+comment on function comms.mail_result(bigint, text, text) is 'Worker use: the provider accepted the e-mail (sent, with its reference) or refused it (failed, with the reason).';
+
+create function comms.delivery_retry(p_delivery_ids bigint[]) returns int language plpgsql set app.action = 'on' as $$
+declare n int;
+begin
+  perform core.require_row('comms.delivery', x, 'write') from unnest(p_delivery_ids) x;
+  update comms.delivery set state = 'queued', scheduled_at = now(), failure_reason = null
+   where id = any(p_delivery_ids) and channel = 'email' and state in ('failed', 'sending');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+comment on function comms.delivery_retry(bigint[]) is '@action Queue failed e-mails again, or e-mails stuck in sending after a worker stopped. A failed e-mail was refused by the provider and is safe to retry; one in sending may already have been sent: check the provider''s log first. Returns the number queued.';
+
+-- =====================================================================
+-- What an operator needs to know: queues, failures, and whether retrying is safe
+-- =====================================================================
+create function core.ops_status(p_with_invariants boolean default false) returns jsonb language plpgsql stable as $$
+declare v jsonb; v_problems jsonb := '[]'; r record;
+begin
+  perform core.require('core', 'admin');
+  select jsonb_build_object(
+           'pending', count(*) filter (where status in ('pending', 'delivering')),
+           'retrying', count(*) filter (where status = 'pending' and attempts > 0),
+           'dead', count(*) filter (where status = 'dead'),
+           'oldest_pending_seconds', floor(extract(epoch from now() - min(created_at) filter (where status in ('pending', 'delivering')))))
+    into v from core.webhook_delivery;
+  v := jsonb_build_object('checked_at', now(), 'webhooks', v);
+  v := v || jsonb_build_object('mail', (select jsonb_build_object(
+           'queued', count(*) filter (where state = 'queued'),
+           'sending_stuck', count(*) filter (where state = 'sending' and updated_at < now() - interval '10 minutes'),
+           'failed', count(*) filter (where state = 'failed'),
+           'oldest_queued_seconds', floor(extract(epoch from now() - min(scheduled_at) filter (where state = 'queued'))))
+         from comms.delivery where channel = 'email'));
+  v := v || jsonb_build_object('jobs', (select jsonb_build_object(
+           'failed', coalesce(jsonb_agg(jsonb_build_object('name', name, 'last_run_at', last_run_at, 'last_error', last_error)) filter (where last_status = 'failed'), '[]'),
+           'overdue', coalesce(jsonb_agg(jsonb_build_object('name', name, 'next_run_at', next_run_at)) filter (where next_run_at < now() - greatest(coalesce(schedule, interval '0'), interval '1 hour')), '[]'))
+         from core.job where active));
+  v := v || jsonb_build_object('events', (select jsonb_build_object('last_id', max(id), 'last_at', max(occurred_at)) from core.event));
+  -- each problem says what is wrong, whether a retry is safe, and what to do
+  for r in select w.id, w.name, count(*) as n from core.webhook_delivery d join core.webhook w on w.id = d.webhook_id where d.status = 'dead' group by w.id loop
+    v_problems := v_problems || jsonb_build_object('code', 'webhook_dead', 'severity', 'error', 'retry_safe', true,
+      'message', format('%s deliveries to webhook %s (%s) gave up after 10 attempts', r.n, r.id, r.name),
+      'action', format('Fix the endpoint (see last_error on core.webhook_delivery), then core.webhook_replay(%s). Receivers deduplicate by event id, so a replay is safe.', r.id));
+  end loop;
+  if (v #>> '{webhooks,oldest_pending_seconds}')::numeric > 900 then
+    v_problems := v_problems || jsonb_build_object('code', 'webhook_backlog', 'severity', 'warning', 'retry_safe', true,
+      'message', format('the oldest webhook delivery has waited %s minutes', round((v #>> '{webhooks,oldest_pending_seconds}')::numeric / 60)),
+      'action', 'Check that the worker runs (server/worker.py, or SORLEAN_JOBS_DSN on the gateway) and that endpoints answer within 10 seconds.');
+  end if;
+  if (v #>> '{mail,failed}')::int > 0 then
+    v_problems := v_problems || jsonb_build_object('code', 'mail_failed', 'severity', 'error', 'retry_safe', true,
+      'message', format('%s e-mails were refused by the provider', v #>> '{mail,failed}'),
+      'action', 'Read failure_reason on comms.delivery, fix the cause (address, sender domain, provider key), then comms.delivery_retry(ids). Nothing was sent, so a retry cannot duplicate.');
+  end if;
+  if (v #>> '{mail,sending_stuck}')::int > 0 then
+    v_problems := v_problems || jsonb_build_object('code', 'mail_outcome_unknown', 'severity', 'error', 'retry_safe', false,
+      'message', format('%s e-mails were handed to the provider by a worker that never reported back', v #>> '{mail,sending_stuck}'),
+      'action', 'Look each one up in the provider''s log: retry (comms.delivery_retry) only those it never received, or the recipient gets it twice.');
+  end if;
+  if (v #>> '{mail,oldest_queued_seconds}')::numeric > 900 then
+    v_problems := v_problems || jsonb_build_object('code', 'mail_backlog', 'severity', 'warning', 'retry_safe', true,
+      'message', format('the oldest queued e-mail has waited %s minutes', round((v #>> '{mail,oldest_queued_seconds}')::numeric / 60)),
+      'action', 'Check that the worker runs and that SORLEAN_EMAIL_PROVIDER is configured.');
+  end if;
+  for r in select name, last_error from core.job where active and last_status = 'failed' loop
+    v_problems := v_problems || jsonb_build_object('code', 'job_failed', 'severity', 'error', 'retry_safe', true,
+      'message', format('job %s failed: %s', r.name, left(r.last_error, 200)),
+      'action', 'A job runs in its own transaction, so the failed run changed nothing; it runs again at next_run_at. Fix the cause, or move next_run_at to now.');
+  end loop;
+  if jsonb_array_length(v #> '{jobs,overdue}') > 0 then
+    v_problems := v_problems || jsonb_build_object('code', 'jobs_not_running', 'severity', 'error', 'retry_safe', true,
+      'message', format('%s jobs are overdue: nothing is running core.run_due_jobs()', jsonb_array_length(v #> '{jobs,overdue}')),
+      'action', 'Set SORLEAN_JOBS_DSN (server/bootstrap.py serve does) or call core.run_due_jobs() from pg_cron.');
+  end if;
+  if p_with_invariants then
+    v := v || jsonb_build_object('invariant_violations', (select count(*) from core.check_invariants()));
+    if (v ->> 'invariant_violations')::int > 0 then
+      v_problems := v_problems || jsonb_build_object('code', 'invariant_violated', 'severity', 'critical', 'retry_safe', false,
+        'message', format('%s business invariants are broken', v ->> 'invariant_violations'),
+        'action', 'Run core.check_invariants() for the rows concerned. Stop writes to them and restore or correct before going on (see /docs/operations).');
+    end if;
+  end if;
+  return v || jsonb_build_object('status', case when exists (select 1 from jsonb_array_elements(v_problems) x where x ->> 'severity' in ('error', 'critical')) then 'failing'
+                                                when jsonb_array_length(v_problems) > 0 then 'degraded' else 'ok' end,
+                                 'problems', v_problems);
+end $$;
+comment on function core.ops_status(boolean) is '@action What an operator needs to know, for the companies of the request: webhook and e-mail queues (pending, retrying, dead, failed, oldest), failed and overdue jobs, the last event, and a list of problems, each with whether retrying is safe and what to do. status is ok, degraded or failing. p_with_invariants also runs core.check_invariants() (slower). Administrators only; read-only.';

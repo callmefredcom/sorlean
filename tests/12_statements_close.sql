@@ -178,5 +178,12 @@ select pg_temp.eq((select amount from accounting.statement(1, 'balance_sheet', n
 select pg_temp.eq((select count(*) from accounting.statement(1, 'profit_loss', '2000-01-01', '2100-12-31') where code = 'profit'), 1::bigint, 'generic profit and loss layout');
 select pg_temp.eq((select count(*) from accounting.financial_report('balance_sheet_be', (select id from stco where code = 'be'), '2026-01-01', '2026-12-31')), 26::bigint,
                   'accounting.financial_report still evaluates report lines');
--- demo seed
+-- demo seed (in the company it seeds: fiscal years are only created in the request's companies)
+select set_config('app.company_ids', (select id from stco where code = 'gb')::text, false) \g /dev/null
 select pg_temp.eq((demo.seed_closing((select id from stco where code = 'gb'), '{}') ->> 'fiscal_years')::int, 2, 'demo.seed_closing creates the current and previous fiscal years');
+select set_config('app.company_ids', '1', false) \g /dev/null
+do $$ declare v_code text; begin
+  begin perform accounting.fiscal_year_ensure((select id from stco where code = 'gb'), '2030-06-30');
+  exception when others then get stacked diagnostics v_code = pg_exception_detail; end;
+  perform pg_temp.eq(v_code, 'not_found', 'no fiscal year is created in a company outside the request''s');
+end $$;

@@ -21,4 +21,4 @@ deephouse.mp3
 SORlean Walkthrough.mp4
 
 # private add-ons (server/bootstrap.py fetches them; never part of this repository)
-addons/
+/addons/

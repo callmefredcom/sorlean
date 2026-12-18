@@ -1,6 +1,9 @@
 // Invoices money view: outstanding / overdue / recently-paid tiles and aging buckets of open invoices,
-// with post + register-payment actions for accounting writers.
+// with post + register-payment actions for accounting writers. Drafts that cannot be posted are listed under "Needs
+// attention" with every reason, the field to fix and how (accounting.journal_entry_blockers: the checks posting makes).
 import { get, post } from "../../api.js";
+import { recordHref } from "../../spec.js";
+import { navigate } from "../../router.js";
 import { canWrite } from "../../state.js";
 import { h, icon, clear, badge, modal, toast, reportError, confirmDialog, fmtMoney, fmtDate, humanizeValue } from "../../ui.js";
 import { VIEWS } from "../shell.js";
@@ -17,6 +20,7 @@ export async function renderInvoicesMoney(main, res, query) {
   });
   body.append(boardSkeleton());
   const writer = canWrite(res.schema);
+  let blockers = new Map();   // draft id -> [{code, message, hint, field}]
 
   async function load() {
     let data;
@@ -46,8 +50,23 @@ export async function renderInvoicesMoney(main, res, query) {
       h("p", { class: "text-xl font-semibold tabular-nums mt-1 truncate " + (tone || "text-ink") }, value),
       sub ? h("p", { class: "text-xs text-ink-3 mt-0.5" }, sub) : null);
 
+    // why each draft cannot be posted yet, in one call; the database decides, the screen lists
+    const drafts = open.filter((r) => r.state === "draft");
+    blockers = new Map();
+    if (drafts.length) {
+      try {
+        const res2 = await post("/accounting/actions/journal_entry_blockers", { journal_entry_ids: drafts.map((r) => r.id) });
+        for (const b of res2.result || []) {
+          if (!blockers.has(b.journal_entry_id)) blockers.set(b.journal_entry_id, []);
+          blockers.get(b.journal_entry_id).push(b);
+        }
+      } catch { /* the board still works; posting reports the reason */ }
+    }
+    const blocked = drafts.filter((r) => blockers.has(r.id));
+
     const board = h("div", {});
     clear(body).append(
+      blocked.length ? attention(blocked) : null,
       h("div", { class: "grid grid-cols-1 sm:grid-cols-3 gap-3 px-4 sm:px-6 pb-4" },
         tile("Outstanding", moneyTotal(open, "balance_due"), `${open.length} open invoice${open.length === 1 ? "" : "s"}`),
         tile("Overdue", moneyTotal(overdue, "balance_due"), `${overdue.length} past due`, overdue.length ? "text-rose-600 dark:text-rose-400" : null),
@@ -75,15 +94,45 @@ export async function renderInvoicesMoney(main, res, query) {
           r.due_on ? h("span", { class: "text-2xs tabular-nums " + ((daysPast(r) ?? 0) > 0 ? "text-rose-600 dark:text-rose-400 font-medium" : "text-ink-3"), title: "Due date" }, fmtDate(r.due_on)) : null),
         h("div", { class: "flex items-center gap-1.5 pt-1" },
           badge(r.payment_status),
-          r.state === "draft" ? badge(r.state) : null,
+          r.state === "draft" ? (blockers.has(r.id) ? badge("blocked", "badge-red") : badge(r.state)) : null,
           h("span", { class: "flex-1" }),
-          writer && r.state === "draft"
-            ? h("button", { class: "btn btn-sm", onclick: (e) => { e.stopPropagation(); postInvoice(r); } }, "Post")
-            : null,
+          writer && r.state === "draft" && blockers.has(r.id)
+            ? h("button", { class: "btn btn-sm", onclick: (e) => { e.stopPropagation(); explain(r, blockers.get(r.id)); } }, "Why?")
+            : writer && r.state === "draft"
+              ? h("button", { class: "btn btn-sm", onclick: (e) => { e.stopPropagation(); postInvoice(r); } }, "Post")
+              : null,
           writer && r.state === "posted" && ["not_paid", "partial"].includes(r.payment_status)
             ? h("button", { class: "btn btn-primary btn-sm", onclick: (e) => { e.stopPropagation(); registerPayment(r); } }, "Register payment")
             : null),
       ],
+    });
+  }
+
+  // Needs attention: every blocked draft with its reasons; each reason opens the draft where the fix is made
+  function attention(rows) {
+    return h("section", { class: "mx-4 sm:mx-6 mb-4 card border-rose-200 dark:border-rose-900/60", "aria-label": "Drafts that cannot be posted" },
+      h("div", { class: "flex items-center gap-2 px-4 pt-3 pb-2" },
+        icon("alert", "w-4 h-4 text-rose-600 dark:text-rose-400"),
+        h("h2", { class: "text-sm font-semibold text-ink flex-1" }, `Needs attention: ${rows.length} draft${rows.length === 1 ? "" : "s"} cannot be posted yet`)),
+      h("ul", { class: "divide-y divide-line" }, rows.map((r) => h("li", { class: "px-4 py-2.5 flex flex-col sm:flex-row sm:items-start gap-2" },
+        h("div", { class: "sm:w-56 shrink-0 min-w-0" },
+          h("p", { class: "text-sm font-medium text-ink truncate" }, r.name || `Draft #${r.id}`),
+          h("p", { class: "text-xs text-ink-3 truncate" }, r.party ? r.party.name : "No customer or vendor yet")),
+        h("ul", { class: "flex-1 min-w-0 space-y-1" }, blockers.get(r.id).map((b) => h("li", { class: "text-sm" },
+          h("span", { class: "text-ink" }, b.message.charAt(0).toUpperCase() + b.message.slice(1) + ". "),
+          b.hint ? h("span", { class: "text-ink-3" }, b.hint) : null))),
+        h("button", { class: "btn btn-sm self-start", onclick: () => navigate(recordHref("accounting.journal_entry", r.id)) },
+          "Open to fix")))));
+  }
+
+  function explain(r, list) {
+    modal({
+      title: `${r.name || "This draft"} cannot be posted yet`, size: "md",
+      description: list.length === 1 ? "One thing to fix first:" : `${list.length} things to fix first, in the order posting checks them:`,
+      body: h("ol", { class: "list-decimal pl-5 space-y-2" }, list.map((b) => h("li", { class: "text-sm" },
+        h("p", { class: "text-ink" }, b.message.charAt(0).toUpperCase() + b.message.slice(1) + "."),
+        b.hint ? h("p", { class: "text-ink-3" }, b.hint) : null))),
+      actions: [{ label: "Close" }, { label: "Open to fix", kind: "primary", onClick: () => { navigate(recordHref("accounting.journal_entry", r.id)); return true; } }],
     });
   }
 
@@ -94,7 +143,16 @@ export async function renderInvoicesMoney(main, res, query) {
       await post("/accounting/actions/journal_entry_post", { journal_entry_id: r.id });
       toast(`${r.name || "Invoice"} posted`);
       load();
-    } catch (e) { reportError(e, "Could not post"); }
+    } catch (e) {
+      // a business refusal: show every reason at once rather than the first one only
+      if (e.status === 422) {
+        try {
+          const list = (await post("/accounting/actions/journal_entry_blockers", { journal_entry_ids: [r.id] })).result || [];
+          if (list.length) { explain(r, list); load(); return; }
+        } catch { /* fall back to the refusal itself */ }
+      }
+      reportError(e, "Could not post");
+    }
   }
 
   async function registerPayment(r) {

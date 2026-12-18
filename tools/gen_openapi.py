@@ -38,7 +38,7 @@ DOMAIN_DOC = {
 HIDDEN = {"core._base", "core.idempotency_key", "core.hook"}   # plus tables flagged internal
 READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "core.setting_definition", "web.karma_log",
              "web.page_view", "marketing.link_click", "inventory.stock_level", "accounting.reconciliation",
-             "core.workflow_run", "core.workflow_step_run"}
+             "core.workflow_run", "core.workflow_step_run", "core.webhook_delivery"}
 PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
                     "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries",
                     "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis", "stock_status": "stock_status"}
@@ -269,6 +269,9 @@ INTERNAL_COLS = {"search_vector"}   # maintained by the database, never returned
 # column name humanised), [references pos.category] says which table an id array (bigint[]) points to when its name
 # does not (tax_ids -> accounting.tax is inferred).
 LABEL_MARK = re.compile(r"\s*\[label:\s*([^\]]+)\]")
+# "[deprecated: use X instead; removed after 2027-06-30]" in a column or action comment: still served, flagged in the
+# contract so clients move before it goes (see client/public/docs/api-compatibility.md)
+DEPRECATED = re.compile(r"\s*\[deprecated(?::\s*([^\]]*))?\]")
 REFS_MARK = re.compile(r"\s*\[references\s+([a-z_]+\.[a-z_]+)\]")
 
 
@@ -289,6 +292,11 @@ def column_schema(rel, col):
     desc = REFS_MARK.sub("", LABEL_MARK.sub("", raw)).replace("[action-only] ", "").replace("[action-only]", "").replace(" [action-name]", "").replace("[action-name]", "").strip()
     if label:
         s["x-label"] = label.group(1).strip()
+    dep = DEPRECATED.search(desc)
+    if dep:
+        s["deprecated"] = True
+        s["x-deprecation"] = (dep.group(1) or "").strip()
+        desc = DEPRECATED.sub("", desc).strip()
     fk = (rel.get("fks") or {}).get(col["name"])
     aref = None if fk else array_ref(rel, col)
     if aref:
@@ -587,6 +595,8 @@ def build_action(fn, paths):
             if mc:
                 when[mc.group(1)] = [v.strip() for v in mc.group(2).split(",") if v.strip()]
         comment = (comment[:m_when.start()] + comment[m_when.end():]).strip()
+    dep = DEPRECATED.search(comment)
+    comment = DEPRECATED.sub("", comment).strip()
     # [labels]: the action returns label data for the records of its *_ids argument; clients offer "Print labels"
     labels = "[labels]" in comment
     comment = comment.replace(" [labels]", "").replace("[labels]", "").strip()
@@ -642,6 +652,7 @@ def build_action(fn, paths):
           "description": comment + ("\n\nSafe to call repeatedly: it changes nothing." if read_only
                                     else "\n\nChanges data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat it."),
           "x-read-only": read_only, "x-sql-function": fn["name"], **({"x-when": when} if when else {}), **({"x-labels": True} if labels else {}),
+          **({"deprecated": True, "x-deprecation": (dep.group(1) or "").strip()} if dep else {}),
           "parameters": [P("Companies")] + ([] if read_only else [P("IdempotencyKey")]),
           "requestBody": {"required": bool(required), "content": {"application/json": {"schema": body}}},
           "responses": {"200": ok, **ERRORS_WRITE}}
@@ -740,7 +751,7 @@ def build(domains, title_suffix=""):
     if "core" in domains:
         extra_paths["/me"] = {"get": {
             "operationId": "core_whoami", "tags": ["core"], "summary": "Who am I",
-            "description": "Returns the authenticated user, their roles, permissions per domain and companies. Call it first to learn what you may do.",
+            "description": "Returns the authenticated user, their roles, permissions per domain (narrowed to the API key's scope) and companies. Call it first to learn what you may do.",
             "responses": {"200": {"description": "The current user.", "content": {"application/json": {"schema": {"type": "object", "properties": {
                 "user": {"$ref": "#/components/schemas/CoreAppUser"},
                 "roles": {"type": "array", "items": {"type": "string"}},
@@ -748,6 +759,7 @@ def build(domains, title_suffix=""):
                     "domain": {"type": "string"}, "level": {"type": "string", "enum": ["read", "write", "admin"]},
                     "scope": {"type": "string", "enum": ["all", "own", "party"]}}}},
                 "company_ids": {"type": "array", "items": {"type": "integer"}},
+                "key_scope": {"type": ["string", "null"], "description": "The scope of the API key in use (e.g. \"sales:write inventory:read\"), or null when the key may do all its user's roles allow."},
                 "showroom": {"type": "boolean", "description": "Public demos only: true for the shared demo seats, whose changes the server refuses with 403 `demo_showroom` (visitors edit the company the setup wizard made for them)."},
                 "field_restrictions": {"type": "object", "description": "Per entity, the fields hidden from you and the fields you may not change.",
                                        "additionalProperties": {"type": "object", "properties": {"hidden": {"type": "array", "items": {"type": "string"}},

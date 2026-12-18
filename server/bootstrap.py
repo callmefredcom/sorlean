@@ -4,6 +4,8 @@
     python server/bootstrap.py prepare       load the schema when the database is empty, set the gateway's password,
                                              create the first company and administrator (or load the demo and its images)
     python server/bootstrap.py demo-media    attach the demo's images (demo/media) to a demo database (DATABASE_URL)
+    python server/bootstrap.py migrate       apply pending migrations (migrations/) to DATABASE_URL; --check only reports
+    python server/bootstrap.py manifest      write migrations/schema.json from a freshly loaded DATABASE_URL
     python server/bootstrap.py serve         install typst if the build did not and any private add-ons, prepare, then replace this
                                              process with gunicorn on $PORT
 
@@ -18,7 +20,10 @@ Environment:
     SORLEAN_COMPANY_NAME       first company's name (default "My Company")
     SORLEAN_COUNTRY            its country: BE, FR, GB, LU or NL (default BE), whose localisation pack is loaded
     SORLEAN_SEED_DEMO=1        load the Northwind demo (demo/seed.sql) instead of an empty company. A demo database
-                               is reloaded from scratch when the SQL files change, since there are no migrations yet.
+                               is reloaded from scratch when the SQL files change; any other database is migrated.
+    SORLEAN_AUTO_MIGRATE=0     refuse to start while migrations are pending, instead of applying them (default 1)
+    SORLEAN_ADOPT_BASELINE=1   adopt a database loaded before the migration ledger even though its schema differs from
+                               the baseline's (only after checking the differences the refusal lists)
     SORLEAN_PUBLIC_DEMO=1      with the demo: the sign-in page offers the demo users and the setup wizard provisions
                                visitor companies. Anyone who reaches the site can sign in, so use it for showcases only.
     SORLEAN_STOREFRONT_HOST    host name of the public storefront (e.g. shop.example.com), served by this same service: requests
@@ -212,6 +217,296 @@ def load_schema(conn):
     say(f"schema loaded ({len(sql_files())} files)")
 
 
+# ------------------------------------------------------------------ migrations
+# sql/ always describes the current schema, and a fresh database is loaded from it. An existing database moves forward
+# through migrations/NNNN_<what>.sql, each the change from the previous version to the next. public.sorlean_migration is
+# the ledger: one row per migration applied, with the file's checksum. A database loaded before the ledger existed is
+# adopted at version 0 when its schema is the baseline's (migrations/baseline.json). All pending migrations run in ONE
+# transaction, followed by core.apply_conventions(); before committing, the resulting schema is compared with the one a
+# fresh load gives (migrations/schema.json). Any error or difference rolls everything back: the database is either
+# upgraded to exactly the current schema or left as it was.
+MIGRATIONS = os.path.join(ROOT, "migrations")
+MIN_SERVER = 150000          # security_invoker views
+LEDGER_DDL = """create table if not exists public.sorlean_migration (
+  version     int primary key,
+  name        text not null,
+  checksum    text not null,
+  applied_at  timestamptz not null default now(),
+  applied_by  text not null default current_user,
+  mode        text not null check (mode in ('fresh','baseline','upgrade'))
+)"""
+
+
+class UpgradeError(Exception):
+    pass
+
+
+def migration_files(folder=MIGRATIONS):
+    """[(version, name, path, checksum)] in order. Names are NNNN_<words>.sql; versions start at 1 with no gaps."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(folder, "*.sql"))):
+        m = re.fullmatch(r"(\d{4})_([a-z0-9_]+)\.sql", os.path.basename(path))
+        if not m:
+            raise UpgradeError(f"{os.path.relpath(path, ROOT)}: migration files are named NNNN_<words>.sql")
+        out.append((int(m.group(1)), m.group(2), path, hashlib.sha256(open(path, "rb").read()).hexdigest()))
+    for i, (v, *_rest) in enumerate(out, 1):
+        if v != i:
+            raise UpgradeError(f"migration versions must run 1, 2, 3 ... without gaps: expected {i:04d}, found {v:04d}")
+    return out
+
+
+MANIFEST_SQL = r"""
+with s as (select oid, nspname from pg_namespace where nspname = any(%(schemas)s)),
+ext as (select objid from pg_depend where deptype = 'e'),
+rel as (select c.oid, s.nspname || '.' || c.relname as name, c.relkind from pg_class c join s on s.oid = c.relnamespace
+         where c.relkind in ('r', 'v', 'm', 'p') and c.oid not in (select objid from ext)),
+items as (
+  select 'rel:' || name as k, relkind::text || ' ' || left(md5(coalesce(obj_description(oid, 'pg_class'), '')), 12) as v, false as strict from rel
+  union all
+  select 'col:' || r.name, string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then ' !' else '' end
+                                      || ' ' || left(md5(coalesce(col_description(r.oid, a.attnum), '')), 8), ', ' order by a.attnum), false
+    from rel r join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped group by r.name
+  union all
+  select 'view:' || name, left(md5(pg_get_viewdef(oid)), 12), true from rel where relkind in ('v', 'm')
+  union all
+  select 'fn:' || s.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+         p.prokind::text || p.provolatile::text || case when p.prosecdef then ' definer ' else ' invoker ' end || left(md5(p.prosrc), 12)
+         || ' ' || left(md5(coalesce(obj_description(p.oid, 'pg_proc'), '')), 12), false
+    from pg_proc p join s on s.oid = p.pronamespace where p.oid not in (select objid from ext)
+  union all
+  select 'con:' || r.name || '.' || k.conname, k.contype::text, false from pg_constraint k join rel r on r.oid = k.conrelid
+  union all
+  select 'con:' || r.name || '.' || k.conname, left(md5(pg_get_constraintdef(k.oid)), 12), true from pg_constraint k join rel r on r.oid = k.conrelid
+  union all
+  select 'idx:' || s.nspname || '.' || i.relname, 'i', false
+    from pg_index x join pg_class i on i.oid = x.indexrelid join s on s.oid = i.relnamespace where i.oid not in (select objid from ext)
+  union all
+  select 'idx:' || s.nspname || '.' || i.relname, left(md5(pg_get_indexdef(i.oid)), 12), true
+    from pg_index x join pg_class i on i.oid = x.indexrelid join s on s.oid = i.relnamespace where i.oid not in (select objid from ext)
+  union all   -- a custom field being promoted carries a trigger ab_promote_<key> until its values have moved
+  select 'trg:' || r.name || '.' || t.tgname, 't', false from pg_trigger t join rel r on r.oid = t.tgrelid
+   where not t.tgisinternal and t.tgname not like 'ab\_promote\_%%'
+  union all
+  select 'trg:' || r.name || '.' || t.tgname, left(md5(pg_get_triggerdef(t.oid)), 12), true from pg_trigger t join rel r on r.oid = t.tgrelid
+   where not t.tgisinternal and t.tgname not like 'ab\_promote\_%%'
+  union all
+  select 'pol:' || r.name || '.' || p.polname, 'p', false from pg_policy p join rel r on r.oid = p.polrelid
+  union all
+  select 'pol:' || r.name || '.' || p.polname, left(md5(coalesce(pg_get_expr(p.polqual, p.polrelid), '') || '|' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')), 12), true
+    from pg_policy p join rel r on r.oid = p.polrelid
+  union all
+  select 'type:' || s.nspname || '.' || t.typname, t.typtype::text, false
+    from pg_type t join s on s.oid = t.typnamespace where t.typtype in ('d', 'e') and t.oid not in (select objid from ext)
+)
+select k, v, strict from items
+"""
+
+
+def manifest(conn):
+    """What the schema is made of, as {"pg_major", "objects", "strict"}: relations, columns in order with their types and
+    comments, functions with their bodies and comments, constraints, indexes, triggers, policies and types of the SORlean
+    schemas. "objects" holds what every PostgreSQL version prints alike; "strict" holds definitions PostgreSQL deparses
+    (constraints, indexes, views, policies), compared only between servers of the same major version."""
+    path = conn.execute("select current_setting('search_path')").fetchone()[0]
+    with conn.transaction():
+        conn.execute("select set_config('search_path', 'pg_catalog', true)")   # every type and function name comes out schema-qualified
+        rows = conn.execute(MANIFEST_SQL, {"schemas": SCHEMAS}).fetchall()
+        conn.execute("select set_config('search_path', %s, true)", (path,))   # inside an upgrade, the migrations that follow keep theirs
+    major = conn.execute("select current_setting('server_version_num')::int / 10000").fetchone()[0]
+    return {"pg_major": major,
+            "objects": dict(sorted((k, v) for k, v, strict in rows if not strict)),
+            "strict": dict(sorted((k, v) for k, v, strict in rows if strict))}
+
+
+def write_manifest(data, path):
+    """One object per line, so a schema change reads as a short diff."""
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('{"pg_major": %d,\n' % data["pg_major"])
+        for part in ("objects", "strict"):
+            f.write(f' "{part}": {{\n' + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in data[part].items())
+                    + ("\n },\n" if part == "objects" else "\n }\n"))
+        f.write("}\n")
+
+
+def manifest_diff(expected, actual):
+    """(errors, notes) between the expected and the actual schema. Missing or different objects are errors. Columns may
+    only be appended (a custom field promoted to a column by core.custom_field_promote); other extra objects are notes."""
+    errors, notes = [], []
+    parts = [("objects", True)] + ([("strict", True)] if expected["pg_major"] == actual["pg_major"] else [])
+    for part, _ in parts:
+        exp, act = expected[part], actual[part]
+        for k, v in exp.items():
+            if k not in act:
+                errors.append(f"missing {k}")
+            elif act[k] != v:
+                if k.startswith("col:") and act[k].startswith(v + ", "):
+                    notes.append(f"extra columns on {k[4:]} (promoted custom fields?): {act[k][len(v) + 2:].split(' ')[0]} ...")
+                else:
+                    errors.append(f"different {k}" + (f": expected [{v}], found [{act[k]}]" if k.startswith("col:") else ""))
+        for k in act.keys() - exp.keys():
+            notes.append(f"extra {k}")
+    if expected["pg_major"] != actual["pg_major"]:
+        notes.append(f"server is PostgreSQL {actual['pg_major']}, the manifest was made on {expected['pg_major']}: "
+                     "constraint, index, view and policy definitions were compared by name only")
+    return errors, sorted(notes)
+
+
+def upgrade_plan(conn, folder=MIGRATIONS):
+    """Preflight: what an upgrade would do, without changing anything. Returns {state, version, target, pending,
+    problems}. state is current | pending | adopt | blocked | empty. Problems block the upgrade."""
+    files = migration_files(folder)
+    target = files[-1][0] if files else 0
+    problems = []
+    server = conn.execute("select current_setting('server_version_num')::int").fetchone()[0]
+    if server < MIN_SERVER:
+        problems.append(f"PostgreSQL {server // 10000} is too old: SORlean needs {MIN_SERVER // 10000} or later")
+    if not conn.execute("select to_regclass('core.company') is not null").fetchone()[0]:
+        return {"state": "empty", "version": None, "target": target, "pending": [], "problems": problems}
+    if not conn.execute("select to_regclass('public.sorlean_migration') is not null").fetchone()[0]:
+        state, version, pending = "adopt", 0, [f[:2] for f in files]
+    else:
+        applied = {v: (n, c) for v, n, c in conn.execute("select version, name, checksum from public.sorlean_migration where version > 0")}
+        version = max(applied, default=0)
+        known = {v: (n, c) for v, n, _, c in files}
+        for v, (n, c) in sorted(applied.items()):
+            if v not in known:
+                problems.append(f"migration {v:04d}_{n} was applied by a newer SORlean than this one: deploy that version again, "
+                                "or restore the backup taken before it (see /docs/upgrades)")
+            elif known[v][1] != c:
+                problems.append(f"migrations/{v:04d}_{known[v][0]}.sql changed after it was applied here: a migration is never edited once "
+                                "released; restore the file and add a new migration for the change")
+        pending = [(v, n) for v, n, _, _ in files if v not in applied]
+        if any(v < version for v, _ in pending):
+            problems.append("migrations are missing below the database's version: " + ", ".join(f"{v:04d}" for v, _ in pending if v < version))
+        state = "pending" if pending else "current"
+    for ext in ("citext", "pg_trgm", "btree_gist", "pgcrypto", "unaccent"):
+        if not conn.execute("select exists (select 1 from pg_available_extensions where name = %s)", (ext,)).fetchone()[0]:
+            problems.append(f"extension {ext} is not available on this server")
+    return {"state": "blocked" if problems else state, "version": version, "target": target, "pending": pending, "problems": problems}
+
+
+def stamp_fresh(conn, folder=MIGRATIONS):
+    """A database just loaded from sql/ already has every migration's effect: record them all."""
+    conn.execute(LEDGER_DDL)
+    for v, n, _, c in migration_files(folder):
+        conn.execute("insert into public.sorlean_migration (version, name, checksum, mode) values (%s, %s, %s, 'fresh') "
+                     "on conflict (version) do nothing", (v, n, c))
+
+
+def migrate(conn, folder=MIGRATIONS, expected=None, lock_timeout="10s", adopt_any=False):
+    """Apply every pending migration in one transaction, then core.apply_conventions(), then check the schema against
+    `expected` (default migrations/schema.json) before committing. Raises UpgradeError, having changed nothing, when a
+    preflight check fails, a migration fails or the result differs from a fresh install. Returns the plan carried out."""
+    import psycopg
+    plan = upgrade_plan(conn, folder)
+    if plan["state"] == "blocked":
+        raise UpgradeError("upgrade blocked:\n  " + "\n  ".join(plan["problems"]))
+    if plan["state"] in ("current", "empty"):
+        return plan
+    if expected is None:
+        expected = json.load(open(os.path.join(folder, "schema.json"), encoding="utf-8"))
+    files = {v: (n, p, c) for v, n, p, c in migration_files(folder)}
+    try:
+        with conn.transaction():
+            conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")   # maintenance mode
+            conn.execute("select set_config('lock_timeout', %s, true)", (lock_timeout,))
+            conn.execute("""select set_config('search_path', '"$user", public', true)""")   # as psql loads sql/ on a fresh install
+            if plan["state"] == "adopt":
+                baseline = json.load(open(os.path.join(folder, "baseline.json"), encoding="utf-8"))
+                errors, _ = manifest_diff(baseline, manifest(conn))
+                if errors and not adopt_any:
+                    raise UpgradeError("this database has no migration ledger and its schema is not the baseline's, so it cannot be "
+                                       f"upgraded safely ({len(errors)} differences, first: {errors[0]}). Load a fresh database and move the "
+                                       "data, or set SORLEAN_ADOPT_BASELINE=1 if you have checked the differences yourself.")
+                conn.execute(LEDGER_DDL)
+                conn.execute("insert into public.sorlean_migration (version, name, checksum, mode) values (0, 'baseline', '', 'baseline')")
+            for v, _ in plan["pending"]:
+                n, path, c = files[v]
+                try:
+                    conn.execute(open(path, encoding="utf-8").read())
+                except psycopg.errors.LockNotAvailable:
+                    raise
+                except Exception as e:
+                    raise UpgradeError(f"migration {v:04d}_{n} failed: {type(e).__name__}: {str(e).strip().splitlines()[0] if str(e) else ''}") from e
+                conn.execute("insert into public.sorlean_migration (version, name, checksum, mode) values (%s, %s, %s, 'upgrade')", (v, n, c))
+            try:
+                conn.execute("select core.apply_conventions()")
+            except psycopg.errors.LockNotAvailable:
+                raise
+            except psycopg.Error as e:
+                raise UpgradeError(f"core.apply_conventions() refused the migrated schema: {str(e).strip().splitlines()[0]}") from e
+            errors, notes = manifest_diff(expected, manifest(conn))
+            if errors:
+                raise UpgradeError(f"after the migrations the schema differs from a fresh install ({len(errors)} differences), so nothing "
+                                   "was changed:\n  " + "\n  ".join(errors[:20]) + ("\n  ..." if len(errors) > 20 else ""))
+            plan["notes"] = notes
+    except psycopg.errors.LockNotAvailable as e:
+        raise UpgradeError(f"a table stayed locked by other sessions for over {lock_timeout}, so nothing was changed: retry when traffic is lower "
+                           "or stop the other services first") from e
+    return plan
+
+
+ADDON_LEDGER_DDL = """create table if not exists public.sorlean_addon_migration (
+  addon       text not null,
+  version     int not null,
+  name        text not null,
+  checksum    text not null,
+  applied_at  timestamptz not null default now(),
+  primary key (addon, version)
+)"""
+
+
+def migrate_addon(conn, addon, folder):
+    """An add-on's own migrations (addons/<name>/migrations/NNNN_<words>.sql), after SORlean's: the same rules (in order,
+    never edited once applied, all pending ones in one transaction), recorded per add-on. An add-on keeps to its own
+    schema and uses SORlean only through its public surface (tables, actions, events, core.hook rows), so a SORlean
+    upgrade leaves it working. An add-on that altered one of SORlean's objects would make the next SORlean upgrade
+    refuse (its schema check finds the object changed). Returns the versions applied."""
+    files = migration_files(folder)
+    conn.execute(ADDON_LEDGER_DDL)
+    applied = dict(conn.execute("select version, checksum from public.sorlean_addon_migration where addon = %s", (addon,)).fetchall())
+    known = {v: c for v, _, _, c in files}
+    for v, c in applied.items():
+        if v not in known:
+            raise UpgradeError(f"add-on {addon}: migration {v:04d} was applied by a newer version of the add-on")
+        if known[v] != c:
+            raise UpgradeError(f"add-on {addon}: migration {v:04d} changed after it was applied")
+    pending = [f for f in files if f[0] not in applied]
+    if pending:
+        with conn.transaction():
+            conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")   # maintenance mode
+            for v, n, path, c in pending:
+                try:
+                    conn.execute(open(path, encoding="utf-8").read())
+                except Exception as e:
+                    raise UpgradeError(f"add-on {addon}: migration {v:04d}_{n} failed: {type(e).__name__}: {str(e).strip().splitlines()[0] if str(e) else ''}") from e
+                conn.execute("insert into public.sorlean_addon_migration (addon, version, name, checksum) values (%s, %s, %s, %s)", (addon, v, n, c))
+    return [v for v, *_ in pending]
+
+
+def upgrade(conn):
+    """prepare, on a database that holds a schema already: apply the pending migrations (SORLEAN_AUTO_MIGRATE=0 refuses to
+    start instead, for operators who upgrade by hand with `bootstrap.py migrate` after a backup)."""
+    plan = upgrade_plan(conn)
+    if plan["state"] == "current":
+        return
+    if plan["state"] == "blocked":
+        fail("the database cannot be upgraded:\n  " + "\n  ".join(plan["problems"]))
+    steps = ", ".join(f"{v:04d}_{n}" for v, n in plan["pending"])
+    if os.environ.get("SORLEAN_AUTO_MIGRATE", "1").strip().lower() in ("0", "false", "no", "off"):
+        fail(f"the database is at version {plan['version']} and this SORlean needs {plan['target']} ({steps}). SORLEAN_AUTO_MIGRATE=0: "
+             "take a backup, then run `python server/bootstrap.py migrate` (see /docs/upgrades)")
+    say(f"upgrading the database from version {plan['version']} to {plan['target']}" + (" (adopting the pre-ledger baseline)" if plan["state"] == "adopt" else "")
+        + f": {steps}")
+    try:
+        done = migrate(conn, adopt_any=flag("SORLEAN_ADOPT_BASELINE"))
+    except UpgradeError as e:
+        fail(f"upgrade failed, nothing was changed: {e}")
+    for n in done.get("notes", []):
+        say(f"note: {n}")
+    say(f"database upgraded to version {done['target']}")
+
+
 def drop_schema(conn):
     """Demo databases only: remove every SORlean schema and the profile roles left without privileges."""
     for s in SCHEMAS:
@@ -220,7 +515,7 @@ def drop_schema(conn):
                          "and not exists (select 1 from pg_shdepend d where d.refobjid = r.oid)").fetchall()
     for (r,) in roles:
         conn.execute(f'drop role if exists "{r}"')
-    conn.execute("drop table if exists public.sorlean_install")
+    conn.execute("drop table if exists public.sorlean_install, public.sorlean_migration")
 
 
 def seed_demo(conn):
@@ -304,16 +599,17 @@ def prepare():
             stored = None
             if loaded and conn.execute("select to_regclass('public.sorlean_install') is not null").fetchone()[0]:
                 stored = conn.execute("select sql_hash from public.sorlean_install").fetchone()[0]
-            if loaded and stored != current:
-                if demo:
-                    say("the SQL files changed since this demo database was loaded: reloading it from scratch")
-                    drop_schema(conn)
-                    loaded = False
-                else:
-                    say("WARNING: the SQL files differ from the ones this database was loaded with. SORlean has no automatic "
-                        "migrations yet: apply the changes yourself, or start from a fresh database.")
+            if loaded and stored != current and demo:
+                say("the SQL files changed since this demo database was loaded: reloading it from scratch")
+                drop_schema(conn)
+                loaded = False
+            if loaded:
+                upgrade(conn)
+                if stored is not None:
+                    conn.execute("update public.sorlean_install set sql_hash = %s", (current,))
             if not loaded:
                 load_schema(conn)
+                stamp_fresh(conn)
                 if demo:
                     seed_demo(conn)
                 conn.execute("create table if not exists public.sorlean_install (sql_hash text not null, mode text not null, "
@@ -321,7 +617,15 @@ def prepare():
                 conn.execute("delete from public.sorlean_install")
                 conn.execute("insert into public.sorlean_install (sql_hash, mode) values (%s, %s)", (current, "demo" if demo else "empty"))
             conn.execute(S.SQL("alter role erp_gateway password {}").format(S.Literal(gw_pass)))
-            for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "prepare.sql"))):   # private add-ons' own tables
+            for folder in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "migrations"))):   # add-ons' versioned schema, after SORlean's
+                addon = os.path.basename(os.path.dirname(folder))
+                try:
+                    done = migrate_addon(conn, addon, folder)
+                except UpgradeError as e:
+                    fail(f"{e}; nothing of it was changed")
+                if done:
+                    say(f"add-on {addon}: migrations {', '.join(f'{v:04d}' for v in done)} applied")
+            for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "prepare.sql"))):   # add-ons' own tables, run on every start
                 conn.execute(open(path, encoding="utf-8").read())
             if demo:
                 attach_demo_media(conn)
@@ -390,6 +694,30 @@ if __name__ == "__main__":
         import psycopg
         with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:
             attach_demo_media(c)
+    elif cmd == "migrate":   # by hand, after a backup: `migrate --check` only reports (exit 0 current, 3 pending, 1 blocked)
+        import psycopg
+        with psycopg.connect(os.environ.get("DATABASE_URL") or os.environ["SORLEAN_OWNER_DSN"], autocommit=True) as c:
+            c.execute("select pg_advisory_lock(%s)", (LOCK,))
+            p = upgrade_plan(c)
+            say(f"database version {p['version']}, this SORlean {p['target']}: {p['state']}"
+                + "".join(f"\n  pending {v:04d}_{n}" for v, n in p["pending"]) + "".join(f"\n  problem: {x}" for x in p["problems"]))
+            if "--check" in sys.argv:
+                sys.exit({"current": 0, "empty": 0, "pending": 3, "adopt": 3}.get(p["state"], 1))
+            if p["state"] in ("pending", "adopt"):
+                upgrade(c)
+            elif p["state"] == "blocked":
+                sys.exit(1)
+    elif cmd == "addons":   # local demos (demo.sh): the installed add-ons' migrations on DATABASE_URL
+        import psycopg
+        with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:
+            for folder in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "migrations"))):
+                done = migrate_addon(c, os.path.basename(os.path.dirname(folder)), folder)
+                if done:
+                    say(f"add-on {os.path.basename(os.path.dirname(folder))}: migrations {', '.join(f'{v:04d}' for v in done)} applied")
+    elif cmd == "manifest":   # migrations/schema.json from a freshly loaded database (test.sh runs it)
+        import psycopg
+        with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:
+            write_manifest(manifest(c), sys.argv[2] if len(sys.argv) > 2 else os.path.join(MIGRATIONS, "schema.json"))
     elif cmd == "serve":
         serve()
     else:

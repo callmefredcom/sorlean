@@ -3421,6 +3421,76 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/journal_entry_blockers:
+    post:
+      operationId: accounting_journal_entry_blockers
+      tags:
+      - accounting
+      summary: Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how
+      description: 'Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party,
+        a negative total, no line, a locked period, unbalanced lines, an archived account. The same checks, in the same order,
+        as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.journal_entry_blockers
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                journal_entry_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Ids of the journal entrys.
+                  x-references: accounting.journal_entry
+              required:
+              - journal_entry_ids
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        journal_entry_id:
+                          type: integer
+                          format: int64
+                        code:
+                          type: string
+                        message:
+                          type: string
+                        hint:
+                          type: string
+                        field:
+                          type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/journal_entry_cancel:
     post:
       operationId: accounting_journal_entry_cancel

@@ -330,15 +330,28 @@ end $$;
 
 create function core.api_key_create(p_user_id bigint default core.uid(), p_name text default 'API key', p_expires_at timestamptz default null, p_scope text default null)
 returns text language plpgsql set app.action = 'on' as $$
-declare v_key text := 'sor_' || encode(gen_random_bytes(24), 'hex');
+declare v_key text := 'sor_' || encode(gen_random_bytes(24), 'hex'); v_mine text := nullif(current_setting('app.key_scope', true), ''); t text;
 begin
   if p_user_id is distinct from core.uid() then perform core.require('core', 'admin'); end if;
   if not exists (select 1 from core.app_user where id = p_user_id and active) then perform core.fail('not_found', 'user not found'); end if;
+  p_scope := nullif(btrim(p_scope), '');
+  for t in select x from regexp_split_to_table(coalesce(p_scope, ''), '[\s,]+') x where x <> '' loop
+    if t !~ '^([a-z_]+|\*):(read|write|admin)$' or (split_part(t, ':', 1) <> '*' and to_regnamespace(split_part(t, ':', 1)) is null) then
+      perform core.fail('invalid_scope', format('"%s" is not a scope', t), 'Write domain:level pairs separated by spaces, e.g. "sales:write inventory:read"; the levels are read, write and admin, * stands for every domain.', 'p_scope');
+    end if;
+    -- a scoped key cannot mint a key that may do more than itself
+    if not core.scope_allows(v_mine, split_part(t, ':', 1), split_part(t, ':', 2)) then
+      perform core.fail('scope_too_wide', format('the key in use may not grant %s', t), 'Ask for a key with a wider scope, or narrow this one.', 'p_scope');
+    end if;
+  end loop;
+  if v_mine is not null and p_scope is null then
+    perform core.fail('scope_too_wide', 'a scoped key can only create scoped keys', format('Pass p_scope, within "%s".', v_mine), 'p_scope');
+  end if;
   insert into core.credential (user_id, kind, name, secret_hash, scope, expires_at)
   values (p_user_id, 'api_key', p_name, encode(digest(v_key, 'sha256'), 'hex'), p_scope, p_expires_at);
   return v_key;
 end $$;
-comment on function core.api_key_create(bigint, text, timestamptz, text) is '@action Create an API key for a user (yourself, or anyone if you are an administrator). The key is returned once and only its hash is stored — keep it safe. Use a dedicated user of kind agent with narrow roles for each AI agent.';
+comment on function core.api_key_create(bigint, text, timestamptz, text) is '@action Create an API key for a user (yourself, or anyone if you are an administrator). The key is returned once and only its hash is stored — keep it safe. Use a dedicated user of kind agent with narrow roles for each AI agent. p_scope narrows the key below its user''s roles: "domain:level" pairs such as "sales:write inventory:read" (write implies read, * means every domain); a key with a scope can only create keys within it.';
 
 create function core.authenticate(p_key text) returns jsonb language plpgsql as $$
 declare c core.credential; u core.app_user;
@@ -352,10 +365,18 @@ begin
   return jsonb_build_object('user_id', u.id, 'login', u.login, 'kind', u.kind, 'company_id', u.company_id, 'lang', u.lang, 'scope', c.scope,
            'company_ids', (select coalesce(jsonb_agg(distinct x), '[]') from (select u.company_id as x union select company_id from core.user_company where user_id = u.id) s),
            'roles', (select coalesce(jsonb_agg(r.code order by r.code), '[]') from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id),
-           'permissions', (select coalesce(jsonb_agg(jsonb_build_object('domain', g.domain, 'level', g.level, 'scope', g.scope) order by g.domain, g.level), '[]')
-                             from core.user_role ur join core.role_grant g on g.role_id = ur.role_id where ur.user_id = u.id));
+           'permissions', (select coalesce(jsonb_agg(jsonb_build_object('domain', p.domain, 'level', p.level, 'scope', g.scope) order by p.domain, p.level), '[]')
+                             from core.user_role ur join core.role_grant g on g.role_id = ur.role_id
+                             -- within the key's scope: a grant on * under the key "sales:write" is sales at write
+                             cross join lateral (select d.domain, (select l from unnest(array['admin','write','read']) l
+                                                                    where array_position(array['read','write','admin'], l) <= array_position(array['read','write','admin'], g.level)
+                                                                      and core.scope_allows(c.scope, d.domain, l) limit 1) as level
+                                                   from (select g.domain where c.scope is null or core.scope_allows(c.scope, g.domain, 'read')
+                                                         union select distinct split_part(t, ':', 1) from regexp_split_to_table(btrim(coalesce(c.scope, '')), '[\s,]+') t
+                                                          where g.domain = '*' and t like '%:%' and split_part(t, ':', 1) <> '*') d) p
+                            where ur.user_id = u.id and p.level is not null));
 end $$;
-comment on function core.authenticate(text) is 'Gateway use: resolves an API key to its user, companies, roles and permissions; null when the key is unknown, expired or its user inactive.';
+comment on function core.authenticate(text) is 'Gateway use: resolves an API key to its user, companies, roles and permissions (narrowed to the key''s scope); null when the key is unknown, expired or its user inactive.';
 
 create function core.begin_request(p_key text, p_company_ids bigint[] default null) returns jsonb language plpgsql as $$
 declare v jsonb; v_mine bigint[]; v_companies bigint[];
@@ -373,10 +394,10 @@ begin
     v_companies := array[(v ->> 'company_id')::bigint] || array(select c from unnest(v_mine) c where c <> (v ->> 'company_id')::bigint);
   end if;
   perform set_config('app.user_id', v ->> 'user_id', true), set_config('app.company_ids', array_to_string(v_companies, ','), true),
-          set_config('app.lang', coalesce(v ->> 'lang', ''), true);
+          set_config('app.lang', coalesce(v ->> 'lang', ''), true), set_config('app.key_scope', coalesce(v ->> 'scope', ''), true);
   return v || core.user_access() || jsonb_build_object('company_ids', to_jsonb(v_companies), 'schema_version', core.schema_version());
 end $$;
-comment on function core.begin_request(text, bigint[]) is 'Gateway use, once per request: authenticates the API key, checks the requested companies, sets the transaction''s user context and returns the identity with its field restrictions. Null when the key is invalid.';
+comment on function core.begin_request(text, bigint[]) is 'Gateway use, once per request: authenticates the API key, checks the requested companies, sets the transaction''s user context and key scope, and returns the identity with its field restrictions. Null when the key is invalid.';
 
 create function core.idempotency_claim(p_key text, p_operation text, p_request_hash text) returns jsonb language plpgsql as $$
 declare r core.idempotency_key; v_key text := core.uid()::text || ':' || p_key;

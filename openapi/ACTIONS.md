@@ -8,10 +8,12 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 
 - `core_api_key_create` — Create an API key for a user (yourself, or anyone if you are an administrator)
 - `core_attachments_reorder` — Put the files of one record's slot in a new order
+- `core_check_invariants` *(read)* — Check the invariants no business state may break
 - `core_company_open` — Create a company (legal entity) in a country
 - `core_custom_field_promote` — Turn a custom field into a real column of its table
 - `core_event_topics` *(read)* — Every business event topic the system emits (sales.sales_order.confirmed, accounting.journal_entry.paid,…
 - `core_format_address` *(read)* — Postal address of a party laid out in the format of its country (one line per row, empty lines removed)
+- `core_ops_status` *(read)* — What an operator needs to know, for the companies of the request
 - `core_party_vat_lookup` *(read)* — The VAT number of a party split for a VIES query ({party_id, vat, country_code, number}), after checking…
 - `core_party_vat_verify` — Record the outcome of a VIES check of a party's VAT number
 - `core_record_restore` — Take a row out of the trash
@@ -20,6 +22,8 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 - `core_user_invite` — Invite someone (administrators)
 - `core_user_set_active` — Deactivate or reactivate a user (administrators, for users of their own companies)
 - `core_user_set_roles` — Set a user's roles (administrators, for users of their own companies)
+- `core_webhook_delivery_retry` — Try one delivery again now, from its first attempt
+- `core_webhook_replay` — Send events to a webhook again
 - `core_workflow_check` — Check now
 - `core_workflow_new_version` — Create the next version of a workflow (a copy of the definition and its steps, editable) and deactivate…
 - `core_workflow_retry` — Retry a failed step of a run in attention
@@ -34,6 +38,7 @@ Messages, followers, activities, templates, channels, calendar, ratings — for 
 
 - `comms_activity_cancel` — Cancel a planned activity (it will not be done), optionally with a reason
 - `comms_activity_done` — Mark an activity as done, log it on the thread and schedule the chained next activity if the type defines one
+- `comms_delivery_retry` — Queue failed e-mails again, or e-mails stuck in sending after a worker stopped
 - `comms_post_message` — Post a message on the thread of any row and notify its followers
 - `comms_schedule_activity` — Plan a follow-up (call, meeting, to-do ...) on any row for a user
 - `comms_send_template` — Render a message template for one row and queue it to the given parties (default
@@ -114,6 +119,7 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_fiscal_year_prepare_close` — Mark a fiscal year as being closed (year-end adjustments in progress) and return the checklist
 - `accounting_fiscal_year_reopen` — Reopen a closed fiscal year (administrators; refused while a later year is closed)
 - `accounting_iban_check` *(read)* — Check an IBAN (ISO 13616)
+- `accounting_journal_entry_blockers` *(read)* — Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how
 - `accounting_journal_entry_cancel` — Cancel a draft entry (it keeps its number if it had one)
 - `accounting_journal_entry_post` — Validate and post a draft journal entry, invoice or bill
 - `accounting_journal_entry_reset_to_draft` — Put a posted or cancelled entry back to draft so it can be corrected

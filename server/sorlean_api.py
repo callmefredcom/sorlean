@@ -39,6 +39,7 @@ try:
     from . import kv as kv_mod
     from . import mailer as mailer_mod
     from . import storage as storage_mod
+    from . import worker as worker_mod
 except ImportError:
     import assistant as assistant_mod          # development: python3 server/sorlean_api.py
     import pdf as pdf_mod
@@ -48,6 +49,7 @@ except ImportError:
     import kv as kv_mod
     import mailer as mailer_mod
     import storage as storage_mod
+    import worker as worker_mod
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing",
@@ -55,7 +57,7 @@ SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory"
 HIDDEN = {"core._base", "core.idempotency_key", "core.hook"}   # plus tables flagged internal
 READ_ONLY = {"core.audit_log", "core.event", "core.llm_call", "core.rls_rule", "core.setting_definition", "web.karma_log",
              "web.page_view", "marketing.link_click", "inventory.stock_level", "accounting.reconciliation",
-             "core.workflow_run", "core.workflow_step_run"}
+             "core.workflow_run", "core.workflow_step_run", "core.webhook_delivery"}
 PLURAL_OVERRIDES = {"person_skill": "person_skills", "status_update": "status_updates", "equipment": "equipment",
                     "lunch_topup": "lunch_topups", "content_progress": "content_progress", "mailing_delivery": "mailing_deliveries",
                     "floor_status": "floor_status", "oee_daily": "oee_daily", "sale_analysis": "sale_analysis", "stock_status": "stock_status"}
@@ -950,7 +952,7 @@ class App:
             user = cur.execute(S.SQL("select to_jsonb(x)::text from (select {} from core.app_user where id = %s) x").format(
                 select_list(cat.resources[("core", "app_users")], acc)), (ident["user_id"],)).fetchone()[0]
             rest = json.dumps({"roles": ident["roles"], "permissions": ident["permissions"], "company_ids": ident["company_ids"],
-                               "field_restrictions": ident.get("fields") or {}, "showroom": showroom})
+                               "key_scope": ident.get("scope"), "field_restrictions": ident.get("fields") or {}, "showroom": showroom})
             return 200, Raw('{"user": ' + user + ", " + rest[1:])
 
         read_only_action = len(parts) == 3 and parts[1] == "actions" and bool((cat.actions.get((parts[0], parts[2])) or {}).get("read_only"))
@@ -1450,6 +1452,9 @@ def create_app(dsn=None, spec=None, client=None, demo=None, loopback=False):
     every = int(os.environ.get("SORLEAN_JOBS_EVERY", "600") or 0)
     if os.environ.get("SORLEAN_JOBS_DSN") and every > 0:
         start_job_ticker(os.environ["SORLEAN_JOBS_DSN"], every)
+    # webhooks and e-mail queued by the database (server/worker.py), on the same owner connection as the jobs
+    if os.environ.get("SORLEAN_JOBS_DSN") and int(os.environ.get("SORLEAN_WORKER_EVERY", "5") or 0) > 0:
+        worker_mod.start(os.environ["SORLEAN_JOBS_DSN"], int(os.environ.get("SORLEAN_WORKER_EVERY", "5")))
     host = (os.environ.get("SORLEAN_STOREFRONT_HOST") or "").strip().lower()
     return HostSwitch(app, load_storefront(app), host) if host else app
 

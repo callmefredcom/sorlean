@@ -144,7 +144,11 @@ returns bigint language plpgsql set app.action = 'on' as $$
 declare v_id bigint; v_end date; v_start date; v_name text;
 begin
   perform core.require('accounting', 'write');
-  if not exists (select 1 from core.company where id = p_company_id) then perform core.fail('not_found', format('company %s not found', p_company_id)); end if;
+  if not exists (select 1 from core.company where id = p_company_id)
+     or not (core.is_maintenance() or core.is_trusted() or p_company_id = any(core.company_ids())) then
+    perform core.fail('not_found', format('company %s not found or not accessible', p_company_id),
+                      'Pass one of the companies of your request (header X-Company-Ids).', 'company_id');
+  end if;
   select id into v_id from accounting.fiscal_year where company_id = p_company_id and p_date between starts_on and ends_on;
   if v_id is not null then return v_id; end if;
   v_end := accounting.fiscal_year_end_in(p_company_id, extract(year from p_date)::int);

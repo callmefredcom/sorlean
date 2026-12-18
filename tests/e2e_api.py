@@ -116,6 +116,18 @@ def main():
         st, me = call(K, "GET", "/me", expect=200)
         ok(me["user"]["login"] == "agent.sales" and "sales_manager" in me["roles"], "whoami returns the agent, its roles and permissions")
         st, _ = call("wrong-key", "GET", "/me"); ok(st == 401, "unknown API key is rejected (401)")
+        ok(me["key_scope"] is None, "an unscoped key says so")
+        st, scoped = call(K, "POST", "/core/actions/api_key_create", {"name": "crm reader", "scope": "crm:read"}, expect=200)
+        SK = scoped["result"]
+        st, me2 = call(SK, "GET", "/me", expect=200)
+        ok(me2["key_scope"] == "crm:read" and [(p["domain"], p["level"]) for p in me2["permissions"]] == [("crm", "read")],
+           "a scoped key reports its scope and only the permissions it leaves")
+        st, err = call(SK, "GET", "/sales/sales_orders", expect=403)
+        ok(err["code"] == "permission_denied", "a domain outside the key's scope answers 403, whatever the user's roles")
+        st, err = call(SK, "POST", "/crm/leads", {"name": "from a read-only key"}, expect=403)
+        ok(True, "and it cannot write where it may only read (403)")
+        st, err = call(SK, "POST", "/core/actions/api_key_create", {"name": "escape"}, expect=422)
+        ok(err["code"] == "scope_too_wide", "nor mint itself an unscoped key (422 scope_too_wide)")
 
         # discover a product and a customer
         st, prods = call(K, "GET", "/catalog/products", query={"q": "widget", "fields": "id,name,sales_price"}, expect=200)
@@ -564,7 +576,7 @@ def public_demo(env, showroom_key, other_key):
         else:
             sys.exit("public demo server did not start: " + (srv.stdout.read() if srv.poll() is not None else ""))
         st, b, _ = raw(base, "GET", "/me", key=showroom_key)
-        ok(st == 200 and json.loads(b)["showroom"] is True, "public demo: a shared demo seat is marked as showroom in /me")
+        ok(st == 200 and json.loads(b)["showroom"] is True, f"public demo: a shared demo seat is marked as showroom in /me ({st} {b[:300]})")
         st, b, _ = raw(base, "POST", "/crm/leads", {"name": "Showroom lead"}, key=showroom_key)
         ok(st == 403 and json.loads(b)["code"] == "demo_showroom", "public demo: the database refuses a showroom seat's writes (403 demo_showroom)")
         ok(psql("select count(*) from crm.lead where name = 'Showroom lead'") == "0", "public demo: and nothing was written")
