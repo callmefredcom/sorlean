@@ -11,6 +11,8 @@ Open a product: the **Images** card shows its images in order, the first marked 
 - **Describe the image** under each one: the text screen readers read aloud and the shop shows when an image cannot load. Without it, the shop uses the product's name.
 - **Delete** asks first: the image disappears from the shop as well.
 
+In lists, a record with an image slot shows its main image beside its name in the **Table** view: click it to see all the record's images in a lightbox (‹ › or the arrow keys between them, Escape to close). The Products **Catalog** view shows the main image on each card, in three sizes: **Small**, **Medium** or **Large**, remembered by your browser.
+
 Product images are **public**: anyone can see them on the shop, without signing in. Everything else stays behind sign-in and follows the record it is attached to: you see a contract's file only if you can see the contract.
 
 Adding, ordering or deleting a product's images needs the right to change that product. Someone who can only read products sees the images but no buttons.

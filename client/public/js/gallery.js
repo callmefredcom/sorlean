@@ -3,7 +3,7 @@
 // lists, uploads, reorders, labels and deletes, and shows what the database answers. Built with h(): no innerHTML.
 import { get, post, patch, del, api, action } from "./api.js";
 import { canWrite, isShowroom } from "./state.js";
-import { h, icon, toast, reportError, confirmDialog, fmtBytes } from "./ui.js";
+import { h, icon, toast, reportError, confirmDialog, fmtBytes, modal } from "./ui.js";
 
 const slotCache = new Map();   // entity -> Promise of its slots
 
@@ -157,4 +157,66 @@ export async function slotPhotos(entity, field, ids) {
       .catch(() => {})));
   } catch { /* no photos: initials stay */ }
   return { map, dispose };
+}
+
+// ------------------------------------------------------------------ thumbnails and the lightbox, for lists
+/** The entity's image slot (the first that accepts images only), or null: lists show thumbnails when there is one. */
+export async function imageSlotOf(entity) {
+  return (await slotsOf(entity)).find((s) => s.accept.length && s.accept.every((t) => t.startsWith("image/"))) || null;
+}
+
+/** The source of one attachment for an <img>: a public file by its address (the bucket's, or /media/<id>), a private one
+ *  fetched with the session as an object URL (added to `urls`, for the caller to revoke). */
+async function srcOf(a, urls) {
+  if (a.is_public) return a.storage_url || `/media/${a.id}`;
+  const blob = await api("GET", `/core/attachments/${a.id}/content`, { blob: true });
+  const u = URL.createObjectURL(new Blob([blob], { type: a.mime_type }));
+  urls.add(u);
+  return u;
+}
+
+/** The first image of a slot for each record: { map: Map(entity_id -> {src, alt}), dispose() }. */
+export async function slotThumbs(entity, slot, ids) {
+  const urls = new Set(), map = new Map();
+  const dispose = () => { for (const u of urls) URL.revokeObjectURL(u); urls.clear(); };
+  if (!slot || !ids.length) return { map, dispose };
+  try {
+    const page = await get("/core/attachments", { entity, field: slot.field, filter: { entity_id: { in: ids } }, order: "sequence,id", limit: 500,
+      fields: "id,entity_id,name,mime_type,is_public,storage_url,alt_text,sequence" });
+    const first = new Map();
+    for (const a of page.data) if (!first.has(a.entity_id)) first.set(a.entity_id, a);
+    await Promise.all([...first.values()].map((a) => srcOf(a, urls).then((src) => map.set(a.entity_id, { src, alt: a.alt_text || a.name })).catch(() => {})));
+  } catch { /* no thumbnails: the list stays as it was */ }
+  return { map, dispose };
+}
+
+/** A record's images in a lightbox: the largest view the screen allows, ‹ › and the arrow keys between them. */
+export async function openLightbox(entity, id, slot, title) {
+  const urls = new Set();
+  let rows = [];
+  try {
+    rows = (await get("/core/attachments", { entity, entity_id: id, field: slot.field, order: "sequence,id", limit: 50,
+      fields: "id,name,mime_type,is_public,storage_url,alt_text" })).data;
+  } catch (e) { reportError(e, "Could not load the images"); return; }
+  if (!rows.length) return;
+  let i = 0;
+  const img = h("img", { class: "max-w-full max-h-[70vh] object-contain mx-auto rounded-md bg-subtle" });
+  const caption = h("p", { class: "text-sm text-ink-2 text-center min-h-[1.25rem]" });
+  const count = h("span", { class: "text-xs text-ink-3 tabular-nums" });
+  const prev = h("button", { type: "button", class: "btn btn-icon", "aria-label": "Previous image", onclick: () => show(i - 1) }, icon("chevronLeft"));
+  const next = h("button", { type: "button", class: "btn btn-icon", "aria-label": "Next image", onclick: () => show(i + 1) }, icon("chevronRight"));
+  async function show(n) {
+    i = (n + rows.length) % rows.length;
+    const a = rows[i];
+    img.alt = a.alt_text || a.name;
+    caption.textContent = a.alt_text || a.name;
+    count.textContent = rows.length > 1 ? `${i + 1} of ${rows.length}` : "";
+    try { img.src = await srcOf(a, urls); } catch { img.removeAttribute("src"); caption.textContent = `${a.name} could not be loaded`; }
+  }
+  const onKey = (e) => { if (e.key === "ArrowRight") show(i + 1); if (e.key === "ArrowLeft") show(i - 1); };
+  const m = modal({ title, size: "xl", body: h("div", { class: "space-y-3" }, img, caption,
+    rows.length > 1 ? h("div", { class: "flex items-center justify-center gap-3" }, prev, count, next) : null) });
+  document.addEventListener("keydown", onKey);
+  m.result.then(() => { document.removeEventListener("keydown", onKey); for (const u of urls) URL.revokeObjectURL(u); });
+  show(0);
 }

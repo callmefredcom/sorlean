@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — thumbnails and image sizes
+
+- **Thumbnails in tables.** Every list whose records have images (products, employees) shows the main one beside the name; a click opens the record's images in a lightbox. See [Files and images](/docs/files).
+- **Three sizes for the catalogue.** Products in the Catalog view come in Small, Medium or Large cards, and your choice is remembered.
+
 ## 18 December 2026 — build your own with a coding agent
 
 - **The prompt builder.** [sorlean.com/prompt-builder](/prompt-builder) asks what your company does, which modules and options it needs, what is specific to it and who its first app is for, and writes a prompt for Claude Code or Codex. The agent copies SORlean into your own private repository, installs the base prompt, proposes a plan and waits for your approval, builds your schema with its tests, adds a first Flask app for your team on the API, and finishes with the steps only you can do (Railway from GitHub, R2, e-mail, domain). The prompt is assembled in your browser from your answers; an optional suggestion uses the setup wizard's model. See [Prompts for coding agents](/docs/agent-prompts).

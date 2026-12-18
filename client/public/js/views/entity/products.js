@@ -1,6 +1,6 @@
 // Products catalog: card grid with kind chips, category, list price, and live stock-on-hand chips.
 import { get } from "../../api.js";
-import { canRead, canWrite } from "../../state.js";
+import { canRead, canWrite, prefs } from "../../state.js";
 import { h, icon, clear, fill, badge, emptyState, debounce, fmtMoney, fmtNumber } from "../../ui.js";
 import { setQuery } from "../../router.js";
 import { openCreateModal } from "../../forms.js";
@@ -18,6 +18,8 @@ const KINDS = [
   { key: "combo", label: "Combos" },
 ];
 const KIND_TONE = { goods: "badge-blue", service: "badge-violet", combo: "badge-amber" };
+// the image grid's sizes: the smallest a card may get (the grid fits as many as the width allows); remembered per browser
+const SIZES = [["s", "Small", 160], ["m", "Medium", 240], ["l", "Large", 300]];
 
 export async function renderProductsCatalog(main, res, query) {
   const title = workspaceTitle(res);
@@ -44,11 +46,16 @@ export async function renderProductsCatalog(main, res, query) {
   const labelsBtn = labelsAction ? h("button", { type: "button", class: "btn", title: "Barcode labels for the products shown",
     onclick: () => (shown.length ? openLabels(labelsAction, shown.slice(0, 200).map((r) => r.id), { title: `Labels for ${Math.min(shown.length, 200)} product${shown.length === 1 ? "" : "s"}` }) : null) },
     icon("printer"), h("span", { class: "hidden sm:inline" }, "Print labels")) : null;
+  let size = SIZES.some(([k]) => k === prefs.get("catalog.size")) ? prefs.get("catalog.size") : "m";
+  const sizeSeg = h("div", { class: "seg", role: "group", "aria-label": "Image size" },
+    SIZES.map(([k, l]) => h("button", { type: "button", "data-size": k, "aria-pressed": String(k === size), title: `${l} images`,
+      onclick: () => { size = k; prefs.set("catalog.size", k); for (const b of sizeSeg.children) b.setAttribute("aria-pressed", String(b.dataset.size === k)); applySize(); } }, l)));
+  const applySize = () => { const g = body.querySelector("[data-grid]"); if (g) g.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(${SIZES.find(([k]) => k === size)[2]}px, 100%), 1fr))`; };
   function drawToolbar() {
     fill(toolbar,
       searchInput ? h("div", { class: "flex items-center gap-2 w-full sm:w-auto" }, h("div", { class: "relative flex-1 sm:flex-none" }, h("span", { class: "absolute left-2.5 top-2 text-ink-3 pointer-events-none" }, icon("search", "w-4 h-4")), searchInput), scanBtn) : null,
       chipRow(KINDS, kind, (k) => { kind = k; drawToolbar(); load(); }, "Product kind"),
-      h("span", { class: "flex-1 hidden sm:block" }), labelsBtn);
+      h("span", { class: "flex-1 hidden sm:block" }), sizeSeg, labelsBtn);
   }
   drawToolbar();
 
@@ -97,7 +104,7 @@ export async function renderProductsCatalog(main, res, query) {
       clear(body).append(emptyState({ icon: "box", title: q ? "No matching products" : "No products here" }));
       return;
     }
-    clear(body).append(h("div", { class: "px-4 sm:px-6 pb-6" }, h("div", { class: "cardgrid" }, rows.map((r) => {
+    clear(body).append(h("div", { class: "px-4 sm:px-6 pb-6" }, h("div", { class: "grid gap-3", "data-grid": "" }, rows.map((r) => {
       const qty = stock && r.is_stocked ? stock.get(r.id) || 0 : null;
       const out = qty !== null && qty <= 0;
       return recordCard(res, r, [
@@ -114,6 +121,7 @@ export async function renderProductsCatalog(main, res, query) {
             : h("span", { class: "badge badge-green", title: "Stock on hand" }, `On hand: ${fmtNumber(qty)}`)),
       ], { class: out ? "opacity-75" : "" });
     }))));
+    applySize();
     // the main images (public files: shown straight from the bucket or /media), filled in once they are known
     productThumbs(rows.map((r) => r.id)).then((thumbs) => {
       for (const box of body.querySelectorAll("[data-thumb]")) {

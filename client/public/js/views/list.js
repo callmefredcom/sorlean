@@ -8,6 +8,7 @@ import { h, icon, clear, popover, closePopovers, toast, reportError, confirmDial
 import { navigate, setQuery } from "../router.js";
 import { VIEWS, workspaceTitle } from "./shell.js";
 import { bespokeFor, switchableView, viewSwitcher } from "./entity/index.js";
+import { imageSlotOf, slotThumbs, openLightbox } from "../gallery.js";
 
 const PRIORITY = ["state", "status", "payment_status", "type", "kind", "party_id", "email", "phone", "city", "project_id", "order_id", "owner_id", "expected_revenue", "gross_total", "balance_due", "sales_price", "gross_amount", "quantity", "date", "invoiced_on", "due_on", "ordered_at", "deadline_on", "deadline_at", "job_title", "department_id", "work_email", "code", "ref"];
 const SKIP_DEFAULT = new Set(["extra", "company_id", "currency_rate", "sequence", "color", "active", "search_vector", "description", "note", "terms_note", "body"]);
@@ -194,6 +195,28 @@ export async function renderList(main, res, query) {
     st.cursors = []; st.cursor = null; syncUrl(); load();
   }
 
+  // records with an image slot (a product's images, an employee's photo) get a thumbnail beside their name; it opens
+  // the record's images in a lightbox. The slot comes from core.attachment_slot: no entity is named here.
+  let thumbSlot = null, thumbs = { dispose() {} };
+  imageSlotOf(res.entity).then((s) => { thumbSlot = s; if (s && st.rows.length) drawTable(); });
+  function thumbButton(row) {
+    const label = String(row[res.labelField] ?? "#" + row.id);
+    return h("button", { type: "button", "data-thumb": row.id, disabled: true, "aria-label": `Images of ${label}`,
+      class: "w-8 h-8 rounded-md bg-subtle border border-line overflow-hidden grid place-items-center text-ink-3 shrink-0 enabled:hover:ring-2 enabled:hover:ring-accent/40",
+      onclick: (e) => { e.stopPropagation(); openLightbox(res.entity, row.id, thumbSlot, label); },
+      onkeydown: (e) => e.stopPropagation() }, icon("image", "w-3.5 h-3.5 opacity-50"));
+  }
+  async function fillThumbs(tbody) {
+    thumbs.dispose();
+    const mine = thumbs = await slotThumbs(res.entity, thumbSlot, st.rows.map((r) => r.id));
+    if (mine !== thumbs || !tbody.isConnected) return;
+    for (const b of tbody.querySelectorAll("[data-thumb]")) {
+      const t = mine.map.get(Number(b.dataset.thumb));
+      if (t) { b.replaceChildren(h("img", { src: t.src, alt: "", class: "w-full h-full object-cover" })); b.disabled = false; }
+      else b.setAttribute("aria-label", "No image");
+    }
+  }
+
   function drawTable() {
     const cols = st.columns;
     const trashMode = res.soft && st.trash === "only";
@@ -225,7 +248,9 @@ export async function renderList(main, res, query) {
       cols.map((c, i) => {
         const p = res.props[c];
         const right = ["money", "number", "int"].includes(fieldKind(p)) && c !== "id";
-        return h("td", { class: (right ? "text-right " : "") + (i === 0 ? "font-medium text-ink" : "text-ink-2") }, renderValue(res, p, row, { emptyText: "" }));
+        const value = renderValue(res, p, row, { emptyText: "" });
+        return h("td", { class: (right ? "text-right " : "") + (i === 0 ? "font-medium text-ink" : "text-ink-2") },
+          i === 0 && thumbSlot ? h("div", { class: "flex items-center gap-2.5 min-w-0" }, thumbButton(row), h("span", { class: "truncate" }, value)) : value);
       }),
       trashMode ? h("td", { class: "text-right" },
         h("div", { class: "inline-flex gap-1" },
@@ -234,6 +259,7 @@ export async function renderList(main, res, query) {
       return tr;
     }));
     tableWrap.replaceChildren(h("table", { class: "tbl" }, h("caption", { class: "sr-only" }, title), thead, tbody));
+    if (thumbSlot) fillThumbs(tbody);
   }
 
   function drawFooter() {
@@ -269,6 +295,7 @@ export async function renderList(main, res, query) {
   const onCompanies = () => { st.cursors = []; st.cursor = null; load(); };
   window.addEventListener("companies:changed", onCompanies);
   main.addEventListener("view:leave", () => window.removeEventListener("companies:changed", onCompanies), { once: true });
+  main.addEventListener("view:leave", () => thumbs.dispose(), { once: true });
   await load();
 }
 
