@@ -10,6 +10,7 @@ PY="$HERE/.venv/bin/python"; [ -x "$PY" ] || PY=python3
 
 "$HERE"/load.sh "$DB" || exit 1
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$HERE"/demo/seed.sql >/dev/null || { echo "FAILED in demo/seed.sql"; exit 1; }
+DATABASE_URL="host=$PGHOST dbname=$DB user=$PGUSER" "$PY" "$HERE"/server/bootstrap.py demo-media || exit 1   # product and staff photos (demo/media)
 for f in "$HERE"/addons/*/prepare.sql; do   # private add-ons' own tables, when any are installed
   [ -f "$f" ] && { psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" >/dev/null || { echo "FAILED in $f"; exit 1; }; }
 done

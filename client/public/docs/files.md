@@ -55,6 +55,10 @@ curl -X PUT "$API/core/attachments/<id>/content" -H "Authorization: Bearer $KEY"
 - `POST /core/actions/attachments_reorder` with `{entity, entity_id, field, attachment_ids}` puts the listed files first, in that order.
 - `PATCH /core/attachments/<id>` with `{"alt_text": "…"}` describes an image.
 
+## In the demo
+
+Every Northwind product has a photo (the sofa and the office chair have two, to show the order and the main image) and every employee a portrait, so the catalogue, the employee directory and the online shop always show the feature. They live in `demo/media` with a manifest naming the product or person each one belongs to, its alt text and the prompt it was drawn from: product photos and fictional people generated with *prunaai/p-image* on Replicate (`tools/gen_demo_media.py` redraws any file that is missing). The demo setup (`server/bootstrap.py`, and `demo.sh` locally) attaches them after every load of the demo database, to the bucket when R2 is configured, under keys that a rebuild writes again rather than copies.
+
 ## Storing files in Cloudflare R2
 
 Without configuration, files live in the database: simple, backed up with everything else, and fine for a few thousand images. For a real catalogue, connect R2. Its storage is cheap and it charges nothing for downloads.

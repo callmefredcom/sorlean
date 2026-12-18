@@ -1,0 +1,375 @@
+{
+ "about": "Demo images: product photos (public, on the shop) and staff photos (private), attached to the Northwind demo by server/bootstrap.py demo-media after every demo load. Generated with prunaai/p-image on Replicate (tools/gen_demo_media.py) from the prompts below; fictional people, unbranded products.",
+ "products": {
+  "Acoustic Wall Panel 120 x 60": [
+   {
+    "file": "products/acoustic-wall-panel-120-x-60.jpg",
+    "alt": "A rectangular acoustic wall panel of dark grey felt with vertical oak slats, 120 by 60 cm",
+    "prompt": "a rectangular acoustic wall panel of dark grey felt with vertical oak slats, 120 by 60 cm, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Dual Monitor Arm": [
+   {
+    "file": "products/dual-monitor-arm.jpg",
+    "alt": "A desk-mounted dual monitor arm: a vertical black steel pole clamped to a desk edge, with two articulated horizontal arms ending in square VESA mounting plates, no monitors attached",
+    "prompt": "a desk-mounted dual monitor arm: a vertical black steel pole clamped to a desk edge, with two articulated horizontal arms ending in square VESA mounting plates, no monitors attached, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Filing Cabinet 3-Drawer": [
+   {
+    "file": "products/filing-cabinet-3-drawer.jpg",
+    "alt": "A white steel three-drawer filing cabinet with recessed handles",
+    "prompt": "a white steel three-drawer filing cabinet with recessed handles, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "ErgoFlex Office Chair": [
+   {
+    "file": "products/ergoflex-office-chair.jpg",
+    "alt": "An ergonomic office chair with grey mesh back, black frame, headrest and armrests",
+    "prompt": "an ergonomic office chair with grey mesh back, black frame, headrest and armrests, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   },
+   {
+    "file": "products/ergoflex-office-chair-2.jpg",
+    "alt": "An ergonomic office chair with grey mesh back and headrest, rear three-quarter view",
+    "prompt": "an ergonomic office chair with grey mesh back and headrest, rear three-quarter view, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "SitStand Electric Desk": [
+   {
+    "file": "products/sitstand-electric-desk.jpg",
+    "alt": "A height-adjustable electric standing desk with a light oak top and white steel frame, raised",
+    "prompt": "a height-adjustable electric standing desk with a light oak top and white steel frame, raised, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Ergonomic Footrest": [
+   {
+    "file": "products/ergonomic-footrest.jpg",
+    "alt": "An ergonomic tilting footrest with a black textured platform",
+    "prompt": "an ergonomic tilting footrest with a black textured platform, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Locker Unit 6 Doors": [
+   {
+    "file": "products/locker-unit-6-doors.jpg",
+    "alt": "A six-door steel locker unit in light grey with small keyed locks",
+    "prompt": "a six-door steel locker unit in light grey with small keyed locks, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Reception Desk Curve": [
+   {
+    "file": "products/reception-desk-curve.jpg",
+    "alt": "A curved reception desk with white front panels and an oak counter top",
+    "prompt": "a curved reception desk with white front panels and an oak counter top, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Bookshelf Oak 5 Shelves": [
+   {
+    "file": "products/bookshelf-oak-5-shelves.jpg",
+    "alt": "A tall solid oak bookshelf with five open shelves, empty",
+    "prompt": "a tall solid oak bookshelf with five open shelves, empty, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Lounge Sofa 3-Seater": [
+   {
+    "file": "products/lounge-sofa-3-seater.jpg",
+    "alt": "A modern three-seater lounge sofa in sage-green wool fabric with oak legs",
+    "prompt": "a modern three-seater lounge sofa in sage-green wool fabric with oak legs, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   },
+   {
+    "file": "products/lounge-sofa-3-seater-2.jpg",
+    "alt": "A modern three-seater lounge sofa in sage-green wool fabric with oak legs, three-quarter side view",
+    "prompt": "a modern three-seater lounge sofa in sage-green wool fabric with oak legs, three-quarter side view, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Meeting Table Oval 240 cm": [
+   {
+    "file": "products/meeting-table-oval-240-cm.jpg",
+    "alt": "A large oval meeting table with an oak top and black metal legs, no chairs",
+    "prompt": "a large oval meeting table with an oak top and black metal legs, no chairs, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Whiteboard 180 x 120": [
+   {
+    "file": "products/whiteboard-180-x-120.jpg",
+    "alt": "A large magnetic whiteboard with an aluminium frame and a marker tray, blank",
+    "prompt": "a large magnetic whiteboard with an aluminium frame and a marker tray, blank, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Conference Camera 4K": [
+   {
+    "file": "products/conference-camera-4k.jpg",
+    "alt": "A slim black 4K conference room camera bar",
+    "prompt": "a slim black 4K conference room camera bar, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "USB-C Docking Station": [
+   {
+    "file": "products/usb-c-docking-station.jpg",
+    "alt": "A compact aluminium USB-C docking station with several ports",
+    "prompt": "a compact aluminium USB-C docking station with several ports, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Noise-Cancelling Headset": [
+   {
+    "file": "products/noise-cancelling-headset.jpg",
+    "alt": "Over-ear noise-cancelling wireless headset in matte black with a boom microphone",
+    "prompt": "over-ear noise-cancelling wireless headset in matte black with a boom microphone, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Wireless Keyboard & Mouse Set": [
+   {
+    "file": "products/wireless-keyboard-mouse-set.jpg",
+    "alt": "A slim white wireless keyboard with a matching mouse",
+    "prompt": "a slim white wireless keyboard with a matching mouse, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "ProBook 14 Business Laptop": [
+   {
+    "file": "products/probook-14-business-laptop.jpg",
+    "alt": "A 14-inch silver business laptop, open, screen dark",
+    "prompt": "a 14-inch silver business laptop, open, screen dark, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Label Printer": [
+   {
+    "file": "products/label-printer.jpg",
+    "alt": "A small desktop thermal label printer in white and grey",
+    "prompt": "a small desktop thermal label printer in white and grey, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "27\" 4K USB-C Monitor": [
+   {
+    "file": "products/27in-4k-usb-c-monitor.jpg",
+    "alt": "A 27-inch thin-bezel computer monitor on a silver stand, screen showing a soft gradient",
+    "prompt": "a 27-inch thin-bezel computer monitor on a silver stand, screen showing a soft gradient, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Network Switch 24-Port PoE": [
+   {
+    "file": "products/network-switch-24-port-poe.jpg",
+    "alt": "A rack-mount 24-port network switch in dark grey, front view",
+    "prompt": "a rack-mount 24-port network switch in dark grey, front view, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Wi-Fi 6E Access Point": [
+   {
+    "file": "products/wi-fi-6e-access-point.jpg",
+    "alt": "A round white ceiling-mount Wi-Fi access point",
+    "prompt": "a round white ceiling-mount Wi-Fi access point, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Webcam Full HD": [
+   {
+    "file": "products/webcam-full-hd.jpg",
+    "alt": "A compact full HD webcam with a black matte body on a small tripod",
+    "prompt": "a compact full HD webcam with a black matte body on a small tripod, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Biscuit Assortment (box of 200)": [
+   {
+    "file": "products/biscuit-assortment-box-of-200.jpg",
+    "alt": "A cardboard catering box of assorted individually wrapped biscuits, lid open",
+    "prompt": "a cardboard catering box of assorted individually wrapped biscuits, lid open, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Coffee Beans Arabica 1 kg": [
+   {
+    "file": "products/coffee-beans-arabica-1-kg.jpg",
+    "alt": "A 1 kg kraft paper bag of arabica coffee beans with a few beans scattered in front",
+    "prompt": "a 1 kg kraft paper bag of arabica coffee beans with a few beans scattered in front, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Paper Cups 250 ml (box of 1,000)": [
+   {
+    "file": "products/paper-cups-250-ml-box-of-1-000.jpg",
+    "alt": "A stack of plain white paper coffee cups next to a brown cardboard box",
+    "prompt": "a stack of plain white paper coffee cups next to a brown cardboard box, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Espresso Machine Pro": [
+   {
+    "file": "products/espresso-machine-pro.jpg",
+    "alt": "A professional two-group espresso machine in brushed stainless steel",
+    "prompt": "a professional two-group espresso machine in brushed stainless steel, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Oat Drink Barista (case of 12 L)": [
+   {
+    "file": "products/oat-drink-barista-case-of-12-l.jpg",
+    "alt": "A cardboard case of plain one-litre oat drink cartons, one carton in front, unbranded",
+    "prompt": "a cardboard case of plain one-litre oat drink cartons, one carton in front, unbranded, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Organic Tea Assortment (100 bags)": [
+   {
+    "file": "products/organic-tea-assortment-100-bags.jpg",
+    "alt": "A wooden tea box with compartments of assorted tea bags, lid open",
+    "prompt": "a wooden tea box with compartments of assorted tea bags, lid open, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Water Cooler Mains-Fed": [
+   {
+    "file": "products/water-cooler-mains-fed.jpg",
+    "alt": "A slim freestanding mains-fed water cooler in white and grey with a glass under the tap",
+    "prompt": "a slim freestanding mains-fed water cooler in white and grey with a glass under the tap, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Notebook A5 Dotted": [
+   {
+    "file": "products/notebook-a5-dotted.jpg",
+    "alt": "A closed A5 notebook with a dark blue linen cover and an elastic band",
+    "prompt": "a closed A5 notebook with a dark blue linen cover and an elastic band, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Desk Organiser Bamboo": [
+   {
+    "file": "products/desk-organiser-bamboo.jpg",
+    "alt": "A bamboo desk organiser with compartments holding pens and sticky notes",
+    "prompt": "a bamboo desk organiser with compartments holding pens and sticky notes, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "A4 Copy Paper 80 g (box of 5 reams)": [
+   {
+    "file": "products/a4-copy-paper-80-g-box-of-5-reams.jpg",
+    "alt": "A cardboard box of five reams of white A4 copy paper, one ream unwrapped on top",
+    "prompt": "a cardboard box of five reams of white A4 copy paper, one ream unwrapped on top, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Ballpoint Pens Blue (box of 50)": [
+   {
+    "file": "products/ballpoint-pens-blue-box-of-50.jpg",
+    "alt": "An open box of blue ballpoint pens, a few pens fanned out in front",
+    "prompt": "an open box of blue ballpoint pens, a few pens fanned out in front, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Stapler Heavy Duty": [
+   {
+    "file": "products/stapler-heavy-duty.jpg",
+    "alt": "A classic heavy-duty desktop stapler in black metal with a chrome top, side view, closed",
+    "prompt": "a classic heavy-duty desktop stapler in black metal with a chrome top, side view, closed, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Hybrid Desk Bundle": [
+   {
+    "file": "products/hybrid-desk-bundle.jpg",
+    "alt": "A home office set: a compact oak desk, a grey ergonomic chair and a desk lamp",
+    "prompt": "a home office set: a compact oak desk, a grey ergonomic chair and a desk lamp, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Acoustic Phone Booth": [
+   {
+    "file": "products/acoustic-phone-booth.jpg",
+    "alt": "A single-person acoustic office phone booth with a glass door and grey felt interior",
+    "prompt": "a single-person acoustic office phone booth with a glass door and grey felt interior, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Onboarding Welcome Box": [
+   {
+    "file": "products/onboarding-welcome-box.jpg",
+    "alt": "An open gift box with a notebook, a water bottle, a pen and a coffee mug, all plain and unbranded",
+    "prompt": "an open gift box with a notebook, a water bottle, a pen and a coffee mug, all plain and unbranded, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ],
+  "Booth frame & door kit": [
+   {
+    "file": "products/booth-frame-door-kit.jpg",
+    "alt": "A flat-packed aluminium frame and glass door kit for an office booth, neatly arranged",
+    "prompt": "a flat-packed aluminium frame and glass door kit for an office booth, neatly arranged, professional e-commerce product photograph, single product centred, soft studio lighting, seamless warm light-grey background, subtle shadow, sharp focus, no text, no logo, no people"
+   }
+  ]
+ },
+ "people": {
+  "Alex Dubois": {
+   "file": "people/alex-dubois.jpg",
+   "prompt": "a man in his thirties with short brown hair and round glasses, a grey cardigan, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Arthur Goossens": {
+   "file": "people/arthur-goossens.jpg",
+   "prompt": "a man in his forties with a blond beard, a dark work polo shirt, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Elise Lambert": {
+   "file": "people/elise-lambert.jpg",
+   "prompt": "a woman in her forties with a dark bob haircut, a cream blouse, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Emma Willems": {
+   "file": "people/emma-willems.jpg",
+   "prompt": "a young woman with long light-brown hair, a navy sweater, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Hana Wouters": {
+   "file": "people/hana-wouters.jpg",
+   "prompt": "a woman in her thirties with black hair in a low bun, a beige blazer, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Jules Desmet": {
+   "file": "people/jules-desmet.jpg",
+   "prompt": "a young man with curly dark hair, a light blue shirt, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Lotte Vandenbroucke": {
+   "file": "people/lotte-vandenbroucke.jpg",
+   "prompt": "a woman in her late twenties with straight blond hair, a white shirt, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Louise Mertens": {
+   "file": "people/louise-mertens.jpg",
+   "prompt": "a woman in her fifties with silver short hair, a teal scarf, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Lucas Maes": {
+   "file": "people/lucas-maes.jpg",
+   "prompt": "a man in his twenties with a buzz cut, a grey work fleece, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Maria Janssens": {
+   "file": "people/maria-janssens.jpg",
+   "prompt": "a woman in her forties with shoulder-length auburn hair, a black blazer, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Noah Jacobs": {
+   "file": "people/noah-jacobs.jpg",
+   "prompt": "a man in his thirties with dark skin, short hair, a dark work polo shirt, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Olivia Peeters": {
+   "file": "people/olivia-peeters.jpg",
+   "prompt": "a woman in her fifties with grey-blond hair, a navy blazer and pearl earrings, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Sam Claes": {
+   "file": "people/sam-claes.jpg",
+   "prompt": "a person in their thirties with short wavy hair, an olive sweater, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Sue Vermeulen": {
+   "file": "people/sue-vermeulen.jpg",
+   "prompt": "a woman in her thirties with red curly hair, a green shirt, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Thomas Michiels": {
+   "file": "people/thomas-michiels.jpg",
+   "prompt": "a man in his forties with salt-and-pepper hair, a white shirt and dark jacket, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Victor Renard": {
+   "file": "people/victor-renard.jpg",
+   "prompt": "a man in his thirties with a dark beard, a black t-shirt and overshirt, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Will De Backer": {
+   "file": "people/will-de-backer.jpg",
+   "prompt": "a man in his fifties with a grey moustache, a dark work jacket, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Camille Laurent": {
+   "file": "people/camille-laurent.jpg",
+   "prompt": "a woman in her forties with dark curly hair, a burgundy blazer, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Chloé Petit": {
+   "file": "people/chloe-petit.jpg",
+   "prompt": "a young woman with a brown ponytail, a striped top, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Hugo Bernard": {
+   "file": "people/hugo-bernard.jpg",
+   "prompt": "a man in his thirties with short black hair, a navy suit without tie, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Amelia Clarke": {
+   "file": "people/amelia-clarke.jpg",
+   "prompt": "a woman in her thirties with dark skin and braided hair, a mustard cardigan, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Harry Patel": {
+   "file": "people/harry-patel.jpg",
+   "prompt": "a young man of South Asian descent with short black hair, a grey hoodie, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  },
+  "Oliver Hughes": {
+   "file": "people/oliver-hughes.jpg",
+   "prompt": "a man in his fifties with thinning grey hair, a tweed jacket, studio headshot portrait, shoulders up, looking at the camera, friendly expression, neutral light-grey background, soft natural light, photorealistic, fictional person"
+  }
+ }
+}

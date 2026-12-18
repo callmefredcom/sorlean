@@ -9,6 +9,7 @@ import { fetchRows, countText, viewPage, chipRow, gridSkeleton, errorBlock, reco
 import { viewSwitcher } from "./index.js";
 import { openScanner, cameraAvailable } from "../../scanner.js";
 import { openLabels, labelActionFor } from "../../labels.js";
+import { productThumbs } from "../../gallery.js";
 
 const KINDS = [
   { key: "all", label: "All" },
@@ -100,6 +101,7 @@ export async function renderProductsCatalog(main, res, query) {
       const qty = stock && r.is_stocked ? stock.get(r.id) || 0 : null;
       const out = qty !== null && qty <= 0;
       return recordCard(res, r, [
+        h("div", { class: "aspect-[4/3] -mx-1 -mt-1 mb-1 rounded-md bg-subtle overflow-hidden grid place-items-center text-ink-3", "data-thumb": r.id }, icon("box", "w-6 h-6")),
         h("div", { class: "flex items-start gap-2" },
           h("p", { class: "text-sm font-medium text-ink flex-1 min-w-0" }, r.name),
           badge(r.kind, KIND_TONE[r.kind])),
@@ -112,6 +114,13 @@ export async function renderProductsCatalog(main, res, query) {
             : h("span", { class: "badge badge-green", title: "Stock on hand" }, `On hand: ${fmtNumber(qty)}`)),
       ], { class: out ? "opacity-75" : "" });
     }))));
+    // the main images (public files: shown straight from the bucket or /media), filled in once they are known
+    productThumbs(rows.map((r) => r.id)).then((thumbs) => {
+      for (const box of body.querySelectorAll("[data-thumb]")) {
+        const t = thumbs.get(Number(box.dataset.thumb));
+        if (t) box.replaceChildren(h("img", { src: t.src, alt: t.alt, loading: "lazy", decoding: "async", class: "w-full h-full object-cover" }));
+      }
+    });
   }
 
   await load();

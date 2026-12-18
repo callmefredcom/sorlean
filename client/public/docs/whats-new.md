@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — the demo in pictures
+
+- **Every Northwind product has a photo and every employee a portrait.** The Products catalogue shows each product's main image, the Employees directory each person's photo, and the online shop the product photos. They are attached after every rebuild of the demo, from the bucket when R2 is configured. See [Files and images](/docs/files#in-the-demo).
+
 ## 18 December 2026 — product images and Cloudflare R2
 
 - **Images on products.** Open a product: the **Images** card adds several at once, puts them in order (the first is the main one), describes each for screen readers, and deletes with a confirmation. Variants can have their own. The online shop now shows the main image on product cards and a gallery on the product page, instead of initials. See [Files and images](/docs/files).

@@ -2,7 +2,8 @@
 
     python server/bootstrap.py fetch-typst   build step: the pinned PDF engine (same binary and checksums as tools/get-typst.sh)
     python server/bootstrap.py prepare       load the schema when the database is empty, set the gateway's password,
-                                             create the first company and administrator (or load the demo)
+                                             create the first company and administrator (or load the demo and its images)
+    python server/bootstrap.py demo-media    attach the demo's images (demo/media) to a demo database (DATABASE_URL)
     python server/bootstrap.py serve         install typst if the build did not and any private add-ons, prepare, then replace this
                                              process with gunicorn on $PORT
 
@@ -91,6 +92,58 @@ def ensure_typst():
         fetch_typst()
     except Exception as e:
         say(f"typst could not be installed ({type(e).__name__}): PDF documents will answer 503 pdf_unavailable")
+
+
+# ------------------------------------------------------------------ demo images
+def attach_demo_media(conn):
+    """The demo's product photos and staff photos (demo/media/manifest.json), attached to every product and employee of
+    that name that has none yet: after a demo load all of them, after a plain restart none. Product images are public (the
+    shop shows them), staff photos private, as their slots say. With object storage the bytes go to the bucket under a
+    key made of the record and the image's hash (demo/<entity>/<id>-<n>-<hash>.jpg): a rebuild writes the same objects
+    again instead of leaving copies behind, and a redrawn image gets a new address (public objects are cached for a
+    year). Without object storage they go in the rows. Runs as the owner: the slot rules (types, size, count) still apply."""
+    path = os.path.join(ROOT, "demo", "media", "manifest.json")
+    if not os.path.exists(path):
+        return
+    sys.path.insert(0, os.path.join(ROOT, "server"))
+    import storage as storage_mod
+    try:
+        store = storage_mod.from_env()
+    except SystemExit as e:   # misconfigured: the gateway will say so at start; the demo keeps its pictures in the rows
+        say(f"demo images kept in the database: {e}")
+        store = None
+    m = json.load(open(path, encoding="utf-8"))
+    wanted = [("catalog.product", "image", name, imgs) for name, imgs in m["products"].items()]
+    wanted += [("hr.employee", "photo", name, [p]) for name, p in m["people"].items()]
+    added = 0
+    for entity, field, name, imgs in wanted:
+        table = "catalog.product" if entity == "catalog.product" else "hr.employee"
+        rows = conn.execute(f"select t.id, t.company_id from {table} t where t.name = %s and not exists "
+                            f"(select 1 from core.attachment a where a.entity = %s and a.entity_id = t.id and a.field = %s)",
+                            (name, entity, field)).fetchall()
+        for rid, company in rows:
+            for n, img in enumerate(imgs, 1):
+                data = open(os.path.join(ROOT, "demo", "media", img["file"]), "rb").read()
+                digest = hashlib.sha256(data).hexdigest()
+                public = entity == "catalog.product"
+                key = url = None
+                if store:
+                    key = f"demo/{entity.replace('.', '/')}/{rid}-{n}-{digest[:12]}.jpg"
+                    try:
+                        store.put(key, data, "image/jpeg", public)
+                    except storage_mod.StorageError as e:
+                        say(f"demo images: {e}; the rest stay in the database")
+                        store = None
+                        key = None
+                    else:
+                        url = store.public_address(key, public)
+                conn.execute("insert into core.attachment (entity, entity_id, field, name, mime_type, size_bytes, sha256, content, storage_key, storage_url, "
+                             "alt_text, sequence, company_id) values (%s, %s, %s, %s, 'image/jpeg', %s, %s, %s, %s, %s, %s, %s, %s)",
+                             (entity, rid, field, os.path.basename(img["file"]), len(data), digest,
+                              None if key else data, key, url, img.get("alt") or name, n * 10, company))
+                added += 1
+    if added:
+        say(f"demo images attached: {added}" + (" (object storage)" if store else " (in the database)"))
 
 
 # ------------------------------------------------------------------ private add-ons
@@ -270,6 +323,8 @@ def prepare():
             conn.execute(S.SQL("alter role erp_gateway password {}").format(S.Literal(gw_pass)))
             for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "prepare.sql"))):   # private add-ons' own tables
                 conn.execute(open(path, encoding="utf-8").read())
+            if demo:
+                attach_demo_media(conn)
             if not demo and not conn.execute("select exists (select 1 from core.company)").fetchone()[0]:
                 if len(admin_key) < 32:
                     fail("SORLEAN_ADMIN_KEY must be set (32 characters or more) to create the first administrator")
@@ -331,6 +386,10 @@ if __name__ == "__main__":
         fetch_typst()
     elif cmd == "prepare":
         prepare()
+    elif cmd == "demo-media":   # local demos (demo.sh): DATABASE_URL is the owner connection
+        import psycopg
+        with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:
+            attach_demo_media(c)
     elif cmd == "serve":
         serve()
     else:

@@ -25,7 +25,7 @@ python3 -m venv .venv
 `demo.sh` connects through `PGHOST` (default `/tmp`) as `PGUSER` (default `postgres`); set both if your installation differs, for example `PGHOST=/tmp PGUSER=$(whoami) ./demo.sh`. It then:
 
 1. Drops and recreates the database and loads the schema (`load.sh`: every `sql/NN_*.sql` file in order, stopping at the first error).
-2. Loads `demo/seed.sql`, the Northwind Trading group.
+2. Loads `demo/seed.sql`, the Northwind Trading group, then attaches its product photos and staff photos (`demo/media`, see [Files and images](/docs/files#in-the-demo)).
 3. Creates an API key for each demo user and writes them to `demo/.keys.json` (readable by you only).
 4. Starts the server on `127.0.0.1` with `--demo`, as the unprivileged `erp_gateway` role.
 

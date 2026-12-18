@@ -286,6 +286,7 @@ tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manuf
 tests/e2e_api.py                   126 checks over HTTP as AI agents; every response validated against the spec
 tools/gen_openapi.py               regenerates the contract from a loaded database
 tools/gen_stats.py                 measures the figures this README, the landing page and the docs quote (run by test.sh)
+tools/gen_demo_media.py            draws the demo's product photos and staff portraits (demo/media) with an image model
 tools/build_reference_data.py      rebuilds the packs and reference data from official sources
 .railway/railway.ts                one-apply deployment on Railway: gateway, PostgreSQL, Redis
 ```

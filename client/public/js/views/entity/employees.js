@@ -6,6 +6,7 @@ import { openCreateModal } from "../../forms.js";
 import { workspaceTitle } from "../shell.js";
 import { fetchRows, countText, viewPage, errorBlock, recordCard, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
+import { slotPhotos } from "../../gallery.js";
 
 export async function renderEmployeesDirectory(main, res, query) {
   const { countEl, body } = viewPage(main, {
@@ -48,7 +49,7 @@ export async function renderEmployeesDirectory(main, res, query) {
         h("span", { class: "text-xs text-ink-3 tabular-nums" }, `${rows.length} ${rows.length === 1 ? "person" : "people"}`)),
       h("div", { class: "cardgrid" }, rows.map((r) => recordCard(res, r, [
         h("div", { class: "flex items-center gap-2.5" },
-          avatar(r.name, "w-9 h-9 text-xs"),
+          h("span", { "data-photo": r.id, class: "shrink-0" }, avatar(r.name, "w-9 h-9 text-xs")),
           h("div", { class: "min-w-0 flex-1" },
             h("p", { class: "text-sm font-medium text-ink truncate" }, r.name),
             r.job_title ? h("p", { class: "text-xs text-ink-3 truncate" }, r.job_title) : null)),
@@ -56,5 +57,15 @@ export async function renderEmployeesDirectory(main, res, query) {
           r.work_email ? h("a", { href: "mailto:" + r.work_email, class: "block text-xs text-ink-2 hover:text-accent hover:underline truncate", onclick: (e) => e.stopPropagation() }, r.work_email) : null,
           r.manager ? h("p", { class: "text-2xs text-ink-3 truncate" }, `Reports to ${r.manager.name}`) : null) : null,
       ])))))));
+  // their photos (a private slot: fetched with the session); initials stay for people without one
+  const all = ordered.flatMap(([, rows]) => rows.map((r) => r.id));
+  slotPhotos("hr.employee", "photo", all).then(({ map, dispose }) => {
+    if (!main.isConnected) return dispose();
+    main.addEventListener("view:leave", dispose, { once: true });
+    for (const el of body.querySelectorAll("[data-photo]")) {
+      const url = map.get(Number(el.dataset.photo));
+      if (url) el.replaceChildren(h("img", { src: url, alt: "", class: "w-9 h-9 rounded-full object-cover" }));
+    }
+  });
   reloadOnCompanyChange(main);
 }

@@ -131,3 +131,30 @@ function gallery(res, id, slot, urls) {
   load();
   return el;
 }
+
+/** The main image of each product (catalog.product_image, position 1 without a variant): Map(product_id -> {src, alt}).
+ *  Product images are public: the bucket's address when there is one, else /media/<id> on this server. */
+export async function productThumbs(ids) {
+  if (!ids.length) return new Map();
+  try {
+    const page = await get("/catalog/product_images", { filter: { product_id: { in: ids }, position: { eq: 1 } }, fields: "id,product_id,variant_id,public_url,alt_text", limit: 500 });
+    return new Map(page.data.filter((r) => r.variant_id == null).map((r) => [r.product_id, { src: r.public_url || `/media/${r.id}`, alt: r.alt_text || "" }]));
+  } catch { return new Map(); }
+}
+
+/** One slot's first file for many records, e.g. employees' photos (private: fetched with the session, shown as object
+ *  URLs): { map: Map(entity_id -> url), dispose() }. Records without a file, or not readable, are simply absent. */
+export async function slotPhotos(entity, field, ids) {
+  const map = new Map();
+  const dispose = () => { for (const u of map.values()) URL.revokeObjectURL(u); map.clear(); };
+  if (!ids.length) return { map, dispose };
+  try {
+    const page = await get("/core/attachments", { entity, field, filter: { entity_id: { in: ids } }, fields: "id,entity_id,mime_type,sequence", order: "sequence,id", limit: 500 });
+    const first = new Map();
+    for (const a of page.data) if (!first.has(a.entity_id)) first.set(a.entity_id, a);
+    await Promise.all([...first.values()].map((a) => api("GET", `/core/attachments/${a.id}/content`, { blob: true })
+      .then((blob) => map.set(a.entity_id, URL.createObjectURL(new Blob([blob], { type: a.mime_type }))))
+      .catch(() => {})));
+  } catch { /* no photos: initials stay */ }
+  return { map, dispose };
+}
