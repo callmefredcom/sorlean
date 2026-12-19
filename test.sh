@@ -11,7 +11,7 @@ LOG=$(mktemp); trap 'rm -f "$LOG"' EXIT
 for f in "$(dirname "$0")"/tests/[0-9]*.sql; do
   echo "== $f"; psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" 2>&1 | tee -a "$LOG" | grep -vE '^$|^ *\([0-9]+ rows?\)|^[-+]+$|^ *(eq|denied|code|set_config|apply_conventions)? *$|^ *[0-9]+ +\| +[0-9]+ *$|tables secured' || true
 done
-# a clean pass refreshes the figures the landing page, README and Help Docs quote (on a scratch database: ${DB}_stats)
+# a clean pass refreshes the figures the landing page, README and Help Docs quote, and openapi/ (on a scratch database: ${DB}_stats)
 if grep -q "ERROR:" "$LOG"; then
   echo "== a suite failed: the quoted figures were not refreshed"
 else

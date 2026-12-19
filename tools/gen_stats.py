@@ -4,14 +4,16 @@
 Nothing is typed by hand: the schema figures come from the catalog of a scratch database loaded with the same SQL a
 deploy loads, the API figures from tools/gen_openapi.py run against it, the demo figures from the demo data read as
 each demo user (row security included), and the test figures from the suites. ./test.sh runs this after a clean pass,
-so an iteration that adds a table, an action or an assertion also updates every sentence that counts them.
+so an iteration that adds a table, an action or an assertion also updates every sentence that counts them. The contract
+it generates replaces openapi/ when it differs, so /openapi.json, /api-spec and the per-domain specs follow the schema.
 
 Usage:  PGHOST=/tmp PGUSER=postgres python3 tools/gen_stats.py <scratch_db> <sql_assertions>
         (the scratch database is recreated; <sql_assertions> is the number of passing assertions test.sh counted)
-Output: the phrases in PLACES rewritten in place, and client/public/js/stats.js for the landing page's schema scene.
+Output: the phrases in PLACES rewritten in place, client/public/js/stats.js for the landing page's schema scene, and
+        openapi/ regenerated when the schema changed it (check it with python3 tools/contract_check.py before committing).
 A phrase that is no longer in its file stops the run: when the copy is reworded, reword its entry in PLACES too.
 """
-import json, os, re, subprocess, sys, tempfile
+import filecmp, json, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB, SQL_ASSERTIONS = sys.argv[1], int(sys.argv[2])
@@ -34,14 +36,34 @@ def load():
 
 
 def api():
-    """Paths, operations and actions, from the contract generated off the scratch database (the committed files are left alone)."""
+    """Paths, operations and actions, from the contract generated off the scratch database; the generated files replace
+    the committed ones in openapi/ that differ (a fresh load with the demo gives the committed contract byte for byte)."""
     with tempfile.TemporaryDirectory() as out:
         res = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_openapi.py"), DB, out], capture_output=True, text=True)
         if res.returncode:
             sys.exit(f"gen_stats: gen_openapi failed\n{res.stderr}")
         m = re.search(r"(\d+) paths, (\d+) operations, \d+ schemas, (\d+) actions", res.stdout)
         names = sorted(f[:-5] for f in os.listdir(os.path.join(out, "domains")) if f.endswith(".yaml"))
-    return {"paths": int(m[1]), "operations": int(m[2]), "actions": int(m[3]), "domains": len(names)}, names
+        contract = sync_contract(out)
+    return {"paths": int(m[1]), "operations": int(m[2]), "actions": int(m[3]), "domains": len(names)}, names, contract
+
+
+def sync_contract(out):
+    """Copy the generated contract over openapi/, file by file, and remove domain specs no longer generated. Returns the
+    paths it changed."""
+    dest, changed = os.path.join(ROOT, "openapi"), []
+    fresh = {os.path.relpath(os.path.join(d, f), out) for d, _, fs in os.walk(out) for f in fs}
+    for rel in sorted(fresh):
+        target = os.path.join(dest, rel)
+        if not os.path.exists(target) or not filecmp.cmp(os.path.join(out, rel), target, shallow=False):
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(os.path.join(out, rel), target)
+            changed.append("openapi/" + rel)
+    for f in os.listdir(os.path.join(dest, "domains")):
+        if f.endswith(".yaml") and os.path.join("domains", f) not in fresh:
+            os.remove(os.path.join(dest, "domains", f))
+            changed.append("openapi/domains/" + f)
+    return changed
 
 
 def schema(domains):
@@ -194,10 +216,12 @@ def rewrite(stats):
 
 if __name__ == "__main__":
     load()
-    stats, domains = api()
+    stats, domains, contract = api()
     stats.update(schema(domains))
     stats.update(demo())
     stats.update(repo())
-    changed = rewrite(stats)
+    changed = contract + rewrite(stats)
     print(f"stats: {stats['tables']} tables, {stats['actions']} actions, {stats['operations']} operations, {SQL_ASSERTIONS} assertions"
-          + (f"; updated {', '.join(changed)}" if changed else "; every quoted figure is current"))
+          + (f"; updated {', '.join(changed)}" if changed else "; every quoted figure and the contract are current"))
+    if contract:
+        print("== openapi/ was regenerated: run python3 tools/contract_check.py and commit it with the SQL that changed it")
