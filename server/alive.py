@@ -14,10 +14,17 @@ is seeded first, visitors are moved to it, then the old one is purged whole (dem
 
     SORLEAN_ALIVE=1                   run it (needs the owner connection: SORLEAN_PROVISION_DSN or SORLEAN_JOBS_DSN)
     SORLEAN_ALIVE_EVERY=30-90         seconds between two steps (a range, or one number)
-    SORLEAN_ALIVE_HOURS=24            life of a company before it is reborn
+    SORLEAN_ALIVE_REBORN_AT=05:00     the time of day the company is reborn (in SORLEAN_ALIVE_TZ, default Europe/Brussels)
+    SORLEAN_ALIVE_HOURS=24            instead: a fixed life in hours (tests, demos that want another rhythm)
+    SORLEAN_ALIVE_VISITORS=180-360    seconds between two steps in each company a visitor created with the setup wizard
+                                      (their colleagues keep working in it; 0 switches it off)
+
+Visitors can also lend a hand (POST /demo/alive/hand: a writable seat for half an hour, the team works around them),
+and register a webhook on the living company to watch its deliveries arrive (the webhook inspector, /demo/hooks/<token>).
 """
-import json, os, random, sys, threading, time, traceback
+import json, os, random, secrets, sys, threading, time, traceback
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import psycopg
 import psycopg.sql
@@ -58,8 +65,14 @@ class Alive:
         self.app, self.dsn, self.wizard_cls = app, owner_dsn, wizard_cls
         every = os.environ.get("SORLEAN_ALIVE_EVERY", "30-90").split("-")
         self.pace = (float(every[0]), float(every[-1]))
-        self.hours = float(os.environ.get("SORLEAN_ALIVE_HOURS", "24"))
-        self.state, self.seat_logins, self.read_at = None, frozenset(), 0.0
+        self.hours = float(os.environ["SORLEAN_ALIVE_HOURS"]) if os.environ.get("SORLEAN_ALIVE_HOURS") else None
+        self.reborn_at = os.environ.get("SORLEAN_ALIVE_REBORN_AT", "05:00")
+        self.tz = ZoneInfo(os.environ.get("SORLEAN_ALIVE_TZ", "Europe/Brussels"))
+        visitors = os.environ.get("SORLEAN_ALIVE_VISITORS", "180-360").split("-")
+        self.visitor_pace = (float(visitors[0]), float(visitors[-1])) if float(visitors[0]) > 0 else None
+        self.visitors, self.visitors_read = {}, 0.0   # company id -> {"seats": {base: seat}, "next": monotonic}
+        self.housekeeping_at = 0.0
+        self.state, self.seat_logins, self.guest_logins, self.read_at = None, frozenset(), frozenset(), 0.0
         self.leader_conn, self.next_at, self.birth_retry_at = None, 0.0, 0.0
         self.lock = threading.Lock()
         self.steps = self.catalogue()
@@ -92,6 +105,23 @@ class Alive:
         if st is not None and now >= self.next_at:
             self.step()
             self.next_at = time.monotonic() + random.uniform(*self.pace)
+        if self.visitor_pace:
+            self.visitor_steps()
+        if now >= self.housekeeping_at:
+            self.housekeeping()
+            self.housekeeping_at = now + 300
+
+    def rebirth_time(self, born):
+        """When a company born now is reborn: at the fixed time of day (the next one at least two hours away), or after
+        SORLEAN_ALIVE_HOURS when that is set."""
+        if self.hours:
+            return born + timedelta(hours=self.hours)
+        hh, mm = (int(x) for x in self.reborn_at.split(":"))
+        local = born.astimezone(self.tz)
+        at = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        while at <= local + timedelta(hours=2):
+            at += timedelta(days=1)
+        return at.astimezone(timezone.utc)
 
     def lead(self):
         """True when this process runs the team: it holds the advisory lock on a session of its own."""
@@ -122,6 +152,7 @@ class Alive:
             row = conn.execute("""
                 select a.company_id, c.name, a.born_at, a.reborn_at, a.seats from demo.alive_company a join core.company c on c.id = a.company_id
                  where a.active order by a.born_at desc limit 1""").fetchone()
+            guests = [r[0] for r in conn.execute("select login from demo.alive_guest where expires_at > now() and company_id = %s", (row[0] if row else 0,))]
         with self.lock:
             if row is None:
                 self.state, self.seat_logins = None, frozenset()
@@ -129,10 +160,16 @@ class Alive:
                 cid, name, born, reborn, seats = row
                 self.state = {"company_id": cid, "name": name, "born_at": born, "reborn_at": reborn, "seats": seats}
                 self.seat_logins = frozenset(s["login"] for s in seats)
+            self.guest_logins = frozenset(guests)
             self.read_at = time.monotonic()
 
     def is_seat(self, login):
+        """One of the team's seats: read-only (the gateway refuses its writes)."""
         return login in self.seat_logins
+
+    def is_guest(self, login):
+        """A visitor lending a hand: a writable seat in the living company, for half an hour."""
+        return login in self.guest_logins
 
     # ------------------------------------------------------------------ birth and rebirth
     def rebirth(self):
@@ -151,7 +188,7 @@ class Alive:
             return
         cid = job["result"]["company_id"]
         born = datetime.now(timezone.utc)
-        reborn = born + timedelta(hours=self.hours)
+        reborn = self.rebirth_time(born)
         with self.owner() as conn:
             conn.execute("select set_config('app.user_id', '', false), set_config('app.company_ids', '', false)")
             for base, name in TEAM_NAMES.items():
@@ -190,11 +227,12 @@ class Alive:
             self.refresh()
 
     # ------------------------------------------------------------------ one step
-    def step(self, kind=None):
+    def step(self, kind=None, target=None):
         """Runs one step of the team: a weighted pick among the steps that have something to work on. Returns the
-        recorded step, or None when nothing could be done."""
-        st = self.state
-        seats = {s["base"]: s for s in st["seats"]}
+        recorded step, or None when nothing could be done. target: another company ({company_id, seats}), else the
+        living company."""
+        st = target or self.state
+        seats = st["seats"] if isinstance(st["seats"], dict) else {s["base"]: s for s in st["seats"]}
         pool = [s for s in self.steps if kind is None or s["kind"] == kind]
         order = []
         while pool:   # weighted order without replacement
@@ -206,7 +244,7 @@ class Alive:
             if actor is None:
                 continue
             try:
-                out = self.act(st["company_id"], actor, s["run"])
+                out = self.act(st["company_id"], actor, s["run"], s["kind"])
             except Refused as e:
                 out = {"ok": False, "text": f"{s['label']}: refused, {e}", "zone": s["zone"]}
             if out is None:
@@ -216,7 +254,7 @@ class Alive:
             return self.record(st["company_id"], actor, s["kind"], out)
         return None
 
-    def act(self, company_id, actor, fn):
+    def act(self, company_id, actor, fn, kind="step"):
         """fn(cur, ctx) inside one transaction as the actor, the way the gateway runs a request."""
         with self.app.pool.connection() as conn:
             try:
@@ -226,6 +264,7 @@ class Alive:
                     if not ident:
                         raise Refused("the seat's key is no longer valid")
                     cur.execute("set local role erp_api")
+                    cur.execute(psycopg.sql.SQL("set local app.cause = {}").format(psycopg.sql.Literal(f"team:{kind}")))
                     if ident.get("db_role", "erp_api") != "erp_api":   # a profile role with the restricted columns this person may use, as the gateway does
                         cur.execute(psycopg.sql.SQL("set local role {}").format(psycopg.sql.Identifier(ident["db_role"])))
                     return fn(cur, {"uid": actor["user_id"], "company_id": company_id, "actor": actor})
@@ -271,6 +310,128 @@ class Alive:
                  "last": last.get(s["user_id"])} for s in st["seats"]]
         return {"running": True, "company": {"id": st["company_id"], "name": st["name"]}, "born_at": st["born_at"].isoformat(),
                 "reborn_at": st["reborn_at"].isoformat(), "pace": list(self.pace), "team": team, "steps": steps, "today": dict(counts)}
+
+    # ------------------------------------------------------------------ visitors' own companies
+    def visitor_steps(self):
+        """The colleagues of a visitor's company (setup wizard) keep working in it, slowly: everyone but the
+        administrator, whose seat is the visitor's."""
+        now = time.monotonic()
+        if now - self.visitors_read > 60:
+            self.visitors_read = now
+            with self.owner() as conn:
+                ids = {r[0] for r in conn.execute("""
+                    select c.id from core.company c where c.active and c.settings ? 'demo' and not c.settings ? 'alive'
+                       and (c.settings #>> '{demo,expires_at}')::timestamptz > now() and coalesce(c.settings #>> '{demo,alive}', 'true') <> 'false'""")}
+            for cid in list(self.visitors):
+                if cid not in ids:
+                    del self.visitors[cid]
+            for cid in ids - set(self.visitors):
+                self.visitors[cid] = {"seats": None, "next": now + random.uniform(20, 60)}
+        for cid, v in list(self.visitors.items()):
+            if now < v["next"]:
+                continue
+            v["next"] = now + random.uniform(*self.visitor_pace)
+            try:
+                if v["seats"] is None:
+                    v["seats"] = self.visitor_seats(cid)
+                self.step(target={"company_id": cid, "seats": v["seats"]})
+            except Exception:
+                print(f"[alive] step in visitor company {cid} failed\n{traceback.format_exc()}", file=sys.stderr, flush=True)
+
+    def visitor_seats(self, cid):
+        """Keys for a visitor company's colleagues, minted once and expiring with the company."""
+        with self.owner() as conn:
+            conn.execute("select set_config('app.user_id', '', false), set_config('app.company_ids', '', false)")
+            expires = conn.execute("select (settings #>> '{demo,expires_at}')::timestamptz from core.company where id = %s", (cid,)).fetchone()[0]
+            seats = {}
+            for base, uid in conn.execute("select u.base, u.user_id from demo.users(%s) u where u.base = any(%s) and u.base <> 'admin'", (cid, TEAM)).fetchall():
+                key = conn.execute("select core.api_key_create(%s, 'colleague', %s)", (uid, expires)).fetchone()[0]
+                seats[base] = {"base": base, "user_id": uid, "key": key}
+            conn.commit()
+        return seats
+
+    # ------------------------------------------------------------------ lending a hand
+    def lend_hand(self):
+        """A writable seat in the living company for half an hour: sales, billing and warehouse rights, so the visitor
+        can confirm a quotation, ship it or record a payment, and watch the team carry on from there."""
+        st = self.state
+        if st is None:
+            return None
+        with self.owner() as conn:
+            conn.execute("select set_config('app.user_id', '', false), set_config('app.company_ids', '', false)")
+            cid = st["company_id"]
+            n = conn.execute("select count(*) from demo.alive_guest where company_id = %s", (cid,)).fetchone()[0]
+            if n >= 500:
+                return None
+            prefix = conn.execute("select settings #>> '{demo,logins_prefix}' from core.company where id = %s", (cid,)).fetchone()[0] or "alive_"
+            login = f"{prefix}guest{n + 1}_{secrets.token_hex(2)}"
+            name = f"Guest helper {n + 1}"
+            party = conn.execute("insert into core.party (name, kind, company_id) values (%s, 'person', %s) returning id", (name, cid)).fetchone()[0]
+            uid = conn.execute("""insert into core.app_user (login, party_id, kind, company_id, notification_channel) values (%s, %s, 'internal', %s, 'inbox') returning id""",
+                               (login, party, cid)).fetchone()[0]
+            conn.execute("insert into core.user_company (user_id, company_id) values (%s, %s)", (uid, cid))
+            conn.execute("insert into core.user_role (user_id, role_id) select %s, id from core.role where code in ('employee', 'sales_manager', 'billing', 'inventory_user')", (uid,))
+            expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+            key = conn.execute("select core.api_key_create(%s, 'guest', %s)", (uid, expires)).fetchone()[0]
+            conn.execute("insert into demo.alive_guest (user_id, company_id, login, expires_at) values (%s, %s, %s, %s)", (uid, cid, login, expires))
+            conn.commit()
+        with self.lock:
+            self.guest_logins = self.guest_logins | {login}
+        return {"login": login, "name": name, "key": key, "expires_at": expires.isoformat(), "user_id": uid}
+
+    # ------------------------------------------------------------------ the webhook inspector
+    INSPECT_TOPICS = {"sales.%": "Sales", "accounting.%": "Accounting", "inventory.%": "Warehouse", "mfg.%": "Workshop", "hr.%": "HR", "%": "Everything"}
+
+    def inspector_create(self, topic, base_url):
+        """A webhook on the living company, delivering to this server's inspector, for half an hour."""
+        st = self.state
+        if st is None or topic not in self.INSPECT_TOPICS:
+            return None
+        token, secret = secrets.token_urlsafe(18), secrets.token_hex(16)
+        url = f"{base_url.rstrip('/')}/demo/hooks/{token}"
+        expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+        with self.owner() as conn:
+            conn.execute("select set_config('app.user_id', '', false), set_config('app.company_ids', %s, false)", (str(st["company_id"]),))
+            if conn.execute("select count(*) from demo.webhook_inspector where expires_at > now()").fetchone()[0] >= 50:
+                return None
+            wid = conn.execute("""insert into core.webhook (name, topic_pattern, url, secret, company_id) values (%s, %s, %s, %s, %s) returning id""",
+                               (f"Inspector {token[:6]}", topic, url, secret, st["company_id"])).fetchone()[0]
+            conn.execute("insert into demo.webhook_inspector (token, company_id, webhook_id, topic_pattern, expires_at) values (%s, %s, %s, %s, %s)",
+                         (token, st["company_id"], wid, topic, expires))
+            conn.commit()
+        return {"token": token, "url": url, "secret": secret, "topic": topic, "expires_at": expires.isoformat()}
+
+    def inspector_receive(self, token, headers, body):
+        with self.owner() as conn:
+            if not conn.execute("select 1 from demo.webhook_inspector where token = %s and expires_at > now()", (token,)).fetchone():
+                return False
+            if conn.execute("select count(*) from demo.webhook_catch where token = %s", (token,)).fetchone()[0] < 200:
+                conn.execute("insert into demo.webhook_catch (token, headers, body) values (%s, %s::jsonb, %s)", (token, json.dumps(headers), body[:20000]))
+                conn.commit()
+        return True
+
+    def inspector_list(self, token, after=0):
+        with self.owner() as conn:
+            ins = conn.execute("select topic_pattern, expires_at from demo.webhook_inspector where token = %s", (token,)).fetchone()
+            if not ins:
+                return None
+            rows = conn.execute("select id, received_at, headers, body from demo.webhook_catch where token = %s and id > %s order by id limit 50", (token, after)).fetchall()
+        return {"topic": ins[0], "expires_at": ins[1].isoformat(), "expired": ins[1] < datetime.now(timezone.utc),
+                "deliveries": [{"id": r[0], "received_at": r[1].isoformat(), "headers": r[2], "body": r[3]} for r in rows]}
+
+    def housekeeping(self):
+        """Expired inspectors go, with their webhook and deliveries; so do the guests whose half hour is over (their
+        rows stay, as anything a person did does, until the company is reborn)."""
+        with self.owner() as conn:
+            conn.execute("select set_config('app.user_id', '', false)")
+            gone = conn.execute("delete from demo.webhook_inspector where expires_at < now() returning token, webhook_id").fetchall()
+            for token, wid in gone:
+                conn.execute("delete from demo.webhook_catch where token = %s", (token,))
+                if wid:
+                    conn.execute("delete from core.webhook where id = %s", (wid,))
+            conn.execute("update core.app_user set active = false where id in (select user_id from demo.alive_guest where expires_at < now()) and active")
+            conn.execute("delete from demo.webhook_catch c where not exists (select 1 from demo.webhook_inspector i where i.token = c.token)")
+            conn.commit()
 
     def world(self):
         """The office as a Bitworldkit snapshot: the map, with the team as its people, each at their home desk.

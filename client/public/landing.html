@@ -41,7 +41,7 @@
         <button type="button" id="theme" class="btn btn-ghost btn-icon" aria-label="Toggle dark mode">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
-        <a href="/app/setup" class="btn btn-primary">Open the demo</a>
+        <a href="/app/start" class="btn btn-primary">Start here</a>
       </div>
     </div>
   </header>
@@ -66,7 +66,8 @@
         inherits them, and none of them can forget them.
       </p>
       <div class="mt-8 flex flex-wrap items-center gap-3">
-        <a href="#try" class="btn btn-primary h-10 px-5 text-sm">Try the 12 scenarios</a>
+        <a href="/app/start" class="btn btn-primary h-10 px-5 text-sm">Start here</a>
+        <a href="#try" class="btn h-10 px-5 text-sm">Try the 12 scenarios</a>
         <a href="#prove" class="btn h-10 px-5 text-sm">What we set out to prove</a>
       </div>
       <p class="mt-5 text-sm text-ink-2">Describe your business and we spin up your own company in seconds — <a href="/app/setup" class="text-accent hover:underline">set up your company</a> — or explore the standard demo.</p>
@@ -83,11 +84,11 @@
       <h2 id="numbers-h" class="sr-only">SORlean in numbers</h2>
       <dl class="mx-auto max-w-7xl px-4 sm:px-6 py-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-8">
         <div><dt class="text-xs text-ink-3">Tables</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">270</span><span class="block text-xs text-ink-3">plus 28 views</span></dd></div>
-        <div><dt class="text-xs text-ink-3">Columns</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">4,070</span><span class="block text-xs text-ink-3">typed, constrained, documented</span></dd></div>
+        <div><dt class="text-xs text-ink-3">Columns</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">4,074</span><span class="block text-xs text-ink-3">typed, constrained, documented</span></dd></div>
         <div><dt class="text-xs text-ink-3">Business actions</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">214</span><span class="block text-xs text-ink-3">SQL functions</span></dd></div>
         <div><dt class="text-xs text-ink-3">ORM</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">0</span><span class="block text-xs text-ink-3">lines; conventions instead</span></dd></div>
         <div><dt class="text-xs text-ink-3">API operations</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">1,485</span><span class="block text-xs text-ink-3">generated, never written</span></dd></div>
-        <div><dt class="text-xs text-ink-3">API server</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">~1,350</span><span class="block text-xs text-ink-3">generic lines of Python</span></dd></div>
+        <div><dt class="text-xs text-ink-3">API server</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">~1,400</span><span class="block text-xs text-ink-3">generic lines of Python</span></dd></div>
       </dl>
     </section>
 
@@ -163,7 +164,7 @@
             <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">5</span>
             <div>
               <h3 class="text-lg font-medium">An agent can read every rule.</h3>
-              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,166 database assertions and 134 API checks to tell it when it got something wrong.</p>
+              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,170 database assertions and 142 API checks to tell it when it got something wrong.</p>
             </div>
           </li>
         </ol>
@@ -590,7 +591,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
         </div>
         <ul class="grid gap-3">
           <li class="card p-4"><p class="font-medium">Not a finished product.</p><p class="mt-1 text-sm text-ink-2 leading-6">Every functional area has its tables and its main flow works; many details are simplified, and the project's README lists them, most important first.</p></li>
-          <li class="card p-4"><p class="font-medium">Tested at smoke-test level.</p><p class="mt-1 text-sm text-ink-2 leading-6">1,166 database assertions and 134 API checks on small datasets. No load test at production scale, and no migration of real company data yet.</p></li>
+          <li class="card p-4"><p class="font-medium">Tested at smoke-test level.</p><p class="mt-1 text-sm text-ink-2 leading-6">1,170 database assertions and 142 API checks on small datasets. No load test at production scale, and no migration of real company data yet.</p></li>
           <li class="card p-4"><p class="font-medium">Localisation is starter data.</p><p class="mt-1 text-sm text-ink-2 leading-6">Charts of accounts and taxes for Belgium, France, the UK, Luxembourg and the Netherlands are a starting point and need an accountant's review. Nothing is filed electronically.</p></li>
           <li class="card p-4"><p class="font-medium">No payroll, no workers.</p><p class="mt-1 text-sm text-ink-2 leading-6">Payroll is out of scope. Sending e-mail, rendering PDFs and delivering webhooks are left to worker processes that read the database's queues.</p></li>
         </ul>

@@ -777,12 +777,17 @@ create table core.audit_log (
   entity_id  bigint not null,
   operation  text not null check (operation in ('insert','update','delete')),
   changes    jsonb not null,
-  company_id bigint
+  company_id bigint,
+  txid       bigint default txid_current(),
+  cause      text default nullif(current_setting('app.cause', true), '')
 );
 comment on table core.audit_log is 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column: [old, new]}.';
 comment on column core.audit_log.company_id is 'Company of the changed row (the company itself for core.company), so the history is filtered by company like the rows it describes and leaves with a purged company.';
 create index on core.audit_log (entity, entity_id, at desc);
 create index on core.audit_log (company_id, id);
+create index on core.audit_log (txid);
+comment on column core.audit_log.txid is 'The database transaction the change was made in: every event and audit entry of one action shares it (what happened together).';
+comment on column core.audit_log.cause is 'Why it happened: the API action (sales.order_confirm), the direct write (POST /sales/sales_orders), the job (job:core.purge_trash) or the virtual team step (team:confirm) of the request; empty for the database''s own maintenance.';
 
 create function core.audit() returns trigger language plpgsql security definer set search_path = core, pg_temp as $$
 -- trigger arguments: columns never to log (secrets and [no-audit] columns, set by core.apply_conventions)
@@ -826,12 +831,17 @@ create table core.event (
   entity_id   bigint not null,
   company_id  bigint,
   user_id     bigint default core.uid(),
-  payload     jsonb not null default '{}'
+  payload     jsonb not null default '{}',
+  txid        bigint default txid_current(),
+  cause       text default nullif(current_setting('app.cause', true), '')
 );
 comment on table core.event is 'Transactional outbox of business events (topic = domain.entity.verb, e.g. sales.sales_order.confirmed). Agents poll it or subscribe through webhooks; also NOTIFYed on channel erp_event.';
 create index on core.event (topic, id);
 create index on core.event (entity, entity_id);
 create index on core.event (company_id, id);
+create index on core.event (txid);
+comment on column core.event.txid is 'The database transaction it was emitted in, shared with the audit entries and other events of the same action.';
+comment on column core.event.cause is 'Why it happened: the API action, direct write, job or virtual team step of the request (see core.audit_log.cause).';
 
 create table core.hook (
   topic    text not null,
@@ -1009,6 +1019,7 @@ begin
   perform core.require('core', 'admin');
   for j in select * from core.job where active and next_run_at <= now() order by next_run_at for update skip locked loop
     begin
+      perform set_config('app.cause', 'job:' || j.name, true);   -- what the job changes says it was this job
       execute j.command;
       update core.job set last_run_at = now(), last_status = 'ok', last_error = null,
              next_run_at = case when schedule is null then 'infinity' else now() + schedule end where id = j.id;

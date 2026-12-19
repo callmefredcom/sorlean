@@ -39,4 +39,6 @@ fi
 echo "Demo data loaded into $DB. Open http://127.0.0.1:$PORT/ to see what to try."
 export SORLEAN_PROVISION_DSN="${SORLEAN_PROVISION_DSN:-host=$PGHOST dbname=$DB user=$PGUSER}"
 export SORLEAN_ALIVE="${SORLEAN_ALIVE:-1}"   # It Is Alive: a living company next to Northwind (SORLEAN_ALIVE=0 to leave it out)
+# scheduled jobs, and webhook and e-mail delivery (the webhook inspector posts back to this local server, hence private addresses)
+export SORLEAN_JOBS_DSN="${SORLEAN_JOBS_DSN:-$SORLEAN_PROVISION_DSN}" SORLEAN_WEBHOOK_ALLOW_PRIVATE="${SORLEAN_WEBHOOK_ALLOW_PRIVATE:-1}"
 exec "$PY" "$HERE"/server/sorlean_api.py --port "$PORT" --dsn "${SORLEAN_DSN:-host=$PGHOST dbname=$DB user=erp_gateway}" --demo "$HERE"/demo/.keys.json

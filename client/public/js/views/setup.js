@@ -295,6 +295,8 @@ export async function renderSetup(root, { onSignedIn }) {
           h("h1", { class: "text-xl font-semibold tracking-tight" }, "Choose your seat"),
           h("p", { class: "text-sm text-ink-3 mt-1" }, `${r.name} has ${r.users.length} people. Pick one: you see the same data through their roles, and can switch seats from the account menu.`)),
         h("div", { class: "grid gap-2", role: "list" }, r.users.map((u) => seatCard(u, (x) => signInAs(x, onSignedIn)))),
+        h("p", { class: "text-sm text-ink-2 flex gap-2 items-start rounded-lg bg-emerald-500/5 border border-emerald-500/20 px-3 py-2" }, icon("pulse", "w-4 h-4 text-emerald-600 mt-0.5 shrink-0"),
+          h("span", {}, "Your company is alive: your colleagues keep working in it while you look around, a step every few minutes, so you will see orders move, notifications arrive and the Activity stream fill. The administrator's seat is yours alone.")),
         h("p", { class: "text-2xs text-ink-3" }, `Keys are kept in this browser tab only and expire with the company in ${r.expires_hours} hours.`),
         h("a", { href: "/prompt-builder", class: "card p-4 flex items-center gap-3 hover:border-accent/50 transition-colors" },
           h("span", { class: "grid place-items-center w-9 h-9 rounded-lg bg-accent-soft text-accent shrink-0" }, icon("code", "w-5 h-5")),

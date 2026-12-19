@@ -6,7 +6,8 @@ months stays the size of one day.
 
     PGHOST=/tmp PGUSER=postgres python3 tests/alive.py [scratch_db]     (the database is recreated; default sorlean_alive)
 """
-import collections, os, subprocess, sys
+import collections, json, os, subprocess, sys
+from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "server"))
@@ -39,6 +40,11 @@ def main():
     a = alive.Alive(app, owner, demo_wizard.Wizard)
     a.refresh()
     ok(a.state is None, "no living company before the first start")
+    # reborn at the same quiet hour every day, never less than two hours after birth
+    a.hours = None
+    at = lambda iso: a.rebirth_time(datetime.fromisoformat(iso)).astimezone(a.tz).strftime("%Y-%m-%d %H:%M")
+    ok(at("2026-12-19T09:00:00+00:00") == "2026-12-20 05:00", "born at 10:00 in Brussels, reborn at 05:00 the next morning")
+    ok(at("2026-12-20T03:30:00+00:00") == "2026-12-21 05:00", "born at 04:30, not reborn half an hour later but the next day")
     a.rebirth()
     ok(a.state and len(a.state["seats"]) == 7, f"born: {a.state['name'] if a.state else None}, with its team of seven")
     ok(sorted(s["name"] for s in a.state["seats"]) == sorted(alive.TEAM_NAMES.values()), "the team has its own names, not Northwind's")
@@ -55,8 +61,9 @@ def main():
             if r:
                 (done if r["ok"] else refused)[r["kind"]] += 1
         ok(not refused, f"generation {gen}: no step refused ({dict(refused)})")
-        missing = {s["kind"] for s in a.steps} - set(done) - {"lost"}   # losing a lead is a coin toss
-        ok(not missing, f"generation {gen}: every kind of step happened ({sum(done.values())} steps)")
+        # losing a lead is a coin toss; a new stoppage waits for a station to be up, and at zero delay none has been down four minutes yet
+        missing = {s["kind"] for s in a.steps} - set(done) - {"lost", "report_stop"}
+        ok(not missing, f"generation {gen}: every kind of step happened ({sum(done.values())} steps{', missing: ' + ', '.join(sorted(missing)) if missing else ''})")
         with psycopg.connect(owner) as c:
             team = {s["user_id"] for s in a.state["seats"]}
             who = {r[0] for r in c.execute("select distinct user_id from demo.alive_step where company_id = %s", (cid,))}
@@ -74,6 +81,25 @@ def main():
             sizes.append((q("select count(*) from core.party where company_id is distinct from %s", a.state["company_id"]),
                           q("select count(*) from core.audit_log where company_id is distinct from %s", a.state["company_id"]),
                           q("select count(*) from core.event where company_id is distinct from %s", a.state["company_id"])))
+    # a helper lends a hand: a writable seat, marked as a guest everywhere
+    hand = a.lend_hand()
+    ok(hand and a.is_guest(hand["login"]) and not a.is_seat(hand["login"]), "a visitor lending a hand gets a seat of their own, not one of the team's")
+    # a visitor's own company: their colleagues keep working in it, never as the visitor (the admin seat)
+    bp, _ = demo_wizard.Wizard(app.dsn).validate({"company": {"name": "Visitor Bakery", "country": "BE"}, "domains": ["contacts", "catalog", "sales", "accounting", "crm"], "scale": "small"}, naming=False)
+    job = {"id": "v", "blueprint": bp, "steps": []}
+    w = demo_wizard.Wizard(app.dsn); w.on_event = lambda *x, **k: None; w.run(job)
+    vid = job["result"]["company_id"]
+    a.visitors_read = 0
+    a.visitor_pace = (0, 0)
+    for _ in range(40):
+        for v in a.visitors.values():
+            v["next"] = 0
+        a.visitor_steps()
+    with psycopg.connect(owner) as c:
+        n, admins = c.execute("""select count(*), count(*) filter (where u.base = 'admin') from demo.alive_step s join demo.users(%s) u on u.user_id = s.user_id
+                                  where s.company_id = %s and s.ok""", (vid, vid)).fetchone()
+    ok(n > 0, f"a visitor's own company comes alive: their colleagues took {n} steps in it")
+    ok(admins == 0, "never as the visitor: the administrator's seat is theirs")
     ok(sizes[0] == sizes[1] == sizes[2] and sizes[2][1] <= 1, f"nothing piles up from one day to the next (rows left outside the company: contacts, audit entries, events {sizes})")
     app.pool.close()
     subprocess.run(["dropdb", "--if-exists", DB], check=False)

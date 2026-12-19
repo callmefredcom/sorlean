@@ -717,7 +717,7 @@ class App:
         parts = [p for p in req.path.split("/") if p]
         if parts[:2] == ["api", "v1"]:
             parts = parts[2:]
-        if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"] and parts[1:2] != ["alive"]:
+        if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"] and parts[1:2] not in (["alive"], ["hooks"]):
             req.environ["sorlean.client_ip"] = self.client_ip(req)   # the visitor, not the proxy in front of us
             self.limit(req, "provision" if parts == ["demo", "provision"] and req.method == "POST" else "demo", self.client_ip(req))
             if parts == ["demo", "setup"] and req.method == "POST":   # the proposal is written by the language model
@@ -725,6 +725,8 @@ class App:
                 return self.proposal(req, parts)
             status, body = self.wizard.handle(req, parts)
             return status, body, "application/json", [("Cache-Control", "no-store")]
+        if parts[:2] in (["demo", "alive"], ["demo", "hooks"]):
+            return self.alive_route(req, parts)
         for addon in self.addons:
             res = addon.route(req, parts) if hasattr(addon, "route") else None
             if res is not None:
@@ -747,8 +749,7 @@ class App:
             if parts == ["demo", "users"] and (self.demo_keys is not None or self.alive is not None):
                 self.limit(req, "demo", self.client_ip(req))
                 return 200, (self.demo_keys or []) + (self.alive.seats() if self.alive else []), "application/json", [("Cache-Control", "no-store")]
-            if parts[:2] == ["demo", "alive"] and len(parts) <= 3:
-                return self.alive_route(req, parts)
+
             if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
                 return self.static(["landing.html"], req)   # what the demo is and what to try in it
             if self.client_dir and parts == ["prompt-builder"]:
@@ -761,8 +762,7 @@ class App:
                 return self.static(parts[1:] if parts else [], req)
         if parts == ["prompt-builder", "built"] and req.method == "POST":
             return self.prompt_built(req)
-        if parts[:2] == ["demo", "alive"]:
-            raise Problem(405, "method_not_allowed", "the living company is watched, not changed: GET only")
+
         if parts == ["auth", "signin"] and req.method == "POST":
             return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":
@@ -782,7 +782,10 @@ class App:
         if req.environ.get("SERVER_NAME") == "storefront":
             self.limit(req, "storefront", req.environ.get("sorlean.visitor") or "?")
         else:
-            self.limit(req, "api", req.session[1].get("user_id") if req.session else "k:" + hashlib.sha256(key.encode()).hexdigest()[:24])
+            login = req.session[1].get("login") if req.session else None
+            shared = login is not None and (login in self.showroom or (self.alive is not None and self.alive.is_seat(login)))
+            # a shared demo seat is many visitors at once: each browser session gets its own allowance
+            self.limit(req, "api", ("s:" + req.session[1]["id"]) if shared else req.session[1].get("user_id") if req.session else "k:" + hashlib.sha256(key.encode()).hexdigest()[:24])
         req.llm_records = []   # LLM usage of this request, written only once its transaction is over
         req.after_commit = []  # work that must see the committed rows, or must not hold the request's transaction (mail)
         try:
@@ -818,17 +821,61 @@ class App:
         return status, body, "application/json", [("Cache-Control", "no-store")]   # authenticated answers are nobody's to cache
 
     def alive_route(self, req, parts):
-        """GET /demo/alive: the living company, its team (each with their latest step), its seats, today's counts and the
-        latest steps. GET /demo/alive/world: the office it works in, for the Bitworldkit view. Public and read-only."""
+        """The living company (server/alive.py), public:
+             GET  /demo/alive              the company, its team with their latest step, seats, today's counts, latest steps
+             GET  /demo/alive/world        the office it works in, for the Bitworldkit view
+             POST /demo/alive/hand         a writable seat for half an hour (lend a hand): {login, key, name, expires_at}
+             POST /demo/alive/webhook      {topic}: a webhook on the company delivering to the inspector: {token, url, secret}
+             GET  /demo/hooks/<token>      the deliveries the inspector received (?after=<id>)
+             POST /demo/hooks/<token>      where those deliveries arrive (the worker posts them)"""
         if self.alive is None:
             raise Problem(404, "not_running", "this server runs no living company", hint="Start it with SORLEAN_ALIVE=1.")
-        self.limit(req, "alive", self.client_ip(req))
+        ip = self.client_ip(req)
         nocache = [("Cache-Control", "no-store")]
-        if parts == ["demo", "alive"]:
+        if parts[1] == "hooks" and len(parts) == 3:
+            self.limit(req, "alive", ip)
+            if req.method == "POST":
+                headers = {k: v for k, v in req.headers.items() if k.lower().startswith("x-sorlean") or k.lower() in ("content-type", "user-agent")}
+                if not self.alive.inspector_receive(parts[2], headers, req.body.decode("utf-8", "replace") if req.body else ""):
+                    raise Problem(404, "not_found", "no such inspector, or it has expired")
+                return 204, None, None, nocache
+            if req.method == "GET":
+                try:
+                    after = int(dict(req.query).get("after", 0))
+                except ValueError:
+                    raise Problem(400, "bad_request", "after must be an integer")
+                out = self.alive.inspector_list(parts[2], after)
+                if out is None:
+                    raise Problem(404, "not_found", "no such inspector, or it has expired")
+                return 200, out, "application/json", nocache
+        if parts == ["demo", "alive"] and req.method == "GET":
+            self.limit(req, "alive", ip)
             return 200, {**self.alive.status(), "seats": self.alive.seats()}, "application/json", nocache
-        if parts == ["demo", "alive", "world"]:
+        if parts == ["demo", "alive", "world"] and req.method == "GET":
+            self.limit(req, "alive", ip)
             return 200, self.alive.world(), "application/json", nocache
-        raise Problem(404, "no_such_route", f"no route GET /{'/'.join(parts)}")
+        if parts == ["demo", "alive", "hand"] and req.method == "POST":
+            self.limit(req, "alive_hand", ip)
+            out = self.alive.lend_hand()
+            if out is None:
+                raise Problem(503, "not_available", "the living company is not taking helpers right now", hint="Try again in a minute.")
+            self.emit("alive_hand", login=out["login"])
+            return 201, out, "application/json", nocache
+        if parts == ["demo", "alive", "webhook"] and req.method == "POST":
+            self.limit(req, "alive_hand", ip)
+            body = req.json() or {}
+            topic = body.get("topic") if isinstance(body, dict) else None
+            if topic not in self.alive.INSPECT_TOPICS:
+                raise Problem(422, "invalid_topic", "choose what to receive", hint="One of: " + ", ".join(self.alive.INSPECT_TOPICS), field="topic")
+            # where the worker reaches this server: the inspector's own address when set (tests, private networks), else the public one
+            base = os.environ.get("SORLEAN_INSPECTOR_URL") or os.environ.get("SORLEAN_BASE_URL") or f"{req.environ.get('wsgi.url_scheme', 'http')}://{req.headers.get('host', 'localhost')}"
+            out = self.alive.inspector_create(topic, base)
+            if out is None:
+                raise Problem(503, "not_available", "too many inspectors are open right now", hint="Try again in a few minutes.")
+            return 201, out, "application/json", nocache
+        if parts[:2] == ["demo", "alive"] and len(parts) <= 3:
+            raise Problem(405, "method_not_allowed", f"{req.method} is not allowed here")
+        raise Problem(404, "no_such_route", f"no route {req.method} /{'/'.join(parts)}")
 
     def prompt_built(self, req):
         """POST /prompt-builder/built: the prompt builder says a prompt was made, with what it covers and never what the
@@ -967,6 +1014,9 @@ class App:
         showroom = ident.get("login") in self.showroom or (self.alive is not None and self.alive.is_seat(ident.get("login")))
         if showroom and req.method != "GET":   # the database refuses every write of this request (25006 -> demo_showroom)
             cur.execute("set transaction read only")
+        if req.method != "GET":   # why what this request changes happened: the action, or the direct write (core.event.cause, core.audit_log.cause)
+            cause = f"{parts[0]}.{parts[2]}" if len(parts) == 3 and parts[1] == "actions" else f"{req.method} /{'/'.join(parts)}"
+            cur.execute(S.SQL("set local app.cause = {}").format(S.Literal(cause[:200])))
         if ident.get("schema_version") != self.catalog.version:
             self.reload(ident.get("schema_version"))
         acc = Access(ident.get("fields"))
@@ -977,7 +1027,8 @@ class App:
                 select_list(cat.resources[("core", "app_users")], acc)), (ident["user_id"],)).fetchone()[0]
             rest = json.dumps({"roles": ident["roles"], "permissions": ident["permissions"], "company_ids": ident["company_ids"],
                                "key_scope": ident.get("scope"), "field_restrictions": ident.get("fields") or {}, "showroom": showroom,
-                               "alive": self.alive is not None and self.alive.is_seat(ident.get("login"))})
+                               "alive": self.alive is not None and (self.alive.is_seat(ident.get("login")) or self.alive.is_guest(ident.get("login"))),
+                               "guest": self.alive is not None and self.alive.is_guest(ident.get("login"))})
             return 200, Raw('{"user": ' + user + ", " + rest[1:])
 
         read_only_action = len(parts) == 3 and parts[1] == "actions" and bool((cat.actions.get((parts[0], parts[2])) or {}).get("read_only"))

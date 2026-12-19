@@ -117,6 +117,7 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
           magicBox,
           emailCard,
           h("section", { "aria-labelledby": "demo-h", class: "mb-6", id: "demo-section" },
+            h("p", { class: "text-sm text-ink-3 mb-3" }, "New here? ", h("a", { href: "/app/start", class: "text-accent hover:underline" }, "Start here"), " for a guided way in."),
             h("h2", { id: "demo-h", class: "text-2xs uppercase tracking-wide font-semibold text-ink-3 mb-2" }, "Sign in as"),
             cards),
           h("details", { class: "card p-4" },

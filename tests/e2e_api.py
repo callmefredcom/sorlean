@@ -564,7 +564,8 @@ def public_demo(env, showroom_key, other_key):
                 SORLEAN_JOBS_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}", SORLEAN_JOBS_EVERY="1",
                 SORLEAN_STOREFRONT_HOST="shop.e2e.test", SORLEAN_SITE_KEY=site_key, SORLEAN_SITE_ID=site, SORLEAN_SITE_SECURE="0",
                 SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400",
-                SORLEAN_ALIVE="1", SORLEAN_ALIVE_EVERY="1", SORLEAN_PROVISION_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}")
+                SORLEAN_ALIVE="1", SORLEAN_ALIVE_EVERY="1", SORLEAN_PROVISION_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}",
+                SORLEAN_INSPECTOR_URL=f"http://127.0.0.1:{PORT + 1}", SORLEAN_WEBHOOK_ALLOW_PRIVATE="1", SORLEAN_WORKER_EVERY="1")
     code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
             f"make_server('127.0.0.1', {PORT + 1}, g.create_app(), server_class=g.ThreadingWSGIServer, handler_class=g.QuietHandler).serve_forever()")
     srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env2)
@@ -635,6 +636,39 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 200 and len(w["map"]["scenery_actors"]) == 7 and all(a["id"].startswith("user:") for a in w["map"]["scenery_actors"]), "alive: the office has the team in it")
         st, b, _ = raw(base, "POST", "/demo/alive", {})
         ok(st == 405, "alive: the living company is watched, not changed (405)")
+        # lending a hand: a writable seat for half an hour, whose writes say what caused them
+        st, b, _ = raw(base, "POST", "/demo/alive/hand", {})
+        hand = json.loads(b)
+        ok(st == 201 and hand["key"] and hand["login"], "alive: a visitor gets a writable seat to lend a hand (201)")
+        st, b, _ = raw(base, "GET", "/me", key=hand["key"])
+        me = json.loads(b)
+        ok(me["alive"] is True and me["guest"] is True and me["showroom"] is False, "alive: the helper is in the living company, and not read-only")
+        st, b, _ = raw(base, "POST", "/crm/leads", {"name": "Helper lead"}, key=hand["key"])
+        lead = json.loads(b)
+        ok(st == 201, f"alive: the helper's writes go through ({st} {b[:200]})")
+        ok(psql(f"select cause from core.audit_log where entity = 'crm.lead' and entity_id = {lead['id']} and operation = 'insert'") == "POST /crm/leads",
+           "why: a change records the request that caused it")
+        ok(psql(f"select count(*) > 0 from core.audit_log where company_id = {cid} and cause like 'team:%'") == "t", "why: the team's changes say which step made them")
+        # the webhook inspector: a real webhook on the company, signed deliveries arriving back here
+        st, b, _ = raw(base, "POST", "/demo/alive/webhook", {"topic": "nonsense"})
+        ok(st == 422, "inspector: an unknown topic is refused (422)")
+        st, b, _ = raw(base, "POST", "/demo/alive/webhook", {"topic": "%"})
+        ins = json.loads(b)
+        ok(st == 201 and ins["url"].endswith("/demo/hooks/" + ins["token"]), "inspector: registering one returns its address and secret")
+        got = {}
+        for _ in range(60):
+            st, b, _ = raw(base, "GET", f"/demo/hooks/{ins['token']}")
+            got = json.loads(b)
+            if got.get("deliveries"):
+                break
+            time.sleep(0.5)
+        d = (got.get("deliveries") or [None])[0]
+        ok(d is not None, "inspector: the team's next events are delivered to it")
+        import hmac as _hmac, hashlib as _hashlib
+        sig = _hmac.new(ins["secret"].encode(), f"{d['headers']['x-sorlean-timestamp']}.".encode() + d["body"].encode(), _hashlib.sha256).hexdigest()
+        ok(d["headers"]["x-sorlean-signature"] == "sha256=" + sig, "inspector: each delivery is signed with the inspector's secret")
+        st, _, _ = raw(base, "POST", "/demo/hooks/not-a-token", {"x": 1})
+        ok(st == 404, "inspector: unknown addresses receive nothing (404)")
     finally:
         srv.terminate()
         os.remove(seats)

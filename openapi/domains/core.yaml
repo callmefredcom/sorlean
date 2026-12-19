@@ -12658,6 +12658,20 @@ components:
           format: int64
           description: Company of the changed row (the company itself for core.company), so the history is filtered by company
             like the rows it describes and leaves with a purged company.
+        txid:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 'The database transaction the change was made in: every event and audit entry of one action shares
+            it (what happened together).'
+        cause:
+          type:
+          - string
+          - 'null'
+          description: 'Why it happened: the API action (sales.order_confirm), the direct write (POST /sales/sales_orders),
+            the job (job:core.purge_trash) or the virtual team step (team:confirm) of the request; empty for the database''s
+            own maintenance.'
     CoreAutomation:
       type: object
       description: 'Rule "when an event matching topic_pattern occurs (and condition holds on the payload), run action". Superseded:
@@ -13824,6 +13838,18 @@ components:
           description: User concerned.
         payload:
           description: Payload.
+        txid:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The database transaction it was emitted in, shared with the audit entries and other events of the same
+            action.
+        cause:
+          type:
+          - string
+          - 'null'
+          description: 'Why it happened: the API action, direct write, job or virtual team step of the request (see core.audit_log.cause).'
     CoreFieldPermission:
       type: object
       description: Restricts one column of one entity for a role (can_read / can_update false). A user is restricted only

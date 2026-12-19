@@ -29,6 +29,9 @@ import { renderWorkflows, renderWorkflowRuns } from "./views/workflows.js";
 import { renderWorkflowEditor } from "./views/workflow_editor.js";
 import { renderActivity, stopNotifier } from "./views/activity.js";
 import { renderAlive } from "./views/alive.js";
+import { renderStart } from "./views/start.js";
+import { renderStory } from "./views/story.js";
+import { renderWebhooks } from "./views/webhooks.js";
 
 const root = document.getElementById("root");
 let main = null;
@@ -82,6 +85,9 @@ route("/app/setup", () => { main = null; renderSetup(root, { onSignedIn: afterSi
 route("/app", () => guard(renderDashboard));
 route("/app/activity", (p, q) => guard((m) => renderActivity(m, q)));
 // the living company needs no sign-in: signed out, a page of its own that explains it and hands out the team's seats
+route("/app/start", () => { main = null; renderStart(root); });
+route("/app/alive/webhooks", () => (session.key && state.me ? guard((m) => renderWebhooks(m, { inApp: true })) : (main = null, renderWebhooks(root))));
+route("/app/story/:id", (p) => guard((m) => (p.id === "latest" || /^\d+$/.test(p.id) ? renderStory(m, p.id) : notFound(m, "That order address isn't valid."))));
 route("/app/alive", (p, q) => (session.key && state.me ? guard((m) => renderAlive(m, { inApp: true, q })) : (main = null, renderAlive(root, { q }))));
 route("/app/api", (p, q) => guard((m) => renderPlayground(m, q)));
 route("/app/finance", (p, q) => guard((m) => renderFinance(m, q)));
@@ -159,9 +165,10 @@ function signOut() {
 window.addEventListener("auth:lost", () => {
   if (!state.me) return;
   stopNotifier();
-  if (state.me.alive) {   // the living company was reborn: its seats went with it
+  if (state.me.alive) {   // a helper's half hour is over, or the living company was reborn and its seats went with it
+    const guest = state.me.guest;
     session.clear(); state.me = null; main = null;
-    return navigate("/app/alive?reborn=1");
+    return navigate(guest ? "/app/alive?ended=1" : "/app/alive?reborn=1");
   }
   session.clear();
   state.me = null;

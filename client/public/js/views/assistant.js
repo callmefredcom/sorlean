@@ -35,6 +35,12 @@ export function stageImage(img) { handoff = { kind: "auto", ...img }; }
 // The designer's "Draft with AI": the next chat mount opens in workflow mode, optionally on one entity.
 let workflowHandoff = null;
 export function stageWorkflowMode(entity) { workflowHandoff = { entity: entity || null }; }
+// A question handed over from another view (the living company's "Ask the assistant"): the next chat mount asks it.
+let questionHandoff = null;
+export function stageQuestion(q) { questionHandoff = q; }
+// In the living company: questions about what the team is doing
+const ALIVE_STARTERS = ["What did Jonas Vandamme do today?", "Which customer invoices are still unpaid?", "Orders confirmed today, with their totals",
+  "Which stations stopped today, and for how long?"];
 
 /** Entities the signed-in person may define workflows on (admin level in the domain), for the mode's entity picker. */
 function designerEntities() {
@@ -436,7 +442,7 @@ export function createChat({ compact = false, getContext = null } = {}) {
     fill(thread, entries.map(entryCard));
     fill(starters, entries.length ? null : [
       h("p", { class: "w-full text-2xs uppercase tracking-wide font-semibold text-ink-3" }, "Try one of these"),
-      STARTERS.map((q) => h("button", { type: "button", class: "btn btn-sm", onclick: () => submit(q) }, q)),
+      (state.me?.alive ? ALIVE_STARTERS : STARTERS).map((q) => h("button", { type: "button", class: "btn btn-sm", onclick: () => submit(q) }, q)),
       designerEntities().length ? h("button", { type: "button", class: "btn btn-sm", onclick: () => { setWorkflowMode(true); input.focus(); } }, icon("workflow", "w-3.5 h-3.5 text-accent"), WORKFLOW_STARTER) : null,
     ]);
     thread.lastElementChild?.scrollIntoView({ block: "nearest" });
@@ -782,6 +788,7 @@ export function createChat({ compact = false, getContext = null } = {}) {
   if (pendingImage) drawPreview();
   if (wfMode) setWorkflowMode(true, wfMode.entity);
   drawThread();
+  if (questionHandoff) { const q = questionHandoff; questionHandoff = null; setTimeout(() => submit(q), 0); }
   return { el, focus: () => input.focus(), clearThread };
 }
 

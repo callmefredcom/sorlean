@@ -2,6 +2,19 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 19 December 2026 — a first visit that shows the most
+
+- **Start here.** [/app/start](/app/start) asks what you came for and gives one path each: see it working, try it on your business, explore the sample company, or build on the API. The landing page, the docs and the sign-in page lead to it.
+- **Lend a hand.** A half-hour seat that can act in the living company: confirm a quotation, ship an order, record a payment, and watch the team carry on from there. See [It Is Alive](/docs/alive#lend-a-hand).
+- **Follow an order.** One order's whole life on one page: stages, people, durations and every event and change ([/app/story/latest](/app/story/latest)).
+- **Why did this happen?** Every event and audit entry now records its cause (the action, direct write, job or team step) and its transaction; **Why?** in the Activity stream shows both and everything that happened together. See [The Activity stream](/docs/users-access#the-activity-stream).
+- **The webhook inspector.** Register a real webhook on the living company and watch signed deliveries arrive. See [Watch a webhook arrive](/docs/alive#watch-a-webhook-arrive).
+- **Your own company is alive too.** Companies made with the setup wizard get colleagues who keep working in them, slowly.
+- **The assistant knows what is going on.** Suggested questions about the living company's team, one click from its page.
+- **Reborn at 05:00.** The living company is reborn at a fixed quiet hour instead of 24 hours after a restart.
+- **Contacts from lead conversion cleaned up.** Contacts the old lead conversion created with no company now belong to the company whose leads use them.
+- **Shared demo seats scale.** Each visitor on a shared seat gets their own rate allowance; 200 simultaneous visitors were measured without an error.
+
 ## 19 December 2026 — It Is Alive: a company that runs itself
 
 - **The plant floor is alive too.** The warehouse lead runs the workshop: production orders are planned, operations start on the stations, output and scrap are reported, stations stop for a few minutes and run again, and OEE builds up through the day.

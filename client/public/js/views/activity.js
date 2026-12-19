@@ -66,7 +66,7 @@ const AUDIT_VERB = { insert: "created", update: "changed", delete: "deleted" };
 const SKIP_FIELDS = new Set(["updated_at", "updated_by", "search_vector", "created_at", "created_by"]);
 
 /** One timeline row: {kind: "event"|"audit", ...row}. labels: entity -> Map(id -> label row). */
-export function streamRow(item, labels, { compact = false, fresh = false, showWho = true } = {}) {
+export function streamRow(item, labels, { compact = false, fresh = false, showWho = true, why = true } = {}) {
   const who = personName(item.user_id);
   const whoEl = showWho ? [h("span", { class: "font-medium text-ink" }, who), " "] : [];
   const time = item.kind === "event" ? item.occurred_at : item.at;
@@ -103,12 +103,15 @@ export function streamRow(item, labels, { compact = false, fresh = false, showWh
     }
   }
   const body = [iconEl, h("div", { class: "min-w-0 flex-1" }, h("p", { class: "text-sm leading-6 " + (compact ? "line-clamp-2" : "") }, line), detail), stamp];
-  const cls = "flex items-start gap-3 px-4 py-2.5 " + (fresh ? "animate-slide-down bg-accent-soft/40 " : "") + (href ? "hover:bg-subtle" : "");
-  return h("li", { "data-key": `${item.kind}:${item.id}` }, href ? h("a", { href, class: cls }, body) : h("div", { class: cls }, body));
+  const cls = "flex-1 min-w-0 flex items-start gap-3 pl-4 py-2.5 " + (why ? "pr-1 " : "pr-4 ") + (href ? "hover:bg-subtle" : "");
+  const whyBtn = why ? h("button", { type: "button", class: "btn btn-ghost btn-sm text-2xs text-ink-3 mt-2 mr-2 shrink-0", title: "Why did this happen, and what else happened with it?",
+    "aria-label": "Why did this happen?", onclick: () => import("./explain.js").then((m) => m.explain(item)) }, "Why?") : null;
+  return h("li", { "data-key": `${item.kind}:${item.id}`, class: "flex items-start " + (fresh ? "animate-slide-down bg-accent-soft/40" : "") },
+    href ? h("a", { href, class: cls }, body) : h("div", { class: cls }, body), whyBtn);
 }
 
 /** Label rows for the audit entries' records, one query per entity (only those not cached yet). */
-async function labelsFor(items, labels) {
+export async function labelsFor(items, labels) {
   const want = new Map();
   for (const it of items) {
     if (it.kind !== "audit" || it.operation === "delete") continue;

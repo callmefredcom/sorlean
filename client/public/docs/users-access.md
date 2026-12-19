@@ -88,6 +88,8 @@ Over the API: rules are rows of `/core/notification_rules` (role, topic pattern 
 
 It shows only what you may read: events and changes of records your roles let you see, in your own companies. The history of each company stays with it: an administrator of one company never reads another's.
 
+**Why?** on a line says what caused it: the action someone ran (with its description), a direct write through the API, a scheduled job, or a step of the living company's team. It also lists everything else that happened in the same database transaction (the delivery created when the order was confirmed, the lead marked won, the workflow started), so you see an action's full effect. Over the API every event and audit entry carries `cause` and `txid`: filter `/core/events` and `/core/audit_logs` on `txid` for what happened together.
+
 How long it is kept is the `activity_retention_days` setting: see [Run it in production](/docs/operations).
 
 ## The same over the API

@@ -21,7 +21,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-270 tables · 28 views · 4,070 columns · 214 business actions · 1,052 row-level security policies · 1,485 API operations
+270 tables · 28 views · 4,074 columns · 214 business actions · 1,052 row-level security policies · 1,485 API operations
 
 ---
 
@@ -289,7 +289,7 @@ client/public/docs/                the Help Docs, served at /docs and inside the
 tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds
-tests/e2e_api.py                   134 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   142 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker

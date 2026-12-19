@@ -108,6 +108,11 @@ function livePill() {
 
 /** Public demo: the shared demo company is a showroom. Say so once, with the way to a company of one's own. */
 function showroomNote() {
+  if (state.me?.guest) return h("div", { role: "note", class: "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 border-b border-accent/20 bg-accent-soft/60 text-sm text-ink" },
+    icon("userCheck", "w-4 h-4 text-accent shrink-0"),
+    h("span", { class: "flex-1 min-w-[12rem]" }, h("span", { class: "font-medium" }, "You are lending a hand in a living company. "),
+      "For half an hour you can confirm, ship and record payments; the virtual team works around you."),
+    h("a", { href: "/app/alive", class: "btn btn-sm" }, "Your tasks"));
   if (!isShowroom()) return null;
   if (state.me?.alive) return h("div", { role: "note", class: "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 border-b border-emerald-500/20 bg-emerald-500/5 text-sm text-ink" },
     icon("pulse", "w-4 h-4 text-emerald-600 shrink-0"),

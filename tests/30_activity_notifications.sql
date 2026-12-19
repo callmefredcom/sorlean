@@ -89,3 +89,21 @@ select pg_temp.eq((select count(*) from core.event where id = :old_ev) + (select
 select pg_temp.eq((select count(*) > 0 from core.audit_log where entity = 'core.party' and entity_id = :ao), true, 'recent history stays');
 delete from core.setting where key = 'activity_retention_days';
 select pg_temp.eq((select active from core.job where name = 'core.purge_activity'), true, 'a daily job applies the retention');
+
+-- why it happened: the events and changes of one request share its transaction and carry its cause
+begin;
+set local app.cause = 'sales.order_confirm';
+update sales.sales_order set note = 'why probe' where id = :mine;
+select core.emit('sales.sales_order.confirmed', 'sales.sales_order', :mine, '{"name": "S-WHY"}'::jsonb, 1);
+select pg_temp.eq((select cause from core.event where payload ->> 'name' = 'S-WHY'), 'sales.order_confirm', 'an event says which action caused it');
+select pg_temp.eq((select a.txid = e.txid and a.cause = e.cause from core.audit_log a, core.event e
+                    where a.entity = 'sales.sales_order' and a.entity_id = :mine and a.changes ? 'note' and e.payload ->> 'name' = 'S-WHY'), true,
+                  'the change and the event of one request share its transaction and its cause');
+commit;
+select pg_temp.eq((select cause from core.audit_log where entity = 'core.party' and entity_id = :ao and operation = 'insert'), null::text, 'maintenance without a request has no cause');
+select set_config('app.user_id', '', false) \g /dev/null
+insert into core.job (name, command, schedule, next_run_at) values ('test.why', $$update core.party set ref = 'by a job' where id = $$ || :ao, '1 day', now() - interval '1 minute');
+select core.run_due_jobs() \g /dev/null
+select pg_temp.eq((select cause from core.audit_log where entity = 'core.party' and entity_id = :ao and changes ? 'ref' order by id desc limit 1), 'job:test.why', 'a job''s changes say which job made them');
+delete from core.job where name = 'test.why';
+select set_config('app.user_id', '1', false) \g /dev/null

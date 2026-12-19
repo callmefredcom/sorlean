@@ -181,3 +181,32 @@ create table demo.alive_step (
 );
 comment on table demo.alive_step is 'What the virtual team did, one row per step (kind: quote, confirm, ship, invoice, pay, ...; zone: where in the office it happens). Deleted with the company.';
 create index on demo.alive_step (company_id, id);
+
+create table demo.alive_guest (
+  user_id    bigint primary key,
+  company_id bigint not null,
+  login      text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+comment on table demo.alive_guest is 'Visitors lending a hand in the living company: a temporary user with a writable seat (the team keeps working around them). Deleted with the company.';
+
+create table demo.webhook_inspector (
+  token      text primary key,
+  company_id bigint not null,
+  webhook_id bigint,
+  topic_pattern text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+comment on table demo.webhook_inspector is 'Webhooks a visitor registered on the living company to watch deliveries arrive (GET /demo/hooks/<token>); they expire after half an hour.';
+
+create table demo.webhook_catch (
+  id          bigint generated always as identity primary key,
+  token       text not null,
+  received_at timestamptz not null default now(),
+  headers     jsonb not null,
+  body        text not null
+);
+comment on table demo.webhook_catch is 'Deliveries received by the webhook inspector (POST /demo/hooks/<token>), shown to the visitor who registered it; purged with the inspector.';
+create index on demo.webhook_catch (token, id);
