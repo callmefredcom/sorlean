@@ -2,6 +2,15 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 19 December 2026 — It Is Alive: a company that runs itself
+
+- **It Is Alive.** A virtual team of seven runs an e-bike maker through the API, a step every 30 to 90 seconds: leads, quotes, orders, shipments, invoices, payments, purchases, production, hiring and expenses, each done by the person whose role allows it. Watch it as any of them, read-only. The company is reborn every day and the old one deleted with its history. See [It Is Alive](/docs/alive).
+- **The office.** The living company as a pixel office (Bitworldkit): people walk to where their work happens; click one to see their day.
+- **Notifications by role.** Business events pop up top right for the people they concern; administrators choose which per role, everyone can mute a kind. See [Notifications](/docs/users-access#notifications).
+- **The Activity stream.** Events and the audit trail, live, with a full-screen wall mode. See [The Activity stream](/docs/users-access#the-activity-stream).
+- **Audit entries carry their company.** One company's administrator no longer reads another company's history, and a purged demo company takes its history with it. History can be kept to a window: `activity_retention_days`.
+- **Fixes found along the way.** Converting a lead no longer links it to another company's contact with the same e-mail, and the contacts it creates belong to the lead's company. Draft invoices no longer stop a demo company from being purged. A new demo company can no longer fail on a badge number already in use.
+
 ## 18 December 2026 — a readable API specification
 
 - **The contract, readable.** [/api-spec](/api-spec) presents `/openapi.json` as a page: what the contract is and where it comes from, its guide, and every operation grouped by domain and searchable, each with its parameters, request body, responses, a curl line and a link to the playground. **Copy JSON** puts the whole document on the clipboard; JSON and YAML download from the same place. See [Using the API](/docs/api).

@@ -360,7 +360,7 @@ export async function renderRecord(main, res, id) {
 }
 
 /** Label rows for ids of one target resource, fetched in one query: Map(id -> row). Unreadable target -> empty map. */
-async function labelRows(target, ids) {
+export async function labelRows(target, ids) {
   if (!target?.props.id || !ids.length) return new Map();
   const tHidden = hiddenFields(target.entity);
   const fields = [...new Set(["id", target.labelField, "code", "email"].filter((f) => f in target.props && !tHidden.has(f)))];

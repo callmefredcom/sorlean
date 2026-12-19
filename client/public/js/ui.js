@@ -191,6 +191,44 @@ export function toast(message, opts = {}) {
   return close;
 }
 
+// ------------------------------------------------------------------ notifications
+/**
+ * notify({title, body, icon, href, meta, actions: [{label, run}]}): a business event for this person, top right,
+ * below the top bar (toast() stays bottom right for feedback on what they did). Clicking it opens href.
+ * Newest on top, at most three, 8 s each, paused while hovered.
+ */
+export function notify(opts) {
+  let host = document.getElementById("toasts-top");
+  if (!host) {
+    host = h("div", { id: "toasts-top", class: "fixed z-[90] top-16 right-4 left-4 sm:left-auto flex flex-col items-end gap-2 pointer-events-none", "aria-live": "polite", "aria-atomic": "false" });
+    document.body.append(host);
+  }
+  let timer;
+  const close = () => {
+    clearTimeout(timer);
+    el.style.transition = "opacity .15s, transform .15s";
+    el.style.opacity = "0"; el.style.transform = "translateY(-4px)";
+    setTimeout(() => el.remove(), 160);
+  };
+  const open = () => { if (opts.href) { close(); history.pushState({}, "", opts.href); window.dispatchEvent(new PopStateEvent("popstate")); } };
+  const el = h("div", { class: "pointer-events-auto w-full sm:w-[380px] card shadow-pop px-3 py-2.5 flex items-start gap-2.5 animate-slide-down border-l-4 border-l-accent", role: "status" },
+    h("span", { class: "mt-0.5 w-7 h-7 rounded-full bg-accent-soft text-accent grid place-items-center shrink-0" }, icon(opts.icon || "bolt", "w-3.5 h-3.5")),
+    h("div", { class: "flex-1 min-w-0" + (opts.href ? " cursor-pointer" : ""), onclick: open },
+      h("p", { class: "text-sm text-ink font-medium" }, opts.title),
+      opts.body ? h("p", { class: "text-xs text-ink-2 mt-0.5" }, opts.body) : null,
+      opts.meta ? h("p", { class: "text-2xs text-ink-3 mt-1" }, opts.meta) : null,
+      opts.actions?.length ? h("div", { class: "flex gap-1 mt-1.5 -ml-1.5" }, opts.actions.map((a) =>
+        h("button", { type: "button", class: "btn btn-ghost btn-sm text-2xs", onclick: (e) => { e.stopPropagation(); close(); a.run(); } }, a.label))) : null),
+    h("button", { class: "btn btn-ghost btn-icon btn-sm -mr-1", "aria-label": "Dismiss", onclick: close }, icon("x", "w-3.5 h-3.5")));
+  host.prepend(el);
+  while (host.children.length > 3) host.lastChild.remove();
+  const arm = () => { timer = setTimeout(close, opts.duration ?? 8000); };
+  el.addEventListener("mouseenter", () => clearTimeout(timer));
+  el.addEventListener("mouseleave", arm);
+  arm();
+  return close;
+}
+
 // ------------------------------------------------------------------ modals
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const openModals = [];
@@ -204,7 +242,7 @@ export function modal(opts) {
   const prevFocus = document.activeElement;
   let resolve;
   const result = new Promise((r) => (resolve = r));
-  const sizes = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" };
+  const sizes = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl", "2xl": "sm:max-w-6xl" };
   const titleId = "m" + Math.random().toString(36).slice(2);
   const footer = h("div", { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-5 py-3 border-t border-line bg-subtle/60 rounded-b-xl" });
   const panel = h("div", {

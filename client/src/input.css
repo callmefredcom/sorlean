@@ -176,6 +176,9 @@
 .floor-flash { animation: floor-flash .9s ease-out 1; }
 .floor-arc { transition: stroke-dasharray .6s ease-out; }
 .floor-bar { transition: height .5s ease-out; }
+.stream-wall { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: rgb(var(--bg)); max-width: none; padding: 28px 40px 40px; }
+.stream-wall .stream-title { font-size: 1.8rem; }
+.stream-wall li p { font-size: 1.05rem; line-height: 1.6; }
 .floor-wall { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: rgb(var(--bg)); padding: 28px 36px 40px; }
 .floor-wall .floor-title { font-size: 1.6rem; }
 .floor-wall .floor-clock { font-size: 2.4rem; line-height: 1.1; }

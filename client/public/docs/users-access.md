@@ -72,6 +72,24 @@ Only administrators see **Users & access** in the menu and can invite or change 
 
 AI agents and scripts are not invited: they get a user of kind **agent** with narrow roles (**Read-only agent** to start with) and an API key from the `api_key_create` action. See [AI agents are users](/docs/security#ai-agents-are-users).
 
+## Notifications
+
+Business events pop up top right, for the people whose work they concern: a confirmed order for sales, a posted bill for accounting, a hire for HR. They come from the events of records each person may see, never someone else's company, and never what they did themselves. A click opens the record.
+
+Which events go to whom is set per role. In **Users & access**, **Notifications** shows every role against every domain: a cell says *All* (every event of the domain), a number (that many kinds), or nothing. Administrators click a cell to choose the kinds. Each role starts with the events of its own work; change them freely.
+
+Anyone can mute a kind for themselves: **Mute this kind** on a notification, or **My notifications** in the account menu, where muted kinds can be turned back on. Their colleagues keep theirs.
+
+Over the API: rules are rows of `/core/notification_rules` (role, topic pattern as in webhooks: `sales.sales_order.confirmed` or `sales.%`), and `POST /core/actions/notifications_since` returns what the caller is notified of after an event id, which is how the app polls; `core.notification_mute` mutes or unmutes a topic for the caller.
+
+## The Activity stream
+
+**Activity** in the sidebar is what is happening in the company, live: business events (an order confirmed, an invoice paid) and every change to a record, written by the database itself (who changed which field from what to what). New lines arrive every few seconds. Filter by kind, person or domain, pause it, or press **Full screen** (or F) to put it on a wall display; Escape leaves.
+
+It shows only what you may read: events and changes of records your roles let you see, in your own companies. The history of each company stays with it: an administrator of one company never reads another's.
+
+How long it is kept is the `activity_retention_days` setting: see [Run it in production](/docs/operations).
+
 ## The same over the API
 
 Everything on this screen is an API call, so you can onboard people from a script or an HR system:

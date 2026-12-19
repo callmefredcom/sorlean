@@ -2,7 +2,9 @@
 // Administrators invite people here (POST /auth/invitations: person + user + roles + companies, then the first sign-in
 // link by mail), change their roles (core.user_set_roles), send a fresh sign-in link and deactivate or reactivate them
 // (core.user_set_active). Everyone else with read access sees the list. The database enforces all of it.
-import { get, post, action, ApiError } from "../api.js";
+// Notifications: which business events pop up for the holders of each role (core.notification_rule), and, for anyone,
+// the kinds they muted for themselves (core.notification_mute).
+import { get, post, del, action, ApiError } from "../api.js";
 import { state, canRead, permission, isShowroom } from "../state.js";
 import { h, icon, clear, avatar, badge, popover, menuItem, toast, modal, confirmDialog, emptyState, forbiddenState, fmtRelative, reportError } from "../ui.js";
 import { problemBox } from "../forms.js";
@@ -21,8 +23,10 @@ const canManage = () => permission("core")?.level === "admin" && !isShowroom();
 
 export async function renderUsers(main) {
   const inviteBtn = canManage() ? h("button", { class: "btn btn-primary", onclick: () => openInvite() }, icon("plus"), "Invite user") : null;
+  const notifyBtn = canRead("core") ? h("button", { class: "btn", onclick: () => notificationRules() }, icon("inbox"), "Notifications") : null;
   const { countEl, toolbar, body } = viewPage(main, {
-    title: "Users & access", description: "Who can sign in, what their roles let them see and do, and the companies they work in.", create: inviteBtn,
+    title: "Users & access", description: "Who can sign in, what their roles let them see and do, and the companies they work in.",
+    create: h("div", { class: "flex gap-2" }, notifyBtn, inviteBtn),
   });
   if (!canRead("core")) { clear(body).append(forbiddenState("users")); return; }
 
@@ -230,4 +234,90 @@ export async function renderUsers(main) {
 
   reloadOnCompanyChange(main);
   await load();
+}
+
+// ------------------------------------------------------------------ notifications
+const DOMAIN_ORDER = ["sales", "crm", "accounting", "inventory", "purchasing", "mfg", "hr", "project", "pos", "marketing", "web", "comms", "core"];
+const topicLabel = (t) => t.split(".").slice(1).join(" ").replace(/_/g, " ");
+
+/** Roles x domains: which business events pop up for whom. Administrators change it; a cell opens the domain's topics. */
+export async function notificationRules() {
+  const grid = h("div", { class: "overflow-x-auto scroll-thin" }, h("div", { class: "skeleton h-40" }));
+  const editable = canManage();
+  modal({ title: "Notifications by role", size: "2xl",
+    description: "Each role hears about the business events of its own work: they pop up top right for everyone holding it, on records they may see. A person can mute a kind for themselves.",
+    body: h("div", { class: "space-y-3" }, grid, editable ? null : h("p", { class: "text-xs text-ink-3" }, "Only administrators change these rules.")) });
+  let roles, rules, topics;
+  async function load() {
+    try {
+      [roles, rules, topics] = await Promise.all([get("/core/roles", { order: "name", limit: 200 }).then((p) => p.data),
+        get("/core/notification_rules", { limit: 1000 }).then((p) => p.data), action("core", "event_topics").then((t) => t || [])]);
+    } catch (e) { grid.replaceChildren(problemBox(e)); return; }
+    draw();
+  }
+  function draw() {
+    roles = roles.filter((r) => !["public"].includes(r.code));
+    const domains = DOMAIN_ORDER.filter((d) => topics.some((t) => t.startsWith(d + ".")));
+    const ruleOf = (roleId, pattern) => rules.find((x) => x.role_id === roleId && x.topic_pattern === pattern && x.active);
+    const cell = (role, d) => {
+      const all = ruleOf(role.id, `${d}.%`);
+      const some = rules.filter((x) => x.role_id === role.id && x.active && x.topic_pattern.startsWith(d + ".") && x.topic_pattern !== `${d}.%`);
+      const label = all ? "All" : some.length ? String(some.length) : "–";
+      const tone = all ? "bg-accent text-accent-ink" : some.length ? "bg-accent-soft text-ink" : "text-ink-3";
+      const title = all ? `${role.name}: every ${d} event` : some.length ? `${role.name}: ${some.map((x) => topicLabel(x.topic_pattern)).join(", ")}` : `${role.name}: no ${d} events`;
+      return h("td", { class: "px-1 py-1 text-center" }, h("button", { type: "button", class: `w-12 h-7 rounded-md text-xs font-medium ${tone} ${editable ? "hover:ring-2 hover:ring-accent/40" : "cursor-default"}`,
+        title, "aria-label": title, disabled: !editable, onclick: (e) => editable && pick(e.currentTarget, role, d) }, label));
+    };
+    grid.replaceChildren(h("table", { class: "text-sm" },
+      h("thead", {}, h("tr", {}, h("th", { class: "text-left px-2 py-1 font-medium text-ink-3 sticky left-0 bg-surface" }, "Role"),
+        domains.map((d) => h("th", { class: "px-1 py-1 text-2xs uppercase tracking-wide font-semibold text-ink-3" }, d)))),
+      h("tbody", { class: "divide-y divide-line" }, roles.map((r) => h("tr", {},
+        h("th", { class: "text-left px-2 py-1 font-medium text-ink whitespace-nowrap sticky left-0 bg-surface", title: r.description || "" }, r.name),
+        domains.map((d) => cell(r, d)))))));
+  }
+  function pick(anchor, role, d) {
+    const list = topics.filter((t) => t.startsWith(d + "."));
+    const has = (p) => rules.find((x) => x.role_id === role.id && x.topic_pattern === p && x.active);
+    const toggle = async (pattern, on) => {
+      try {
+        if (on) rules.push(await post("/core/notification_rules", { role_id: role.id, topic_pattern: pattern }));
+        else { const r = has(pattern); if (r) { await del(`/core/notification_rules/${r.id}`); rules = rules.filter((x) => x !== r); } }
+        draw();
+      } catch (e) { reportError(e, "Saving the rule"); }
+    };
+    const box = (pattern, label, extra) => {
+      const cb = h("input", { type: "checkbox", class: "w-4 h-4 accent-[rgb(var(--accent))]", checked: !!has(pattern), onchange: () => toggle(pattern, cb.checked) });
+      return h("label", { class: "menu-item cursor-pointer" + (extra || "") }, cb, h("span", { class: "flex-1 truncate" }, label));
+    };
+    popover(anchor, h("div", { class: "w-72 max-h-[60vh] overflow-y-auto scroll-thin" },
+      h("p", { class: "px-2 pt-1 pb-1.5 text-2xs uppercase tracking-wide font-semibold text-ink-3" }, `${role.name} · ${d}`),
+      box(`${d}.%`, `Every ${d} event`, " font-medium"),
+      h("div", { class: "border-t border-line my-1" }),
+      list.map((t) => box(t, topicLabel(t)))), { align: "right", role: "dialog" });
+  }
+  load();
+}
+
+/** What I am notified of (my roles' rules), and the kinds I muted, each one click to switch. */
+export async function myNotifications() {
+  const body = h("div", { class: "space-y-2" }, h("div", { class: "skeleton h-24" }));
+  modal({ title: "My notifications", size: "md", description: "The business events your roles are told about pop up top right. Mute a kind you don't need; your colleagues keep theirs.", body });
+  let info;
+  try { info = await action("core", "notifications_since"); } catch (e) { body.replaceChildren(problemBox(e)); return; }
+  const draw = () => {
+    const muted = new Set(info.muted || []);
+    const patterns = [...new Set([...(info.patterns || []), ...muted])].sort();
+    if (!patterns.length) { body.replaceChildren(emptyState({ icon: "inbox", title: "No notifications for your roles", message: "An administrator chooses them in Users & access, Notifications." })); return; }
+    body.replaceChildren(h("ul", { class: "divide-y divide-line card overflow-hidden" }, patterns.map((p) => {
+      const off = muted.has(p);
+      return h("li", { class: "flex items-center gap-3 px-3 py-2" },
+        h("div", { class: "flex-1 min-w-0" }, h("p", { class: "text-sm " + (off ? "text-ink-3 line-through" : "text-ink") }, p.endsWith(".%") ? `Every ${p.split(".")[0]} event` : topicLabel(p)),
+          h("p", { class: "text-2xs text-ink-3 font-mono truncate" }, p)),
+        isShowroom() ? h("span", { class: "text-2xs text-ink-3" }, off ? "Muted" : "On") : h("button", { type: "button", class: "btn btn-sm", onclick: async () => {
+          try { const r = await action("core", "notification_mute", { topic: p, muted: !off }); info.muted = r.muted; draw(); toast(off ? "Notifications back on" : "Muted", { kind: "info" }); }
+          catch (e) { reportError(e, "Changing your notifications"); }
+        } }, off ? "Turn back on" : "Mute"));
+    })), isShowroom() ? h("p", { class: "text-xs text-ink-3" }, "This demo seat is read-only: muting is switched off here.") : null);
+  };
+  draw();
 }

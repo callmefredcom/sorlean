@@ -41,6 +41,23 @@
       ]
     },
     {
+      "slug": "alive",
+      "section": "Getting started",
+      "title": "It Is Alive",
+      "summary": "A company that runs itself: a virtual team works an e-bike maker through the API, with notifications, a live activity stream and an office to watch.",
+      "keywords": [
+        "alive",
+        "living company",
+        "simulation",
+        "virtual team",
+        "office",
+        "bitworldkit",
+        "notifications",
+        "activity",
+        "live"
+      ]
+    },
+    {
       "slug": "manifesto",
       "section": "The product",
       "title": "The approach: the ERP is the schema",
@@ -179,21 +196,67 @@
       "section": "Using SORlean",
       "title": "Barcodes and scanning",
       "summary": "Scanners and the phone camera: scan at the till, receive and ship by scanning, count stock by scanning, print barcode labels, find products by their code.",
-      "keywords": ["barcode", "scan", "scanner", "camera", "ean", "upc", "sku", "label", "labels", "print labels", "stock count", "inventory count", "picking", "receiving", "lot", "serial"]
+      "keywords": [
+        "barcode",
+        "scan",
+        "scanner",
+        "camera",
+        "ean",
+        "upc",
+        "sku",
+        "label",
+        "labels",
+        "print labels",
+        "stock count",
+        "inventory count",
+        "picking",
+        "receiving",
+        "lot",
+        "serial"
+      ]
     },
     {
       "slug": "files",
       "section": "Using SORlean",
       "title": "Files and images",
       "summary": "Product images and other files: the slots and their rules, public and private files, the API, and storing them in Cloudflare R2.",
-      "keywords": ["images", "photos", "pictures", "gallery", "attachments", "uploads", "files", "r2", "cloudflare", "s3", "storage", "media", "logo"]
+      "keywords": [
+        "images",
+        "photos",
+        "pictures",
+        "gallery",
+        "attachments",
+        "uploads",
+        "files",
+        "r2",
+        "cloudflare",
+        "s3",
+        "storage",
+        "media",
+        "logo"
+      ]
     },
     {
       "slug": "point-of-sale",
       "section": "Using SORlean",
       "title": "The point of sale",
       "summary": "The till on a phone, tablet or counter screen: products, barcode scanning, discounts, customers, split payments and change, parked tickets, refunds, sessions and their cash count, and the register overview.",
-      "keywords": ["pos", "point of sale", "till", "cash register", "register", "shop", "counter", "cashier", "receipt", "refund", "barcode", "session", "cash count", "float"]
+      "keywords": [
+        "pos",
+        "point of sale",
+        "till",
+        "cash register",
+        "register",
+        "shop",
+        "counter",
+        "cashier",
+        "receipt",
+        "refund",
+        "barcode",
+        "session",
+        "cash count",
+        "float"
+      ]
     },
     {
       "slug": "manufacturing",

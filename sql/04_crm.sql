@@ -111,17 +111,19 @@ begin
   if not found then perform core.fail('not_found', format('lead %s not found', p_lead_id)); end if;
   v_party := coalesce(v_party, l.party_id);
   if v_party is null and l.email is not null then
-    select id into v_party from core.party where email = l.email and active order by parent_id nulls first limit 1;
+    -- a contact of the lead's own company, or a shared one: never another company's (this runs with definer rights)
+    select id into v_party from core.party where email = l.email and active and (company_id is null or company_id = l.company_id)
+     order by company_id nulls last, parent_id nulls first limit 1;
   end if;
   if v_party is null then
     if l.company_name is not null then
-      insert into core.party (name, kind, email, phone, website, street, street2, zip, city, region_id, country_id, is_customer, owner_id)
-      values (l.company_name, 'company', case when l.contact_name is null then l.email end, l.phone, l.website, l.street, l.street2, l.zip, l.city, l.region_id, l.country_id, true, l.owner_id)
+      insert into core.party (name, kind, email, phone, website, street, street2, zip, city, region_id, country_id, is_customer, owner_id, company_id)
+      values (l.company_name, 'company', case when l.contact_name is null then l.email end, l.phone, l.website, l.street, l.street2, l.zip, l.city, l.region_id, l.country_id, true, l.owner_id, l.company_id)
       returning id into v_company;
     end if;
     if l.contact_name is not null or v_company is null then
-      insert into core.party (name, kind, parent_id, email, phone, job_title, street, zip, city, country_id, is_customer, owner_id)
-      values (coalesce(l.contact_name, l.name), 'person', v_company, l.email, l.phone, l.job_title, l.street, l.zip, l.city, l.country_id, true, l.owner_id)
+      insert into core.party (name, kind, parent_id, email, phone, job_title, street, zip, city, country_id, is_customer, owner_id, company_id)
+      values (coalesce(l.contact_name, l.name), 'person', v_company, l.email, l.phone, l.job_title, l.street, l.zip, l.city, l.country_id, true, l.owner_id, l.company_id)
       returning id into v_party;
     else
       v_party := v_company;
@@ -135,7 +137,7 @@ begin
   perform core.emit('crm.lead.converted', 'crm.lead', p_lead_id, jsonb_build_object('party_id', v_party), l.company_id);
   return v_party;
 end $$;
-comment on function crm.lead_convert(bigint, bigint, bigint, bigint) is '@action Qualify a lead into an opportunity. Links it to p_party_id, or to an existing party with the same e-mail, or creates the company/contact from the lead''s details. Returns the party id. [when status in (open)]';
+comment on function crm.lead_convert(bigint, bigint, bigint, bigint) is '@action Qualify a lead into an opportunity. Links it to p_party_id, or to an existing party with the same e-mail (of the lead''s company, or shared), or creates the company/contact from the lead''s details in the lead''s company. Returns the party id. [when status in (open)]';
 
 create function crm.lead_won(p_lead_id bigint) returns void language plpgsql set app.action = 'on' as $$
 declare l crm.lead;

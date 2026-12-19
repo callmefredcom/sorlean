@@ -13,6 +13,8 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 - `core_custom_field_promote` — Turn a custom field into a real column of its table
 - `core_event_topics` *(read)* — Every business event topic the system emits (sales.sales_order.confirmed, accounting.journal_entry.paid,…
 - `core_format_address` *(read)* — Postal address of a party laid out in the format of its country (one line per row, empty lines removed)
+- `core_notification_mute` — Stop (or, with p_muted false, resume) notifications of one event topic or pattern for yourself only
+- `core_notifications_since` *(read)* — Read-only
 - `core_ops_status` *(read)* — What an operator needs to know, for the companies of the request
 - `core_party_vat_lookup` *(read)* — The VAT number of a party split for a VIES query ({party_id, vat, country_code, number}), after checking…
 - `core_party_vat_verify` — Record the outcome of a VIES check of a party's VAT number

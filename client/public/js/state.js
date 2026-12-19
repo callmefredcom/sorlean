@@ -6,6 +6,7 @@ export const state = {
   displayName: "",
   companies: [],     // [{id, name}] the user may switch between
   setup: null,       // {company_id, name, domains, country, currency, expires_at} when the user's company came from the setup wizard
+  aliveRunning: undefined,   // the server runs a living company (GET /demo/alive), once known
 };
 
 // which API domains each wizard module brings into the workspace (core and comms are always there)

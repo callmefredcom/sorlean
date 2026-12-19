@@ -826,7 +826,7 @@ begin
                              calendar_id, tz, hourly_cost, badge_code, extra)
     values (p_company, r.name, (select user_id from demo.users(p_company) where login = v_prefix || r.login and r.login is not null limit 1), d, j, r.job, r.email, r.phone,
             case when r.dept = 'Operations' then 'Warehouse' else 'Head office' end, case when r.remote >= 2 then 'home' else 'office' end,
-            v_cal, v_tz, r.hourly, 'NW' || lpad((1000 + (select count(*) from hr.employee))::text, 5, '0'),
+            v_cal, v_tz, r.hourly, 'NW' || lpad((1000 + (select coalesce(max(id), 0) from hr.employee))::text, 5, '0'),
             jsonb_build_object('tshirt_size', r.size, 'remote_days', r.remote))
     returning id into e;
     update demo_emp set id = e where name = r.name and id is null;
@@ -871,7 +871,7 @@ begin
   -- a departure registered this quarter
   if not (p_blueprint ? 'employees') then
     insert into hr.employee (company_id, name, department_id, job_id, job_title, work_email, calendar_id, tz, hourly_cost, badge_code)
-    select p_company, 'Thomas Michiels', department_id, job_id, job_title, 'thomas.michiels@' || v_dom, v_cal, v_tz, hourly_cost, 'NW' || lpad((1000 + (select count(*) from hr.employee))::text, 5, '0')
+    select p_company, 'Thomas Michiels', department_id, job_id, job_title, 'thomas.michiels@' || v_dom, v_cal, v_tz, hourly_cost, 'NW' || lpad((1000 + (select coalesce(max(id), 0) from hr.employee))::text, 5, '0')
       from hr.employee where id = (select id from demo_emp where id is not null order by (dept in ('Operations','Sales','General')) desc, id desc limit 1) returning id into v_gone;
     insert into hr.contract (company_id, employee_id, name, valid, kind, wage, state, calendar_id)
     values (p_company, v_gone, 'Thomas Michiels – 2019', daterange('2019-03-04', null), 'permanent', 3100, 'running', v_cal);

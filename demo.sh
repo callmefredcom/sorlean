@@ -38,4 +38,5 @@ if [ ! -f "$HERE"/client/public/assets/app.css ]; then
 fi
 echo "Demo data loaded into $DB. Open http://127.0.0.1:$PORT/ to see what to try."
 export SORLEAN_PROVISION_DSN="${SORLEAN_PROVISION_DSN:-host=$PGHOST dbname=$DB user=$PGUSER}"
+export SORLEAN_ALIVE="${SORLEAN_ALIVE:-1}"   # It Is Alive: a living company next to Northwind (SORLEAN_ALIVE=0 to leave it out)
 exec "$PY" "$HERE"/server/sorlean_api.py --port "$PORT" --dsn "${SORLEAN_DSN:-host=$PGHOST dbname=$DB user=erp_gateway}" --demo "$HERE"/demo/.keys.json

@@ -1,17 +1,22 @@
 // App shell: sidebar navigation (curated workspace + every resource from the spec), top bar.
-import { session } from "../api.js";
+import { session, get } from "../api.js";
 import { spec, listHref, humanize } from "../spec.js";
 import { state, canRead, isStaff, isShowroom, permission, prefs, applyTheme, currentTheme, inSetup } from "../state.js";
 import { h, icon, logo, avatar, popover, menuItem, clear, fill, closePopovers, toast } from "../ui.js";
 import { openPalette } from "./palette.js";
 import { createChat, BANNER } from "./assistant.js";
 import { storedSeats, switchSeatDialog } from "./setup.js";
+import { startNotifier } from "./activity.js";
+import { openOffice } from "./alive_office.js";
+import { myNotifications } from "./users.js";
 
 // module: the wizard module an entry belongs to (a visitor's workspace shows only the modules of their setup);
 // staff: internal users only (portal customers get neither an inbox nor the workflow pages); domain: needs read access there
 export const WORKSPACE = [
+  { label: "It Is Alive", icon: "pulse", href: "/app/alive", alive: true },
   { label: "Dashboard", icon: "home", href: "/app/" },
   { label: "My work", icon: "inbox", href: "/app/work", staff: true, domain: "comms" },
+  { label: "Activity", icon: "history", href: "/app/activity", domain: "core" },
   { label: "Contacts", icon: "users", res: "core/parties", module: "contacts" },
   { label: "Leads", icon: "target", res: "crm/leads", module: "crm" },
   { label: "Quotations & Orders", icon: "cart", res: "sales/sales_orders", module: "sales" },
@@ -73,7 +78,7 @@ export function renderShell(root, { onSignOut, onSwitchSeat }) {
   const topbar = h("header", { class: "sticky top-0 z-30 h-14 flex items-center gap-2 px-3 sm:px-4 bg-bg/85 backdrop-blur border-b border-line" },
     h("button", { class: "btn btn-ghost btn-icon lg:hidden", "aria-label": "Open menu", "aria-controls": "sidebar", onclick: () => toggleSidebar(true) }, icon("menu")),
     h("div", { class: "flex-1 min-w-0 flex" }, searchBtn),
-    setupChip(), companyBtn, themeBtn, userBtn);
+    livePill(), setupChip(), companyBtn, themeBtn, userBtn);
 
   const main = h("main", { id: "main", class: "min-w-0", tabindex: "-1" });
   const dock = assistantDock();
@@ -82,12 +87,33 @@ export function renderShell(root, { onSignOut, onSwitchSeat }) {
   renderNav();
   updateDock();
   if (dock.wasOpen()) dock.open(false);
+  startNotifier();   // the events of this person's notification rules, top right, on every page
+  // the living company's entry shows only on a server that runs one (GET /demo/alive is public)
+  if (state.aliveRunning === undefined) {
+    get("/demo/alive", null, { auth: false }).then((s) => { state.aliveRunning = !!s?.running; if (state.aliveRunning) renderNav(); }, () => { state.aliveRunning = false; });
+  }
   return main;
+}
+
+/** In the living company: a pulsing LIVE pill to its page, and the office one click away. */
+function livePill() {
+  if (!state.me?.alive) return null;
+  return h("div", { class: "inline-flex items-center h-8 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-xs text-ink whitespace-nowrap" },
+    h("a", { href: "/app/alive", class: "inline-flex items-center gap-1.5 h-full pl-2.5 pr-2 font-semibold text-emerald-700 dark:text-emerald-300", title: "This company is alive: a virtual team is working in it right now" },
+      h("span", { class: "relative flex w-2 h-2" }, h("span", { class: "absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping" }), h("span", { class: "relative inline-flex w-2 h-2 rounded-full bg-emerald-500" })),
+      "LIVE"),
+    h("button", { type: "button", class: "hidden sm:inline-flex items-center gap-1 h-full px-2 border-l border-emerald-500/30 text-ink-2 hover:text-ink", onclick: () => openOffice({}) },
+      icon("users", "w-3.5 h-3.5"), "Office"));
 }
 
 /** Public demo: the shared demo company is a showroom. Say so once, with the way to a company of one's own. */
 function showroomNote() {
   if (!isShowroom()) return null;
+  if (state.me?.alive) return h("div", { role: "note", class: "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 border-b border-emerald-500/20 bg-emerald-500/5 text-sm text-ink" },
+    icon("pulse", "w-4 h-4 text-emerald-600 shrink-0"),
+    h("span", { class: "flex-1 min-w-[12rem]" }, h("span", { class: "font-medium" }, "You are watching a living company. "),
+      "A virtual team is working in it right now, so lists and records change as you look. Your seat is read-only."),
+    h("a", { href: "/app/alive", class: "btn btn-sm" }, "What is this?"));
   return h("div", { role: "note", class: "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 border-b border-accent/20 bg-accent-soft/60 text-sm text-ink" },
     icon("eye", "w-4 h-4 text-accent shrink-0"),
     h("span", { class: "flex-1 min-w-[12rem]" }, h("span", { class: "font-medium" }, "Read-only showroom. "),
@@ -193,7 +219,7 @@ function hrefOf(item) {
 
 function renderNav() {
   const { nav } = els;
-  const items = WORKSPACE.filter((it) => (!it.staff || isStaff()) && (!it.domain || canRead(it.domain)) && (!it.admin || permission("core")?.level === "admin")
+  const items = WORKSPACE.filter((it) => (!it.alive || state.aliveRunning) && (!it.staff || isStaff()) && (!it.domain || canRead(it.domain)) && (!it.admin || permission("core")?.level === "admin")
     && (!it.res || (spec.resources.get(it.res) && canRead(it.res.split("/")[0])))
     && (!state.setup || !it.module || state.setup.domains.includes(it.module)));   // a visitor's sidebar follows their setup
   const filter = h("input", { class: "input h-7 text-xs", placeholder: "Filter resources…", "aria-label": "Filter resources" });
@@ -323,5 +349,6 @@ function userMenu(anchor, onSignOut, onSwitchSeat) {
     h("div", { class: "border-t border-line mt-1 pt-1" },
       seats?.users?.length && onSwitchSeat ? menuItem("Switch seat", () => { closePopovers(); switchSeatDialog(onSwitchSeat); }, { icon: "users" }) : null,
       state.setup ? menuItem("Change setup", () => { closePopovers(); location.assign("/app/setup"); }, { icon: "sparkles" }) : null,
+      menuItem("My notifications", () => { closePopovers(); myNotifications(); }, { icon: "inbox" }),
       menuItem("Sign out", onSignOut, { icon: "logout" }))), { align: "right" });
 }

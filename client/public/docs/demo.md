@@ -128,7 +128,9 @@ Visitor logins get a random prefix, so visitors never clash, and row-level secur
 
 Stop the server, then run `./demo.sh` again: it drops the database and loads everything from scratch, with new keys. The database cannot be dropped while the server still holds connections to it.
 
-A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired companies children-first through the foreign-key graph, or deactivates the company and its users when something cannot go. It is registered as a daily `core.job`; no timer process ships with SORlean, so run `select demo.purge_expired();` from your scheduler.
+A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired companies children-first through the foreign-key graph, or deactivates the company and its users when something cannot go. It is registered as an hourly `core.job`, run by the server's job ticker when `SORLEAN_JOBS_DSN` is set (the deployed server sets it); on a local demo, run `select demo.purge_expired();` yourself.
+
+The living company of [It Is Alive](/docs/alive) is reborn every day the same way, by the server that runs it.
 
 ## Running the tests
 
@@ -137,7 +139,7 @@ A visitor company expires after 24 hours. `demo.purge_expired()` deletes expired
 .venv/bin/python tests/e2e_api.py          # the API end to end, on a database it creates
 ```
 
-`test.sh` runs 1,143 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. After a clean pass it runs `tools/gen_stats.py`, which measures every figure the landing page, the README and these docs quote (tables, columns, actions, API operations, assertions, the demo's orders and leads) on a scratch database with the demo loaded, and writes the measured values in. A sentence that was reworded so its figure can no longer be found stops the run and names the file. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
+`test.sh` runs 1,166 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. After a clean pass it runs `tools/gen_stats.py`, which measures every figure the landing page, the README and these docs quote (tables, columns, actions, API operations, assertions, the demo's orders and leads) on a scratch database with the demo loaded, and writes the measured values in. A sentence that was reworded so its figure can no longer be found stops the run and names the file. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. Both read `PGHOST` and `PGUSER`.
 
 ## In production
 

@@ -18,7 +18,7 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 | [/app/api](/app/api) | The API playground: run any request as the signed-in user. |
 | [/app/schema](/app/schema) | The schema explorer: every table, column, relation and row-security policy, rendered from `/openapi.json`. |
 
-The contract covers 758 paths and 1,478 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
+The contract covers 762 paths and 1,485 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
 
 ## Authentication
 
@@ -197,7 +197,7 @@ curl -X POST "$BASE/sales/actions/order_confirm" -H "Authorization: Bearer $KEY"
 # {"result": "S00116"}
 ```
 
-Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 212 actions is in `openapi/ACTIONS.md`.
+Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 214 actions is in `openapi/ACTIONS.md`.
 
 ## Companies, idempotency and events
 

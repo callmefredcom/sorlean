@@ -50,7 +50,8 @@ insert into core.setting_definition (key, data_type, description) values
  ('sepa_creditor_id', 'text', 'SEPA creditor identifier used in direct-debit files (accounting.payment_batch_export).'),
  ('peppol_endpoint', 'text', 'The company''s own Peppol endpoint as "scheme:id" (e.g. 0208:0123456789), used in e-invoices.');
 insert into core.setting_definition (key, level, data_type, description) values
- ('trash_retention_days', 'global', 'integer', 'Days a deleted row stays in the trash before core.purge_trash() removes it for good (default 30).');
+ ('trash_retention_days', 'global', 'integer', 'Days a deleted row stays in the trash before core.purge_trash() removes it for good (default 30).'),
+ ('activity_retention_days', 'global', 'integer', 'Days business events and audit entries are kept before core.purge_activity() deletes them (0 or unset: kept for ever).');
 
 -- keys the application itself writes into extra
 insert into core.custom_field (entity, key, label, data_type, help) values
@@ -313,11 +314,13 @@ declare
   c_admin_write constant text[] := array['core.rls_rule','core.app_user','core.user_company','core.role','core.role_grant','core.user_role','core.company','core.setting',
         'core.setting_definition','core.sequence','core.job','core.webhook','core.automation','core.hook','core.custom_field','core.currency','core.country',
         'core.region','core.language','core.certificate','core.device','core.audit_log','core.event','core.report_template',
-        'core.llm_price','core.llm_call','core.workflow_run','core.workflow_step_run','core.attachment_slot','core.webhook_delivery'];
+        'core.llm_price','core.llm_call','core.workflow_run','core.workflow_step_run','core.attachment_slot','core.webhook_delivery',
+        'core.notification_rule'];
   c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential','core.webhook_delivery'];
   -- tables every signed-in user may read whatever their roles (reference data needed to use anything)
   c_public_read constant text[] := array['core.currency','core.country','core.region','core.language','core.unit','core.lookup','core.stage','core.tag',
-        'core.setting_definition','core.custom_field','core.translation','core.currency_rate','core.llm_price','core.attachment_slot'];
+        'core.setting_definition','core.custom_field','core.translation','core.currency_rate','core.llm_price','core.attachment_slot',
+        'core.notification_rule'];
   r record; v_tbl text; v_cols text[]; v_flags text; v_dom text; v_parent record; v_own text; v_party text; v_company text;
   v_read text; v_write text; v_n int := 0; v_idx int := 0; v_sel text; v_lr text; v_lw text; v_default text; col record; v_missing text;
   v_skip text; v_search text; v_internal text[] := '{}'; v_visible text;
@@ -622,6 +625,25 @@ select r.id, g.domain, g.level, g.scope from core.role r join (values
  ('public','catalog','read','party'), ('public','web','read','party')
 ) as g(role, domain, level, scope) on g.role = r.code;
 
+-- what pops up for whom out of the box (Users > Notifications changes it): each role hears about the events of its own work
+insert into core.notification_rule (role_id, topic_pattern)
+select r.id, n.pattern from core.role r join (values
+ ('admin','sales.sales_order.confirmed'), ('admin','purchasing.purchase_order.confirmed'), ('admin','accounting.payment.posted'),
+ ('admin','crm.lead.won'), ('admin','hr.applicant.hired'), ('admin','mfg.production_order.done'),
+ ('employee','core.workflow.task.assigned'),
+ ('sales_user','sales.sales_order.confirmed'), ('sales_user','crm.lead.won'),
+ ('sales_manager','sales.%'), ('sales_manager','crm.lead.%'),
+ ('accountant','accounting.journal_entry.posted'), ('accountant','accounting.journal_entry.paid'), ('accountant','accounting.payment.posted'), ('accountant','hr.expense.submitted'),
+ ('billing','accounting.payment.posted'), ('billing','accounting.journal_entry.paid'),
+ ('inventory_user','inventory.transfer.done'), ('inventory_user','purchasing.purchase_order.confirmed'), ('inventory_user','mfg.production_order.confirmed'),
+ ('purchase_user','purchasing.%'),
+ ('mfg_user','mfg.production_order.%'),
+ ('hr_officer','hr.%'),
+ ('project_user','project.%'),
+ ('pos_user','pos.session.closed'),
+ ('marketing_user','marketing.%'), ('marketing_user','crm.lead.captured')
+) as n(role, pattern) on n.role = r.code;
+
 insert into comms.activity_type (code, name, category, default_delay, sequence) values
  ('todo', 'To-do', 'todo', '0 days', 10), ('call', 'Call', 'call', '2 days', 20), ('email', 'E-mail', 'email', '0 days', 30),
  ('meeting', 'Meeting', 'meeting', '0 days', 40), ('upload', 'Upload document', 'upload', '5 days', 50), ('approval', 'Approval', 'approval', '0 days', 60);
@@ -632,7 +654,8 @@ insert into core.job (name, command, schedule) values
  ('accounting.posting_schedule', $$select accounting.journal_entry_post(id) from accounting.journal_entry where state = 'draft' and posting_schedule <> 'no' and date <= current_date$$, '1 day'),
  ('hr.expire_contracts', $$update hr.contract set state = 'expired' where state = 'running' and upper(valid) <= current_date$$, '1 day'),
  ('core.purge_idempotency_keys', $$delete from core.idempotency_key where created_at < now() - interval '2 days'$$, '1 day'),
- ('core.purge_trash', 'select core.purge_trash()', '1 day');
+ ('core.purge_trash', 'select core.purge_trash()', '1 day'),
+ ('core.purge_activity', 'select core.purge_activity()', '1 day');
 
 -- column restrictions per role (see core.field_permission): customers, visitors and cashiers never see product
 -- costs; staff see colleagues in the directory but not their hourly cost; salespeople read but cannot set win probability

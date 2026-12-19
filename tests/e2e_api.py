@@ -563,7 +563,8 @@ def public_demo(env, showroom_key, other_key):
                 SORLEAN_BASE_URL="https://e2e.test",   # a public address with no mail provider configured (see below)
                 SORLEAN_JOBS_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}", SORLEAN_JOBS_EVERY="1",
                 SORLEAN_STOREFRONT_HOST="shop.e2e.test", SORLEAN_SITE_KEY=site_key, SORLEAN_SITE_ID=site, SORLEAN_SITE_SECURE="0",
-                SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400")
+                SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400",
+                SORLEAN_ALIVE="1", SORLEAN_ALIVE_EVERY="1", SORLEAN_PROVISION_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}")
     code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
             f"make_server('127.0.0.1', {PORT + 1}, g.create_app(), server_class=g.ThreadingWSGIServer, handler_class=g.QuietHandler).serve_forever()")
     srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env2)
@@ -608,6 +609,32 @@ def public_demo(env, showroom_key, other_key):
                 break
             time.sleep(0.25)
         ok(psql("select last_status from core.job where name = 'core.purge_trash'") == "ok", "public demo: the job ticker runs due jobs on the owner connection")
+        # It Is Alive: the living company is born, its team works, its seats only watch
+        alive = {}
+        for _ in range(120):
+            st, b, _ = raw(base, "GET", "/demo/alive")
+            alive = json.loads(b) if st == 200 else {}
+            if alive.get("running") and len(alive.get("steps", [])) >= 3:
+                break
+            time.sleep(0.5)
+        ok(alive.get("running") and len(alive.get("team", [])) == 7, f"alive: the living company is born with its team of seven ({str(alive)[:200]})")
+        ok(len(alive.get("steps", [])) >= 3 and all(x["user_id"] for x in alive["steps"]), "alive: the team takes steps, each done by one of them")
+        cid = alive["company"]["id"]
+        ok(psql(f"select count(*) > 0 from core.audit_log a join core.app_user u on u.id = a.user_id where a.company_id = {cid} and u.company_id = {cid} and a.at > now() - interval '5 minutes'") == "t",
+           "alive: their changes are in the audit trail, under their own users")
+        seat = next(x for x in alive["seats"] if x["login"].endswith("_maria"))
+        st, b, _ = raw(base, "GET", "/me", key=seat["key"])
+        me = json.loads(b)
+        ok(st == 200 and me["alive"] is True and me["showroom"] is True, "alive: a seat of the team is marked alive and read-only in /me")
+        st, b, _ = raw(base, "POST", "/crm/leads", {"name": "Visitor lead"}, key=seat["key"])
+        ok(st == 403 and json.loads(b)["code"] == "demo_showroom", "alive: the database refuses a watching visitor's writes (403 demo_showroom)")
+        st, b, _ = raw(base, "POST", "/core/actions/notifications_since", {}, key=seat["key"])
+        ok(st == 200 and "sales.%" in json.loads(b)["result"]["patterns"], "alive: a seat reads its notifications (read-only action), the head of sales hears about sales")
+        st, b, _ = raw(base, "GET", "/demo/alive/world")
+        w = json.loads(b)
+        ok(st == 200 and len(w["map"]["scenery_actors"]) == 7 and all(a["id"].startswith("user:") for a in w["map"]["scenery_actors"]), "alive: the office has the team in it")
+        st, b, _ = raw(base, "POST", "/demo/alive", {})
+        ok(st == 405, "alive: the living company is watched, not changed (405)")
     finally:
         srv.terminate()
         os.remove(seats)

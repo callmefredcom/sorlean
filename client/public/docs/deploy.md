@@ -173,6 +173,9 @@ What a visitor gets:
 
 A public demo runs one gunicorn worker, because the wizard keeps its provisioning jobs in memory. Each start hands out fresh demo keys and revokes the previous ones, and a demo database is rebuilt from scratch when the SQL files change, so a redeploy always shows the current version.
 
+
+A public demo also runs the living company of [It Is Alive](/docs/alive) (`SORLEAN_ALIVE`, default on; `SORLEAN_ALIVE_EVERY` for the pace). Consider `activity_retention_days` (see [Run it in production](/docs/operations)) so the showroom's history stays small.
+
 ## Updating
 
 Push to the branch and Railway redeploys. On an existing database, the bootstrap compares the SQL files with the ones the database was loaded from. When they differ, it logs a warning and starts anyway. SORlean has no automatic migrations yet, so apply schema changes to a production database yourself, after a backup. The [Extending SORlean](/docs/extending) page shows how changes are written.

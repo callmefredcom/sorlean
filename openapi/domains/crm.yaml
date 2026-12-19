@@ -122,8 +122,9 @@ paths:
       tags:
       - crm
       summary: Qualify a lead into an opportunity
-      description: 'Qualify a lead into an opportunity. Links it to p_party_id, or to an existing party with the same e-mail,
-        or creates the company/contact from the lead''s details. Returns the party id.
+      description: 'Qualify a lead into an opportunity. Links it to p_party_id, or to an existing party with the same e-mail
+        (of the lead''s company, or shared), or creates the company/contact from the lead''s details in the lead''s company.
+        Returns the party id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat

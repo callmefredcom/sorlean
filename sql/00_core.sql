@@ -776,23 +776,36 @@ create table core.audit_log (
   entity     text not null,
   entity_id  bigint not null,
   operation  text not null check (operation in ('insert','update','delete')),
-  changes    jsonb not null
+  changes    jsonb not null,
+  company_id bigint
 );
 comment on table core.audit_log is 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column: [old, new]}.';
+comment on column core.audit_log.company_id is 'Company of the changed row (the company itself for core.company), so the history is filtered by company like the rows it describes and leaves with a purged company.';
 create index on core.audit_log (entity, entity_id, at desc);
+create index on core.audit_log (company_id, id);
 
 create function core.audit() returns trigger language plpgsql security definer set search_path = core, pg_temp as $$
 -- trigger arguments: columns never to log (secrets and [no-audit] columns, set by core.apply_conventions)
 declare v_changes jsonb; v_entity text := tg_table_schema || '.' || tg_table_name;
         v_skip text[] := coalesce(tg_argv::text[], '{}') || array['updated_at','updated_by','password_hash','content','search_vector'];
+        v_row jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+        v_company bigint := case when v_entity = 'core.company' then (v_row->>'id')::bigint else (v_row->>'company_id')::bigint end;
 begin
+  -- rows without a company take the one they belong to: a run step its run's, a company's own party that company
+  if v_company is null and v_entity = 'core.workflow_step_run' then
+    v_company := (select company_id from core.workflow_run where id = (v_row->>'run_id')::bigint);
+  elsif v_company is null and v_entity = 'core.workflow_step' then
+    v_company := (select company_id from core.workflow where id = (v_row->>'workflow_id')::bigint);
+  elsif v_company is null and v_entity = 'core.party' then   -- a company's own legal entity
+    v_company := (select id from core.company where party_id = (v_row->>'id')::bigint);
+  end if;
   if tg_op = 'UPDATE' and coalesce(current_setting('app.backfill', true), '') = 'on' and core.is_trusted() then return new; end if;
   if tg_op = 'INSERT' then
-    insert into core.audit_log (entity, entity_id, operation, changes) values (v_entity, new.id, 'insert', '{}');
+    insert into core.audit_log (entity, entity_id, operation, changes, company_id) values (v_entity, new.id, 'insert', '{}', v_company);
     return new;
   elsif tg_op = 'DELETE' then
-    insert into core.audit_log (entity, entity_id, operation, changes)
-    values (v_entity, old.id, 'delete', to_jsonb(old) - v_skip);
+    insert into core.audit_log (entity, entity_id, operation, changes, company_id)
+    values (v_entity, old.id, 'delete', to_jsonb(old) - v_skip, v_company);
     return old;
   end if;
   select jsonb_object_agg(n.key, jsonb_build_array(o.value, n.value)) into v_changes
@@ -800,7 +813,7 @@ begin
    where n.value is distinct from o.value
      and n.key <> all (v_skip);
   if v_changes is not null then
-    insert into core.audit_log (entity, entity_id, operation, changes) values (v_entity, new.id, 'update', v_changes);
+    insert into core.audit_log (entity, entity_id, operation, changes, company_id) values (v_entity, new.id, 'update', v_changes, v_company);
   end if;
   return new;
 end $$;
@@ -818,6 +831,7 @@ create table core.event (
 comment on table core.event is 'Transactional outbox of business events (topic = domain.entity.verb, e.g. sales.sales_order.confirmed). Agents poll it or subscribe through webhooks; also NOTIFYed on channel erp_event.';
 create index on core.event (topic, id);
 create index on core.event (entity, entity_id);
+create index on core.event (company_id, id);
 
 create table core.hook (
   topic    text not null,
@@ -852,6 +866,79 @@ begin
   perform pg_notify('erp_event', json_build_object('id', v_id, 'topic', p_topic, 'entity', p_entity, 'entity_id', p_entity_id)::text);
 end $$;
 comment on function core.emit(text, text, bigint, jsonb, bigint) is 'Record a business event in the outbox, queue it for matching webhooks, run in-database hooks and workflows, and NOTIFY listeners.';
+
+-- ---------------------------------------------------------------------
+-- Notifications: which business events pop up for whom
+-- ---------------------------------------------------------------------
+create table core.notification_rule (
+  like core._base including all,
+  role_id       bigint not null references core.role on delete cascade,
+  topic_pattern text not null,
+  active        boolean not null default true,
+  unique (role_id, topic_pattern)
+);
+comment on table core.notification_rule is 'Business events shown as notifications to the holders of a role: topic_pattern is matched with SQL LIKE (sales.sales_order.confirmed, or sales.% for a whole domain), like webhooks. Each person can mute a kind for themselves (core.notification_mute); core.notifications_since returns what the current user is notified of.';
+comment on column core.notification_rule.topic_pattern is 'Event topics this rule covers, as an SQL LIKE pattern: an exact topic (accounting.payment.posted) or a prefix with % (hr.%).';
+
+create function core.notification_patterns() returns text[] language sql stable security definer set search_path = core, pg_temp as $$
+  select coalesce(array_agg(distinct n.topic_pattern), '{}')
+    from core.user_role ur join core.notification_rule n on n.role_id = ur.role_id and n.active
+   where ur.user_id = core.uid()
+$$;
+comment on function core.notification_patterns() is 'Topic patterns the current user is notified of through their roles (before their own mutes).';
+
+create function core.notifications_since(p_after_id bigint default null, p_limit int default 20) returns jsonb language plpgsql stable as $$
+declare v_patterns text[] := core.notification_patterns();
+        v_muted text[] := coalesce((select array(select jsonb_array_elements_text(preferences #> '{notifications,muted}')) from core.app_user where id = core.uid()), '{}');
+        v_cursor bigint := coalesce(p_after_id, 0); v_rows jsonb;
+begin
+  if core.uid() is null then perform core.fail('unauthorized', 'sign in first'); end if;
+  if p_after_id is null then   -- the first call starts the cursor now: nothing from the past pops up
+    return jsonb_build_object('cursor', coalesce((select max(id) from core.event), 0), 'events', '[]'::jsonb, 'patterns', to_jsonb(v_patterns), 'muted', to_jsonb(v_muted));
+  end if;
+  select coalesce(jsonb_agg(to_jsonb(e) order by e.id), '[]'), coalesce(max(e.id), v_cursor) into v_rows, v_cursor
+    from (select id, occurred_at, topic, entity, entity_id, company_id, user_id, payload from core.event e
+           where e.id > p_after_id
+             and exists (select 1 from unnest(v_patterns) p where e.topic like p)
+             and not exists (select 1 from unnest(v_muted) m where e.topic like m)
+             and e.user_id is distinct from core.uid()   -- what you did yourself is not news to you
+           order by e.id limit least(greatest(coalesce(p_limit, 20), 1), 100)) e;
+  -- past the rows this user may not see too, so they are not scanned again on the next call
+  if jsonb_array_length(v_rows) = 0 then v_cursor := greatest(v_cursor, coalesce((select max(id) from core.event), v_cursor)); end if;
+  return jsonb_build_object('cursor', v_cursor, 'events', v_rows, 'patterns', to_jsonb(v_patterns), 'muted', to_jsonb(v_muted));
+end $$;
+comment on function core.notifications_since(bigint, int) is '@action Read-only. The business events the current user is notified of, after an event id: those of records they may see whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that someone else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts from now. Poll it with the returned cursor.';
+
+create function core.notification_mute(p_topic text, p_muted boolean default true) returns jsonb language plpgsql set app.action = 'on' as $$
+declare v_muted jsonb;
+begin
+  if core.uid() is null then perform core.fail('unauthorized', 'sign in first'); end if;
+  p_topic := nullif(btrim(p_topic), '');
+  if p_topic is null or p_topic !~ '^[a-z_%.]+$' then
+    perform core.fail('invalid_topic', 'give an event topic or pattern, e.g. sales.sales_order.confirmed or sales.%', null, 'p_topic');
+  end if;
+  select coalesce(jsonb_agg(m) filter (where m <> p_topic), '[]') into v_muted
+    from jsonb_array_elements_text(coalesce((select preferences #> '{notifications,muted}' from core.app_user where id = core.uid()), '[]')) m;
+  if p_muted then v_muted := v_muted || to_jsonb(p_topic); end if;
+  update core.app_user set preferences = jsonb_set(coalesce(preferences, '{}') || jsonb_build_object('notifications', coalesce(preferences->'notifications', '{}')),
+                                                   '{notifications,muted}', v_muted)
+   where id = core.uid();
+  return jsonb_build_object('muted', v_muted);
+end $$;
+comment on function core.notification_mute(text, boolean) is '@action Stop (or, with p_muted false, resume) notifications of one event topic or pattern for yourself only. Your roles'' rules stay as they are; the list is in your preferences (notifications.muted).';
+
+create function core.purge_activity() returns jsonb language plpgsql as $$
+declare v_days int := coalesce((select (value #>> '{}')::int from core.setting where key = 'activity_retention_days'), 0); v_events bigint; v_audit bigint;
+begin
+  perform core.require('core', 'admin');
+  if v_days <= 0 then return jsonb_build_object('retention_days', 0, 'events', 0, 'audit_logs', 0); end if;
+  delete from core.event where occurred_at < now() - make_interval(days => v_days);
+  get diagnostics v_events = row_count;
+  delete from core.audit_log where at < now() - make_interval(days => v_days);
+  get diagnostics v_audit = row_count;
+  return jsonb_build_object('retention_days', v_days, 'events', v_events, 'audit_logs', v_audit);
+end $$;
+comment on function core.purge_activity() is 'Deletes business events and audit entries older than the activity_retention_days setting (0 or unset: keep everything). Run daily by core.job core.purge_activity.';
 
 create table core.webhook (
   like core._base including all,

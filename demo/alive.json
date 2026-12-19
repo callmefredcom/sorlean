@@ -1,0 +1,198 @@
+{
+  "company": {
+    "name": "Brightspoke Cycles",
+    "country": "BE",
+    "currency": "EUR"
+  },
+  "sector": "e-bike workshop and shop",
+  "domains": [
+    "contacts",
+    "catalog",
+    "people",
+    "inventory",
+    "crm",
+    "sales",
+    "purchasing",
+    "accounting",
+    "hr_ops",
+    "project",
+    "mfg",
+    "workflows"
+  ],
+  "products": [
+    {
+      "name": "Brightspoke City e-bike",
+      "kind": "goods",
+      "price": 2490
+    },
+    {
+      "name": "Brightspoke Cargo e-bike",
+      "kind": "goods",
+      "price": 4290
+    },
+    {
+      "name": "Brightspoke Fold e-bike",
+      "kind": "goods",
+      "price": 1890
+    },
+    {
+      "name": "Spare battery 500 Wh",
+      "kind": "goods",
+      "price": 590
+    },
+    {
+      "name": "Child seat kit",
+      "kind": "goods",
+      "price": 149
+    },
+    {
+      "name": "Pannier bag set",
+      "kind": "goods",
+      "price": 89
+    },
+    {
+      "name": "Smart lock",
+      "kind": "goods",
+      "price": 129
+    },
+    {
+      "name": "Annual service",
+      "kind": "service",
+      "price": 120
+    },
+    {
+      "name": "Fleet maintenance (hour)",
+      "kind": "service",
+      "price": 75
+    }
+  ],
+  "customers": [
+    {
+      "name": "Stadskoeriers Gent",
+      "country": "BE"
+    },
+    {
+      "name": "Hôtel des Flandres",
+      "country": "BE"
+    },
+    {
+      "name": "Groenpost Logistiek",
+      "country": "BE"
+    },
+    {
+      "name": "Atelier Verbeke Architecten",
+      "country": "BE"
+    },
+    {
+      "name": "Brasserie Het Anker",
+      "country": "BE"
+    },
+    {
+      "name": "Campus Zuid Hogeschool",
+      "country": "BE"
+    },
+    {
+      "name": "Maison Lefèvre Traiteur",
+      "country": "BE"
+    },
+    {
+      "name": "Fietsdeel Antwerpen",
+      "country": "BE"
+    },
+    {
+      "name": "Cabinet Dumont & Fils",
+      "country": "BE"
+    },
+    {
+      "name": "Kringloop Oost",
+      "country": "BE"
+    }
+  ],
+  "suppliers": [
+    {
+      "name": "Voltcell Batteries",
+      "country": "NL"
+    },
+    {
+      "name": "Frameworks Ghent",
+      "country": "BE"
+    },
+    {
+      "name": "Drivetrain Europa",
+      "country": "DE"
+    },
+    {
+      "name": "Pack & Ride Accessories",
+      "country": "BE"
+    }
+  ],
+  "employees": [
+    {
+      "name": "Lotte Claeys",
+      "job": "Bike mechanic"
+    },
+    {
+      "name": "Yusuf Demir",
+      "job": "Assembly technician"
+    },
+    {
+      "name": "Elise Martens",
+      "job": "Shop assistant"
+    },
+    {
+      "name": "Bram Peeters",
+      "job": "Delivery rider"
+    }
+  ],
+  "scale": "small",
+  "floor": {
+    "plant": "Ghent assembly hall",
+    "city": "Gent",
+    "made": {
+      "name": "Brightspoke Cargo e-bike (custom build)",
+      "description": "A cargo e-bike built to the customer's spec: box, battery and gearing.",
+      "price": 4690,
+      "component": "Cargo frame",
+      "steps": [
+        "Frame and fork assembly",
+        "Drivetrain and battery fitting",
+        "Test ride and quality check"
+      ]
+    },
+    "batch": {
+      "name": "Brightspoke City e-bike",
+      "description": "The everyday city e-bike, assembled in batches.",
+      "price": 2490,
+      "step": "Batch assembly"
+    },
+    "bundle": "Family pack: cargo e-bike, child seat and panniers",
+    "lines": [
+      {
+        "name": "Main assembly line",
+        "stations": [
+          "Frame station",
+          "Drivetrain station",
+          "Test bay"
+        ]
+      },
+      {
+        "name": "Service line",
+        "stations": [
+          "Wheel truing",
+          "Battery check"
+        ]
+      }
+    ],
+    "workshop": "Repair bench",
+    "machines": [
+      "Frame alignment jig",
+      "Test-bay rolling road"
+    ],
+    "stops": {
+      "breakdown": "the rolling road's motor controller failed",
+      "changeover": "switching from city to cargo wheels",
+      "material": "battery cells from Voltcell",
+      "planned": "monthly calibration of the torque tools"
+    }
+  }
+}

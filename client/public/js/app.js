@@ -27,6 +27,8 @@ import { renderTill } from "./views/till.js";
 import { renderInventory } from "./views/inventory.js";
 import { renderWorkflows, renderWorkflowRuns } from "./views/workflows.js";
 import { renderWorkflowEditor } from "./views/workflow_editor.js";
+import { renderActivity, stopNotifier } from "./views/activity.js";
+import { renderAlive } from "./views/alive.js";
 
 const root = document.getElementById("root");
 let main = null;
@@ -78,6 +80,9 @@ route("/app/signin", () => {
 // the setup wizard needs no sign-in: it provisions a company and hands out its seats (demo servers only)
 route("/app/setup", () => { main = null; renderSetup(root, { onSignedIn: afterSignIn }); });
 route("/app", () => guard(renderDashboard));
+route("/app/activity", (p, q) => guard((m) => renderActivity(m, q)));
+// the living company needs no sign-in: signed out, a page of its own that explains it and hands out the team's seats
+route("/app/alive", (p, q) => (session.key && state.me ? guard((m) => renderAlive(m, { inApp: true, q })) : (main = null, renderAlive(root, { q }))));
 route("/app/api", (p, q) => guard((m) => renderPlayground(m, q)));
 route("/app/finance", (p, q) => guard((m) => renderFinance(m, q)));
 route("/app/bank", (p, q) => guard((m) => renderBank(m, q)));
@@ -128,6 +133,7 @@ async function afterSignIn() {
 
 /** "Switch seat": another of the visitor's users, on the same company. */
 async function switchSeat(u) {
+  stopNotifier();
   await signOutSession();
   state.me = null;
   main = null;
@@ -142,6 +148,7 @@ async function switchSeat(u) {
 }
 
 function signOut() {
+  stopNotifier();
   signOutSession();
   state.me = null;
   main = null;
@@ -151,6 +158,11 @@ function signOut() {
 
 window.addEventListener("auth:lost", () => {
   if (!state.me) return;
+  stopNotifier();
+  if (state.me.alive) {   // the living company was reborn: its seats went with it
+    session.clear(); state.me = null; main = null;
+    return navigate("/app/alive?reborn=1");
+  }
   session.clear();
   state.me = null;
   main = null;

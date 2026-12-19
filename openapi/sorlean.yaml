@@ -25186,6 +25186,117 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /core/actions/notification_mute:
+    post:
+      operationId: core_notification_mute
+      tags:
+      - core
+      summary: Stop (or, with p_muted false, resume) notifications of one event topic or pattern for yourself only
+      description: 'Stop (or, with p_muted false, resume) notifications of one event topic or pattern for yourself only. Your
+        roles'' rules stay as they are; the list is in your preferences (notifications.muted).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.notification_mute
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                topic:
+                  type: string
+                  description: Topic.
+                muted:
+                  type: boolean
+                  default: true
+                  description: Muted.
+              required:
+              - topic
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/notifications_since:
+    post:
+      operationId: core_notifications_since
+      tags:
+      - core
+      summary: Read-only
+      description: 'Read-only. The business events the current user is notified of, after an event id: those of records they
+        may see whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that
+        someone else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts
+        from now. Poll it with the returned cursor.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: core.notifications_since
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                after_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                limit:
+                  type: integer
+                  default: 20
+                  description: Limit.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /core/actions/ops_status:
     post:
       operationId: core_ops_status
@@ -30398,6 +30509,213 @@ paths:
       summary: Delete a lookup
       description: Deletes a core.lookup row. Refused with 409 while other rows reference it; documents with history (posted
         entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/notification_rules:
+    get:
+      operationId: core_notification_rule_list
+      tags:
+      - core
+      summary: List notification rules
+      description: 'Business events shown as notifications to the holders of a role: topic_pattern is matched with SQL LIKE
+        (sales.sales_order.confirmed, or sales.% for a whole domain), like webhooks. Each person can mute a kind for themselves
+        (core.notification_mute); core.notifications_since returns what the current user is notified of.
+
+
+        Returns a page of core.notification_rule rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: role_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where role_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreNotificationRule'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_notification_rule_create
+      tags:
+      - core
+      summary: Create a notification rule
+      description: Creates a core.notification_rule row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreNotificationRuleInput'
+              - type: object
+                required:
+                - role_id
+                - topic_pattern
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreNotificationRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/notification_rules/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_notification_rule_get
+      tags:
+      - core
+      summary: Get a notification rule
+      description: Returns one core.notification_rule row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreNotificationRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_notification_rule_update
+      tags:
+      - core
+      summary: Update a notification rule
+      description: Changes the given fields of a core.notification_rule row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreNotificationRuleInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreNotificationRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_notification_rule_delete
+      tags:
+      - core
+      summary: Delete a notification rule
+      description: Deletes a core.notification_rule row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -36080,8 +36398,9 @@ paths:
       tags:
       - crm
       summary: Qualify a lead into an opportunity
-      description: 'Qualify a lead into an opportunity. Links it to p_party_id, or to an existing party with the same e-mail,
-        or creates the company/contact from the lead''s details. Returns the party id.
+      description: 'Qualify a lead into an opportunity. Links it to p_party_id, or to an existing party with the same e-mail
+        (of the lead''s company, or shared), or creates the company/contact from the lead''s details in the lead''s company.
+        Returns the party id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -87000,6 +87319,13 @@ components:
           description: Operation.
         changes:
           description: Changes.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Company of the changed row (the company itself for core.company), so the history is filtered by company
+            like the rows it describes and leaves with a purged company.
     CoreAutomation:
       type: object
       description: 'Rule "when an event matching topic_pattern occurs (and condition holds on the payload), run action". Superseded:
@@ -88711,6 +89037,77 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CoreNotificationRule:
+      type: object
+      description: 'Business events shown as notifications to the holders of a role: topic_pattern is matched with SQL LIKE
+        (sales.sales_order.confirmed, or sales.% for a whole domain), like webhooks. Each person can mute a kind for themselves
+        (core.notification_mute); core.notifications_since returns what the current user is notified of.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        role_id:
+          type: integer
+          format: int64
+          x-references: core.role
+          description: Id of a core.role row.
+        topic_pattern:
+          type: string
+          description: 'Event topics this rule covers, as an SQL LIKE pattern: an exact topic (accounting.payment.posted)
+            or a prefix with % (hr.%).'
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    CoreNotificationRuleInput:
+      type: object
+      description: Writable fields of core.notification_rule.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        role_id:
+          type: integer
+          format: int64
+          x-references: core.role
+          description: Id of a core.role row.
+        topic_pattern:
+          type: string
+          description: 'Event topics this rule covers, as an SQL LIKE pattern: an exact topic (accounting.payment.posted)
+            or a prefix with % (hr.%).'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'

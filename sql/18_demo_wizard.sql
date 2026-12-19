@@ -50,7 +50,7 @@ comment on function demo.purge_unlink(regclass, bigint) is 'demo.purge_company h
 create function demo.purge_company(p_company bigint) returns jsonb language plpgsql as $$
 declare
   c_schemas constant text[] := array['core','comms','catalog','crm','sales','accounting','inventory','purchasing','mfg','hr','project','pos','web','marketing','demo'];
-  t record; v_pass int; v_n int; v_deleted bigint := 0; v_failed text[]; v_party bigint; v_name text; v_users int; v_err text;
+  t record; v_pass int; v_n int; v_deleted bigint := 0; v_failed text[]; v_party bigint; v_name text; v_users int; v_err text; v_shared bigint[]; v_id bigint; v_step_runs bigint[]; v_steps bigint[];
 begin
   select name, party_id into v_name, v_party from core.company where id = p_company;
   if v_name is null then return jsonb_build_object('company_id', p_company, 'status', 'missing'); end if;
@@ -62,12 +62,24 @@ begin
     -- posted entries are frozen by design; a company that no longer exists has no books to protect
     alter table accounting.journal_entry disable trigger journal_entry_before;
     alter table accounting.journal_line disable trigger journal_line_before;
+    -- workflow steps and step runs have no company of their own: their ids, to take their history along at the end
+    select coalesce(array_agg(r.id), '{}') into v_step_runs from core.workflow_step_run r join core.workflow_run w on w.id = r.run_id where w.company_id = p_company;
+    select coalesce(array_agg(x.id), '{}') into v_steps from core.workflow_step x join core.workflow w on w.id = x.workflow_id where w.company_id = p_company;
     -- workflow runs first (step runs cascade; their tasks are activities a guard protects while the run is live), then the
     -- definitions (steps cascade) — the run -> workflow foreign key does not cascade, and neither table may hold up the rest
     delete from core.workflow_run where company_id = p_company;
     get diagnostics v_n = row_count; v_deleted := v_deleted + v_n;
     delete from core.workflow where company_id = p_company;
     get diagnostics v_n = row_count; v_deleted := v_deleted + v_n;
+    -- draft invoices and bills before the orders they come from: deleting an order line would make a draft recompute its
+    -- tax lines, with the trigger that completes new lines switched off above
+    delete from accounting.journal_entry where company_id = p_company and state = 'draft';
+    get diagnostics v_n = row_count; v_deleted := v_deleted + v_n;
+    -- contacts its people created without a company (a converted lead's organisation and contact person) are shared:
+    -- they lose their owner so the users can go, and are deleted at the end unless another company uses them
+    select coalesce(array_agg(id order by parent_id is null, id), '{}') into v_shared from core.party
+     where company_id is null and owner_id in (select id from core.app_user where company_id = p_company) and id not in (select party_id from core.company);
+    update core.party set owner_id = null where id = any(v_shared);
     -- company rows, a few passes so parents referenced from other company rows go once their dependants are gone
     for v_pass in 1..8 loop
       v_failed := '{}';
@@ -101,6 +113,18 @@ begin
     -- the legal entity itself (user_company rows cascade), then its party
     delete from core.company where id = p_company;
     delete from core.party where id = v_party;
+    foreach v_id in array v_shared loop   -- contact persons first, then their organisations
+      begin
+        delete from core.party where id = v_id;
+        get diagnostics v_n = row_count; v_deleted := v_deleted + v_n;
+      exception when foreign_key_violation or restrict_violation then null;   -- another company uses it: it stays
+      end;
+    end loop;
+    -- the history of the deletions above (written by the audit triggers as they ran) goes with the company too
+    delete from core.audit_log where company_id = p_company;
+    delete from core.audit_log where (entity = 'core.workflow_step_run' and entity_id = any(v_step_runs)) or (entity = 'core.workflow_step' and entity_id = any(v_steps))
+                                  or (entity = 'core.party' and entity_id = v_party);
+    delete from core.event where company_id = p_company;
     -- the deferred balance check on journal lines queued an event per deleted line; run them now (the lines are gone,
     -- so they pass), or the triggers cannot be switched back on in this transaction
     set constraints all immediate;
@@ -129,3 +153,31 @@ end $$;
 comment on function demo.purge_expired() is 'Purges the visitor companies created by the setup wizard once their settings.demo.expires_at has passed (core.job demo.purge_expired, hourly).';
 
 insert into core.job (name, command, schedule) values ('demo.purge_expired', 'select demo.purge_expired()', '1 hour');
+
+-- ---------------------------------------------------------------------
+-- It Is Alive: the living company (server/alive.py). A virtual team works one company through the same database path
+-- as the API; it is reborn every day. These tables are the server's, read and written on the owner connection only.
+-- ---------------------------------------------------------------------
+create table demo.alive_company (
+  company_id bigint primary key,
+  born_at    timestamptz not null default now(),
+  reborn_at  timestamptz not null,
+  seats      jsonb not null default '[]',
+  active     boolean not null default true
+);
+comment on table demo.alive_company is 'The living company the server runs (active), with when it was born and is reborn, and its seats: one read-only sign-in per team member for visitors, and the key the simulator acts with.';
+
+create table demo.alive_step (
+  id         bigint generated always as identity primary key,
+  company_id bigint not null,
+  at         timestamptz not null default now(),
+  user_id    bigint,
+  kind       text not null,
+  ok         boolean not null default true,
+  text       text not null,
+  entity     text,
+  entity_id  bigint,
+  zone       text
+);
+comment on table demo.alive_step is 'What the virtual team did, one row per step (kind: quote, confirm, ship, invoice, pay, ...; zone: where in the office it happens). Deleted with the company.';
+create index on demo.alive_step (company_id, id);

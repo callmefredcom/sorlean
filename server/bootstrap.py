@@ -675,6 +675,7 @@ def serve():
     if keys_path:
         env.update(SORLEAN_DEMO_KEYS=keys_path, SORLEAN_PROVISION_DSN=owner)
         env.setdefault("SORLEAN_RATE_AI_DAILY", "1000/86400")   # a cost ceiling for strangers' AI use
+        env.setdefault("SORLEAN_ALIVE", "1")   # It Is Alive: the living company runs next to the showroom
         workers = "1"   # the setup wizard keeps its provisioning jobs in the process
     port = os.environ.get("PORT", "8080")
     say(f"starting gunicorn on port {port} with {workers} worker(s)")

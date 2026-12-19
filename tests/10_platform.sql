@@ -233,6 +233,7 @@ select pg_temp.eq((select r ->> 'status' from jsonb_array_elements(demo.purge_ex
 select pg_temp.eq((select count(*) from core.company where id = :lum_co), 0::bigint, 'company row gone');
 select pg_temp.eq((select count(*) from core.app_user where login like 'lum\_%'), 0::bigint, 'its users and keys gone');
 select pg_temp.eq((select count(*) from crm.lead where company_id = :lum_co), 0::bigint, 'and its data');
+select pg_temp.eq((select count(*) from core.audit_log where company_id = :lum_co) + (select count(*) from core.event where company_id = :lum_co), 0::bigint, 'and its history');
 select pg_temp.eq((select count(*) > 0 from crm.lead where company_id = 1), true, 'Acme''s rows untouched');
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
 

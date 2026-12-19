@@ -34,6 +34,7 @@ try:
     from . import assistant as assistant_mod   # gunicorn: server.sorlean_api
     from . import pdf as pdf_mod
     from . import demo_wizard as wizard_mod
+    from . import alive as alive_mod
     from . import vies as vies_mod
     from . import bank_feeds as feeds_mod
     from . import kv as kv_mod
@@ -44,6 +45,7 @@ except ImportError:
     import assistant as assistant_mod          # development: python3 server/sorlean_api.py
     import pdf as pdf_mod
     import demo_wizard as wizard_mod
+    import alive as alive_mod
     import vies as vies_mod
     import bank_feeds as feeds_mod
     import kv as kv_mod
@@ -449,7 +451,9 @@ class Request:
 # --------------------------------------------------------------------- app
 class App:
     def __init__(self, dsn, spec_path=None, client_dir=None, demo_keys=None, pool_size=10, showroom=None):
+        self.dsn = dsn
         self.pool = ConnectionPool(dsn, min_size=2, max_size=pool_size, kwargs={"cursor_factory": Cursor}, open=True)
+        self.alive = None   # the living company (server/alive.py), started by create_app when SORLEAN_ALIVE=1
         self.spec_path = spec_path if spec_path and os.path.exists(spec_path) else None
         with self.pool.connection() as conn:
             self.catalog = Catalog(conn)
@@ -713,7 +717,7 @@ class App:
         parts = [p for p in req.path.split("/") if p]
         if parts[:2] == ["api", "v1"]:
             parts = parts[2:]
-        if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"]:
+        if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"] and parts[1:2] != ["alive"]:
             req.environ["sorlean.client_ip"] = self.client_ip(req)   # the visitor, not the proxy in front of us
             self.limit(req, "provision" if parts == ["demo", "provision"] and req.method == "POST" else "demo", self.client_ip(req))
             if parts == ["demo", "setup"] and req.method == "POST":   # the proposal is written by the language model
@@ -740,9 +744,11 @@ class App:
                 return 200, raw, "application/json", cache
             if parts == ["health"]:
                 return 200, {"status": "ok", "kv": self.kv.health()}, "application/json", [("Cache-Control", "no-store")]
-            if parts == ["demo", "users"] and self.demo_keys is not None:
+            if parts == ["demo", "users"] and (self.demo_keys is not None or self.alive is not None):
                 self.limit(req, "demo", self.client_ip(req))
-                return 200, self.demo_keys, "application/json", [("Cache-Control", "no-store")]
+                return 200, (self.demo_keys or []) + (self.alive.seats() if self.alive else []), "application/json", [("Cache-Control", "no-store")]
+            if parts[:2] == ["demo", "alive"] and len(parts) <= 3:
+                return self.alive_route(req, parts)
             if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
                 return self.static(["landing.html"], req)   # what the demo is and what to try in it
             if self.client_dir and parts == ["prompt-builder"]:
@@ -755,6 +761,8 @@ class App:
                 return self.static(parts[1:] if parts else [], req)
         if parts == ["prompt-builder", "built"] and req.method == "POST":
             return self.prompt_built(req)
+        if parts[:2] == ["demo", "alive"]:
+            raise Problem(405, "method_not_allowed", "the living company is watched, not changed: GET only")
         if parts == ["auth", "signin"] and req.method == "POST":
             return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":
@@ -808,6 +816,19 @@ class App:
         if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
             return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
         return status, body, "application/json", [("Cache-Control", "no-store")]   # authenticated answers are nobody's to cache
+
+    def alive_route(self, req, parts):
+        """GET /demo/alive: the living company, its team (each with their latest step), its seats, today's counts and the
+        latest steps. GET /demo/alive/world: the office it works in, for the Bitworldkit view. Public and read-only."""
+        if self.alive is None:
+            raise Problem(404, "not_running", "this server runs no living company", hint="Start it with SORLEAN_ALIVE=1.")
+        self.limit(req, "alive", self.client_ip(req))
+        nocache = [("Cache-Control", "no-store")]
+        if parts == ["demo", "alive"]:
+            return 200, {**self.alive.status(), "seats": self.alive.seats()}, "application/json", nocache
+        if parts == ["demo", "alive", "world"]:
+            return 200, self.alive.world(), "application/json", nocache
+        raise Problem(404, "no_such_route", f"no route GET /{'/'.join(parts)}")
 
     def prompt_built(self, req):
         """POST /prompt-builder/built: the prompt builder says a prompt was made, with what it covers and never what the
@@ -942,7 +963,8 @@ class App:
             self.auth_failed(req, "unknown, expired or disabled API key")
         if ident.get("db_role", "erp_api") != "erp_api":   # a profile role that also holds the restricted columns this user may use
             cur.execute(S.SQL("set local role {}").format(S.Identifier(ident["db_role"])))
-        showroom = ident.get("login") in self.showroom
+        # the shared demo seats, and the living company's team, whose seats visitors watch through
+        showroom = ident.get("login") in self.showroom or (self.alive is not None and self.alive.is_seat(ident.get("login")))
         if showroom and req.method != "GET":   # the database refuses every write of this request (25006 -> demo_showroom)
             cur.execute("set transaction read only")
         if ident.get("schema_version") != self.catalog.version:
@@ -954,7 +976,8 @@ class App:
             user = cur.execute(S.SQL("select to_jsonb(x)::text from (select {} from core.app_user where id = %s) x").format(
                 select_list(cat.resources[("core", "app_users")], acc)), (ident["user_id"],)).fetchone()[0]
             rest = json.dumps({"roles": ident["roles"], "permissions": ident["permissions"], "company_ids": ident["company_ids"],
-                               "key_scope": ident.get("scope"), "field_restrictions": ident.get("fields") or {}, "showroom": showroom})
+                               "key_scope": ident.get("scope"), "field_restrictions": ident.get("fields") or {}, "showroom": showroom,
+                               "alive": self.alive is not None and self.alive.is_seat(ident.get("login"))})
             return 200, Raw('{"user": ' + user + ", " + rest[1:])
 
         read_only_action = len(parts) == 3 and parts[1] == "actions" and bool((cat.actions.get((parts[0], parts[2])) or {}).get("read_only"))
@@ -1451,6 +1474,11 @@ def create_app(dsn=None, spec=None, client=None, demo=None, loopback=False):
               client or os.environ.get("SORLEAN_CLIENT", os.path.join(ROOT, "client", "public")),
               keys, int(os.environ.get("SORLEAN_POOL_SIZE", 10)),
               showroom=[u["login"] for u in keys] if public and keys else None)
+    # the living company: a virtual team working one demo company, reborn every day (server/alive.py)
+    if os.environ.get("SORLEAN_ALIVE") == "1":
+        owner = os.environ.get("SORLEAN_PROVISION_DSN") or os.environ.get("SORLEAN_JOBS_DSN") or wizard_mod.default_dsn(app.dsn)
+        app.alive = alive_mod.Alive(app, owner, wizard_mod.Wizard)
+        app.alive.start()
     every = int(os.environ.get("SORLEAN_JOBS_EVERY", "600") or 0)
     if os.environ.get("SORLEAN_JOBS_DSN") and every > 0:
         start_job_ticker(os.environ["SORLEAN_JOBS_DSN"], every)

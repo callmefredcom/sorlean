@@ -36,6 +36,7 @@ DEFAULT_LIMITS = {
     "signin": (20, 3600),          # magic-link requests, per client IP (SQL holds the durable caps)
     "assistant": (30, 60),         # LLM-backed endpoints, per user (cost)
     "demo": (60, 60),              # public demo endpoints, per client IP
+    "alive": (240, 60),            # the living company's page and office (GET /demo/alive, polled), per client IP
     "provision": (5, 3600),        # setup wizard provisioning, per client IP
     "media": (600, 60),            # public files (GET /media/{id}), per client IP
     "bank_feed": (30, 600),        # calls to the bank feed provider, per user

@@ -41,6 +41,15 @@ On the server, `python server/worker.py status` prints the same for every compan
 
 `status` is `ok`, `degraded` (warnings only) or `failing`. For API calls, a 500 carries a reference that matches the server log; a call sent with an `Idempotency-Key` is safe to retry after any error, the others only after a 4xx or 429 ([API compatibility](/docs/api-compatibility#build-an-integration-that-recovers)).
 
+## Keep the history to a size
+
+Business events and the audit trail grow with every change. By default they are kept for ever. To keep a bounded window, set the global setting `activity_retention_days`; the daily job `core.purge_activity` then deletes events and audit entries older than that:
+
+```sql
+insert into core.setting (key, value) values ('activity_retention_days', '90')
+on conflict (key) do update set value = excluded.value;
+```
+
 ## Check that the business state is sound
 
 `core.check_invariants()` returns one row per broken invariant, and nothing when all is well:

@@ -129,9 +129,11 @@ export async function renderSignIn(root, { onSignedIn, reason, autoLogin, magicT
     if (!users?.length) throw new Error("none");
     prefetchSpec()?.catch(() => {});   // the app needs the spec right after sign-in: download it while a seat is chosen
     get("/demo/setup", null, { auth: false }).then((info) => { if (info?.showroom) showroomMode(); }, () => {});
-    for (const u of users) cards.append(seatCard(u, (x) => tryKey(x.key, "demo")));
+    // the living company's seats are offered on its own page (/app/alive); a link to one of them still signs in here
+    const shown = users.filter((x) => !x.alive || x.login === autoLogin);
+    for (const u of shown) cards.append(seatCard(u, (x) => tryKey(x.key, "demo")));
     if (autoLogin) {
-      const i = users.findIndex((x) => x.login === autoLogin);
+      const i = shown.findIndex((x) => x.login === autoLogin);
       if (i >= 0) cards.children[i].click();   // same feedback as a click: the card shows it is signing in
       else toast(`There is no demo user “${autoLogin}”. Pick one below.`, { kind: "error" });
     }
