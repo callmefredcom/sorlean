@@ -869,7 +869,13 @@ class App:
                 raise Problem(422, "invalid_topic", "choose what to receive", hint="One of: " + ", ".join(self.alive.INSPECT_TOPICS), field="topic")
             # where the worker reaches this server: the inspector's own address when set (tests, private networks), else the public one
             base = os.environ.get("SORLEAN_INSPECTOR_URL") or os.environ.get("SORLEAN_BASE_URL") or f"{req.environ.get('wsgi.url_scheme', 'http')}://{req.headers.get('host', 'localhost')}"
-            out = self.alive.inspector_create(topic, base)
+            own = (body.get("url") or "").strip() if isinstance(body.get("url"), str) else ""
+            if own:   # the visitor's own address: on the public internet, like every webhook the worker delivers to
+                why = None if len(own) <= 500 else "the address is too long"
+                why = why or alive_mod.public_endpoint(own, env={})   # strictly public, whatever SORLEAN_WEBHOOK_ALLOW_PRIVATE says
+                if why:
+                    raise Problem(422, "invalid_url", f"that address can't receive webhooks: {why}", hint="Give a public https address, e.g. a request bin from webhook.site.", field="url")
+            out = self.alive.inspector_create(topic, base, own or None)
             if out is None:
                 raise Problem(503, "not_available", "too many inspectors are open right now", hint="Try again in a few minutes.")
             return 201, out, "application/json", nocache

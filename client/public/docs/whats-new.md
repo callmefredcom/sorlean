@@ -8,7 +8,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **Lend a hand.** A half-hour seat that can act in the living company: confirm a quotation, ship an order, record a payment, and watch the team carry on from there. See [It Is Alive](/docs/alive#lend-a-hand).
 - **Follow an order.** One order's whole life on one page: stages, people, durations and every event and change ([/app/story/latest](/app/story/latest)).
 - **Why did this happen?** Every event and audit entry now records its cause (the action, direct write, job or team step) and its transaction; **Why?** in the Activity stream shows both and everything that happened together. See [The Activity stream](/docs/users-access#the-activity-stream).
-- **The webhook inspector.** Register a real webhook on the living company and watch signed deliveries arrive. See [Watch a webhook arrive](/docs/alive#watch-a-webhook-arrive).
+- **The webhook inspector.** Register a real webhook on the living company and watch signed deliveries arrive, at an inspector standing in for your system or at your own public address. See [Watch a webhook arrive](/docs/alive#watch-a-webhook-arrive).
 - **Your own company is alive too.** Companies made with the setup wizard get colleagues who keep working in them, slowly.
 - **The assistant knows what is going on.** Suggested questions about the living company's team, one click from its page.
 - **Reborn at 05:00.** The living company is reborn at a fixed quiet hour instead of 24 hours after a restart.

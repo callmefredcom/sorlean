@@ -29,6 +29,11 @@ from zoneinfo import ZoneInfo
 import psycopg
 import psycopg.sql
 
+try:
+    from .worker import public_endpoint
+except ImportError:
+    from worker import public_endpoint
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BLUEPRINT = os.path.join(ROOT, "demo", "alive.json")
 WORLD = os.path.join(ROOT, "demo", "alive-world.json")   # the office, in Bitworldkit's map format (client/public/vendor/bitworldkit)
@@ -382,13 +387,14 @@ class Alive:
     # ------------------------------------------------------------------ the webhook inspector
     INSPECT_TOPICS = {"sales.%": "Sales", "accounting.%": "Accounting", "inventory.%": "Warehouse", "mfg.%": "Workshop", "hr.%": "HR", "%": "Everything"}
 
-    def inspector_create(self, topic, base_url):
-        """A webhook on the living company, delivering to this server's inspector, for half an hour."""
+    def inspector_create(self, topic, base_url, own_url=None):
+        """A webhook on the living company for half an hour, delivering to this server's inspector, or to the visitor's
+        own address (own_url: an http(s) address on the public internet, as the worker requires of every webhook)."""
         st = self.state
         if st is None or topic not in self.INSPECT_TOPICS:
             return None
         token, secret = secrets.token_urlsafe(18), secrets.token_hex(16)
-        url = f"{base_url.rstrip('/')}/demo/hooks/{token}"
+        url = own_url or f"{base_url.rstrip('/')}/demo/hooks/{token}"
         expires = datetime.now(timezone.utc) + timedelta(minutes=30)
         with self.owner() as conn:
             conn.execute("select set_config('app.user_id', '', false), set_config('app.company_ids', %s, false)", (str(st["company_id"]),))
@@ -399,7 +405,7 @@ class Alive:
             conn.execute("insert into demo.webhook_inspector (token, company_id, webhook_id, topic_pattern, expires_at) values (%s, %s, %s, %s, %s)",
                          (token, st["company_id"], wid, topic, expires))
             conn.commit()
-        return {"token": token, "url": url, "secret": secret, "topic": topic, "expires_at": expires.isoformat()}
+        return {"token": token, "url": url, "secret": secret, "topic": topic, "expires_at": expires.isoformat(), "own": bool(own_url)}
 
     def inspector_receive(self, token, headers, body):
         with self.owner() as conn:
@@ -411,13 +417,21 @@ class Alive:
         return True
 
     def inspector_list(self, token, after=0):
+        """What the inspector received; for a visitor's own address, what the worker sent there and how it went."""
         with self.owner() as conn:
-            ins = conn.execute("select topic_pattern, expires_at from demo.webhook_inspector where token = %s", (token,)).fetchone()
+            ins = conn.execute("""select i.topic_pattern, i.expires_at, w.url, w.id from demo.webhook_inspector i left join core.webhook w on w.id = i.webhook_id
+                                   where i.token = %s""", (token,)).fetchone()
             if not ins:
                 return None
+            own = ins[2] is not None and f"/demo/hooks/{token}" not in ins[2]
             rows = conn.execute("select id, received_at, headers, body from demo.webhook_catch where token = %s and id > %s order by id limit 50", (token, after)).fetchall()
-        return {"topic": ins[0], "expires_at": ins[1].isoformat(), "expired": ins[1] < datetime.now(timezone.utc),
-                "deliveries": [{"id": r[0], "received_at": r[1].isoformat(), "headers": r[2], "body": r[3]} for r in rows]}
+            sent = conn.execute("""select d.id, e.topic, e.payload, d.status, d.attempts, d.last_status_code, d.last_error, coalesce(d.delivered_at, d.updated_at, d.created_at)
+                                     from core.webhook_delivery d join core.event e on e.id = d.event_id where d.webhook_id = %s order by d.id desc limit 30""",
+                                (ins[3],)).fetchall() if own else []
+        return {"topic": ins[0], "expires_at": ins[1].isoformat(), "expired": ins[1] < datetime.now(timezone.utc), "own": own, "url": ins[2],
+                "deliveries": [{"id": r[0], "received_at": r[1].isoformat(), "headers": r[2], "body": r[3]} for r in rows],
+                "sent": [{"id": r[0], "topic": r[1], "name": (r[2] or {}).get("name"), "status": r[3], "attempts": r[4], "code": r[5],
+                          "error": (r[6] or "")[:200] or None, "at": r[7].isoformat() if r[7] else None} for r in sent]}
 
     def housekeeping(self):
         """Expired inspectors go, with their webhook and deliveries; so do the guests whose half hour is over (their

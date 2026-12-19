@@ -60,7 +60,9 @@ The assistant answers questions about the company in plain words, with SQL run w
 
 ## Watch a webhook arrive
 
-[The webhook inspector](/app/alive/webhooks) registers a real webhook on the living company (choose sales, accounting, the warehouse, the workshop, HR or everything) pointing back at this server, and shows each delivery as it arrives: the headers, the signature, the JSON, and how to check the signature yourself. It is the same delivery your own endpoints get (see [API compatibility and integrations](/docs/api-compatibility#webhooks)). An inspector and its webhook last half an hour.
+[The webhook inspector](/app/alive/webhooks) registers a real webhook on the living company (choose sales, accounting, the warehouse, the workshop, HR or everything) and shows each delivery: the headers, the signature, the JSON, and how to check the signature yourself. It is the same delivery your own endpoints get (see [API compatibility and integrations](/docs/api-compatibility#webhooks)). An inspector and its webhook last half an hour.
+
+By default the deliveries go to an inspector on this server, standing in for your system: in your own SORlean, a webhook's address is your shop, your CRM or an automation tool. To see them leave for real, give your own public address (a free request bin from webhook.site works): the page then lists what was sent there and how your server answered (delivered, retrying with its HTTP status, or dead after ten attempts). Only public http(s) addresses are accepted, as for every webhook.
 
 ## Your own company is alive too
 

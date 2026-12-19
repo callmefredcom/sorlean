@@ -565,7 +565,8 @@ def public_demo(env, showroom_key, other_key):
                 SORLEAN_STOREFRONT_HOST="shop.e2e.test", SORLEAN_SITE_KEY=site_key, SORLEAN_SITE_ID=site, SORLEAN_SITE_SECURE="0",
                 SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400",
                 SORLEAN_ALIVE="1", SORLEAN_ALIVE_EVERY="1", SORLEAN_PROVISION_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}",
-                SORLEAN_INSPECTOR_URL=f"http://127.0.0.1:{PORT + 1}", SORLEAN_WEBHOOK_ALLOW_PRIVATE="1", SORLEAN_WORKER_EVERY="1")
+                SORLEAN_INSPECTOR_URL=f"http://127.0.0.1:{PORT + 1}", SORLEAN_WEBHOOK_ALLOW_PRIVATE="1", SORLEAN_WORKER_EVERY="1",
+                SORLEAN_RATE_ALIVE_HAND="50/3600")   # this run asks for more seats and inspectors than one visitor may
     code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
             f"make_server('127.0.0.1', {PORT + 1}, g.create_app(), server_class=g.ThreadingWSGIServer, handler_class=g.QuietHandler).serve_forever()")
     srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env2)
@@ -669,6 +670,22 @@ def public_demo(env, showroom_key, other_key):
         ok(d["headers"]["x-sorlean-signature"] == "sha256=" + sig, "inspector: each delivery is signed with the inspector's secret")
         st, _, _ = raw(base, "POST", "/demo/hooks/not-a-token", {"x": 1})
         ok(st == 404, "inspector: unknown addresses receive nothing (404)")
+        # ... or the visitor's own address: public only, whatever this server allows its own webhooks
+        for bad in ("http://127.0.0.1:9/x", "http://10.0.0.5/hook", "ftp://example.com/x"):
+            st, b, _ = raw(base, "POST", "/demo/alive/webhook", {"topic": "%", "url": bad})
+            ok(st == 422 and json.loads(b)["code"] == "invalid_url", f"inspector: a visitor's address must be public http(s): {bad} refused")
+        import socket as _socket
+        try:
+            _socket.getaddrinfo("example.com", 443)
+            online = True
+        except OSError:
+            online = False
+        if online:
+            st, b, _ = raw(base, "POST", "/demo/alive/webhook", {"topic": "%", "url": "https://example.com/sorlean-e2e"})
+            own = json.loads(b)
+            ok(st == 201 and own["own"] is True and own["url"] == "https://example.com/sorlean-e2e", f"inspector: a public address of the visitor's own is registered as the webhook ({st} {b[:200]})")
+            st, b, _ = raw(base, "GET", f"/demo/hooks/{own['token']}")
+            ok(st == 200 and json.loads(b)["own"] is True, "inspector: and its page reports what was sent there")
     finally:
         srv.terminate()
         os.remove(seats)
