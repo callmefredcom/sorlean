@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 18 December 2026 — a readable API specification
+
+- **The contract, readable.** [/api-spec](/api-spec) presents `/openapi.json` as a page: what the contract is and where it comes from, its guide, and every operation grouped by domain and searchable, each with its parameters, request body, responses, a curl line and a link to the playground. **Copy JSON** puts the whole document on the clipboard; JSON and YAML download from the same place. See [Using the API](/docs/api).
+
 ## 18 December 2026 — upgrades, integrations and operations you can rely on
 
 - **Upgrades without rebuilding.** A start now applies the release's migrations to an existing database, all in one transaction, and checks the result against a fresh install before committing: the database is upgraded exactly, or not at all. A database loaded before migrations existed is adopted when its schema is the baseline's. `SORLEAN_AUTO_MIGRATE=0` lets you upgrade by hand after a backup. See [Upgrade safely](/docs/upgrades).

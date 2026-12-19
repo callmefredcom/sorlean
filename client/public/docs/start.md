@@ -19,7 +19,7 @@ The demo runs a fictional group, **Northwind**, with a Belgian parent company an
 - workflow | Complete a workflow task | /app/work | **My work** lists the tasks workflows have routed to you, oldest due first. Open one, read its instructions and complete it; the workflow moves on to the next step by itself. See [Workflows](/docs/workflows).
 - assistant | Ask the assistant a question | /app/assistant | Ask, for example, *"Which customers owe us the most?"*. The assistant writes the query, runs it with your rights only, and answers with a table you can open record by record. See [The AI assistant](/docs/assistant).
 - permissions | See permissions at work | /app/signin?as=sam | Sign in as **Sam Claes**, a salesperson: only Sam's own leads and orders appear. Then try **Margaret Holt** from Globex, a portal customer who sees only her company's orders and invoices. The rules live in the database, so every screen and the API obey them. See [Users, roles and permissions](/docs/security).
-- api | Call the API from the playground | /app/api | The **API playground** sends real requests with the signed-in person's key: list sales orders, filter them, run an action. Everything the screens do is available here, described by the [OpenAPI contract](/openapi.json). See [Using the API](/docs/api).
+- api | Call the API from the playground | /app/api | The **API playground** sends real requests with the signed-in person's key: list sales orders, filter them, run an action. Everything the screens do is available here, described by the [OpenAPI contract](/api-spec). See [Using the API](/docs/api).
 :::
 
 ## Where to go next

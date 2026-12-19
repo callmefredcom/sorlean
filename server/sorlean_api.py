@@ -747,6 +747,8 @@ class App:
                 return self.static(["landing.html"], req)   # what the demo is and what to try in it
             if self.client_dir and parts == ["prompt-builder"]:
                 return self.static(["prompt-builder.html"], req)   # a custom build prompt for a coding agent, from a few answers
+            if self.client_dir and parts == ["api-spec"]:
+                return self.static(["api-spec.html"], req)   # /openapi.json made readable, with a copy button
             if self.client_dir and parts and parts[0] == "docs" and len(parts) <= 2:
                 return self.static(["docs.html"], req)   # the public Help Docs (pages are fetched from /app/docs/)
             if self.client_dir and (not parts or parts[0] == "app"):

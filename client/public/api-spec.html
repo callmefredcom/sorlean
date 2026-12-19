@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API specification — SORlean</title>
+  <meta name="description" content="The SORlean OpenAPI 3.1 contract, readable: every resource and business action of the REST API, grouped by domain and searchable, with its guide, parameters and request bodies. Copy or download the JSON for your tools and agents.">
+  <meta name="theme-color" content="#4F46E5">
+  <meta property="og:title" content="SORlean API specification">
+  <meta property="og:description" content="The OpenAPI 3.1 contract generated from the SORlean database: resources, actions and the rules for using them, browsable by domain, with the JSON one click away.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/app/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="SORlean">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/app/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/app/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app/assets/app.css">
+  <script src="/app/js/theme-boot.js"></script>
+  <script type="module" src="/app/js/api-spec.js"></script>
+</head>
+<body class="min-h-screen bg-bg">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn">Skip to content</a>
+  <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 h-14 flex items-center gap-3">
+      <a href="/" class="shrink-0" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="28" height="28"></a>
+      <span class="font-semibold text-ink text-sm whitespace-nowrap">API specification</span>
+      <div class="ml-auto flex items-center gap-2">
+        <a href="/docs/api" class="btn btn-ghost hidden sm:inline-flex">Using the API</a>
+        <button type="button" id="theme" class="btn btn-ghost btn-icon" aria-label="Toggle dark mode">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <a href="/app/setup" class="btn btn-primary">Try the demo</a>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-10">
+    <div class="skeleton h-8 w-72 mb-4"></div><div class="skeleton h-4 w-full max-w-xl mb-2"></div><div class="skeleton h-4 w-full max-w-lg"></div>
+  </main>
+  <footer class="border-t border-line bg-surface">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row gap-6 sm:items-center justify-between text-sm text-ink-3">
+      <a href="/" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="24" height="24"></a>
+      <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="More">
+        <a href="/" class="hover:text-ink">Product</a>
+        <a href="/docs" class="hover:text-ink">Help</a>
+        <a href="/app/setup" class="hover:text-ink">Demo</a>
+        <a href="/openapi.json" class="hover:text-ink">openapi.json</a>
+      </nav>
+    </div>
+  </footer>
+  <div id="toasts" class="fixed z-[90] bottom-4 right-4 left-4 sm:left-auto flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="false"></div>
+  <noscript><p style="padding:2rem;font-family:system-ui">This page needs JavaScript. The raw contract is at <a href="/openapi.json">/openapi.json</a>.</p></noscript>
+</body>
+</html>

@@ -10,6 +10,7 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 
 | Where | What |
 |---|---|
+| [/api-spec](/api-spec) | The contract, readable: its guide and every operation by domain, searchable, with a button to copy the JSON. |
 | `GET /openapi.json` | The contract as JSON (gzip and ETag supported). No key needed. |
 | `GET /openapi.yaml` | The same as YAML. |
 | `openapi/domains/<domain>.yaml` | One self-contained spec per domain, in the repository, for agents that only need one area. |
