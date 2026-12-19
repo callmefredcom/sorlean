@@ -21,6 +21,7 @@ const WHAT = [
 export function renderAlive(target, { inApp = false, q = {} } = {}) {
   document.title = "It Is Alive — SORlean";
   let status = null, timer = null, ticker = null, lastStep = 0, dead = false;
+  const sigs = {};
   const mine = !!state.me?.alive;   // signed in through one of the team's seats
   const guest = !!state.me?.guest;   // lending a hand: a writable seat for half an hour
   const hero = h("section", {});
@@ -191,7 +192,7 @@ export function renderAlive(target, { inApp = false, q = {} } = {}) {
     const by = new Map(status.team.map((m) => [m.user_id, m]));
     fill(log, status.steps.length ? status.steps.map((s) => {
       const m = by.get(s.user_id);
-      return h("li", { class: "flex items-start gap-3 px-4 py-2.5 " + (fresh.has(s.id) ? "animate-slide-down bg-accent-soft/40" : "") },
+      return h("li", { class: "flex items-start gap-3 px-4 py-2.5 " + (fresh.has(s.id) ? "animate-highlight" : "") },
         avatar(m?.name || "?", "w-7 h-7 text-2xs"),
         h("div", { class: "min-w-0 flex-1" },
           h("p", { class: "text-sm leading-6 " + (s.ok ? "text-ink" : "text-amber-700 dark:text-amber-300") }, h("span", { class: "font-medium" }, (m?.name || "Someone").split(" ")[0] + ": "), s.text)),
@@ -210,7 +211,11 @@ export function renderAlive(target, { inApp = false, q = {} } = {}) {
       } else {
         const fresh = new Set(status.steps.filter((s) => lastStep && s.id > lastStep).map((s) => s.id));
         lastStep = Math.max(lastStep, ...status.steps.map((s) => s.id), 0);
-        drawHero(); drawCounts(); drawTeam(); drawLog(fresh);
+        // redraw only what changed: a page that rebuilds itself every few seconds blinks
+        const heroSig = JSON.stringify([status.company.id, status.reborn_at, Math.floor(Date.now() / 60000)]);
+        if (heroSig !== sigs.hero) { sigs.hero = heroSig; drawHero(); }
+        const dataSig = JSON.stringify([status.today, status.team.map((t) => t.last?.id), lastStep]);
+        if (dataSig !== sigs.data) { sigs.data = dataSig; drawCounts(); drawTeam(); drawLog(fresh); }
         if (!tryIt.children.length) drawTry();
         if (guest && (!tasks.children.length || fresh.size)) drawTasks();   // the team moved: the helper's lists follow
       }

@@ -106,7 +106,7 @@ export function streamRow(item, labels, { compact = false, fresh = false, showWh
   const cls = "flex-1 min-w-0 flex items-start gap-3 pl-4 py-2.5 " + (why ? "pr-1 " : "pr-4 ") + (href ? "hover:bg-subtle" : "");
   const whyBtn = why ? h("button", { type: "button", class: "btn btn-ghost btn-sm text-2xs text-ink-3 mt-2 mr-2 shrink-0", title: "Why did this happen, and what else happened with it?",
     "aria-label": "Why did this happen?", onclick: () => import("./explain.js").then((m) => m.explain(item)) }, "Why?") : null;
-  return h("li", { "data-key": `${item.kind}:${item.id}`, class: "flex items-start " + (fresh ? "animate-slide-down bg-accent-soft/40" : "") },
+  return h("li", { "data-key": `${item.kind}:${item.id}`, class: "flex items-start " + (fresh ? "animate-highlight" : "") },
     href ? h("a", { href, class: cls }, body) : h("div", { class: cls }, body), whyBtn);
 }
 
@@ -188,11 +188,19 @@ export function renderActivity(main, q = {}) {
 
   const visible = (it) => (!filters.kind || it.kind === filters.kind) && (!filters.user || it.user_id === filters.user)
     && (!filters.domain || String(it.entity || "").split(".")[0] === filters.domain);
-  function draw(freshKeys = new Set()) {
+  function draw() {   // the whole list: on the first load and when a filter changes
     const rows = all.filter(visible);
     counts.textContent = `${rows.length} shown${all.length >= KEEP ? ` · the latest ${KEEP}` : ""}`;
-    fill(list, rows.length ? rows.map((it) => streamRow(it, labels, { fresh: freshKeys.has(`${it.kind}:${it.id}`) }))
+    fill(list, rows.length ? rows.map((it) => streamRow(it, labels))
       : h("li", { class: "px-4 py-10 text-center text-sm text-ink-3" }, all.length ? "Nothing matches these filters." : "No activity yet."));
+  }
+  function add(items) {   // new activity: rows added on top, the rest of the list untouched (no redraw, no blink)
+    const rows = items.filter(visible);
+    if (!rows.length) return;
+    if (!list.querySelector("[data-key]")) return draw();
+    list.prepend(...rows.map((it) => streamRow(it, labels, { fresh: true })));
+    while (list.children.length > KEEP) list.lastChild.remove();
+    counts.textContent = `${Math.min(all.filter(visible).length, KEEP)} shown${all.length >= KEEP ? ` · the latest ${KEEP}` : ""}`;
   }
   function drawPeople() {
     const ids = [...new Set(all.map((it) => it.user_id).filter(Boolean))].sort((a, b) => personName(a).localeCompare(personName(b)));
@@ -215,8 +223,9 @@ export function renderActivity(main, q = {}) {
       failing = false; loadedAt = Date.now();
       if (items.length || first) {
         all = [...items, ...all].slice(0, KEEP);
-        draw(first ? new Set() : new Set(items.map((it) => `${it.kind}:${it.id}`)));
-        drawPeople();
+        if (first) draw(); else add(items);
+        if (items.some((it) => it.user_id && ![...userSel.options].some((o) => Number(o.value) === it.user_id))) drawPeople();
+        if (first) drawPeople();
       }
     } catch (e) {
       if (e.status === 401 || e.name === "AbortError") return;

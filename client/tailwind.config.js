@@ -33,12 +33,15 @@ module.exports = {
         "pop-in": { from: { opacity: 0, transform: "translateY(6px) scale(.98)" }, to: { opacity: 1, transform: "none" } },
         "slide-in": { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "none" } },
         "slide-down": { from: { opacity: 0, transform: "translateY(-8px)" }, to: { opacity: 1, transform: "none" } },
+        // a new row in a live list: a soft background that fades out; the row itself is never transparent, so nothing blinks
+        highlight: { from: { backgroundColor: "rgb(var(--accent-soft))" }, to: { backgroundColor: "transparent" } },
       },
       animation: {
         "fade-in": "fade-in .12s ease-out",
         "pop-in": "pop-in .14s ease-out",
         "slide-in": "slide-in .18s ease-out",
         "slide-down": "slide-down .2s ease-out",
+        highlight: "highlight 2.4s ease-out",
       },
     },
   },
