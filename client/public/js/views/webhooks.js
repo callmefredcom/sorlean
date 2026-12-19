@@ -90,6 +90,7 @@ assert hmac.compare_digest("sha256=" + expected, signature)`;
         h("span", { class: "relative inline-flex w-2 h-2 rounded-full bg-emerald-500" })), h("h2", { class: "text-base font-semibold" }, "Deliveries")),
       h("div", { class: "mt-2" }, status), h("div", { class: "mt-3" }, list));
     last = 0;
+    const shown = new Set();
     if (ins.own) status.textContent = "Waiting for the first event… then open your request bin: each delivery arrives there, signed.";
     const poll = async () => {
       if (dead) return;
@@ -97,7 +98,9 @@ assert hmac.compare_digest("sha256=" + expected, signature)`;
         const r = await get(`/demo/hooks/${ins.token}`, { after: last }, { auth: false });
         for (const d of r.deliveries) { last = Math.max(last, d.id); list.prepend(card(d)); }
         if (r.own) {
-          fill(list, r.sent.map(sentRow));
+          // only a delivery seen for the first time slides in; the others redraw in place (their status may have moved on)
+          fill(list, r.sent.map((d) => sentRow(d, !shown.has(d.id))));
+          r.sent.forEach((d) => shown.add(d.id));
           if (r.sent.length) status.textContent = `${r.sent.length} sent to your address. Newest first; the requests themselves are in your request bin.`;
         } else if (list.children.length) status.textContent = `${list.children.length} received. Newest first.`;
         if (r.expired) { status.textContent = "This inspector has expired: its webhook is gone. Choose a topic to start another."; return; }
@@ -109,9 +112,9 @@ assert hmac.compare_digest("sha256=" + expected, signature)`;
     poll();
   }
 
-  function sentRow(d) {
+  function sentRow(d, fresh) {
     const tone = d.status === "delivered" ? "badge-green" : d.status === "dead" ? "badge-red" : "badge-amber";
-    return h("li", { class: "card px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 animate-slide-down" },
+    return h("li", { class: "card px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1" + (fresh ? " animate-slide-down" : "") },
       h("span", { class: `badge ${tone}` }, d.status === "pending" && d.attempts > 0 ? "retrying" : d.status), h("span", { class: "text-sm font-mono" }, d.topic), d.name ? h("span", { class: "text-sm text-ink-2" }, d.name) : null,
       h("span", { class: "text-xs text-ink-3" }, d.code ? `HTTP ${d.code}` : d.error ? d.error : "", d.attempts > 1 ? ` · ${d.attempts} attempts` : ""),
       d.at ? h("time", { class: "ml-auto text-2xs text-ink-3", datetime: d.at, title: fmtDateTime(d.at) }, fmtRelative(d.at)) : null);
