@@ -309,7 +309,12 @@ class Alive:
             S("receive", "Receive goods", 6, ["will"], "dock", step_receive),
             S("bill", "Enter a supplier bill", 5, ["admin"], "office", step_bill),
             S("pay", "Pay a supplier", 4, ["alex"], "accounts", step_pay),
-            S("produce", "Assemble bikes", 5, ["will"], "workshop", step_produce),
+            S("produce", "Assemble bikes", 3, ["will"], "workshop", step_produce),
+            # the plant floor (/app/floor): stops end and start, work orders run and report output, as the floor's own buttons do
+            S("fix_stop", "Get a station running again", 7, ["will"], "workshop", step_fix_stop),
+            S("report_stop", "Report a stoppage", 2, ["will"], "workshop", step_report_stop),
+            S("run_wo", "Start a work order", 5, ["will"], "workshop", step_run_wo),
+            S("output", "Record output", 7, ["will"], "workshop", step_output),
             S("hire", "Hire someone", 2, ["hana"], "hr", step_hire),
             S("recruit", "Add a candidate", 3, ["hana"], "hr", step_recruit),
             S("expense", "File an expense", 3, ["sam", "sue", "will", "maria"], "hr", step_expense),
@@ -491,22 +496,34 @@ def step_pay(cur, ctx):
 
 
 def step_produce(cur, ctx):
-    mo = one(cur, """select o.id, o.name, o.state, p.name, o.quantity from mfg.production_order o join catalog.variant v on v.id = o.variant_id
-                      join catalog.product p on p.id = v.product_id where o.state in ('draft', 'confirmed', 'in_progress') order by o.id limit 1""")
-    if mo and mo[2] == "draft":
-        cur.execute("select mfg.production_confirm(%s)", (mo[0],))
-        name = one(cur, "select name from mfg.production_order where id = %s", (mo[0],))[0]
-        return doc("mfg.production_order", mo[0], f"Planned {name}: {mo[4]:g} × {mo[3]}")
+    """Production orders as a workshop runs them: an order whose operations are all done is closed (the bikes go to
+    stock); otherwise a draft is confirmed (its work orders appear on the floor, run by the floor steps); and the
+    workshop keeps two orders on the go."""
+    mo = one(cur, """select o.id, o.name, p.name, o.quantity from mfg.production_order o join catalog.variant v on v.id = o.variant_id
+                      join catalog.product p on p.id = v.product_id
+                     where o.state in ('confirmed', 'in_progress') and o.company_id = %s
+                       and not exists (select 1 from mfg.work_order w where w.production_id = o.id and w.state not in ('done', 'cancelled'))
+                     order by o.id limit 1""", (ctx["company_id"],))
     if mo:
         cur.execute("select mfg.production_done(%s)", (mo[0],))
-        return doc("mfg.production_order", mo[0], f"Finished {mo[1]}: {mo[4]:g} × {mo[3]} assembled", effect="celebrate")
-    bom = one(cur, """select b.id, b.variant_id, coalesce(b.variant_id, (select id from catalog.variant where product_id = b.product_id order by id limit 1)), p.name
-                       from mfg.bom b join catalog.product p on p.id = b.product_id where b.type = 'manufacture' and b.active order by random() limit 1""")
-    if not bom:
-        return None
-    qty = random.randint(2, 6)
-    mid = one(cur, "insert into mfg.production_order (variant_id, bom_id, quantity, owner_id) values (%s, %s, %s, %s) returning id", (bom[2], bom[0], qty, ctx["uid"]))[0]
-    return doc("mfg.production_order", mid, f"Opened a work order: {qty} × {bom[3]}")
+        return doc("mfg.production_order", mo[0], f"Finished {mo[1]}: {mo[3]:g} × {mo[2]} into stock", effect="celebrate")
+    draft = one(cur, """select o.id, p.name, o.quantity from mfg.production_order o join catalog.variant v on v.id = o.variant_id
+                         join catalog.product p on p.id = v.product_id where o.state = 'draft' and o.company_id = %s order by o.id limit 1""", (ctx["company_id"],))
+    if not draft:
+        if one(cur, "select count(*) from mfg.production_order where state in ('confirmed', 'in_progress') and company_id = %s", (ctx["company_id"],))[0] >= 2:
+            return None
+        bom = one(cur, """select b.id, coalesce(b.variant_id, (select id from catalog.variant where product_id = b.product_id order by id limit 1)), p.name
+                           from mfg.bom b join catalog.product p on p.id = b.product_id
+                          where b.type = 'manufacture' and b.active and exists (select 1 from mfg.bom_operation op where op.bom_id = b.id)
+                          order by random() limit 1""")
+        if not bom:
+            return None
+        qty = random.randint(2, 6)
+        mid = one(cur, "insert into mfg.production_order (variant_id, bom_id, quantity, owner_id) values (%s, %s, %s, %s) returning id", (bom[1], bom[0], qty, ctx["uid"]))[0]
+        draft = (mid, bom[2], qty)
+    cur.execute("select mfg.production_confirm(%s)", (draft[0],))
+    name = one(cur, "select name from mfg.production_order where id = %s", (draft[0],))[0]
+    return doc("mfg.production_order", draft[0], f"Planned {name}: {draft[2]:g} × {draft[1]}, on the floor now")
 
 
 def step_recruit(cur, ctx):
@@ -568,3 +585,75 @@ def step_chatter(cur, ctx):
     body = random.choice(CHATTER)
     cur.execute("select comms.post_message('sales.sales_order', %s, %s)", (so[0], body))
     return doc("sales.sales_order", so[0], f"On {so[1]}: “{body}”", effect="speak")
+
+
+# ---------------------------------------------------------------------- the plant floor
+STOPS = [("BRK", "the motor controller tripped"), ("CHG", "switching from city to cargo frames"), ("MAT", "waiting for battery cells"),
+         ("NOP", "the operator is on a delivery"), ("PM", "quick calibration of the torque tools")]
+
+
+def step_fix_stop(cur, ctx):
+    """The oldest stop ends: stops last minutes, so the floor moves through the day."""
+    t = one(cur, """select t.work_center_id, wc.name, coalesce(r.name, t.reason), extract(epoch from now() - t.started_at) / 60
+                     from mfg.time_log t join mfg.work_center wc on wc.id = t.work_center_id left join mfg.downtime_reason r on r.id = t.reason_id
+                    where t.ended_at is null and t.loss_type in ('availability', 'planned') and wc.company_id = %s
+                      and t.started_at < now() - interval '4 minutes'   -- a stop lasts a few minutes at least
+                    order by t.started_at limit 1""", (ctx["company_id"],))
+    if not t:
+        return None
+    cur.execute("select mfg.downtime_end(%s, %s)", (t[0], "Back up and running"))
+    mins = int(t[3])
+    took = f"{mins} min" if mins < 120 else f"{mins // 60} h {mins % 60:02d} min"
+    return doc("mfg.work_center", t[0], f"Got the {t[1]} running again after {took} ({t[2].lower()})", effect="celebrate")
+
+
+def step_report_stop(cur, ctx):
+    """Now and then a station stops; never more than two at once."""
+    if one(cur, """select count(*) from mfg.time_log t join mfg.work_center wc on wc.id = t.work_center_id
+                    where t.ended_at is null and t.loss_type in ('availability', 'planned') and wc.company_id = %s""", (ctx["company_id"],))[0] >= 2:
+        return None
+    wc = one(cur, """select wc.id, wc.name from mfg.work_center wc where wc.company_id = %s and wc.active
+                      and not exists (select 1 from mfg.time_log t where t.work_center_id = wc.id and t.ended_at is null and t.loss_type in ('availability', 'planned'))
+                      order by random() limit 1""", (ctx["company_id"],))
+    if not wc:
+        return None
+    code, note = random.choice(STOPS)
+    if not one(cur, "select 1 from mfg.downtime_reason where company_id = %s and code = %s and active", (ctx["company_id"], code)):
+        return None
+    cur.execute("select mfg.downtime_start(%s, %s, %s)", (wc[0], code, note))
+    return doc("mfg.work_center", wc[0], f"Stopped the {wc[1]}: {note}", effect="warning" if code == "BRK" else None)
+
+
+def step_run_wo(cur, ctx):
+    """The next operation that is ready starts, on a station that is not down and not busy."""
+    wo = one(cur, """select wo.id, wo.name, wc.name, p.name from mfg.work_order wo join mfg.work_center wc on wc.id = wo.work_center_id
+                      join mfg.production_order p on p.id = wo.production_id
+                     where wo.state = 'ready' and p.state in ('confirmed', 'in_progress') and wc.company_id = %s
+                       and not exists (select 1 from mfg.time_log t where t.work_center_id = wc.id and t.ended_at is null)
+                     order by wo.id limit 1""", (ctx["company_id"],))
+    if not wo:
+        return None
+    cur.execute("select mfg.work_order_start(%s)", (wo[0],))
+    return doc("mfg.work_order", wo[0], f"Started {wo[1].lower()} on the {wo[2]} ({wo[3]})")
+
+
+def step_output(cur, ctx):
+    """Units come off a running operation; the operation finishes when the order's quantity is made."""
+    wo = one(cur, """select wo.id, wo.name, wc.name, p.name, p.quantity, wo.produced_qty from mfg.work_order wo join mfg.work_center wc on wc.id = wo.work_center_id
+                      join mfg.production_order p on p.id = wo.production_id
+                     where wo.state = 'in_progress' and wc.company_id = %s
+                       and not exists (select 1 from mfg.time_log t where t.work_center_id = wc.id and t.ended_at is null and t.loss_type in ('availability', 'planned'))
+                     order by random() limit 1""", (ctx["company_id"],))
+    if not wo:
+        return None
+    left = max(float(wo[4]) - float(wo[5]), 1)
+    good = min(left, random.randint(1, 3))
+    scrap, reason = 0, None
+    if random.random() < 0.15:
+        reason = one(cur, "select id from core.lookup where scope = 'inventory.scrap_reason' and active order by random() limit 1")
+        scrap = 1 if reason else 0
+    cur.execute("select mfg.work_order_output(%s::bigint, %s::numeric, %s::numeric, %s::bigint)", (wo[0], good, scrap, reason[0] if reason else None))
+    if float(wo[5]) + good >= float(wo[4]):
+        cur.execute("select mfg.work_order_stop(%s, true)", (wo[0],))
+        return doc("mfg.work_order", wo[0], f"Finished {wo[1].lower()} for {wo[3]}: {wo[4]:g} done", effect="celebrate")
+    return doc("mfg.work_order", wo[0], f"{wo[2]}: {good:g} good" + (f", {scrap} scrapped" if scrap else "") + f" on {wo[3]}", effect="document")

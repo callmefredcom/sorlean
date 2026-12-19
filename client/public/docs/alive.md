@@ -15,9 +15,11 @@ Each step is one person doing one piece of real work:
 | Tom Claessens, Noor El Idrissi | Account executives | Capture leads, quote them, add customers |
 | Pieter Desmet | Accountant | Posts invoices and bills, records payments in and out |
 | Chloé Renard | HR officer | Adds candidates, hires, approves expenses |
-| Jonas Vandamme | Warehouse lead | Ships orders, receives goods, assembles bikes in the workshop |
+| Jonas Vandamme | Warehouse lead | Ships orders, receives goods, and runs the workshop: plans production orders, starts operations on the stations, reports output and scrap, reports stoppages and gets stations running again |
 
 Everyone also files an expense now and then, and the team talks on the orders they share.
+
+The [plant floor](/app/floor) follows the workshop: stations stop for a few minutes (a breakdown, a changeover, waiting for material) and run again, operations move from station to station, and output and OEE build up through the day, with the same actions as the floor's own buttons (`mfg.downtime_start`, `mfg.downtime_end`, `mfg.work_order_start`, `mfg.work_order_output`, `mfg.work_order_stop`).
 
 :::flow One order through the team
 - person | Tom quotes | a lead becomes a customer and a quotation

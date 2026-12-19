@@ -4,6 +4,8 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 
 ## 19 December 2026 — It Is Alive: a company that runs itself
 
+- **The plant floor is alive too.** The warehouse lead runs the workshop: production orders are planned, operations start on the stations, output and scrap are reported, stations stop for a few minutes and run again, and OEE builds up through the day.
+
 - **It Is Alive.** A virtual team of seven runs an e-bike maker through the API, a step every 30 to 90 seconds: leads, quotes, orders, shipments, invoices, payments, purchases, production, hiring and expenses, each done by the person whose role allows it. Watch it as any of them, read-only. The company is reborn every day and the old one deleted with its history. See [It Is Alive](/docs/alive).
 - **The office.** The living company as a pixel office (Bitworldkit): people walk to where their work happens; click one to see their day.
 - **Notifications by role.** Business events pop up top right for the people they concern; administrators choose which per role, everyone can mute a kind. See [Notifications](/docs/users-access#notifications).

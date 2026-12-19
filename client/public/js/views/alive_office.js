@@ -11,7 +11,7 @@ import { personFeed } from "./activity.js";
 const POLL_MS = 4000;
 // what each kind of step looks like: the engine's effects (bubbles are added to every step)
 const EFFECT = { confirm: "celebrate", hire: "celebrate", produce: "celebrate", collect: "coins", pay: "coins", invoice: "document", post: "document",
-  bill: "document", buy: "document", expense: "document" };
+  bill: "document", buy: "document", expense: "document", fix_stop: "celebrate", output: "document" };
 
 export async function openOffice({ status, focus = null } = {}) {
   const canvas = h("canvas", { class: "w-full h-full block touch-none cursor-pointer", "aria-label": "The office: click a person to see their activity" });
