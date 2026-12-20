@@ -27,6 +27,10 @@ SORlean is a starting point, not a fixed product. You adapt it to your regulator
 - [SOX internal controls](/docs/ext-sox): segregation of duties, approval thresholds, a signed period close and control evidence.
 - [IFRS 15 revenue recognition](/docs/ext-ifrs15): contracts, performance obligations, allocation, recognition schedules and disclosures.
 
+### E-invoicing
+
+- [Peppol e-invoicing](/docs/ext-peppol): send and receive through a certified access point, with supplier invoices drafted as bills. Includes the access point we suggest and how to connect it.
+
 ## How to run one
 
 1. **Install the base prompt.** Put [the base prompt](/docs/agent-prompts#the-base-prompt) in `CLAUDE.md` or `AGENTS.md` at the root of your SORlean repository, so the agent knows the project's rules.
@@ -38,7 +42,7 @@ SORlean is a starting point, not a fixed product. You adapt it to your regulator
 
 Every extension is a SORlean [add-on with its own schema](/docs/extending#add-ons-with-their-own-schema): a folder `addons/<name>/` with versioned migrations, tests and a README. It changes nothing in SORlean itself:
 
-- **Its own schema.** Its tables and actions live in `gmp`, `qms`, `food`, `gdpr`, `nis2`, `isms`, `aiact`, `sox` or `ifrs15`.
+- **Its own schema.** Its tables and actions live in `gmp`, `qms`, `food`, `gdpr`, `nis2`, `isms`, `aiact`, `sox`, `ifrs15` or `peppol`.
 - **Hooks, not edits.** It reacts to SORlean's events through rows in `core.hook`. A hook that raises refuses the action and rolls it back, which is how a quarantined lot is kept from shipping.
 - **Its own route.** SORlean's generated API covers SORlean's own schemas, so each extension serves its actions from its `addon.py`, at `POST /<name>/actions/<action>`, with the caller's key and permissions.
 - **Upgrades keep working.** SORlean's upgrade compares its schema with a fresh install, and an add-on never alters what it compares.
@@ -80,7 +84,7 @@ PACKAGING RULES (non-negotiable)
   with core.fail, check permissions with core.require, core.require_row and core.perm_scope, and announce with
   core.emit. Where SORlean emits no event you could hook, say so in the README instead of working around it.
 - If public.sorlean_addon_migration exists, check it for sibling compliance add-ons
-  (gmp, qms, food, gdpr, nis2, isms, aiact, sox, ifrs15) and reuse their objects (for example an existing
+  (gmp, qms, food, gdpr, nis2, isms, aiact, sox, ifrs15, peppol) and reuse their objects (for example an existing
   e-signature table) rather than duplicating them. Say what you reused, or that none was installed.
 - core.apply_conventions() only covers SORlean's own schemas. On every <name> table, attach SORlean's trigger
   functions yourself (core.touch; core.audit where the table must be audited; core.guard_action_only for

@@ -842,6 +842,27 @@
       "updated": "2026-12-20"
     },
     {
+      "slug": "ext-peppol",
+      "section": "Extension prompts",
+      "group": "E-invoicing",
+      "framework": "Peppol BIS Billing 3.0 (EN 16931)",
+      "title": "Peppol e-invoicing",
+      "summary": "Send and receive Peppol e-invoices through a certified access point: validated sending, delivery status, supplier invoices as draft bills, no duplicates.",
+      "keywords": [
+        "peppol",
+        "e-invoicing",
+        "belgium",
+        "bis billing 3.0",
+        "en 16931",
+        "ubl",
+        "access point",
+        "recommand",
+        "b2b mandate",
+        "vendor bills"
+      ],
+      "updated": "2026-12-20"
+    },
+    {
       "slug": "whats-new",
       "section": "Reference",
       "title": "What's new",

@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 20 December 2026 — Peppol e-invoicing
+
+- **Peppol e-invoicing extension.** [A new extension prompt](/docs/ext-peppol) connects SORlean's e-invoice queue to a certified Peppol access point: validated sending with idempotent retries, delivery status, supplier invoices received as draft vendor bills, duplicate refusal and retention of the originals. The page suggests an access point to start with, Recommand, and explains how to set it up, from a free playground to going live.
+
 ## 20 December 2026 — extension prompts for regulated industries
 
 - **Extension prompts.** Nine compliance frameworks, each written up in plain language and turned into a prompt for Claude Code or Codex that makes your SORlean database enforce it as an add-on, with tests and a traceability matrix: GMP and 21 CFR Part 11, ISO 13485, food traceability and HACCP, GDPR, NIS2, ISO 27001, EU AI Act logging, SOX and IFRS 15. Copy a prompt, download it, or copy the command that runs it. Find them in the **Extensions** menu on the home page, or start at [Extension prompts](/docs/extensions).
