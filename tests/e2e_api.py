@@ -600,6 +600,34 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 204, "public demo: a built prompt is acknowledged (modules, country, agent and options only)")
         st, _, _ = raw(base, "POST", "/prompt-builder/built", ["not", "an", "object"])
         ok(st == 400, "public demo: anything but an object is refused")
+        # what search engines and link previews see: every docs page with its own head, structured data and content
+        man = json.load(open(os.path.join(ROOT, "client", "public", "docs", "manifest.json")))
+        missing = [p["slug"] for p in man["pages"] if not os.path.isfile(os.path.join(ROOT, "client", "public", "docs", p["slug"] + ".md"))]
+        ok(not missing, f"docs: every page in the manifest has its Markdown file ({missing})")
+        for p in man["pages"]:
+            path = "/docs" if p["slug"] == "start" else "/docs/" + p["slug"]
+            st, b, _ = raw(base, "GET", path)
+            desc = re.search(r'<meta name="description" content="([^"]*)">', b)
+            ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', b, re.S)
+            graph = json.loads(ld.group(1).replace("<\\/", "</"))["@graph"] if ld else []
+            ok(st == 200 and f'<link rel="canonical" href="https://e2e.test{path}">' in b and f'content="https://e2e.test{path}"' in b
+               and desc and 0 < len(desc.group(1)) <= 160 and b.count("<h1") == 1 and graph and graph[0]["@type"] == "TechArticle",
+               f"docs: {path} has its own description, canonical, og:url, one h1 and TechArticle data")
+        st, b, _ = raw(base, "GET", "/docs/ext-nis2")
+        ok("Art. 23" in b or "Article 23" in b, "docs: an extension page's content is in the HTML, for crawlers that run no JavaScript")
+        st, b, _ = raw(base, "GET", "/docs/no-such-page")
+        ok(st == 404 and 'content="noindex"' in b, "docs: an unknown page is a real 404, kept out of search results")
+        st, b, _ = raw(base, "GET", "/")
+        exts = [p for p in man["pages"] if p["section"] == "Extension prompts" and p["slug"] != "extensions"]
+        ok(all(f'href="/docs/{p["slug"]}"' in b for p in exts) and '"SoftwareApplication"' in b and 'content="https://e2e.test/app/assets/og.png"' in b,
+           f"landing: the Extensions menu lists all {len(exts)} extensions, with structured data and an absolute preview image")
+        st, b, hd = raw(base, "GET", "/sitemap.xml")
+        ok(st == 200 and "xml" in hd.get("Content-Type", "") and all(f"<loc>https://e2e.test/docs/{p['slug']}</loc>" in b for p in man["pages"] if p["slug"] != "start"),
+           "sitemap.xml lists every docs page")
+        st, b, _ = raw(base, "GET", "/robots.txt")
+        ok(st == 200 and "Sitemap: https://e2e.test/sitemap.xml" in b and "Disallow: /app/" in b, "robots.txt points to the sitemap and keeps the app out")
+        st, b, _ = raw(base, "GET", "/llms.txt")
+        ok(st == 200 and "## Extension prompts" in b, "llms.txt indexes the docs, extensions included")
         st, b, hd = raw(base, "GET", "/", host="shop.e2e.test")
         ok("script-src 'none'" in hd.get("Content-Security-Policy", "") and "E2E Shop" in b, "public demo: the storefront host gets the storefront, from the same service")
         st, b, _ = raw(base, "GET", "/sales/sales_orders", key=showroom_key, host="shop.e2e.test")

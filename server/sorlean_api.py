@@ -39,6 +39,7 @@ try:
     from . import bank_feeds as feeds_mod
     from . import kv as kv_mod
     from . import mailer as mailer_mod
+    from . import seo as seo_mod
     from . import storage as storage_mod
     from . import worker as worker_mod
 except ImportError:
@@ -50,6 +51,7 @@ except ImportError:
     import bank_feeds as feeds_mod
     import kv as kv_mod
     import mailer as mailer_mod
+    import seo as seo_mod
     import storage as storage_mod
     import worker as worker_mod
 
@@ -467,6 +469,7 @@ class App:
         if self.spec_path:   # build /openapi.json now, so the first sign-in after a start does not wait for it
             threading.Thread(target=self.openapi_json, name="sorlean-spec", daemon=True).start()
         self.client_dir = client_dir if client_dir and os.path.isdir(client_dir) else None
+        self.seo = seo_mod.Seo(self.client_dir) if self.client_dir else None   # per-page head, structured data, sitemap
         self.demo_keys = demo_keys
         # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
         self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
@@ -751,13 +754,22 @@ class App:
                 return 200, (self.demo_keys or []) + (self.alive.seats() if self.alive else []), "application/json", [("Cache-Control", "no-store")]
 
             if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
-                return self.static(["landing.html"], req)   # what the demo is and what to try in it
+                return self.html(self.seo.page("landing.html"), req)   # what the demo is and what to try in it
             if self.client_dir and parts == ["prompt-builder"]:
-                return self.static(["prompt-builder.html"], req)   # a custom build prompt for a coding agent, from a few answers
+                return self.html(self.seo.page("prompt-builder.html"), req)   # a custom build prompt for a coding agent, from a few answers
             if self.client_dir and parts == ["api-spec"]:
-                return self.static(["api-spec.html"], req)   # /openapi.json made readable, with a copy button
+                return self.html(self.seo.page("api-spec.html"), req)   # /openapi.json made readable, with a copy button
             if self.client_dir and parts and parts[0] == "docs" and len(parts) <= 2:
-                return self.static(["docs.html"], req)   # the public Help Docs (pages are fetched from /app/docs/)
+                # the public Help Docs: the page prerendered for crawlers, then drawn from /app/docs/ in the browser
+                page = self.seo.docs(parts[1] if len(parts) == 2 else "start")
+                if page is None:   # a real 404 (no soft 404s in search results); the browser still shows "Page not found"
+                    status, body, ctype, headers = self.html(self.seo.docs_missing(), req)
+                    return (404 if status == 200 else status), body, ctype, headers
+                return self.html(page, req)
+            if self.client_dir and parts in (["robots.txt"], ["sitemap.xml"], ["llms.txt"]):
+                body = {"robots.txt": self.seo.robots, "sitemap.xml": self.seo.sitemap, "llms.txt": self.seo.llms}[parts[0]]()
+                ctype = "application/xml" if parts[0] == "sitemap.xml" else "text/plain"
+                return self.html(body, req, ctype + "; charset=utf-8")
             if self.client_dir and (not parts or parts[0] == "app"):
                 return self.static(parts[1:] if parts else [], req)
         if parts == ["prompt-builder", "built"] and req.method == "POST":
@@ -963,6 +975,20 @@ class App:
                     raw = json.dumps(yaml.load(f, Loader=loader)).encode()
                 self.spec_json = (raw, gzip.compress(raw), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
             return self.spec_json
+
+    def html(self, raw, req, ctype="text/html; charset=utf-8"):
+        """A page built at serve time (server/seo.py): revalidated by a hash of its bytes, gzipped, add-on scripts in."""
+        if raw is None:
+            raise Problem(404, "not_found", "no such page")
+        if self.addon_head and ctype.startswith("text/html"):
+            raw = raw.replace(b"</head>", self.addon_head + b"</head>", 1)
+        etag = '"' + hashlib.sha256(raw).hexdigest()[:20] + '"'
+        headers = [("Cache-Control", "no-cache"), ("ETag", etag), ("Vary", "Accept-Encoding")]
+        if req.headers.get("if-none-match") == etag:
+            return 304, None, None, headers
+        if len(raw) > 1024 and "gzip" in req.headers.get("accept-encoding", ""):
+            return 200, gzip.compress(raw, 6), ctype, headers + [("Content-Encoding", "gzip")]
+        return 200, raw, ctype, headers
 
     def static(self, parts, req=None):
         rel = "/".join(parts) or "index.html"

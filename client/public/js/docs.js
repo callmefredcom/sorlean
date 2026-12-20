@@ -1,7 +1,7 @@
 // Help Docs: one set of Markdown pages (client/public/docs/*.md, listed in manifest.json) rendered by two heads —
 // the public site at /docs (docs.html) and the in-app reference at /app/help. Rendering builds DOM nodes, never HTML
 // strings. Search indexes every page section in the browser; the onboarding checklist keeps its progress per viewer.
-import { h, icon, clear, fill, copyButton, wordmark } from "./ui.js";
+import { h, icon, clear, fill, copyButton, wordmark, toast } from "./ui.js";
 
 const BASE = "/app/docs/";
 let manifestP = null;
@@ -107,7 +107,7 @@ export function renderMarkdown(md, ctx) {
       const buf = []; i++;
       while (i < lines.length && !/^```\s*$/.test(lines[i])) buf.push(lines[i++]);
       i++;
-      blocks.push(codeBlock(buf.join("\n"), m[1]));
+      blocks.push(m[1] === "prompt" ? promptBlock(buf.join("\n"), ctx) : codeBlock(buf.join("\n"), m[1]));
       continue;
     }
     if (/^:::schema-map\s*$/.test(line)) {   // the interactive map of every table (loaded on demand)
@@ -223,6 +223,61 @@ function codeBlock(code, lang) {
     lang ? h("span", { class: "absolute top-2 left-3 text-2xs uppercase tracking-wide text-ink-3 font-medium" }, lang) : null,
     h("pre", { class: "rounded-lg border border-line bg-subtle pl-4 pr-24 pb-3.5 overflow-x-auto scroll-thin text-[13px] leading-6 font-mono text-ink " + (lang ? "pt-7" : "pt-3.5"), tabindex: "0" }, h("code", {}, code)),
     btn);
+}
+
+// "```prompt": a prompt for a coding agent (the extension prompts): copy it, download it as <page>.md, and the command
+// that runs the downloaded file with Claude Code or Codex. The agent choice is remembered per viewer, best effort.
+const AGENT_KEY = "sorlean.agent";
+// prompts are written hard-wrapped in Markdown: a wrapped line joins the one above. List items keep their own line
+// (their indented continuations join them), as do HEADINGS and indented lines under prose, such as commands.
+function unwrap(text) {
+  const out = [];
+  let item = false, prose = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*(-|\d+\.)\s/.test(line)) { out.push(line); item = true; prose = false; }
+    else if (!line.trim() || /^[A-Z][A-Z0-9 ()/&,-]+$/.test(line)) { out.push(line); item = prose = false; }
+    else if (/^\s/.test(line)) { if (item) out[out.length - 1] += " " + line.trim(); else { out.push(line); prose = false; } }
+    else if ((prose || item) && /^[a-z(`"']/.test(line)) out[out.length - 1] += " " + line;
+    else { out.push(line); prose = true; item = false; }
+  }
+  return out.join("\n");
+}
+function promptBlock(text, ctx) {
+  text = unwrap(text);
+  const file = `${ctx.slug || "sorlean-prompt"}.md`;
+  let agent = "claude";
+  try { agent = localStorage.getItem(AGENT_KEY) === "codex" ? "codex" : "claude"; } catch { /* storage blocked: Claude Code */ }
+  const command = () => `${agent} "$(cat ~/Downloads/${file})"`;
+  const cmd = h("code", { class: "font-mono text-[13px] text-ink break-all" });
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "Coding agent" });
+  const refresh = () => {
+    cmd.textContent = command();
+    for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.agent === agent));
+  };
+  for (const [k, l] of [["claude", "Claude Code"], ["codex", "Codex"]]) {
+    seg.append(h("button", { type: "button", "data-agent": k, onclick: () => { agent = k; try { localStorage.setItem(AGENT_KEY, k); } catch { /* not remembered */ } refresh(); } }, l));
+  }
+  const copy = (value, done) => navigator.clipboard.writeText(value).then(() => toast(done),
+    () => toast("Copying is blocked here: select the text, or download the file", { kind: "error" }));
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/markdown" }));
+    const a = h("a", { href: url, download: file }); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast(`Saved ${file}`, { hint: "Run it from your SORlean repository with the command below the prompt." });
+  };
+  refresh();
+  return h("div", { class: "my-6 rounded-xl border border-line bg-surface shadow-sm overflow-hidden" },
+    h("div", { class: "flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line" },
+      h("span", { class: "text-sm font-semibold text-ink mr-auto flex items-center gap-2" }, icon("sparkles", "w-4 h-4 text-accent"), "Prompt for your coding agent"),
+      h("button", { type: "button", class: "btn btn-sm btn-primary", onclick: () => copy(text, "Prompt copied") }, icon("copy", "w-3.5 h-3.5"), "Copy prompt"),
+      h("button", { type: "button", class: "btn btn-sm", onclick: download }, icon("download", "w-3.5 h-3.5"), "Download .md")),
+    h("pre", { class: "max-h-[420px] overflow-auto scroll-thin bg-subtle px-4 py-3.5 text-[12.5px] leading-6 font-mono text-ink whitespace-pre-wrap", tabindex: "0", "aria-label": "The prompt" }, h("code", {}, text)),
+    h("div", { class: "px-4 py-3 border-t border-line space-y-2" },
+      h("div", { class: "flex flex-wrap items-center gap-2" }, h("span", { class: "text-sm text-ink-2" }, "Run the downloaded file with"), seg),
+      h("div", { class: "flex items-start gap-2 rounded-lg border border-line bg-subtle px-3 py-2" },
+        h("span", { class: "text-ink-3 font-mono text-[13px] select-none", "aria-hidden": "true" }, "$"),
+        h("div", { class: "flex-1 min-w-0" }, cmd),
+        h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm -my-1", "aria-label": "Copy the command", onclick: () => copy(command(), "Command copied") }, icon("copy", "w-3.5 h-3.5")))));
 }
 
 // ":::flow Caption" — a workflow diagram: one node per line, "- kind | Title | note", drawn as boxes joined by arrows
@@ -475,7 +530,7 @@ export function slashToSearch(box) {
 export async function renderDocs(root, opts) {
   const man = await loadManifest();
   const page = man.pages.find((p) => p.slug === opts.slug);
-  const ctx = { hrefFor: opts.hrefFor, appHref: opts.appHref || ((x) => x), external: !!opts.external, schemaHref: opts.schemaHref || null };
+  const ctx = { slug: opts.slug, hrefFor: opts.hrefFor, appHref: opts.appHref || ((x) => x), external: !!opts.external, schemaHref: opts.schemaHref || null };
   const nav = h("nav", { class: "text-sm", "aria-label": "Help docs pages" },
     man.sections.map((sec) => {
       const pages = man.pages.filter((p) => p.section === sec);

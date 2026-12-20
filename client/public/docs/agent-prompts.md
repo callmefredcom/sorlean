@@ -7,6 +7,9 @@ SORlean is built to be extended with a coding agent: Claude Code, Codex, Cursor 
 >
 > Made a company with the [setup wizard](/app/setup)? **Build it yourself**, in the app's top bar, writes the same prompt from that company: its description, modules, country, products and plant floor.
 
+> [!NOTE]
+> Working in a regulated industry? The [extension prompts](/docs/extensions) turn compliance frameworks (GMP, ISO 13485, GDPR, NIS2, ISO 27001, the EU AI Act, SOX, IFRS 15 and more) into prompts that build them as tested add-ons.
+
 ## How to use them
 
 1. **Install the base prompt once.** Paste it into your agent's project instructions: `CLAUDE.md` or `AGENTS.md` at the repository root, a Cursor rule, or the system prompt of your own agent. It describes the project and the rules that never change.

@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 20 December 2026 — extension prompts for regulated industries
+
+- **Extension prompts.** Nine compliance frameworks, each written up in plain language and turned into a prompt for Claude Code or Codex that makes your SORlean database enforce it as an add-on, with tests and a traceability matrix: GMP and 21 CFR Part 11, ISO 13485, food traceability and HACCP, GDPR, NIS2, ISO 27001, EU AI Act logging, SOX and IFRS 15. Copy a prompt, download it, or copy the command that runs it. Find them in the **Extensions** menu on the home page, or start at [Extension prompts](/docs/extensions).
+- **Pages search engines can read.** Every Help Docs page now has its own title, description, canonical address and structured data, and its content is in the page itself for crawlers and link previews. New: [/sitemap.xml](/sitemap.xml), [/robots.txt](/robots.txt) and [/llms.txt](/llms.txt).
+
 ## 20 December 2026 — build your demo company yourself
 
 - **Build it yourself.** A company made with the setup wizard now has **Build it yourself** in the top bar: the prompt for Claude Code or Codex that rebuilds it in your own repository, filled from the company (your description, modules, country, products and plant floor), with how to keep iterating on it with your agent. Copy it, download it, or adjust every answer in the prompt builder. See [The setup wizard](/docs/demo) and [Prompts for coding agents](/docs/agent-prompts).

@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 module.exports = {
-  content: ["./public/index.html", "./public/landing.html", "./public/docs.html", "./public/prompt-builder.html", "./public/api-spec.html", "./public/js/**/*.js"],
+  content: ["./public/index.html", "./public/landing.html", "./public/docs.html", "./public/prompt-builder.html", "./public/api-spec.html", "./public/js/**/*.js", "../server/seo.py"],
   darkMode: "class",
   theme: {
     extend: {

@@ -75,6 +75,21 @@
 }
 
 @layer components {
+  /* a Help Docs page as the server prerenders it (server/seo.py), until docs.js draws it: readable, close to the final look */
+  .docs-prerender h2 { @apply text-xl font-semibold tracking-tight mt-11 mb-3 pt-1 border-t border-line text-ink; }
+  .docs-prerender h3 { @apply text-base font-semibold mt-7 mb-2 text-ink; }
+  .docs-prerender p, .docs-prerender li { @apply text-[15px] leading-7 text-ink-2; }
+  .docs-prerender p { @apply my-4; }
+  .docs-prerender ul, .docs-prerender ol { @apply my-4 pl-6 space-y-1; }
+  .docs-prerender ul { @apply list-disc; }
+  .docs-prerender ol { @apply list-decimal; }
+  .docs-prerender a { @apply text-accent; }
+  .docs-prerender code { @apply font-mono text-[0.86em]; }
+  .docs-prerender pre { @apply my-5 rounded-lg border border-line bg-subtle p-4 overflow-x-auto text-[13px] leading-6 whitespace-pre-wrap; }
+  .docs-prerender table { @apply my-5 w-full text-sm border border-line; }
+  .docs-prerender th, .docs-prerender td { @apply px-3 py-2 text-left align-top border-b border-line; }
+  .docs-prerender blockquote { @apply my-5 rounded-lg border border-line px-4 py-3; }
+
   .btn { @apply inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-sm font-medium border border-line bg-surface text-ink shadow-sm transition-colors select-none whitespace-nowrap hover:bg-subtle disabled:opacity-50 disabled:pointer-events-none; }
   .btn-primary { @apply bg-accent text-accent-ink border-transparent hover:bg-accent/90; }
   .btn-danger { @apply bg-red-600 text-white border-transparent hover:bg-red-700; }
