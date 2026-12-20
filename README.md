@@ -7,9 +7,9 @@ The headless foundation for your business operations.
 [![Live demo](https://img.shields.io/badge/live%20demo-sorlean.com-4f46e5.svg)](https://sorlean.com)
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/sorlean?utm_medium=integration&utm_source=button&utm_campaign=sorlean)
 
-https://github.com/user-attachments/assets/3323d75b-38f2-433b-9ae5-ad9668d9ec34
+https://github.com/user-attachments/assets/36f08e4b-7180-4747-9b75-55569d2b0a62
 
-**The 4-minute walkthrough** ([full quality, 1080p](https://github.com/callmefredcom/sorlean/releases/download/v0.1.0/sorlean-walkthrough.mp4)) · **[Try the live demo](https://sorlean.com)**: describe
+**The 3-minute walkthrough** ([full quality, 1080p](https://github.com/callmefredcom/sorlean/releases/download/v0.1.0/sorlean-walkthrough.mp4)) · **[Try the live demo](https://sorlean.com)**: describe
 your business and get your own company in seconds · Open source under the [MIT License](LICENSE)
 
 SORlean is a schema-first, headless ERP. The PostgreSQL schema *is* the product: every business rule, permission and state
