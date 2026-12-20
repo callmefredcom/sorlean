@@ -632,6 +632,25 @@
       ]
     },
     {
+      "slug": "acceptance-inventory-to-gl",
+      "section": "Developers",
+      "title": "Acceptance test: Inventory to GL",
+      "summary": "A reproducible acceptance test for Claude Code or Codex: partial receipts, late invoices, landed costs and production, with the ledger checked across periods.",
+      "keywords": [
+        "acceptance test",
+        "inventory valuation",
+        "general ledger",
+        "landed cost",
+        "grni",
+        "goods received not invoiced",
+        "price variance",
+        "period close",
+        "cost reconciliation",
+        "perpetual inventory"
+      ],
+      "updated": "2026-12-20"
+    },
+    {
       "slug": "extensions",
       "section": "Extension prompts",
       "title": "Extension prompts",
