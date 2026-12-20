@@ -5,7 +5,7 @@ export const state = {
   me: null,          // GET /me
   displayName: "",
   companies: [],     // [{id, name}] the user may switch between
-  setup: null,       // {company_id, name, domains, country, currency, expires_at} when the user's company came from the setup wizard
+  setup: null,       // {company_id, name, domains, country, currency, expires_at, blueprint, description, rationale} when the user's company came from the setup wizard
   aliveRunning: undefined,   // the server runs a living company (GET /demo/alive), once known
 };
 
@@ -48,7 +48,8 @@ export async function loadMe() {
       const d = c?.settings?.demo;
       if (d && Array.isArray(d.domains)) {
         state.setup = { company_id: c.id, name: c.name, domains: d.domains.filter((x) => typeof x === "string"), country: String(d.blueprint?.company?.country || ""),
-          currency: String(d.blueprint?.company?.currency || ""), expires_at: d.expires_at || null };
+          currency: String(d.blueprint?.company?.currency || ""), expires_at: d.expires_at || null,
+          blueprint: d.blueprint || {}, description: d.description || "", rationale: d.rationale || "" };
       }
     }
   } catch { /* settings not visible: the full workspace */ }

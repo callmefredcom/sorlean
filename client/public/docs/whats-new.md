@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 20 December 2026 — build your demo company yourself
+
+- **Build it yourself.** A company made with the setup wizard now has **Build it yourself** in the top bar: the prompt for Claude Code or Codex that rebuilds it in your own repository, filled from the company (your description, modules, country, products and plant floor), with how to keep iterating on it with your agent. Copy it, download it, or adjust every answer in the prompt builder. See [The setup wizard](/docs/demo) and [Prompts for coding agents](/docs/agent-prompts).
+- **Smoother live pages.** The Activity stream and the living company's page no longer redraw everything on each poll: new rows appear with a brief highlight, and nothing flickers.
+
 ## 19 December 2026 — a first visit that shows the most
 
 - **Start here.** [/app/start](/app/start) asks what you came for and gives one path each: see it working, try it on your business, explore the sample company, or build on the API. The landing page, the docs and the sign-in page lead to it.

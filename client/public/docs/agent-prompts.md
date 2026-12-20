@@ -4,6 +4,8 @@ SORlean is built to be extended with a coding agent: Claude Code, Codex, Cursor 
 
 > [!TIP]
 > Starting from scratch? The [prompt builder](/prompt-builder) asks a few questions about your business and writes the first prompt for you: it copies SORlean into your own repository, installs the base prompt below, plans your schema with you, builds a first Flask app for your team and ends with the steps to put it online.
+>
+> Made a company with the [setup wizard](/app/setup)? **Build it yourself**, in the app's top bar, writes the same prompt from that company: its description, modules, country, products and plant floor.
 
 ## How to use them
 

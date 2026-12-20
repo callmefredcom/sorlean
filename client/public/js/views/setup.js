@@ -257,7 +257,7 @@ export async function renderSetup(root, { onSignedIn }) {
       h("span", { class: "flex-1 min-w-0 text-ink-2" }, s.label),
       h("span", { class: "text-2xs text-ink-3 tabular-nums whitespace-nowrap" }, `${s.ms} ms`));
     try {
-      const { job_id } = await post("/demo/provision", { blueprint: bp }, { auth: false });
+      const { job_id } = await post("/demo/provision", { blueprint: bp, description: proposal.description, rationale: proposal.rationale }, { auth: false });
       // the prompt builder (/prompt-builder) starts from these answers when the visitor wants their own build
       try { sessionStorage.setItem("sorlean.blueprint", JSON.stringify({ description: proposal.description, rationale: proposal.rationale, blueprint: bp })); } catch { /* storage blocked */ }
       for (;;) {

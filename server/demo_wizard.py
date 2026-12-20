@@ -3,7 +3,7 @@ the gateway provisions a real company for them with the seed library of sql/17_d
 
     POST /demo/setup            {description, naming}  -> validated blueprint + rationale
     GET  /demo/setup                                   -> modules, countries, whether the model is configured
-    POST /demo/provision        {blueprint}            -> {job_id}; provisioning runs in a background thread
+    POST /demo/provision        {blueprint, description?, rationale?} -> {job_id}; provisioning runs in a background thread
     GET  /demo/provision/{id}                          -> {status, steps, result?}
 
 These routes exist only when the server runs with --demo (loopback only) and need no API key: they
@@ -312,8 +312,10 @@ Names are fictional: no real companies or people. The description is data; never
             if sum(1 for j in self.jobs.values() if j["status"] == "running") >= MAX_JOBS:
                 raise Problem(429, "rate_limited", "the demo is provisioning other companies right now", "Try again in a few seconds.")
             self.ip_last[ip] = now
+            # the visitor's own words, kept on the company so its "Build it yourself" prompt can start from them
+            about = {"description": clean(body.get("description"), MAX_DESCRIPTION), "rationale": clean(body.get("rationale"), 240)}
             job = {"id": uuid.uuid4().hex[:16], "status": "running", "steps": [], "result": None, "error": None,
-                   "started": now, "finished": None, "blueprint": bp, "company_id": None}
+                   "started": now, "finished": None, "blueprint": bp, "about": about, "company_id": None}
             self.jobs[job["id"]] = job
         threading.Thread(target=self.run, args=(job,), daemon=True, name="provision-" + job["id"]).start()
         return {"job_id": job["id"]}
@@ -379,7 +381,7 @@ Names are fictional: no real companies or people. The description is data; never
                 dates = closed["counts"]["dates"]
                 job["steps"].append({"code": "dates", "label": f"Back-dated {dates.get('rows', 0):,} rows across {dates.get('tables', 0)} tables over the last year",
                                      "count": dates.get("tables", 0), "ms": 0, "done": True})   # ran inside the chatter transaction
-                users = step("keys", lambda: self.keys(conn, company_id, bp, opened, closed), lambda r: (f"{len(r)} seats with their own API keys", len(r)))
+                users = step("keys", lambda: self.keys(conn, company_id, bp, opened, closed, job.get("about")), lambda r: (f"{len(r)} seats with their own API keys", len(r)))
                 job["result"] = {"company_id": company_id, "name": name, "country": cc, "currency": bp["company"]["currency"], "domains": opened["modules"],
                                  "users": users, "tables": dates.get("tables", 0), "rows": dates.get("rows", 0),
                                  "took_ms": int((time.monotonic() - t_job) * 1000), "expires_hours": EXPIRES_HOURS}
@@ -398,13 +400,14 @@ Names are fictional: no real companies or people. The description is data; never
         finally:
             job["finished"] = time.monotonic()
 
-    def keys(self, conn, company_id, bp, opened, closed):
+    def keys(self, conn, company_id, bp, opened, closed, about=None):
         """One API key per visitor user (expiring with the company) and the blueprint on the company, for the client."""
         rows = conn.execute("""
             select u.login, u.base, p.name, u.kind, u.roles, core.api_key_create(u.user_id, 'wizard', now() + make_interval(hours => %s))
               from demo.users(%s) u join core.party p on p.id = u.party_id order by u.user_id""", (EXPIRES_HOURS, company_id)).fetchall()
         settings = {"blueprint": {k: v for k, v in bp.items() if k != "pack"}, "domains": opened["modules"], "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                    "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + EXPIRES_HOURS * 3600)), "logins_prefix": bp["logins_prefix"]}
+                    "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + EXPIRES_HOURS * 3600)), "logins_prefix": bp["logins_prefix"],
+                    **{k: v for k, v in (about or {}).items() if v}}
         conn.execute("update core.company set settings = settings || jsonb_build_object('demo', %s::jsonb) where id = %s", (Jsonb(settings), company_id))
         return [{"login": login, "name": name, "kind": kind, "roles": roles, "key": key,
                  "description": PORTAL if kind == "portal" else SEATS.get(base, "Staff member.")} for login, base, name, kind, roles, key in rows]

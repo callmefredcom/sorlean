@@ -367,7 +367,8 @@ def main():
                     return r.status, json.loads(r.read())
             except urllib.error.HTTPError as e:
                 return e.code, json.loads(e.read())
-        st, job = demo("POST", "/demo/provision", {"blueprint": {"company": {"name": "E2E Visitor", "country": "BE"}, "domains": ["crm"], "scale": "small"}})
+        st, job = demo("POST", "/demo/provision", {"blueprint": {"company": {"name": "E2E Visitor", "country": "BE"}, "domains": ["crm"], "scale": "small"},
+                                                   "description": "We sell heat pumps in Ghent.", "rationale": "CRM for the leads."})
         assert st == 202, f"provision: {st} {job}"
         for _ in range(240):
             st, prog = demo("GET", f"/demo/provision/{job['job_id']}")
@@ -382,6 +383,9 @@ def main():
         st, vo = call(VK, "GET", "/sales/sales_orders", query={"count": "true", "limit": 1}, expect=200)
         st, al = call(K, "GET", "/crm/leads", query={"count": "true", "limit": 500}, expect=200)
         st, vme = call(VK, "GET", "/me", expect=200)
+        st, vco = call(VK, "GET", f"/core/companies/{visitor['company_id']}", query={"fields": "settings"}, expect=200)
+        ok(vco["settings"]["demo"].get("description") == "We sell heat pumps in Ghent." and vco["settings"]["demo"].get("rationale") == "CRM for the leads.",
+           "the visitor's description and the reason for the modules are kept on the company, for its Build it yourself prompt")
         ok(vo["total"] == 0 and all(l["company_id"] != visitor["company_id"] for l in al["data"]) and vme["company_ids"] == [visitor["company_id"]],
            "a visitor's salesperson sees 0 of Acme's orders and Acme's agent none of the visitor's leads (row-level security across companies)")
         # workflows: an administrator defines one over the API, a salesperson starts it on an order, works the task from

@@ -8,6 +8,7 @@ import { createChat, BANNER } from "./assistant.js";
 import { storedSeats, switchSeatDialog } from "./setup.js";
 import { startNotifier } from "./activity.js";
 import { openOffice } from "./alive_office.js";
+import { openBuildYourself } from "./build_yourself.js";
 import { myNotifications } from "./users.js";
 
 // module: the wizard module an entry belongs to (a visitor's workspace shows only the modules of their setup);
@@ -78,7 +79,7 @@ export function renderShell(root, { onSignOut, onSwitchSeat }) {
   const topbar = h("header", { class: "sticky top-0 z-30 h-14 flex items-center gap-2 px-3 sm:px-4 bg-bg/85 backdrop-blur border-b border-line" },
     h("button", { class: "btn btn-ghost btn-icon lg:hidden", "aria-label": "Open menu", "aria-controls": "sidebar", onclick: () => toggleSidebar(true) }, icon("menu")),
     h("div", { class: "flex-1 min-w-0 flex" }, searchBtn),
-    livePill(), setupChip(), companyBtn, themeBtn, userBtn);
+    livePill(), setupChip(), buildBtn(), companyBtn, themeBtn, userBtn);
 
   const main = h("main", { id: "main", class: "min-w-0", tabindex: "-1" });
   const dock = assistantDock();
@@ -136,6 +137,14 @@ function setupChip() {
   icon("sparkles", "w-3.5 h-3.5 text-accent"), h("span", { class: "font-medium" }, "Your setup"),
   h("span", { class: "hidden md:inline text-ink-3" }, `${s.domains.length} domains · ${s.country}`),
   h("span", { class: "hidden sm:inline text-accent" }, "change"));
+}
+
+/** "Build it yourself" beside it: the prompt that has a coding agent rebuild this company in the visitor's own repository. */
+function buildBtn() {
+  if (!state.setup) return null;
+  return h("button", { type: "button", id: "build-yourself", class: "btn btn-sm btn-primary whitespace-nowrap", title: "Build this company yourself, with your coding agent",
+    "aria-label": "Build this company yourself, with your coding agent", onclick: () => openBuildYourself() },
+  icon("code", "w-3.5 h-3.5"), h("span", { class: "hidden sm:inline" }, "Build it yourself"));
 }
 
 /** The record the user is looking at, if any — sent as context so "this order" means something. */
