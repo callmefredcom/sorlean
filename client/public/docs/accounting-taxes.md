@@ -91,6 +91,17 @@ The return lists, per member state and rate kind, the taxable base and the VAT f
 
 Mapping by rate kind is a starting point: each country applies its reduced rates to different goods, so check the taxes of products sold at reduced rates. Taxes included in the price are not mapped.
 
+## Withholding tax
+
+Some payments carry tax the payer keeps back and pays to the tax authority: a share of a freelancer's or a non-resident's fee, or of our invoice by a customer that must withhold. In SORlean it is a tax with a negative rate and `is_withholding`, booked on its distribution account: a liability on vendor bills, a receivable on invoices.
+
+```http
+POST /accounting/taxes
+{"name": "Withholding 15%", "usage": "purchase", "amount": -15, "is_withholding": true}
+```
+
+A bill of 1,000 with 21 % VAT and 15 % withheld totals 1,060: the supplier is paid 1,060 and 150 is owed to the tax authority. Give a party its withholding tax in `accounting.party_terms.withholding_tax_id` and it is added to the default taxes of each line of its bills (a purchase tax) or invoices (a sale tax). `accounting.withholding_report` sums, per party and tax, the documents, the base and the amount withheld in a period: the basis of the withholding return and of the certificates to suppliers. Withholding is not VAT: no VAT return box carries it.
+
 ## Group consolidation
 
 `accounting.consolidated_trial_balance` adds up a parent company and all its subsidiaries (`core.company.parent_id`, any depth) in one currency, the parent's by default, using the parent's exchange rates:

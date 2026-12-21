@@ -629,6 +629,148 @@ begin
 end $$;
 insert into core.hook (topic, handler) values ('accounting.journal_entry.paid', 'hr.on_journal_entry_paid');
 
+-- =====================================================================
+-- Payroll import: SORlean does not compute pay; a payroll provider does. Its run for a period (per employee: gross,
+-- employer and employee social contributions, income tax withheld, other deductions, net pay) is imported and posted as
+-- one entry in totals: wages and employer charges as expenses, what is owed to social security, the tax authority, others
+-- and the employees as liabilities. Salaries are private: the amounts per employee are only in the payroll lines, which
+-- only those who may post entries see (and each employee their own); no journal line names an employee.
+-- =====================================================================
+create table accounting.payroll_run (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text,
+  period_start date not null,
+  period_end   date not null,
+  date       date not null,
+  source     text,
+  state      text not null default 'draft' check (state in ('draft','posted','cancelled')),
+  journal_entry_id bigint references accounting.journal_entry,
+  check (period_end >= period_start)
+);
+comment on table accounting.payroll_run is 'A payroll run imported from a payroll provider for a period (accounting.payroll_import), posted as one journal entry (accounting.payroll_post). | flags: audited, private';
+comment on column accounting.payroll_run.date is 'Accounting date of the entry (usually the last day of the period).';
+comment on column accounting.payroll_run.source is 'Where the run comes from: the payroll provider and its reference.';
+comment on column accounting.payroll_run.state is '[action-only] draft -> posted (accounting.payroll_post), or cancelled.';
+
+create table accounting.payroll_line (
+  like core._base including all,
+  payroll_run_id bigint not null references accounting.payroll_run on delete cascade,
+  company_id bigint not null references core.company,
+  employee_id bigint not null references hr.employee,
+  gross      numeric not null default 0,
+  employer_contributions numeric not null default 0,
+  employee_contributions numeric not null default 0,
+  income_tax numeric not null default 0,
+  other_deductions numeric not null default 0,
+  net_pay    numeric not null,
+  analytic_distribution jsonb,
+  constraint payroll_line_adds_up check (net_pay = gross - employee_contributions - income_tax - other_deductions)
+);
+comment on table accounting.payroll_line is 'One employee''s pay in a payroll run: net pay = gross - employee contributions - income tax withheld - other deductions; the employer''s contributions come on top. | flags: private';
+comment on column accounting.payroll_line.other_deductions is 'Deductions paid on the employee''s behalf to others (attachment of earnings, union fees, pension top-ups).';
+
+create function accounting.payroll_import(p_company_id bigint, p_period_start date, p_period_end date, p_lines jsonb,
+                                          p_date date default null, p_source text default null) returns bigint
+language plpgsql set app.action = 'on' as $$
+declare v_run bigint; x jsonb; v_emp bigint; n int := 0;
+begin
+  perform core.require('accounting', 'write');
+  perform accounting.require_company_access(p_company_id);
+  if exists (select 1 from accounting.payroll_run where company_id = p_company_id and state <> 'cancelled'
+              and period_start = p_period_start and period_end = p_period_end and source is not distinct from p_source) then
+    perform core.fail('payroll_duplicate', format('a payroll run for %s to %s is already imported', p_period_start, p_period_end),
+                      'Cancel it first (accounting.payroll_cancel) to import it again.');
+  end if;
+  insert into accounting.payroll_run (company_id, name, period_start, period_end, date, source)
+  values (p_company_id, 'Payroll ' || to_char(p_period_end, 'YYYY-MM'), p_period_start, p_period_end, coalesce(p_date, p_period_end), p_source)
+  returning id into v_run;
+  for x in select * from jsonb_array_elements(p_lines) loop
+    n := n + 1;
+    -- the employee, by id, badge code or work e-mail
+    select id into v_emp from hr.employee
+     where company_id = p_company_id
+       and (id = (x ->> 'employee_id')::bigint or badge_code = x ->> 'badge_code' or work_email = (x ->> 'work_email')::citext)
+     order by id limit 1;
+    if v_emp is null then
+      perform core.fail('unknown_employee', format('line %s: no employee %s in this company', n, coalesce(x ->> 'employee_id', x ->> 'badge_code', x ->> 'work_email', '(none given)')),
+                        'Give employee_id, badge_code or work_email of an employee of the company.', 'lines');
+    end if;
+    if round(coalesce((x ->> 'net_pay')::numeric, 0), 2) <> round(coalesce((x ->> 'gross')::numeric, 0), 2) - round(coalesce((x ->> 'employee_contributions')::numeric, 0), 2)
+                                                           - round(coalesce((x ->> 'income_tax')::numeric, 0), 2) - round(coalesce((x ->> 'other_deductions')::numeric, 0), 2) then
+      perform core.fail('payroll_line_unbalanced', format('line %s (%s): net pay is not gross less contributions, tax and deductions', n, (select name from hr.employee where id = v_emp)),
+                        'Check the amounts the payroll provider exported.', 'lines');
+    end if;
+    insert into accounting.payroll_line (payroll_run_id, company_id, employee_id, gross, employer_contributions, employee_contributions, income_tax, other_deductions, net_pay, analytic_distribution)
+    values (v_run, p_company_id, v_emp, round(coalesce((x ->> 'gross')::numeric, 0), 2), round(coalesce((x ->> 'employer_contributions')::numeric, 0), 2),
+            round(coalesce((x ->> 'employee_contributions')::numeric, 0), 2), round(coalesce((x ->> 'income_tax')::numeric, 0), 2),
+            round(coalesce((x ->> 'other_deductions')::numeric, 0), 2), round((x ->> 'net_pay')::numeric, 2), nullif(x -> 'analytic_distribution', 'null'::jsonb));
+  end loop;
+  if n = 0 then perform core.fail('payroll_empty', 'the payroll run has no line'); end if;
+  return v_run;
+end $$;
+comment on function accounting.payroll_import(bigint, date, date, jsonb, date, text) is '@action Import a payroll provider''s run for a period: p_lines = [{employee_id | badge_code | work_email, gross, employer_contributions, employee_contributions, income_tax, other_deductions, net_pay, analytic_distribution}], each with net_pay = gross - employee_contributions - income_tax - other_deductions (amounts in cents). One run per period and source. Returns the run id, in draft: post it with accounting.payroll_post.';
+
+create function accounting.payroll_post(p_payroll_run_id bigint) returns bigint language plpgsql set app.action = 'on' as $$
+declare r accounting.payroll_run; v_wages bigint; v_charges bigint; v_social bigint; v_tax bigint; v_net bigint; v_other bigint; v_entry bigint;
+begin
+  perform core.require_row('accounting.payroll_run', p_payroll_run_id, 'write');
+  select * into r from accounting.payroll_run where id = p_payroll_run_id for update;
+  if r.state <> 'draft' then perform core.fail('payroll_not_draft', format('the payroll run is %s', r.state)); end if;
+  v_wages := accounting.setting_id(r.company_id, 'payroll_wages_account_id');
+  v_charges := coalesce(accounting.setting_id(r.company_id, 'payroll_employer_charges_account_id'), v_wages);
+  v_social := accounting.setting_id(r.company_id, 'payroll_social_security_account_id');
+  v_tax := coalesce(accounting.setting_id(r.company_id, 'payroll_tax_account_id'), v_social);
+  v_net := coalesce(accounting.setting_id(r.company_id, 'payroll_net_payable_account_id'), accounting.setting_id(r.company_id, 'employee_payable_account_id'));
+  v_other := coalesce(accounting.setting_id(r.company_id, 'payroll_deductions_account_id'), v_net);
+  if v_wages is null or v_social is null or v_net is null then
+    perform core.fail('missing_account', 'the payroll accounts are not configured',
+                      'Set the company settings payroll_wages_account_id, payroll_social_security_account_id and payroll_net_payable_account_id.');
+  end if;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, currency_id, ref, origin)
+  values (r.company_id, accounting.setting_id(r.company_id, 'misc_journal_id'), 'entry', accounting.open_date(r.company_id, r.date),
+          (select currency_id from core.company where id = r.company_id), r.name, coalesce(r.source, r.name))
+  returning id into v_entry;
+  -- totals only: the journal is read more widely than salaries may be, so no line names an employee (the detail stays in
+  -- the private payroll lines); expenses keep their analytic distribution
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit, analytic_distribution)
+  select v_entry, r.company_id, x.account_id, x.name, greatest(x.amount, 0), greatest(-x.amount, 0), x.distribution
+    from (select v_wages as account_id, 'Gross pay' as name, sum(l.gross) as amount, l.analytic_distribution as distribution, 1 as k
+            from accounting.payroll_line l where l.payroll_run_id = r.id group by l.analytic_distribution
+          union all
+          select v_charges, 'Employer contributions', sum(l.employer_contributions), l.analytic_distribution, 2
+            from accounting.payroll_line l where l.payroll_run_id = r.id group by l.analytic_distribution
+          union all
+          select v_social, 'Social security contributions', -sum(l.employee_contributions + l.employer_contributions), null, 3
+            from accounting.payroll_line l where l.payroll_run_id = r.id
+          union all
+          select v_tax, 'Income tax withheld', -sum(l.income_tax), null, 4 from accounting.payroll_line l where l.payroll_run_id = r.id
+          union all
+          select v_other, 'Other deductions', -sum(l.other_deductions), null, 5 from accounting.payroll_line l where l.payroll_run_id = r.id
+          union all
+          select v_net, 'Net pay', -sum(l.net_pay), null, 6 from accounting.payroll_line l where l.payroll_run_id = r.id) x
+   where x.amount <> 0
+   order by x.k;
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  update accounting.payroll_run set state = 'posted', journal_entry_id = v_entry where id = r.id;
+  perform core.emit('accounting.payroll_run.posted', 'accounting.payroll_run', r.id, jsonb_build_object('journal_entry_id', v_entry), r.company_id);
+  return v_entry;
+end $$;
+comment on function accounting.payroll_post(bigint) is '@action Post a payroll run as one entry, dated the run''s date (or the first open day), in totals so that no journal line names an employee: gross pay and employer contributions as expenses (payroll_wages_account_id, payroll_employer_charges_account_id, per analytic distribution), social security contributions (payroll_social_security_account_id), income tax withheld (payroll_tax_account_id), other deductions (payroll_deductions_account_id) and net pay (payroll_net_payable_account_id) as liabilities. The amounts per employee stay in the private payroll lines. Returns the entry id. [when state in (draft)]';
+
+create function accounting.payroll_cancel(p_payroll_run_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare r accounting.payroll_run;
+begin
+  perform core.require_row('accounting.payroll_run', p_payroll_run_id, 'write');
+  select * into r from accounting.payroll_run where id = p_payroll_run_id for update;
+  if r.state = 'cancelled' then return; end if;
+  if r.state = 'posted' then
+    perform core.trust_begin(); perform accounting.journal_entry_reverse(r.journal_entry_id, accounting.open_date(r.company_id, r.date), 'payroll run cancelled', true); perform core.trust_end();
+  end if;
+  update accounting.payroll_run set state = 'cancelled' where id = r.id;
+end $$;
+comment on function accounting.payroll_cancel(bigint) is '@action Cancel a payroll run (a posted one is reversed), so the corrected run can be imported again. [when state in (draft, posted)]';
+
 -- recruitment
 create function hr.applicant_hire(p_applicant_id bigint, p_start_date date default current_date, p_wage numeric default null) returns bigint
 language plpgsql set app.action = 'on' as $$

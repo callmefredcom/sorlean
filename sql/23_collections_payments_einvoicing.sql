@@ -439,6 +439,106 @@ end $$;
 comment on function accounting.dunning_letter_data(bigint) is 'Everything reports/reminder.typ needs to print the reminder letter of a customer (accounting.dunning row) as JSON: its overdue invoices, the level reached, open reminder fees and the account to pay to. Runs as the caller.';
 
 -- =====================================================================
+-- 1b. Doubtful receivables: a provision by age (accounting.bad_debt_rule), adjusted at each date to what the open
+--     overdue invoices call for, and the write-off of an invoice that will not be paid. The provision is on the amount
+--     without tax (the VAT on an unpaid invoice is recovered from the tax authority, not lost).
+-- =====================================================================
+create table accounting.bad_debt_rule (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  days_overdue int not null check (days_overdue >= 0),
+  percent    numeric not null check (percent > 0 and percent <= 100),
+  unique (company_id, days_overdue)
+);
+comment on table accounting.bad_debt_rule is 'Provision rate for doubtful receivables by age: an invoice overdue by at least days_overdue is provided for at percent of its open amount without tax (the rule with the most days that applies). Used by accounting.bad_debt_provision. | flags: audited';
+
+create function accounting.bad_debt_assessment(p_company_id bigint, p_as_of date default current_date)
+returns table (journal_line_id bigint, journal_entry_id bigint, entry_name text, party_id bigint, party_name text, due_on date, days_overdue int,
+               open_amount numeric, base numeric, percent numeric, provision numeric)
+language sql stable as $$
+  select l.id, m.id, m.name, p.id, p.name, coalesce(l.due_on, l.date), (p_as_of - coalesce(l.due_on, l.date))::int, l.balance_due,
+         round(l.balance_due * case when m.gross_total <> 0 then m.net_total / m.gross_total else 1 end, 2), r.percent,
+         round(round(l.balance_due * case when m.gross_total <> 0 then m.net_total / m.gross_total else 1 end, 2) * r.percent / 100.0, 2)
+    from accounting.journal_line l
+    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+    join accounting.account a on a.id = l.account_id and a.type = 'receivable'
+    left join core.party p on p.id = core.account_holder(l.party_id)
+    cross join lateral (select percent from accounting.bad_debt_rule b
+                         where b.company_id = p_company_id and b.days_overdue <= p_as_of - coalesce(l.due_on, l.date)
+                         order by b.days_overdue desc limit 1) r
+   where l.company_id = p_company_id and l.balance_due > 0 and l.date <= p_as_of
+   order by p.name, coalesce(l.due_on, l.date), l.id
+$$;
+comment on function accounting.bad_debt_assessment(bigint, date) is '@action The doubtful receivables at a date: each open customer item overdue enough for a bad debt rule, its open amount, the base without tax, the rate and the provision it calls for. Open amounts are today''s. Read-only.';
+
+create function accounting.bad_debt_provision(p_company_id bigint, p_as_of date default current_date) returns jsonb
+language plpgsql set app.action = 'on' as $$
+declare v_prov bigint; v_exp bigint; v_rel bigint; v_target numeric; v_current numeric; v_adj numeric; v_entry bigint; v_date date;
+begin
+  perform core.require('accounting', 'write');
+  perform accounting.require_company_access(p_company_id);
+  if not exists (select 1 from accounting.bad_debt_rule where company_id = p_company_id) then
+    perform core.fail('no_bad_debt_rules', 'the company has no bad debt rules', 'Add rows to accounting.bad_debt_rule, e.g. 90 days overdue: 50 percent.');
+  end if;
+  v_prov := accounting.setting_id(p_company_id, 'bad_debt_provision_account_id');
+  v_exp := accounting.setting_id(p_company_id, 'bad_debt_expense_account_id');
+  v_rel := coalesce(accounting.setting_id(p_company_id, 'bad_debt_release_account_id'), v_exp);
+  if v_prov is null or v_exp is null then
+    perform core.fail('missing_account', 'the bad debt accounts are not configured', 'Set the company settings bad_debt_provision_account_id and bad_debt_expense_account_id.');
+  end if;
+  select coalesce(sum(provision), 0) into v_target from accounting.bad_debt_assessment(p_company_id, p_as_of);
+  select coalesce(-sum(l.debit - l.credit), 0) into v_current
+    from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+   where l.account_id = v_prov and l.date <= p_as_of;
+  v_adj := v_target - v_current;
+  v_date := accounting.open_date(p_company_id, p_as_of);
+  if v_adj <> 0 then
+    v_entry := accounting.post_simple_entry(p_company_id, accounting.setting_id(p_company_id, 'misc_journal_id'), v_date,
+                 'Bad debt provision ' || to_char(p_as_of, 'YYYY-MM-DD'),
+                 jsonb_build_array(jsonb_build_object('account_id', case when v_adj > 0 then v_exp else v_rel end, 'debit', greatest(v_adj, 0), 'credit', greatest(-v_adj, 0)),
+                                   jsonb_build_object('account_id', v_prov, 'debit', greatest(-v_adj, 0), 'credit', greatest(v_adj, 0))));
+    perform core.emit('accounting.bad_debt.provisioned', 'accounting.journal_entry', v_entry, jsonb_build_object('target', v_target, 'adjustment', v_adj), p_company_id);
+  end if;
+  return jsonb_build_object('target', v_target, 'previous', v_current, 'adjustment', v_adj, 'journal_entry_id', v_entry, 'date', v_date);
+end $$;
+comment on function accounting.bad_debt_provision(bigint, date) is '@action Bring the provision for doubtful receivables to what accounting.bad_debt_assessment calls for at p_as_of: posts the difference (bad_debt_expense_account_id against bad_debt_provision_account_id, a release to bad_debt_release_account_id when it falls), dated p_as_of or the first open day. Run it at each period end. Returns {target, previous, adjustment, journal_entry_id, date}.';
+
+create function accounting.bad_debt_write_off(p_journal_entry_id bigint, p_date date default current_date, p_reason text default null) returns bigint
+language plpgsql set app.action = 'on' as $$
+declare m accounting.journal_entry; v_loss bigint; v_open numeric; v_entry bigint; v_lines bigint[];
+begin
+  perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
+  select * into m from accounting.journal_entry where id = p_journal_entry_id for update;
+  if m.state <> 'posted' or m.type not in ('customer_invoice', 'customer_receipt') then
+    perform core.fail('not_writable_off', 'only posted customer invoices are written off');
+  end if;
+  select coalesce(sum(l.balance_due), 0), array_agg(l.id) into v_open, v_lines
+    from accounting.journal_line l join accounting.account a on a.id = l.account_id and a.type = 'receivable'
+   where l.journal_entry_id = m.id and l.balance_due > 0;
+  if v_open <= 0 then perform core.fail('nothing_open', format('%s has nothing left to pay', m.name)); end if;
+  v_loss := coalesce(accounting.setting_id(m.company_id, 'bad_debt_loss_account_id'), accounting.setting_id(m.company_id, 'bad_debt_expense_account_id'));
+  if v_loss is null then
+    perform core.fail('missing_account', 'the bad debt loss account is not configured', 'Set the company setting bad_debt_loss_account_id (or bad_debt_expense_account_id).');
+  end if;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, currency_id, ref, origin)
+  values (m.company_id, accounting.setting_id(m.company_id, 'misc_journal_id'), 'entry', accounting.open_date(m.company_id, p_date),
+          (select currency_id from core.company where id = m.company_id), format('Bad debt %s%s', m.name, coalesce(': ' || p_reason, '')), m.name)
+  returning id into v_entry;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, party_id, name, debit, credit)
+  select v_entry, m.company_id, v_loss, m.party_id, 'Written off: ' || m.name, v_open, 0
+  union all
+  select v_entry, m.company_id, l.account_id, l.party_id, 'Written off: ' || m.name, 0, l.balance_due
+    from accounting.journal_line l where l.id = any(v_lines);
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  perform core.trust_begin();
+  perform accounting.reconcile(v_lines || array(select w.id from accounting.journal_line w where w.journal_entry_id = v_entry and w.credit > 0));
+  perform core.trust_end();
+  perform core.emit('accounting.bad_debt.written_off', 'accounting.journal_entry', m.id, jsonb_build_object('amount', v_open, 'entry_id', v_entry), m.company_id);
+  return v_entry;
+end $$;
+comment on function accounting.bad_debt_write_off(bigint, date, text) is '@action Write off what is left to pay on a posted customer invoice that will not be paid: the open amount goes to bad_debt_loss_account_id (default the bad debt expense account) and the invoice is settled. The next accounting.bad_debt_provision releases what was provided for it. Recover the VAT with the tax authority''s procedure (a credit note or the bad-debt relief box of the return). Returns the entry id.';
+
+-- =====================================================================
 -- 2. SEPA payment files
 --    Credit transfers: ISO 20022 pain.001.001.09 as profiled by the EPC
 --    "SEPA Credit Transfer Scheme Customer-to-PSP Implementation Guidelines"

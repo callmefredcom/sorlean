@@ -1,6 +1,6 @@
-# Reminders, SEPA files and e-invoicing
+# Reminders, doubtful receivables, SEPA files and e-invoicing
 
-Overdue invoices move through dunning levels with letters and fees, vendor payments and direct debits leave as SEPA files, and invoices go out as Peppol or Factur-X e-invoices.
+Overdue invoices move through dunning levels with letters and fees and are provided for when they become doubtful, vendor payments and direct debits leave as SEPA files, and invoices go out as Peppol or Factur-X e-invoices.
 
 ## Payment reminders (dunning)
 
@@ -44,6 +44,21 @@ When a customer reaches a level with `block_sales`, confirming a new sales order
 
 > [!NOTE]
 > Reminder e-mails are queued as deliveries like any other message. Sending them depends on your mail transport. Amounts are summed in company currency, and each invoice appears in its own currency.
+
+## Doubtful receivables
+
+Overdue invoices that may not be paid are provided for by age. Each company sets its rates in `accounting.bad_debt_rule`, for example 50 % from 90 days overdue and 100 % from 180 days; an invoice takes the rate of the rule with the most days that applies, on its open amount without tax (the VAT of an unpaid invoice is recovered from the tax authority, not lost).
+
+- `accounting.bad_debt_assessment` lists the doubtful items at a date: invoice, partner, days overdue, open amount, base, rate and provision.
+- `accounting.bad_debt_provision` brings the provision to that total at a date, usually each period end: it posts the difference on `bad_debt_expense_account_id` against `bad_debt_provision_account_id`, and a release to `bad_debt_release_account_id` when the total falls.
+- `accounting.bad_debt_write_off` writes off what is left on an invoice that will not be paid, to `bad_debt_loss_account_id`, and settles the invoice. The next provision releases what was set aside for it. Recover its VAT through the country's procedure (a credit note, or the bad-debt relief on the VAT return).
+
+The five localisation packs set the four accounts (Belgium: 409, 634, 6341 and 642).
+
+```http
+POST /accounting/actions/bad_debt_provision
+{"company_id": 1, "as_of": "2027-12-31"}
+```
 
 ## SEPA payment files
 

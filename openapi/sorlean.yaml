@@ -1709,6 +1709,219 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/bad_debt_assessment:
+    post:
+      operationId: accounting_bad_debt_assessment
+      tags:
+      - accounting
+      summary: The doubtful receivables at a date
+      description: 'The doubtful receivables at a date: each open customer item overdue enough for a bad debt rule, its open
+        amount, the base without tax, the rate and the provision it calls for. Open amounts are today''s. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.bad_debt_assessment
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                as_of:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - company_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        journal_line_id:
+                          type: integer
+                          format: int64
+                        journal_entry_id:
+                          type: integer
+                          format: int64
+                        entry_name:
+                          type: string
+                        party_id:
+                          type: integer
+                          format: int64
+                        party_name:
+                          type: string
+                        due_on:
+                          type: string
+                          format: date
+                        days_overdue:
+                          type: integer
+                        open_amount:
+                          type: number
+                        base:
+                          type: number
+                        percent:
+                          type: number
+                        provision:
+                          type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/bad_debt_provision:
+    post:
+      operationId: accounting_bad_debt_provision
+      tags:
+      - accounting
+      summary: Bring the provision for doubtful receivables to what accounting.bad_debt_assessment calls for at p_as_of
+      description: 'Bring the provision for doubtful receivables to what accounting.bad_debt_assessment calls for at p_as_of:
+        posts the difference (bad_debt_expense_account_id against bad_debt_provision_account_id, a release to bad_debt_release_account_id
+        when it falls), dated p_as_of or the first open day. Run it at each period end. Returns {target, previous, adjustment,
+        journal_entry_id, date}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.bad_debt_provision
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                as_of:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - company_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/bad_debt_write_off:
+    post:
+      operationId: accounting_bad_debt_write_off
+      tags:
+      - accounting
+      summary: Write off what is left to pay on a posted customer invoice that will not be paid
+      description: 'Write off what is left to pay on a posted customer invoice that will not be paid: the open amount goes
+        to bad_debt_loss_account_id (default the bad debt expense account) and the invoice is settled. The next accounting.bad_debt_provision
+        releases what was provided for it. Recover the VAT with the tax authority''s procedure (a credit note or the bad-debt
+        relief box of the return). Returns the entry id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.bad_debt_write_off
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                journal_entry_id:
+                  type: integer
+                  format: int64
+                  description: Id of the journal entry.
+                  x-references: accounting.journal_entry
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                reason:
+                  type: string
+                  description: Optional.
+              required:
+              - journal_entry_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/bank_auto_reconcile:
     post:
       operationId: accounting_bank_auto_reconcile
@@ -2824,6 +3037,83 @@ paths:
                         variance_percent:
                           type: number
                         committed:
+                          type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/cash_flow_statement:
+    post:
+      operationId: accounting_cash_flow_statement
+      tags:
+      - accounting
+      summary: Cash flow statement of a period, indirect method
+      description: 'Cash flow statement of a period, indirect method: the result, depreciation and amortisation, the change
+        in receivables, payables and other working capital (operating), purchases and sales of non-current assets (investing),
+        capital and borrowings (financing), and the change in cash from opening to closing. An account''s section follows
+        its type unless a tag says otherwise (cf_cash, cf_operating, cf_investing, cf_financing, e.g. cf_financing on a short-term
+        loan). Year-end closing entries are left out. The CHECK line is always zero. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.cash_flow_statement
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        section:
+                          type: string
+                        code:
+                          type: string
+                        name:
+                          type: string
+                        amount:
                           type: number
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -4332,6 +4622,64 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/journal_entry_approve:
+    post:
+      operationId: accounting_journal_entry_approve
+      tags:
+      - accounting
+      summary: Approve a draft vendor bill for posting (needed above the company's bill_approval_threshold)
+      description: 'Approve a draft vendor bill for posting (needed above the company''s bill_approval_threshold). Someone
+        other than who entered it, with accounting admin rights; a bill whose total changes afterwards needs approving again.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.journal_entry_approve
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                journal_entry_id:
+                  type: integer
+                  format: int64
+                  description: Id of the journal entry.
+                  x-references: accounting.journal_entry
+              required:
+              - journal_entry_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/journal_entry_blockers:
     post:
       operationId: accounting_journal_entry_blockers
@@ -4339,8 +4687,9 @@ paths:
       - accounting
       summary: Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how
       description: 'Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party,
-        a negative total, no line, a locked period, unbalanced lines, an archived account. The same checks, in the same order,
-        as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.
+        a negative total, no line, a locked period, unbalanced lines, an archived account, and the vendor bill controls (approval,
+        a duplicate invoice number, the three-way match with the purchase order). The same checks, in the same order, as accounting_journal_entry_post.
+        One row per problem; none means the entry can be posted. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -5490,6 +5839,208 @@ paths:
                   x-references: accounting.payment
               required:
               - payment_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/payroll_cancel:
+    post:
+      operationId: accounting_payroll_cancel
+      tags:
+      - accounting
+      summary: Cancel a payroll run (a posted one is reversed), so the corrected run can be imported again
+      description: 'Cancel a payroll run (a posted one is reversed), so the corrected run can be imported again.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.payroll_cancel
+      x-when:
+        state:
+        - draft
+        - posted
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payroll_run_id:
+                  type: integer
+                  format: int64
+                  description: Id of the payroll run.
+                  x-references: accounting.payroll_run
+              required:
+              - payroll_run_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/payroll_import:
+    post:
+      operationId: accounting_payroll_import
+      tags:
+      - accounting
+      summary: Import a payroll provider's run for a period
+      description: 'Import a payroll provider''s run for a period: p_lines = [{employee_id | badge_code | work_email, gross,
+        employer_contributions, employee_contributions, income_tax, other_deductions, net_pay, analytic_distribution}], each
+        with net_pay = gross - employee_contributions - income_tax - other_deductions (amounts in cents). One run per period
+        and source. Returns the run id, in draft: post it with accounting.payroll_post.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.payroll_import
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                period_start:
+                  type: string
+                  format: date
+                  description: Period start.
+                period_end:
+                  type: string
+                  format: date
+                  description: Period end.
+                lines:
+                  description: Lines.
+                date:
+                  type: string
+                  format: date
+                  description: Optional.
+                source:
+                  type: string
+                  description: Optional.
+              required:
+              - company_id
+              - period_start
+              - period_end
+              - lines
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/payroll_post:
+    post:
+      operationId: accounting_payroll_post
+      tags:
+      - accounting
+      summary: Post a payroll run as one entry, dated the run's date (or the first open day), in totals so that no…
+      description: 'Post a payroll run as one entry, dated the run''s date (or the first open day), in totals so that no journal
+        line names an employee: gross pay and employer contributions as expenses (payroll_wages_account_id, payroll_employer_charges_account_id,
+        per analytic distribution), social security contributions (payroll_social_security_account_id), income tax withheld
+        (payroll_tax_account_id), other deductions (payroll_deductions_account_id) and net pay (payroll_net_payable_account_id)
+        as liabilities. The amounts per employee stay in the private payroll lines. Returns the entry id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.payroll_post
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payroll_run_id:
+                  type: integer
+                  format: int64
+                  description: Id of the payroll run.
+                  x-references: accounting.payroll_run
+              required:
+              - payroll_run_id
       responses:
         '200':
           description: The result.
@@ -6728,6 +7279,93 @@ paths:
                 type: object
                 properties:
                   result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/withholding_report:
+    post:
+      operationId: accounting_withholding_report
+      tags:
+      - accounting
+      summary: Tax withheld in a period, per party and withholding tax
+      description: 'Tax withheld in a period, per party and withholding tax: the documents, the base and the amount withheld
+        (credit notes deducted). usage purchase: withheld from suppliers and owed to the tax authority (the basis of the withholding
+        return and of the certificates to suppliers); usage sale: withheld by customers. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.withholding_report
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        party_id:
+                          type: integer
+                          format: int64
+                        party_name:
+                          type: string
+                        party_vat:
+                          type: string
+                        tax_id:
+                          type: integer
+                          format: int64
+                        tax_name:
+                          type: string
+                        usage:
+                          type: string
+                        documents:
+                          type: integer
+                        base:
+                          type: number
+                        withheld:
+                          type: number
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8450,6 +9088,206 @@ paths:
       summary: Delete a asset
       description: Deletes a accounting.asset row. Refused with 409 while other rows reference it; documents with history
         (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/bad_debt_rules:
+    get:
+      operationId: accounting_bad_debt_rule_list
+      tags:
+      - accounting
+      summary: List bad debt rules
+      description: 'Provision rate for doubtful receivables by age: an invoice overdue by at least days_overdue is provided
+        for at percent of its open amount without tax (the rule with the most days that applies). Used by accounting.bad_debt_provision.
+
+
+        Returns a page of accounting.bad_debt_rule rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingBadDebtRule'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_bad_debt_rule_create
+      tags:
+      - accounting
+      summary: Create a bad debt rule
+      description: Creates a accounting.bad_debt_rule row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingBadDebtRuleInput'
+              - type: object
+                required:
+                - days_overdue
+                - percent
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBadDebtRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/bad_debt_rules/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_bad_debt_rule_get
+      tags:
+      - accounting
+      summary: Get a bad debt rule
+      description: Returns one accounting.bad_debt_rule row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBadDebtRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_bad_debt_rule_update
+      tags:
+      - accounting
+      summary: Update a bad debt rule
+      description: Changes the given fields of a accounting.bad_debt_rule row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingBadDebtRuleInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBadDebtRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_bad_debt_rule_delete
+      tags:
+      - accounting
+      summary: Delete a bad debt rule
+      description: Deletes a accounting.bad_debt_rule row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -12053,6 +12891,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where intercompany_entry_id equals this value.
+      - name: approved_by
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where approved_by equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/Order'
@@ -12103,7 +12948,9 @@ paths:
 
         `state` cannot be set here: draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft. `posted_at`
         cannot be set here: When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it
-        is put back to draft.'
+        is put back to draft. `approved_by` cannot be set here: Who approved the vendor bill for posting (accounting.journal_entry_approve),
+        needed above the company''s bill_approval_threshold. `approved_at` cannot be set here: When the vendor bill was approved.
+        `approved_total` cannot be set here: The total the approval covers: a bill changed afterwards needs approving again.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -13429,6 +14276,13 @@ paths:
           - edi
           - manual
         description: Only rows where invoice_send_method equals this value.
+      - name: withholding_tax_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where withholding_tax_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -15779,6 +16633,457 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/payroll_lines:
+    get:
+      operationId: accounting_payroll_line_list
+      tags:
+      - accounting
+      summary: List payroll lines
+      description: 'One employee''s pay in a payroll run: net pay = gross - employee contributions - income tax withheld -
+        other deductions; the employer''s contributions come on top.
+
+
+        Returns a page of accounting.payroll_line rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: payroll_run_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where payroll_run_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: employee_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where employee_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingPayrollLine'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_payroll_line_create
+      tags:
+      - accounting
+      summary: Create a payroll line
+      description: Creates a accounting.payroll_line row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingPayrollLineInput'
+              - type: object
+                required:
+                - payroll_run_id
+                - company_id
+                - employee_id
+                - net_pay
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPayrollLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/payroll_lines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_payroll_line_get
+      tags:
+      - accounting
+      summary: Get a payroll line
+      description: Returns one accounting.payroll_line row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPayrollLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_payroll_line_update
+      tags:
+      - accounting
+      summary: Update a payroll line
+      description: Changes the given fields of a accounting.payroll_line row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingPayrollLineInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPayrollLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_payroll_line_delete
+      tags:
+      - accounting
+      summary: Delete a payroll line
+      description: Deletes a accounting.payroll_line row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/payroll_runs:
+    get:
+      operationId: accounting_payroll_run_list
+      tags:
+      - accounting
+      summary: List payroll runs
+      description: 'A payroll run imported from a payroll provider for a period (accounting.payroll_import), posted as one
+        journal entry (accounting.payroll_post).
+
+
+        Returns a page of accounting.payroll_run rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Only rows where date equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - posted
+          - cancelled
+        description: Only rows where state equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingPayrollRun'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_payroll_run_create
+      tags:
+      - accounting
+      summary: Create a payroll run
+      description: 'Creates a accounting.payroll_run row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `state` cannot be set here: draft -> posted (accounting.payroll_post), or cancelled.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingPayrollRunInput'
+              - type: object
+                required:
+                - period_start
+                - period_end
+                - date
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPayrollRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/payroll_runs/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_payroll_run_get
+      tags:
+      - accounting
+      summary: Get a payroll run
+      description: Returns one accounting.payroll_run row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPayrollRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_payroll_run_update
+      tags:
+      - accounting
+      summary: Update a payroll run
+      description: Changes the given fields of a accounting.payroll_run row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingPayrollRunInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPayrollRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_payroll_run_delete
+      tags:
+      - accounting
+      summary: Delete a payroll run
+      description: Deletes a accounting.payroll_run row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/product_taxes:
     get:
       operationId: accounting_product_tax_list
@@ -17550,6 +18855,12 @@ paths:
         schema:
           type: string
         description: Only rows where code equals this value.
+      - name: is_withholding
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_withholding equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -77525,6 +78836,72 @@ components:
           - string
           - 'null'
           description: Internal note.
+    AccountingBadDebtRule:
+      type: object
+      description: 'Provision rate for doubtful receivables by age: an invoice overdue by at least days_overdue is provided
+        for at percent of its open amount without tax (the rule with the most days that applies). Used by accounting.bad_debt_provision.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        days_overdue:
+          type: integer
+          description: Days overdue.
+        percent:
+          type: number
+          description: Percent.
+    AccountingBadDebtRuleInput:
+      type: object
+      description: Writable fields of accounting.bad_debt_rule.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        days_overdue:
+          type: integer
+          description: Days overdue.
+        percent:
+          type: number
+          description: Percent.
     AccountingBankFeed:
       type: object
       description: 'Connection of a bank journal to its bank through a PSD2 account information service: statement lines are
@@ -80120,6 +81497,31 @@ components:
           x-references: accounting.journal_entry
           description: The customer invoice or credit note of another company of the group this vendor bill or credit note
             mirrors (accounting.intercompany_mirror). Id of a accounting.journal_entry row.
+        approved_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who approved the vendor bill for posting (accounting.journal_entry_approve), needed above the company's
+            bill_approval_threshold. Id of a core.app_user row.
+          readOnly: true
+          x-changed-by: action
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the vendor bill was approved.
+          readOnly: true
+          x-changed-by: action
+        approved_total:
+          type:
+          - number
+          - 'null'
+          description: 'The total the approval covers: a bill changed afterwards needs approving again.'
+          readOnly: true
+          x-changed-by: action
     AccountingJournalEntryInput:
       type: object
       description: Writable fields of accounting.journal_entry.
@@ -81108,6 +82510,15 @@ components:
           - string
           - 'null'
           description: Peppol endpoint.
+        withholding_tax_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax
+          description: 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld
+            by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of a
+            accounting.tax row.'
     AccountingPartyTermsInput:
       type: object
       description: Writable fields of accounting.party_terms.
@@ -81195,6 +82606,15 @@ components:
           - string
           - 'null'
           description: Peppol endpoint.
+        withholding_tax_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.tax
+          description: 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld
+            by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of a
+            accounting.tax row.'
     AccountingPayment:
       type: object
       description: Money received from (inbound) or sent to (outbound) a party, with its own journal entry. Normally created
@@ -82540,6 +83960,251 @@ components:
           description: Id of a accounting.payment_transaction row.
         provider_data:
           description: Provider data.
+    AccountingPayrollLine:
+      type: object
+      description: 'One employee''s pay in a payroll run: net pay = gross - employee contributions - income tax withheld -
+        other deductions; the employer''s contributions come on top.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        payroll_run_id:
+          type: integer
+          format: int64
+          x-references: accounting.payroll_run
+          description: Id of a accounting.payroll_run row.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        employee_id:
+          type: integer
+          format: int64
+          x-references: hr.employee
+          description: Id of a hr.employee row.
+        gross:
+          type: number
+          description: Gross.
+          default: 0
+        employer_contributions:
+          type: number
+          description: Employer contributions.
+          default: 0
+        employee_contributions:
+          type: number
+          description: Employee contributions.
+          default: 0
+        income_tax:
+          type: number
+          description: Income tax.
+          default: 0
+        other_deductions:
+          type: number
+          description: Deductions paid on the employee's behalf to others (attachment of earnings, union fees, pension top-ups).
+          default: 0
+        net_pay:
+          type: number
+          description: Net pay.
+        analytic_distribution:
+          description: Analytic distribution.
+    AccountingPayrollLineInput:
+      type: object
+      description: Writable fields of accounting.payroll_line.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        payroll_run_id:
+          type: integer
+          format: int64
+          x-references: accounting.payroll_run
+          description: Id of a accounting.payroll_run row.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        employee_id:
+          type: integer
+          format: int64
+          x-references: hr.employee
+          description: Id of a hr.employee row.
+        gross:
+          type: number
+          description: Gross.
+          default: 0
+        employer_contributions:
+          type: number
+          description: Employer contributions.
+          default: 0
+        employee_contributions:
+          type: number
+          description: Employee contributions.
+          default: 0
+        income_tax:
+          type: number
+          description: Income tax.
+          default: 0
+        other_deductions:
+          type: number
+          description: Deductions paid on the employee's behalf to others (attachment of earnings, union fees, pension top-ups).
+          default: 0
+        net_pay:
+          type: number
+          description: Net pay.
+        analytic_distribution:
+          description: Analytic distribution.
+    AccountingPayrollRun:
+      type: object
+      description: A payroll run imported from a payroll provider for a period (accounting.payroll_import), posted as one
+        journal entry (accounting.payroll_post).
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        period_start:
+          type: string
+          format: date
+          description: Period start.
+        period_end:
+          type: string
+          format: date
+          description: Period end.
+        date:
+          type: string
+          format: date
+          description: Accounting date of the entry (usually the last day of the period).
+        source:
+          type:
+          - string
+          - 'null'
+          description: 'Where the run comes from: the payroll provider and its reference.'
+        state:
+          type: string
+          enum:
+          - draft
+          - posted
+          - cancelled
+          description: draft -> posted (accounting.payroll_post), or cancelled.
+          readOnly: true
+          x-changed-by: action
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+    AccountingPayrollRunInput:
+      type: object
+      description: Writable fields of accounting.payroll_run.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Display name / title.
+        period_start:
+          type: string
+          format: date
+          description: Period start.
+        period_end:
+          type: string
+          format: date
+          description: Period end.
+        date:
+          type: string
+          format: date
+          description: Accounting date of the entry (usually the last day of the period).
+        source:
+          type:
+          - string
+          - 'null'
+          description: 'Where the run comes from: the payroll provider and its reference.'
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
     AccountingProductTax:
       type: object
       description: Default customer (usage sale) and vendor (usage purchase) taxes of a product.
@@ -83270,6 +84935,11 @@ components:
           - string
           - 'null'
           description: Stable key of the tax within its localisation pack (e.g. attn_VAT-OUT-21-L).
+        is_withholding:
+          type: boolean
+          description: 'A withholding tax: a negative rate kept back from the amount paid and owed to the tax authority (accounting.withholding_report),
+            not VAT.'
+          default: false
     AccountingTaxDistribution:
       type: object
       description: 'Where the tax amount is booked: share (factor_percent), account and tax-report tags, separately for invoices
@@ -83491,6 +85161,11 @@ components:
           - string
           - 'null'
           description: Stable key of the tax within its localisation pack (e.g. attn_VAT-OUT-21-L).
+        is_withholding:
+          type: boolean
+          description: 'A withholding tax: a negative rate kept back from the amount paid and owed to the tax authority (accounting.withholding_report),
+            not VAT.'
+          default: false
     AccountingTaxRegime:
       type: object
       description: Tax/account mapping applied for a class of parties (e.g. intra-EU B2B, export).

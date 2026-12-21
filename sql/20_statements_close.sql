@@ -396,6 +396,74 @@ end $$;
 comment on function accounting.statement(bigint, accounting.statement_kind, date, date, date, date) is '@action Balance sheet (p_report balance_sheet, cumulative to p_to; the unclosed result of the year sits in equity) or profit and loss (profit_loss, from p_from to p_to, without year-end closing entries) in the statutory layout of the company''s localisation pack, else a generic layout. One row per line in display order with its depth (level), kind (line, total or check) and amount, plus the same for the comparison period when p_compare_to is given. The last row (code check) is assets minus equity and liabilities, or the result of accounts the layout misses: 0 when the statement is complete. Read-only.';
 
 -- ---------------------------------------------------------------------
+-- Cash flow statement, indirect method (IAS 7): the period's result, adjusted for depreciation and the change in working
+-- capital, then investing and financing, adding up to the change in cash. Every balance-sheet account falls in one
+-- section by its type, or by a tag that overrides it (cf_cash, cf_operating, cf_investing, cf_financing); year-end closing
+-- entries are left out, so the statement reconciles to the change in cash by construction (line check, always zero).
+-- ---------------------------------------------------------------------
+create function accounting.cash_flow_section(p_type text, p_tags text[]) returns text language sql immutable as $$
+  select case when 'cf_cash' = any(p_tags) then 'cash' when 'cf_operating' = any(p_tags) then 'operating'
+              when 'cf_investing' = any(p_tags) then 'investing' when 'cf_financing' = any(p_tags) then 'financing'
+              when p_type = 'liquidity' then 'cash'
+              when accounting.is_result_type(p_type) then 'result'
+              when p_type in ('fixed_asset', 'non_current_asset') then 'investing'
+              when p_type in ('equity', 'current_year_result', 'non_current_liability', 'credit_card') then 'financing'
+              when p_type = 'memorandum' then 'none'
+              else 'operating' end
+$$;
+comment on function accounting.cash_flow_section(text, text[]) is 'The cash flow section of an account: by tag (cf_cash, cf_operating, cf_investing, cf_financing), else by type: liquidity is cash; fixed and other non-current assets investing; equity, long-term debt and credit cards financing; receivables, payables and other current items operating.';
+
+create function accounting.cash_flow_statement(p_company_id bigint, p_from date, p_to date)
+returns table (section text, code text, name text, amount numeric) language sql stable as $$
+  with l as (
+    select l.journal_entry_id, l.date, l.debit - l.credit as amount, a.type, accounting.cash_flow_section(a.type, a.tags) as section
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.account a on a.id = l.account_id
+     where l.company_id = p_company_id and l.date <= p_to
+       and not exists (select 1 from accounting.fiscal_year f where f.closing_entry_id = m.id)),
+  p as (select * from l where date >= p_from),
+  -- depreciation and amortisation: depreciation charges booked against fixed or other non-current assets
+  dep as (
+    select coalesce(sum(p.amount), 0) as amount from p
+     where p.type = 'depreciation'
+       and exists (select 1 from accounting.journal_line x join accounting.account xa on xa.id = x.account_id
+                    where x.journal_entry_id = p.journal_entry_id and accounting.cash_flow_section(xa.type, xa.tags) = 'investing')),
+  v as (
+    select -coalesce(sum(amount) filter (where section = 'result'), 0) as result,
+           -coalesce(sum(amount) filter (where section = 'operating' and type = 'receivable'), 0) as receivables,
+           -coalesce(sum(amount) filter (where section = 'operating' and type = 'payable'), 0) as payables,
+           -coalesce(sum(amount) filter (where section = 'operating' and type not in ('receivable', 'payable')), 0) as other_working,
+           -coalesce(sum(amount) filter (where section = 'investing'), 0) as investing,
+           -coalesce(sum(amount) filter (where section = 'financing' and type in ('equity', 'current_year_result')), 0) as equity,
+           -coalesce(sum(amount) filter (where section = 'financing' and type not in ('equity', 'current_year_result')), 0) as debt
+      from p),
+  c as (select coalesce(sum(amount) filter (where date < p_from and section = 'cash'), 0) as opening,
+               coalesce(sum(amount) filter (where section = 'cash'), 0) as closing from l)
+  select x.section, x.code, x.name, round(x.amount, 2)
+    from v, dep, c, lateral (values
+      (1, 'operating', 'OP-RESULT', 'Result of the period', v.result),
+      (2, 'operating', 'OP-DEPR', 'Depreciation and amortisation', dep.amount),
+      (3, 'operating', 'OP-RECEIVABLES', 'Change in trade receivables', v.receivables),
+      (4, 'operating', 'OP-PAYABLES', 'Change in trade payables', v.payables),
+      (5, 'operating', 'OP-OTHER', 'Change in other current assets and liabilities', v.other_working),
+      (6, 'operating', 'OPERATING', 'Cash flow from operating activities', v.result + dep.amount + v.receivables + v.payables + v.other_working),
+      (7, 'investing', 'INV-ASSETS', 'Purchases and sales of fixed and other non-current assets', v.investing - dep.amount),
+      (8, 'investing', 'INVESTING', 'Cash flow from investing activities', v.investing - dep.amount),
+      (9, 'financing', 'FIN-EQUITY', 'Capital contributions and distributions', v.equity),
+      (10, 'financing', 'FIN-DEBT', 'Borrowings and repayments', v.debt),
+      (11, 'financing', 'FINANCING', 'Cash flow from financing activities', v.equity + v.debt),
+      (12, 'cash', 'NET-CHANGE', 'Net change in cash', v.result + v.receivables + v.payables + v.other_working + v.investing + v.equity + v.debt),
+      (13, 'cash', 'CASH-OPENING', 'Cash at the start of the period', c.opening),
+      (14, 'cash', 'CASH-CLOSING', 'Cash at the end of the period', c.closing),
+      (15, 'cash', 'CHECK', 'Closing cash - opening cash - net change (always zero)',
+           c.closing - c.opening - (v.result + v.receivables + v.payables + v.other_working + v.investing + v.equity + v.debt))
+    ) as x(ord, section, code, name, amount)
+   order by x.ord
+$$;
+comment on function accounting.cash_flow_statement(bigint, date, date) is '@action Cash flow statement of a period, indirect method: the result, depreciation and amortisation, the change in receivables, payables and other working capital (operating), purchases and sales of non-current assets (investing), capital and borrowings (financing), and the change in cash from opening to closing. An account''s section follows its type unless a tag says otherwise (cf_cash, cf_operating, cf_investing, cf_financing, e.g. cf_financing on a short-term loan). Year-end closing entries are left out. The CHECK line is always zero. Read-only.';
+
+-- ---------------------------------------------------------------------
 -- French audit file (fichier des écritures comptables, FEC: article A47 A-1 of the Livre des procédures fiscales):
 -- every posted line of a period, with the opening balances (à-nouveaux) first, in the 18 columns the tax
 -- administration reads. accounting.fec_checks lists what an auditor's tool would flag; accounting.fec_export renders the file.

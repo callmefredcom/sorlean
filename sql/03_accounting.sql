@@ -158,8 +158,10 @@ create table accounting.party_terms (
   credit_limit numeric,
   invoice_send_method text check (invoice_send_method in ('email','post','peppol','edi','manual')),
   peppol_endpoint text,
-  unique (party_id, company_id)
+  unique (party_id, company_id),
+  withholding_tax_id bigint references accounting.tax
 );
+comment on column accounting.party_terms.withholding_tax_id is 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding).';
 comment on table accounting.party_terms is 'Per-company commercial settings of a party: accounts, payment terms, tax regime, price list, credit limit.';
 
 create table accounting.category_account (
@@ -224,11 +226,17 @@ create table accounting.journal_entry (
   posted_at  timestamptz,
   reverse_on date,
   intercompany_entry_id bigint references accounting.journal_entry,
+  approved_by bigint references core.app_user,
+  approved_at timestamptz,
+  approved_total numeric,
   constraint journal_entry_reverse_on_check check (reverse_on is null or (type = 'entry' and reverse_on > date))
 );
 comment on column accounting.journal_entry.posted_at is '[action-only] When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it is put back to draft.';
 comment on column accounting.journal_entry.posting_schedule is 'Post a draft automatically: at_date posts it on its date (the daily job accounting.posting_schedule); monthly, quarterly and yearly do the same and then repeat it, posting creates its recurring schedule (accounting.recurring_entry) with this entry as the model and first copy. no: posted by hand.';
 comment on column accounting.journal_entry.reverse_on is 'Accrual: posting the entry also posts its reversal on this date (after the entry''s own date; manual entries only). [label: Reverse on]';
+comment on column accounting.journal_entry.approved_by is '[action-only] Who approved the vendor bill for posting (accounting.journal_entry_approve), needed above the company''s bill_approval_threshold.';
+comment on column accounting.journal_entry.approved_at is '[action-only] When the vendor bill was approved.';
+comment on column accounting.journal_entry.approved_total is '[action-only] The total the approval covers: a bill changed afterwards needs approving again.';
 comment on column accounting.journal_entry.intercompany_entry_id is 'The customer invoice or credit note of another company of the group this vendor bill or credit note mirrors (accounting.intercompany_mirror). [label: Intercompany invoice]';
 comment on table accounting.journal_entry is 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt = sales side (prefix customer_*); vendor_bill, vendor_credit_note, vendor_receipt = purchase side (prefix vendor_*). For invoices you write only the product lines: tax lines, the receivable/payable lines and all totals are derived. | flags: audited';
 comment on column accounting.journal_entry.state is '[action-only] draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft.';
@@ -661,7 +669,11 @@ begin
   new.date := m.date;
   new.party_id := coalesce(new.party_id, m.party_id);
   if m.type <> 'entry' and new.kind = 'product' and new.tax_ids is null then
-    new.tax_ids := accounting.default_taxes(new.variant_id, case when m.type like 'customer_%' then 'sale' else 'purchase' end, m.company_id, m.tax_regime_id);
+    new.tax_ids := accounting.default_taxes(new.variant_id, case when m.type like 'customer_%' then 'sale' else 'purchase' end, m.company_id, m.tax_regime_id)
+                   -- the party's withholding tax, on its side of the document
+                   || coalesce((select array_agg(t.id) from accounting.party_terms pt join accounting.tax t on t.id = pt.withholding_tax_id and t.active
+                                 where pt.party_id = core.account_holder(m.party_id) and pt.company_id = m.company_id
+                                   and t.usage = case when m.type like 'customer_%' then 'sale' else 'purchase' end), '{}');
   end if;
   new.tax_ids := coalesce(new.tax_ids, '{}');
   if m.type <> 'entry' and new.kind = 'product' then
@@ -923,6 +935,64 @@ begin
   end if;
 end $$;
 
+-- Vendor bill controls (company settings): approval above bill_approval_threshold, a supplier invoice number used twice,
+-- and the three-way match of bill lines with their purchase order (bill_price_tolerance_percent, bill_quantity_tolerance_percent)
+create function accounting.bill_control_blockers(p_journal_entry_ids bigint[])
+returns table (journal_entry_id bigint, rank int, code text, message text, hint text, field text) language plpgsql stable as $$
+begin
+  return query
+  select m.id, 7, 'approval_required',
+         format('a bill of %s needs approval (threshold %s)', round(m.gross_total / m.currency_rate, 2), accounting.setting_text(m.company_id, 'bill_approval_threshold')),
+         case when m.approved_at is null then 'Ask an approver to approve it (accounting.journal_entry_approve).'
+              else 'The bill changed since it was approved: approve it again.' end, 'approved_by'
+    from accounting.journal_entry m
+   where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type in ('vendor_bill', 'vendor_receipt')
+     and accounting.setting_text(m.company_id, 'bill_approval_threshold') is not null
+     and m.gross_total / m.currency_rate >= accounting.setting_text(m.company_id, 'bill_approval_threshold')::numeric
+     and m.approved_total is distinct from m.gross_total;
+  return query
+  select m.id, 8, 'duplicate_bill', format('%s already has invoice %s from this vendor', d.name, m.ref),
+         'Check it is not the same invoice; if the vendor really reused the number, add a suffix to the reference.', 'ref'
+    from accounting.journal_entry m
+    join lateral (select x.id, coalesce(x.name, 'a draft bill') as name from accounting.journal_entry x
+                   where x.company_id = m.company_id and x.type = m.type and x.id <> m.id and x.state <> 'cancelled'
+                     and core.account_holder(x.party_id) = core.account_holder(m.party_id)
+                     and upper(regexp_replace(x.ref, '[^A-Za-z0-9]', '', 'g')) = upper(regexp_replace(m.ref, '[^A-Za-z0-9]', '', 'g'))
+                   order by x.id limit 1) d on true
+   where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type in ('vendor_bill', 'vendor_credit_note')
+     and regexp_replace(coalesce(m.ref, ''), '[^A-Za-z0-9]', '', 'g') <> '';
+  return query
+  select m.id, 9, 'over_billed',
+         format('%s: %s billed on the order, %s %s', coalesce(l.name, p.name), pl.billed_qty,
+                case when coalesce(p.billing_basis, 'receipt') = 'purchase' then 'ordered' else 'received' end,
+                case when coalesce(p.billing_basis, 'receipt') = 'purchase' then pl.quantity else pl.received_qty end),
+         'Bill what was received (or ordered), or raise the tolerance bill_quantity_tolerance_percent.', 'lines'
+    from accounting.journal_entry m
+    join accounting.journal_line l on l.journal_entry_id = m.id and l.kind = 'product' and l.purchase_order_line_id is not null
+    join purchasing.purchase_order_line pl on pl.id = l.purchase_order_line_id
+    join catalog.variant v on v.id = pl.variant_id join catalog.product p on p.id = v.product_id
+   where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type = 'vendor_bill'
+     and accounting.setting_text(m.company_id, 'bill_quantity_tolerance_percent') is not null
+     and pl.billed_qty > (case when coalesce(p.billing_basis, 'receipt') = 'purchase' then pl.quantity else pl.received_qty end)
+                         * (1 + accounting.setting_text(m.company_id, 'bill_quantity_tolerance_percent')::numeric / 100.0);
+  return query
+  select m.id, 10, 'price_above_order',
+         format('%s: billed at %s, ordered at %s', coalesce(l.name, p.name), round(l.unit_price * (1 - l.discount / 100.0), 4),
+                round(pl.unit_price * (1 - pl.discount / 100.0) * core.unit_convert(1, l.unit_id, pl.unit_id), 4)),
+         'Check the price with the vendor, or raise the tolerance bill_price_tolerance_percent.', 'lines'
+    from accounting.journal_entry m
+    join accounting.journal_line l on l.journal_entry_id = m.id and l.kind = 'product' and l.purchase_order_line_id is not null
+    join purchasing.purchase_order_line pl on pl.id = l.purchase_order_line_id
+    join purchasing.purchase_order o on o.id = pl.order_id and o.currency_id = m.currency_id
+    join catalog.variant v on v.id = pl.variant_id join catalog.product p on p.id = v.product_id
+   where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type = 'vendor_bill'
+     and accounting.setting_text(m.company_id, 'bill_price_tolerance_percent') is not null
+     and l.unit_price * (1 - l.discount / 100.0)
+         > pl.unit_price * (1 - pl.discount / 100.0) * core.unit_convert(1, l.unit_id, pl.unit_id)
+           * (1 + accounting.setting_text(m.company_id, 'bill_price_tolerance_percent')::numeric / 100.0);
+end $$;
+comment on function accounting.bill_control_blockers(bigint[]) is 'The vendor bill controls of accounting.journal_entry_blockers: approval above the company''s bill_approval_threshold (in company currency, gross), an invoice number (ref, ignoring spaces and punctuation) the vendor already used on another bill, and, when the tolerances are set, bill lines billing more than was received (or ordered) or above the order price.';
+
 create function accounting.journal_entry_blockers(p_journal_entry_ids bigint[])
 returns table (journal_entry_id bigint, code text, message text, hint text, field text) language sql stable as $$
   -- what stops each draft entry from being posted, in the order accounting.journal_entry_post checks it
@@ -951,9 +1021,11 @@ returns table (journal_entry_id bigint, code text, message text, hint text, fiel
            'Choose an active account on that line, or reactivate the account.', 'lines'
       from accounting.journal_entry m join accounting.journal_line l on l.journal_entry_id = m.id join accounting.account a on a.id = l.account_id and not a.active
      where m.id = any(p_journal_entry_ids) and m.state = 'draft' group by m.id
+    union all
+    select b.journal_entry_id, b.rank, b.code, b.message, b.hint, b.field from accounting.bill_control_blockers(p_journal_entry_ids) b
   ) x order by x.id, x.rank
 $$;
-comment on function accounting.journal_entry_blockers(bigint[]) is '@action Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party, a negative total, no line, a locked period, unbalanced lines, an archived account. The same checks, in the same order, as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.';
+comment on function accounting.journal_entry_blockers(bigint[]) is '@action Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party, a negative total, no line, a locked period, unbalanced lines, an archived account, and the vendor bill controls (approval, a duplicate invoice number, the three-way match with the purchase order). The same checks, in the same order, as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.';
 
 create function accounting.journal_entry_post(p_journal_entry_id bigint) returns text language plpgsql set app.action = 'on' as $$
 declare m accounting.journal_entry; j accounting.journal; v_diff numeric; v_prev text; v_name text; b record;
@@ -1043,6 +1115,25 @@ begin
   if not found then perform core.fail('entry_not_draft', 'only draft entries can be cancelled', 'Reset to draft first, or reverse a posted entry.'); end if;
 end $$;
 comment on function accounting.journal_entry_cancel(bigint) is '@action Cancel a draft entry (it keeps its number if it had one). [when state in (draft)]';
+
+create function accounting.journal_entry_approve(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
+declare m accounting.journal_entry; v_kind text;
+begin
+  perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
+  perform core.require('accounting', 'admin');
+  select * into m from accounting.journal_entry where id = p_journal_entry_id for update;
+  if m.state <> 'draft' or m.type not in ('vendor_bill', 'vendor_receipt') then
+    perform core.fail('not_approvable', 'only draft vendor bills are approved');
+  end if;
+  -- segregation of duties: the person who keyed the bill in does not approve it (agents and the system excepted)
+  select kind into v_kind from core.app_user where id = core.uid();
+  if m.created_by = core.uid() and coalesce(v_kind, 'internal') = 'internal' then
+    perform core.fail('approver_is_author', 'you entered this bill, so someone else approves it', 'Ask another approver.');
+  end if;
+  update accounting.journal_entry set approved_by = core.uid(), approved_at = now(), approved_total = m.gross_total where id = m.id;
+  perform core.emit('accounting.journal_entry.approved', 'accounting.journal_entry', m.id, jsonb_build_object('name', m.ref, 'gross_total', m.gross_total), m.company_id);
+end $$;
+comment on function accounting.journal_entry_approve(bigint) is '@action Approve a draft vendor bill for posting (needed above the company''s bill_approval_threshold). Someone other than who entered it, with accounting admin rights; a bill whose total changes afterwards needs approving again. [when state in (draft)]';
 
 create function accounting.refresh_payment_state(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
 declare v_res numeric; m accounting.journal_entry;

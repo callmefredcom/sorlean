@@ -349,7 +349,11 @@
         "bill",
         "general ledger",
         "bookkeeping",
-        "accounting overview"
+        "accounting overview",
+        "payroll",
+        "vendor bill approval",
+        "three-way match",
+        "duplicate invoice"
       ]
     },
     {
@@ -372,7 +376,10 @@
         "customer statement",
         "FEC",
         "fichier des écritures comptables",
-        "audit file"
+        "audit file",
+        "cash flow statement",
+        "cash flow",
+        "IAS 7"
       ]
     },
     {
@@ -418,7 +425,7 @@
     {
       "slug": "accounting-collections",
       "section": "Accounting",
-      "title": "Reminders, SEPA files and e-invoicing",
+      "title": "Reminders, doubtful receivables, SEPA files and e-invoicing",
       "summary": "Dunning levels, reminder letters and fees, SEPA credit transfers and direct debits, Peppol and Factur-X e-invoices.",
       "keywords": [
         "dunning",
@@ -433,7 +440,11 @@
         "peppol",
         "ubl",
         "factur-x",
-        "e-invoice"
+        "e-invoice",
+        "bad debt",
+        "doubtful receivables",
+        "provision",
+        "write-off"
       ]
     },
     {
@@ -476,7 +487,9 @@
         "exchange difference",
         "intercompany",
         "intercompany invoice",
-        "group reconciliation"
+        "group reconciliation",
+        "withholding tax",
+        "withholding"
       ]
     },
     {

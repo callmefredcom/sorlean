@@ -438,6 +438,32 @@ $$;
 comment on function accounting.intercompany_check(bigint, date) is '@action Intercompany balances of a parent company''s group at a date: for each pair of group companies and each currency of their documents, what the first company''s receivables and payables say the other owes (debit positive), what the other''s say, the difference (zero when the books agree) and the mirrored bills still in draft. It covers the companies of your request. Read-only.';
 
 -- ---------------------------------------------------------------------
+-- Withholding tax: an amount kept back from what is paid (on a contractor's or a non-resident's bill, or by a customer on
+-- our invoice) and paid to the tax authority instead. It is a tax with a negative rate flagged is_withholding: the bill's
+-- total is what the supplier receives, the withheld amount goes to the tax's account (a liability on bills, a
+-- receivable on invoices). A party's default (party_terms.withholding_tax_id) is added to its documents' lines.
+-- ---------------------------------------------------------------------
+alter table accounting.tax add column is_withholding boolean not null default false,
+  add constraint tax_withholding_negative check (not is_withholding or (amount < 0 and computation in ('percent', 'fixed')));
+comment on column accounting.tax.is_withholding is 'A withholding tax: a negative rate kept back from the amount paid and owed to the tax authority (accounting.withholding_report), not VAT.';
+
+create function accounting.withholding_report(p_company_id bigint, p_from date, p_to date)
+returns table (party_id bigint, party_name text, party_vat text, tax_id bigint, tax_name text, usage text, documents int, base numeric, withheld numeric)
+language sql stable as $$
+  select p.id, p.name, p.vat, t.id, t.name, t.usage, count(distinct m.id)::int,
+         sum(abs(coalesce(l.tax_base, 0)) * case when m.type like '%credit_note' then -1 else 1 end),
+         sum(abs(l.debit - l.credit) * case when m.type like '%credit_note' then -1 else 1 end)
+    from accounting.journal_line l
+    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+    join accounting.tax t on t.id = l.tax_id and t.is_withholding
+    left join core.party p on p.id = core.account_holder(m.party_id)
+   where l.company_id = p_company_id and l.kind = 'tax' and l.date between p_from and p_to
+   group by p.id, p.name, p.vat, t.id, t.name, t.usage
+   order by t.usage, p.name, t.name
+$$;
+comment on function accounting.withholding_report(bigint, date, date) is '@action Tax withheld in a period, per party and withholding tax: the documents, the base and the amount withheld (credit notes deducted). usage purchase: withheld from suppliers and owed to the tax authority (the basis of the withholding return and of the certificates to suppliers); usage sale: withheld by customers. Read-only.';
+
+-- ---------------------------------------------------------------------
 -- Jobs
 -- ---------------------------------------------------------------------
 insert into core.job (name, command, schedule) values ('accounting.oss_threshold_check', 'select accounting.oss_threshold_check()', '1 day');

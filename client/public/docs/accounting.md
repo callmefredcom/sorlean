@@ -11,7 +11,8 @@ SORlean keeps a complete double-entry ledger in PostgreSQL: invoices and bills d
 - **Multi-currency.** Invoices in any currency, revaluation of open items, settlement across currencies.
 - **Analytic accounting.** Dimensions, analytic accounts, distribution rules and analytic entries.
 - **Stock valuation.** Perpetual valuation keeps the stock accounts equal to the stock: goods received not invoiced, price differences, landed costs, average or FIFO cost. See [Stock valuation](#stock-valuation).
-- **Reports.** Trial balance, general ledger, partner ledgers, aged receivables and payables, invoice analysis, statutory statements, VAT returns and the French audit file (FEC).
+- **Reports.** Trial balance, general ledger, partner ledgers, aged receivables and payables, invoice analysis, statutory statements, the cash flow statement, VAT returns, withholding tax and the French audit file (FEC).
+- **Controls and payroll.** Vendor bill approval, duplicate invoices and the three-way match; doubtful receivables; payroll runs imported from a payroll provider.
 
 ## Stock valuation
 
@@ -26,16 +27,28 @@ Product categories with **perpetual** valuation keep the stock accounts in step 
 
 Limits: a bill posted before its goods are received books its whole price difference to price difference. Production books its components and its output together when the order is completed, so no value sits in work in progress at a period end.
 
+## Vendor bill controls
+
+Three checks stop a vendor bill from being posted until they are met. They are blockers, so a screen or an agent sees what is missing before anyone posts (`accounting.journal_entry_blockers`):
+
+- **Approval.** With the company setting `bill_approval_threshold`, a bill from that total (with tax, in company currency) needs `accounting.journal_entry_approve` by someone with accounting admin rights who did not enter it. A bill whose total changes afterwards needs approving again.
+- **The same invoice twice.** A vendor's invoice number (ignoring spaces, case and punctuation) already used on another of its bills is stopped. Always on.
+- **Three-way match.** With `bill_quantity_tolerance_percent`, a purchase order line cannot be billed for more than was received (or ordered, for products billed on order) plus the tolerance; with `bill_price_tolerance_percent`, a bill line cannot be priced above the order price plus the tolerance.
+
+## Payroll
+
+SORlean does not compute pay: a payroll provider does. `accounting.payroll_import` takes its run for a period, one line per employee (found by id, badge code or work e-mail): gross, employer and employee social contributions, income tax withheld, other deductions and net pay, which must add up. `accounting.payroll_post` books it as one entry in totals: gross pay and employer contributions as expenses (per analytic distribution), what is owed to social security, the tax authority, others and the employees as liabilities. No journal line names an employee: the amounts per employee stay in the payroll lines, which only those who may post entries see (and each employee their own). `accounting.payroll_cancel` reverses a run so a corrected one can be imported. The five localisation packs set the payroll accounts.
+
 ## Going further
 
 | Page | What it covers |
 |---|---|
-| [Statements, ledgers and year-end closing](/docs/accounting-statements) | Statutory balance sheet and profit and loss for BE, FR, LU, NL and GB, comparatives, general and partner ledgers, the French audit file (FEC), fiscal years, closing and reopening |
+| [Statements, ledgers and year-end closing](/docs/accounting-statements) | Statutory balance sheet and profit and loss for BE, FR, LU, NL and GB, comparatives, the cash flow statement, general and partner ledgers, the French audit file (FEC), fiscal years, closing and reopening |
 | [VAT returns and VIES checks](/docs/accounting-vat) | Official VAT return boxes, filing lifecycle and tax lock, Intervat XML and HMRC MTD exports, VIES checks |
 | [Fixed assets, deferrals, recurring entries and budgets](/docs/accounting-assets) | Depreciation schedules and postings, disposals, prepaid and deferred items, recurring entries and accruals, budget against actuals |
-| [Reminders, SEPA files and e-invoicing](/docs/accounting-collections) | Dunning levels, letters and fees, SEPA credit transfers and direct debits, Peppol and Factur-X |
+| [Reminders, doubtful receivables, SEPA files and e-invoicing](/docs/accounting-collections) | Dunning levels, letters and fees, provisions for doubtful receivables and write-offs, SEPA credit transfers and direct debits, Peppol and Factur-X |
 | [Bank reconciliation](/docs/accounting-bank) | Statement import (camt.053, CODA, MT940, OFX, CSV), explained match suggestions, auto-reconcile, matching rules, PSD2 bank feeds |
-| [Advanced taxes and consolidation](/docs/accounting-taxes) | Cash-basis VAT, early-payment discounts, rounding, cascading taxes, OSS, group consolidation, intercompany invoices |
+| [Advanced taxes and consolidation](/docs/accounting-taxes) | Cash-basis VAT, early-payment discounts, rounding, cascading taxes, OSS, withholding tax, group consolidation, intercompany invoices |
 
 ## The Finance page
 

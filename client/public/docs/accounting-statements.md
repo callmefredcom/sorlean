@@ -1,6 +1,6 @@
 # Statements, ledgers and year-end closing
 
-SORlean produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, closes fiscal years with a single action, and gives the general ledger, partner ledgers and the French audit file (FEC).
+SORlean produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, closes fiscal years with a single action, and gives the cash flow statement, the general ledger, partner ledgers and the French audit file (FEC).
 
 ## Balance sheet and profit and loss
 
@@ -90,6 +90,25 @@ POST /accounting/actions/fiscal_year_reopen
 
 The closing entry is reversed on the year end, the lock date returns to its value before the closing (at most the day before the year starts) and the year is `open` again; `accounting.fiscal_year.reopened` is emitted. Reopening is refused while a later year is closed (`next_year_closed`): reopen the latest year first. While a year is closed, the lock date cannot be moved back into it by hand.
 
+
+## Cash flow statement
+
+`accounting.cash_flow_statement` gives the cash flow of a period by the indirect method (IAS 7): the result, adjusted for depreciation and the change in working capital, then investing and financing, adding up to the change in cash.
+
+```http
+POST /accounting/actions/cash_flow_statement
+{"company_id": 1, "from": "2027-01-01", "to": "2027-12-31"}
+```
+
+| Line | What it holds |
+|---|---|
+| `OP-RESULT`, `OP-DEPR` | The result of the period, and depreciation and amortisation charged against fixed assets |
+| `OP-RECEIVABLES`, `OP-PAYABLES`, `OP-OTHER` | The change in trade receivables, trade payables and other current assets and liabilities (VAT, prepayments, accruals) |
+| `OPERATING`, `INVESTING`, `FINANCING` | The three sections; investing is fixed and other non-current assets, financing is equity, long-term debt and credit cards |
+| `NET-CHANGE`, `CASH-OPENING`, `CASH-CLOSING` | The change in cash, and the liquidity accounts at the start and end |
+| `CHECK` | Closing less opening less the net change: always zero |
+
+An account's section follows its type. A tag overrides it: `cf_cash` (a deposit that counts as cash), `cf_operating`, `cf_investing` or `cf_financing` (a short-term loan, for example). Year-end closing entries are left out, so the statement reconciles to the change in cash whatever the period.
 
 ## General ledger and partner ledger
 

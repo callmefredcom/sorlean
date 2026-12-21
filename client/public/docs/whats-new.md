@@ -2,6 +2,15 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 21 December 2026 — cash flow, doubtful receivables, withholding tax, payroll and bill controls
+
+- **Cash flow statement.** By the indirect method, reconciled to the change in cash, with account tags to place an account in another section. See [Cash flow statement](/docs/accounting-statements#cash-flow-statement).
+- **Doubtful receivables.** Rates by age, a provision adjusted at each period end on the amount without VAT, and write-offs of invoices that will not be paid. See [Doubtful receivables](/docs/accounting-collections#doubtful-receivables).
+- **Withholding tax.** A tax kept back from a supplier's payment (or by a customer), a party's default withholding tax, and the report per supplier. See [Withholding tax](/docs/accounting-taxes#withholding-tax).
+- **Payroll import.** A payroll provider's run imported per employee and posted in totals, salaries kept private. See [Payroll](/docs/accounting#payroll).
+- **Vendor bill controls.** Approval above a threshold by someone other than who entered the bill, the same invoice number twice stopped, and three-way match tolerances on quantity and price. See [Vendor bill controls](/docs/accounting#vendor-bill-controls).
+- **In the packs.** The five localisation packs set the bad debt and payroll accounts for new companies.
+
 ## 21 December 2026 — recurring entries, accruals and intercompany
 
 - **Recurring entries.** Copy a model entry, invoice or bill every month, quarter or year: posted, or left in draft to review, caught up by a daily job, dated on the first open day when a period is locked. See [Recurring entries and accruals](/docs/accounting-assets#recurring-entries-and-accruals).

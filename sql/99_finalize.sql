@@ -51,7 +51,20 @@ insert into core.setting_definition (key, data_type, description) values
  ('payment_reference_scheme', 'text', 'Structured payment reference put on customer invoices when they are posted: ogm (Belgian +++ddd/dddd/ddddd+++), rf (ISO 11649) or invoice_number. Default: ogm for Belgian companies, rf otherwise.'),
  ('sepa_creditor_id', 'text', 'SEPA creditor identifier used in direct-debit files (accounting.payment_batch_export).'),
  ('peppol_endpoint', 'text', 'The company''s own Peppol endpoint as "scheme:id" (e.g. 0208:0123456789), used in e-invoices.'),
- ('intercompany_bills', 'text', 'Customer invoices from another company of the group become vendor bills in this company (accounting.intercompany_mirror): draft, post, or unset (off).');
+ ('intercompany_bills', 'text', 'Customer invoices from another company of the group become vendor bills in this company (accounting.intercompany_mirror): draft, post, or unset (off).'),
+ ('bad_debt_provision_account_id', 'accounting.account id', 'Contra-asset account holding the provision for doubtful receivables (accounting.bad_debt_provision).'),
+ ('bad_debt_expense_account_id', 'accounting.account id', 'Expense account charged when the provision for doubtful receivables rises.'),
+ ('bad_debt_release_account_id', 'accounting.account id', 'Account credited when the provision for doubtful receivables falls (default: the bad debt expense account).'),
+ ('bad_debt_loss_account_id', 'accounting.account id', 'Expense account of receivables written off (accounting.bad_debt_write_off; default: the bad debt expense account).'),
+ ('payroll_wages_account_id', 'accounting.account id', 'Expense account of gross pay (accounting.payroll_post).'),
+ ('payroll_employer_charges_account_id', 'accounting.account id', 'Expense account of the employer''s social contributions (default: the wages account).'),
+ ('payroll_social_security_account_id', 'accounting.account id', 'Liability for employee and employer social contributions.'),
+ ('payroll_tax_account_id', 'accounting.account id', 'Liability for income tax withheld from pay (default: the social security account).'),
+ ('payroll_net_payable_account_id', 'accounting.account id', 'Liability for net pay owed to employees, in total (default: employee_payable_account_id).'),
+ ('payroll_deductions_account_id', 'accounting.account id', 'Liability for other deductions from pay (default: the net pay account).'),
+ ('bill_approval_threshold', 'numeric', 'Vendor bills from this total (with tax, in company currency) need approval before posting (accounting.journal_entry_approve). Unset: no approval.'),
+ ('bill_price_tolerance_percent', 'numeric', 'Three-way match: a bill line may exceed its purchase order price by at most this percent. Unset: prices are not checked.'),
+ ('bill_quantity_tolerance_percent', 'numeric', 'Three-way match: a purchase order line may be billed for at most this percent more than was received (or ordered, for products billed on order). Unset: quantities are not checked.');
 insert into core.setting_definition (key, level, data_type, description) values
  ('trash_retention_days', 'global', 'integer', 'Days a deleted row stays in the trash before core.purge_trash() removes it for good (default 30).'),
  ('activity_retention_days', 'global', 'integer', 'Days business events and audit entries are kept before core.purge_activity() deletes them (0 or unset: kept for ever).');
