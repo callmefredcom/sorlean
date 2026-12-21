@@ -397,8 +397,8 @@
     {
       "slug": "accounting-assets",
       "section": "Accounting",
-      "title": "Fixed assets, deferrals and budgets",
-      "summary": "Depreciation schedules, disposals, prepaid expenses and deferred revenue, and budgets against actuals.",
+      "title": "Fixed assets, deferrals, recurring entries and budgets",
+      "summary": "Depreciation schedules, disposals, prepaid expenses and deferred revenue, recurring entries and accruals, and budgets against actuals.",
       "keywords": [
         "fixed assets",
         "depreciation",
@@ -408,7 +408,11 @@
         "deferred revenue",
         "accruals",
         "budget",
-        "variance"
+        "variance",
+        "recurring entry",
+        "accrual",
+        "auto-reversing entry",
+        "month-end close"
       ]
     },
     {
@@ -459,7 +463,7 @@
       "slug": "accounting-taxes",
       "section": "Accounting",
       "title": "Advanced taxes and consolidation",
-      "summary": "Cash-basis VAT, early-payment discounts, rounding, cascading taxes, cross-currency settlement, the EU One-Stop Shop and group consolidation.",
+      "summary": "Cash-basis VAT, early-payment discounts, rounding, cascading taxes, cross-currency settlement, the EU One-Stop Shop, group consolidation and intercompany invoices.",
       "keywords": [
         "cash basis",
         "early payment discount",
@@ -469,7 +473,10 @@
         "distance sales",
         "consolidation",
         "group",
-        "exchange difference"
+        "exchange difference",
+        "intercompany",
+        "intercompany invoice",
+        "group reconciliation"
       ]
     },
     {

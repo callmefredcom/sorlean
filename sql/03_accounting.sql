@@ -221,9 +221,15 @@ create table accounting.journal_entry (
   sent_at    timestamptz,
   integrity_hash text,
   unique (company_id, journal_id, name),
-  posted_at  timestamptz
+  posted_at  timestamptz,
+  reverse_on date,
+  intercompany_entry_id bigint references accounting.journal_entry,
+  constraint journal_entry_reverse_on_check check (reverse_on is null or (type = 'entry' and reverse_on > date))
 );
 comment on column accounting.journal_entry.posted_at is '[action-only] When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it is put back to draft.';
+comment on column accounting.journal_entry.posting_schedule is 'Post a draft automatically: at_date posts it on its date (the daily job accounting.posting_schedule); monthly, quarterly and yearly do the same and then repeat it, posting creates its recurring schedule (accounting.recurring_entry) with this entry as the model and first copy. no: posted by hand.';
+comment on column accounting.journal_entry.reverse_on is 'Accrual: posting the entry also posts its reversal on this date (after the entry''s own date; manual entries only). [label: Reverse on]';
+comment on column accounting.journal_entry.intercompany_entry_id is 'The customer invoice or credit note of another company of the group this vendor bill or credit note mirrors (accounting.intercompany_mirror). [label: Intercompany invoice]';
 comment on table accounting.journal_entry is 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt = sales side (prefix customer_*); vendor_bill, vendor_credit_note, vendor_receipt = purchase side (prefix vendor_*). For invoices you write only the product lines: tax lines, the receivable/payable lines and all totals are derived. | flags: audited';
 comment on column accounting.journal_entry.state is '[action-only] draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft.';
 comment on column accounting.journal_entry.name is 'Document number, assigned from the journal sequence when posted.';
@@ -995,9 +1001,18 @@ begin
     from accounting.journal_line l, jsonb_each_text(l.analytic_distribution) d
    where l.journal_entry_id = m.id and l.analytic_distribution is not null;
   perform core.emit('accounting.journal_entry.posted', 'accounting.journal_entry', m.id, jsonb_build_object('name', v_name, 'type', m.type, 'gross_total', m.gross_total), m.company_id);
+  -- an accrual reverses itself on the day given (once: a reposted entry keeps the reversal it has)
+  if m.reverse_on is not null and not exists (select 1 from accounting.journal_entry where reversed_entry_id = m.id and state <> 'cancelled') then
+    perform core.trust_begin(); perform accounting.journal_entry_reverse(m.id, m.reverse_on, 'automatic reversal', true); perform core.trust_end();
+  end if;
+  -- a monthly, quarterly or yearly entry repeats: it is the first copy of its recurring schedule (sql/22_assets_deferrals_budgets.sql)
+  if m.posting_schedule in ('monthly', 'quarterly', 'yearly') and not exists (select 1 from accounting.recurring_entry where template_entry_id = m.id) then
+    insert into accounting.recurring_entry (company_id, name, template_entry_id, frequency, start_date, occurrences, last_entry_id)
+    values (m.company_id, coalesce(nullif(m.ref, ''), v_name), m.id, m.posting_schedule, m.date, 1, m.id);
+  end if;
   return v_name;
 end $$;
-comment on function accounting.journal_entry_post(bigint) is '@action Validate and post a draft journal entry, invoice or bill: checks balance and lock dates, assigns the document number, freezes the lines. Returns the number. [when state in (draft)]';
+comment on function accounting.journal_entry_post(bigint) is '@action Validate and post a draft journal entry, invoice or bill: checks balance and lock dates, assigns the document number, freezes the lines; an entry with reverse_on also gets its reversal posted on that date, and a monthly, quarterly or yearly posting_schedule creates its recurring schedule. Returns the number. [when state in (draft)]';
 
 create function accounting.journal_entry_reset_to_draft(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
 declare m accounting.journal_entry;
@@ -1009,6 +1024,11 @@ begin
   perform accounting.check_lock_date(m.company_id, m.date, (select type from accounting.journal where id = m.journal_id));
   if exists (select 1 from accounting.reconciliation r join accounting.journal_line l on l.id in (r.debit_line_id, r.credit_line_id) where l.journal_entry_id = m.id) then
     perform core.fail('entry_reconciled', 'the entry is reconciled', 'Call accounting.unreconcile on its lines first.');
+  end if;
+  if m.reverse_on is not null and exists (select 1 from accounting.journal_entry where reversed_entry_id = m.id and state = 'posted') then
+    perform core.fail('reversal_posted', 'the entry''s automatic reversal is posted',
+                      format('Reset and cancel its reversal %s first, or reverse the entry instead.',
+                             (select name from accounting.journal_entry where reversed_entry_id = m.id and state = 'posted' limit 1)));
   end if;
   delete from accounting.analytic_entry where journal_line_id in (select id from accounting.journal_line where journal_entry_id = m.id);
   update accounting.journal_entry set state = 'draft', posted_at = null where id = m.id;

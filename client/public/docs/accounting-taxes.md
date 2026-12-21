@@ -111,4 +111,22 @@ POST /accounting/actions/consolidated_trial_balance
 
 It covers the companies of your request, as row-level security applies to what it reads.
 
+
+## Intercompany invoices
+
+When one company of a group invoices another, the other's books need the bill. Set `intercompany_bills` in the receiving company's settings to `post` (or `draft`, to review each one), and every customer invoice or credit note posted to it by a company of the same group (`core.company.parent_id`, any depth) becomes a vendor bill or credit note there:
+
+- the same lines, quantities and prices, in the invoice's currency, dated like the invoice (the first open day when the receiving company's period is locked);
+- the VAT charged: each sale tax becomes the receiving company's purchase tax of the same rate, its default purchase tax first;
+- its own expense accounts and payment terms, the invoice number as reference, and `intercompany_entry_id` pointing to the invoice. One bill per invoice, however often the invoice is posted.
+
+`accounting.intercompany_check` shows, for each pair of group companies and each currency, what the first company's receivables and payables say the other owes, what the other's books say, the difference (zero when they agree) and the mirrored bills still in draft:
+
+```http
+POST /accounting/actions/intercompany_check
+{"parent_company_id": 1, "as_of": "2027-12-31"}
+```
+
+The closing checklist (`accounting.fiscal_year_prepare_close`) counts the pairs that do not agree, so they are settled before the year is closed and the group consolidated.
+
 ---

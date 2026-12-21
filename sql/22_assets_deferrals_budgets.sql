@@ -566,6 +566,124 @@ end $$;
 comment on function accounting.deferral_post(bigint, date) is '@action Post every deferral recognition line of the company dated on or before p_up_to (each once; a line in a locked period is posted on the first open day). Deferrals fully recognised become done. Runs as the job accounting.deferral_recognition. Returns the number of entries posted.';
 
 -- =====================================================================
+-- Recurring entries: a model entry, invoice or bill copied on a schedule (rent, subscriptions, month-end accruals)
+-- =====================================================================
+create table accounting.recurring_entry (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  name       text not null,
+  template_entry_id bigint not null references accounting.journal_entry,
+  frequency  text not null default 'monthly' check (frequency in ('monthly','quarterly','yearly')),
+  start_date date not null,
+  end_date   date,
+  next_date  date,
+  occurrences int not null default 0,
+  post       boolean not null default true,
+  reverse    boolean not null default false,
+  active     boolean not null default true,
+  last_entry_id bigint references accounting.journal_entry,
+  check (end_date is null or end_date >= start_date)
+);
+comment on table accounting.recurring_entry is 'A schedule that copies a model journal entry, customer invoice or vendor bill (template_entry_id) every month, quarter or year from start_date, to end_date when given. accounting.recurring_entry_generate makes what is due (the daily job does it for every schedule); an accrual (reverse) reverses itself the next day. | flags: audited';
+comment on column accounting.recurring_entry.template_entry_id is 'The entry, invoice or bill copied each time: its lines, party, journal, currency and reference. Taxes and totals of a copied invoice are computed again. [references accounting.journal_entry]';
+comment on column accounting.recurring_entry.start_date is 'Date of the first copy; the next ones fall on the same day of the month (the last day of a shorter month).';
+comment on column accounting.recurring_entry.next_date is 'Server computed: date of the next copy, empty once end_date is passed.';
+comment on column accounting.recurring_entry.occurrences is '[action-only] Copies made so far.';
+comment on column accounting.recurring_entry.post is 'Post each copy; otherwise it is left in draft to review.';
+comment on column accounting.recurring_entry.reverse is 'Accrual: each copy (a manual entry) reverses itself on the next day.';
+comment on column accounting.recurring_entry.last_entry_id is 'The latest copy.';
+
+create function accounting.recurring_date(p_start date, p_frequency text, p_n int) returns date language sql immutable as $$
+  -- counted from the start each time, so a schedule starting on the 31st keeps month ends (31 Jan, 28 Feb, 31 Mar ...)
+  select (p_start + p_n * case p_frequency when 'quarterly' then interval '3 months' when 'yearly' then interval '1 year' else interval '1 month' end)::date
+$$;
+comment on function accounting.recurring_date(date, text, int) is 'Date of copy p_n (0 = the first) of a schedule.';
+
+create function accounting.recurring_entry_before() returns trigger language plpgsql as $$
+declare t accounting.journal_entry;
+begin
+  select * into t from accounting.journal_entry where id = new.template_entry_id;
+  if t.company_id <> new.company_id then
+    perform core.fail('template_company', 'the model entry belongs to another company', 'Pick an entry of the same company.', 'template_entry_id');
+  end if;
+  if new.reverse and t.type <> 'entry' then
+    perform core.fail('reverse_entry_only', 'only manual entries can reverse themselves', 'Use a manual journal entry as the model of an accrual.', 'reverse');
+  end if;
+  new.next_date := accounting.recurring_date(new.start_date, new.frequency, new.occurrences);
+  if new.end_date is not null and new.next_date > new.end_date then new.next_date := null; end if;
+  return new;
+end $$;
+create trigger recurring_entry_before before insert or update on accounting.recurring_entry for each row execute function accounting.recurring_entry_before();
+
+create function accounting.recurring_entry_generate(p_recurring_entry_id bigint, p_up_to date default current_date) returns int
+language plpgsql set app.action = 'on' as $$
+declare r accounting.recurring_entry; t accounting.journal_entry; v_date date; v_new bigint; n int := 0;
+begin
+  perform core.require_row('accounting.recurring_entry', p_recurring_entry_id, 'write');
+  select * into r from accounting.recurring_entry where id = p_recurring_entry_id for update;
+  if not found then perform core.fail('not_found', format('recurring entry %s not found', p_recurring_entry_id)); end if;
+  if not r.active then return 0; end if;
+  select * into t from accounting.journal_entry where id = r.template_entry_id;
+  loop
+    v_date := accounting.recurring_date(r.start_date, r.frequency, r.occurrences);
+    exit when v_date > p_up_to or (r.end_date is not null and v_date > r.end_date);
+    -- a copy due in a locked period is made on the first open day
+    v_date := accounting.open_date(r.company_id, v_date, (select type from accounting.journal where id = t.journal_id));
+    insert into accounting.journal_entry (company_id, journal_id, type, date, invoiced_on, party_id, shipping_party_id, payment_term_id, tax_regime_id,
+                                          currency_id, ref, owner_id, origin, reverse_on)
+    values (t.company_id, t.journal_id, t.type, v_date, case when t.type <> 'entry' then v_date end, t.party_id, t.shipping_party_id, t.payment_term_id,
+            t.tax_regime_id, t.currency_id, concat_ws(' ', coalesce(nullif(t.ref, ''), r.name), to_char(v_date, 'YYYY-MM')), t.owner_id, r.name,
+            case when r.reverse then v_date + 1 end)
+    returning id into v_new;
+    if t.type = 'entry' then
+      insert into accounting.journal_line (journal_entry_id, company_id, kind, account_id, party_id, name, debit, credit, currency_id, foreign_amount, analytic_distribution)
+      select v_new, company_id, kind, account_id, party_id, name, debit, credit, currency_id, foreign_amount, analytic_distribution
+        from accounting.journal_line where journal_entry_id = t.id order by sequence, id;
+    else
+      insert into accounting.journal_line (journal_entry_id, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence)
+      select v_new, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence
+        from accounting.journal_line where journal_entry_id = t.id and kind in ('product','section','note') order by sequence, id;
+    end if;
+    if r.post then perform core.trust_begin(); perform accounting.journal_entry_post(v_new); perform core.trust_end(); end if;
+    r.occurrences := r.occurrences + 1;
+    update accounting.recurring_entry set occurrences = r.occurrences, last_entry_id = v_new where id = r.id;
+    perform core.emit('accounting.recurring_entry.generated', 'accounting.recurring_entry', r.id, jsonb_build_object('journal_entry_id', v_new, 'date', v_date), r.company_id);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+comment on function accounting.recurring_entry_generate(bigint, date) is '@action Make the copies of a recurring entry due up to p_up_to (default today), catching up any missed ones: each is dated on its schedule (the first open day when that period is locked), posted unless the schedule says to review it in draft, and reverses itself the next day for an accrual. Returns the number of copies made.';
+
+create function accounting.recurring_entry_run_due() returns int language plpgsql as $$
+declare r bigint; n int := 0;
+begin
+  for r in select id from accounting.recurring_entry where active and next_date <= current_date order by next_date, id loop
+    perform core.trust_begin(); n := n + accounting.recurring_entry_generate(r); perform core.trust_end();
+  end loop;
+  return n;
+end $$;
+comment on function accounting.recurring_entry_run_due() is 'Job: makes the copies due of every active recurring entry. Returns the number of copies made.';
+insert into core.job (name, command, schedule) values ('accounting.recurring_entries', 'select accounting.recurring_entry_run_due()', '1 day');
+
+create function accounting.posting_schedule_run() returns int language plpgsql as $$
+declare e record; n int := 0;
+begin
+  -- each draft on its own: one that cannot be posted stays in draft, says why, and does not hold up the others
+  for e in select id, company_id, name, ref from accounting.journal_entry
+            where state = 'draft' and posting_schedule <> 'no' and date <= current_date order by date, id loop
+    begin
+      perform core.trust_begin(); perform accounting.journal_entry_post(e.id); perform core.trust_end();
+      n := n + 1;
+    exception when others then
+      perform core.emit('accounting.journal_entry.posting_failed', 'accounting.journal_entry', e.id,
+                        jsonb_build_object('ref', e.ref, 'error', sqlerrm), e.company_id);
+    end;
+  end loop;
+  return n;
+end $$;
+comment on function accounting.posting_schedule_run() is 'Job: posts the drafts whose posting_schedule is not no and whose date has come, one by one. A draft that cannot be posted stays in draft and emits accounting.journal_entry.posting_failed with the reason. Returns the number posted.';
+
+-- =====================================================================
 -- Budgets
 -- =====================================================================
 create table accounting.budget (

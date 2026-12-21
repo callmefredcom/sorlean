@@ -48,7 +48,7 @@ Direct SQL is also easier to read and to verify. A permission is a policy you ca
 
 ## The contract is generated
 
-The OpenAPI 3.1 specification is not written; `tools/gen_openapi.py` produces it from the live catalog. Tables become resources, `CHECK` lists become enums, foreign keys become references, comments become descriptions, `@action` functions become operations. The result is 1,496 operations over 271 tables, 28 views and 220 actions, plus one self-contained spec per domain so an agent can load only what it needs.
+The OpenAPI 3.1 specification is not written; `tools/gen_openapi.py` produces it from the live catalog. Tables become resources, `CHECK` lists become enums, foreign keys become references, comments become descriptions, `@action` functions become operations. The result is 1,503 operations over 272 tables, 28 views and 222 actions, plus one self-contained spec per domain so an agent can load only what it needs.
 
 Schema and contract cannot drift apart, and the end-to-end tests validate every HTTP response against the generated spec.
 

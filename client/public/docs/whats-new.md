@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 21 December 2026 — recurring entries, accruals and intercompany
+
+- **Recurring entries.** Copy a model entry, invoice or bill every month, quarter or year: posted, or left in draft to review, caught up by a daily job, dated on the first open day when a period is locked. See [Recurring entries and accruals](/docs/accounting-assets#recurring-entries-and-accruals).
+- **Accruals that reverse themselves.** A manual entry with `reverse_on` posts its reversal on that date; a recurring accrual reverses each copy the next day.
+- **Scheduled drafts that repeat.** A draft whose `posting_schedule` is monthly, quarterly or yearly now repeats once posted (those values used to post it once). The daily job posts each due draft on its own: one that cannot be posted no longer stops the others, and accountants are told why.
+- **Intercompany invoices.** An invoice from one group company to another becomes a vendor bill in the other, with the VAT charged, and `accounting.intercompany_check` shows where the two sides' books disagree, also in the closing checklist. See [Intercompany invoices](/docs/accounting-taxes#intercompany-invoices).
+
 ## 21 December 2026 — ledgers and the French audit file
 
 - **General ledger and partner ledgers.** Per account, or per customer or vendor: the opening balance, every posted line and the running balance, from the API or any agent. See [General ledger and partner ledger](/docs/accounting-statements#general-ledger-and-partner-ledger).

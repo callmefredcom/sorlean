@@ -351,6 +351,93 @@ end $$;
 comment on function accounting.consolidated_trial_balance(bigint, date, date, bigint, boolean) is '@action Consolidated trial balance of a parent company and all its subsidiaries (core.company.parent_id, any depth) in one currency (default: the parent''s), using the parent''s exchange rates: assets and liabilities at the closing rate of p_to, income and expenses of the period at the period-average rate, equity and earlier results (RETAINED line) at historical rates, with the cumulative translation difference on the CTA line. Accounts are matched by code. With p_eliminate, balances between group companies (lines whose party is another group company) are eliminated and any mismatch shows on the IC-DIFF line. Columns: balance (translated), eliminated, consolidated = balance - eliminated. Read-only.';
 
 -- ---------------------------------------------------------------------
+-- Intercompany: a customer invoice of one group company to another is mirrored as a vendor bill in the other (when the
+-- receiving company asks for it, setting intercompany_bills), and accounting.intercompany_check shows, for each pair of
+-- group companies, what each side's books say the other owes, so differences are found before closing and consolidating.
+-- ---------------------------------------------------------------------
+create function accounting.group_root(p_company_id bigint) returns bigint language sql stable as $$
+  with recursive up as (
+    select c.id, c.parent_id, 0 as depth from core.company c where c.id = p_company_id
+    union all
+    select c.id, c.parent_id, up.depth + 1 from core.company c join up on c.id = up.parent_id where up.depth < 50)
+  select id from up order by depth desc limit 1
+$$;
+comment on function accounting.group_root(bigint) is 'The top parent company of a company''s group (the company itself when it has no parent).';
+
+create function accounting.intercompany_mirror(p_journal_entry_id bigint, p_payload jsonb default '{}') returns bigint
+language plpgsql set app.action = 'on' as $$
+declare m accounting.journal_entry; t core.company; v_journal bigint; v_date date; v_bill bigint;
+begin
+  select * into m from accounting.journal_entry where id = p_journal_entry_id;
+  if m.type not in ('customer_invoice', 'customer_credit_note') or m.state <> 'posted' then return null; end if;
+  select c.* into t from core.company c
+   where c.party_id = core.account_holder(m.party_id) and c.id <> m.company_id and accounting.group_root(c.id) = accounting.group_root(m.company_id);
+  if t.id is null or coalesce(t.settings ->> 'intercompany_bills', 'off') not in ('draft', 'post') then return null; end if;
+  if exists (select 1 from accounting.journal_entry where intercompany_entry_id = m.id and state <> 'cancelled') then return null; end if;
+  v_journal := coalesce(accounting.setting_id(t.id, 'purchase_journal_id'),
+                        (select id from accounting.journal where company_id = t.id and type = 'purchase' and active order by sequence, id limit 1));
+  if v_journal is null then perform core.fail('missing_journal', format('%s has no purchase journal for the intercompany bill', t.name)); end if;
+  -- dated like the invoice (the first open day when the receiving company's period is locked)
+  v_date := accounting.open_date(t.id, coalesce(m.invoiced_on, m.date), 'purchase');
+  insert into accounting.journal_entry (company_id, journal_id, type, party_id, currency_id, ref, origin, invoiced_on, date, intercompany_entry_id)
+  values (t.id, v_journal, case m.type when 'customer_invoice' then 'vendor_bill' else 'vendor_credit_note' end,
+          (select party_id from core.company where id = m.company_id), m.currency_id, m.name, m.name, v_date, v_date, m.id)
+  returning id into v_bill;
+  -- the same goods and prices, and the VAT that was charged: each sale tax becomes the receiving company's purchase tax
+  -- of the same rate (its default purchase tax first, then the product's); its own expense accounts
+  insert into accounting.journal_line (journal_entry_id, kind, name, variant_id, unit_id, quantity, unit_price, discount, sequence, tax_ids)
+  select v_bill, l.kind, l.name, l.variant_id, l.unit_id, l.quantity, l.unit_price, l.discount, l.sequence,
+         (select coalesce(array_agg(x.id), '{}')
+            from unnest(l.tax_ids) st(tax_id) join accounting.tax s on s.id = st.tax_id
+            cross join lateral (select pt.id from accounting.tax pt
+                                 where pt.company_id = t.id and pt.usage = 'purchase' and pt.active and pt.amount = s.amount
+                                   and pt.computation = s.computation and pt.tax_included = s.tax_included
+                                 order by (pt.id = accounting.setting_id(t.id, 'default_purchase_tax_id')) desc,
+                                          (pt.id = any(accounting.default_taxes(l.variant_id, 'purchase', t.id, null))) desc, pt.sequence, pt.id
+                                 limit 1) x)
+    from accounting.journal_line l where l.journal_entry_id = m.id and l.kind in ('product', 'section', 'note') order by l.sequence, l.id;
+  if t.settings ->> 'intercompany_bills' = 'post' then
+    perform core.trust_begin(); perform accounting.journal_entry_post(v_bill); perform core.trust_end();
+  end if;
+  perform core.emit('accounting.journal_entry.intercompany', 'accounting.journal_entry', v_bill, jsonb_build_object('invoice_id', m.id, 'invoice', m.name), t.id);
+  return v_bill;
+end $$;
+comment on function accounting.intercompany_mirror(bigint, jsonb) is 'Hook on accounting.journal_entry.posted: when a company posts a customer invoice or credit note to another company of its group whose setting intercompany_bills is draft or post, creates the vendor bill or credit note in that company (same lines and prices; each sale tax becomes its purchase tax of the same rate, so the bill shows the VAT charged; its own expense accounts; intercompany_entry_id pointing to the invoice), posted when the setting is post. Once per invoice. Returns the bill id.';
+insert into core.hook (topic, handler) values ('accounting.journal_entry.posted', 'accounting.intercompany_mirror');
+
+create function accounting.intercompany_check(p_parent_company_id bigint, p_as_of date default current_date)
+returns table (company_id bigint, company_name text, counterpart_id bigint, counterpart_name text, currency text,
+               balance numeric, counterpart_balance numeric, difference numeric, draft_mirrors int)
+language sql stable as $$
+  -- per pair of group companies and per currency of their documents: what each side's receivables and payables say
+  with recursive grp as (
+    select c.id, c.name, c.party_id from core.company c where c.id = p_parent_company_id
+    union all
+    select c.id, c.name, c.party_id from core.company c join grp on c.parent_id = grp.id),
+  bal as (
+    select l.company_id as a, g2.id as b, l.currency_id, sum(l.foreign_amount) as amount
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.account acc on acc.id = l.account_id and acc.type in ('receivable', 'payable')
+      join grp g1 on g1.id = l.company_id
+      join grp g2 on g2.party_id = core.account_holder(l.party_id) and g2.id <> g1.id
+     where l.date <= p_as_of
+     group by 1, 2, 3),
+  pairs as (
+    select least(a, b) as x, greatest(a, b) as y, currency_id from bal group by 1, 2, 3)
+  select g1.id, g1.name, g2.id, g2.name, cur.code, coalesce(ab.amount, 0), coalesce(ba.amount, 0), coalesce(ab.amount, 0) + coalesce(ba.amount, 0),
+         (select count(*)::int from accounting.journal_entry d join accounting.journal_entry i on i.id = d.intercompany_entry_id
+           where d.state = 'draft' and ((d.company_id = g1.id and i.company_id = g2.id) or (d.company_id = g2.id and i.company_id = g1.id)))
+    from pairs p
+    join grp g1 on g1.id = p.x join grp g2 on g2.id = p.y
+    join core.currency cur on cur.id = p.currency_id
+    left join bal ab on ab.a = p.x and ab.b = p.y and ab.currency_id = p.currency_id
+    left join bal ba on ba.a = p.y and ba.b = p.x and ba.currency_id = p.currency_id
+   order by g1.id, g2.id, cur.code
+$$;
+comment on function accounting.intercompany_check(bigint, date) is '@action Intercompany balances of a parent company''s group at a date: for each pair of group companies and each currency of their documents, what the first company''s receivables and payables say the other owes (debit positive), what the other''s say, the difference (zero when the books agree) and the mirrored bills still in draft. It covers the companies of your request. Read-only.';
+
+-- ---------------------------------------------------------------------
 -- Jobs
 -- ---------------------------------------------------------------------
 insert into core.job (name, command, schedule) values ('accounting.oss_threshold_check', 'select accounting.oss_threshold_check()', '1 day');

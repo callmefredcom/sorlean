@@ -1,6 +1,6 @@
-# Fixed assets, deferrals and budgets
+# Fixed assets, deferrals, recurring entries and budgets
 
-Track equipment from the vendor bill to its disposal, spread prepaid costs and advance billing over the months they cover, and compare a monthly budget with what the books say.
+Track equipment from the vendor bill to its disposal, spread prepaid costs and advance billing over the months they cover, repeat entries and accruals on a schedule, and compare a monthly budget with what the books say.
 
 ## Fixed assets
 
@@ -104,6 +104,24 @@ POST /accounting/actions/deferral_post
 ```
 
 Each due line becomes an entry moving its share back to the expense or income account, with the source line's analytic split. Lines are posted once, a line in a locked period goes to the first open day, and a deferral whose lines are all posted becomes `done`. The job `accounting.deferral_recognition` runs it for every company on the first of each month.
+
+## Recurring entries and accruals
+
+A **recurring entry** copies a model every month, quarter or year: rent, a subscription, a management fee, a month-end accrual. The model is any journal entry, customer invoice or vendor bill (usually left in draft, it is never posted itself); each copy takes its lines, party, journal and currency, and an invoice's taxes and totals are computed again.
+
+```http
+POST /accounting/recurring_entries
+{"name": "Accrued accountancy fees", "template_entry_id": 812, "frequency": "monthly", "start_date": "2027-01-31", "end_date": "2027-12-31", "reverse": true}
+```
+
+- **Dates.** Copies fall on the start date's day of the month, the last day of a shorter month (31 January, 28 February, 31 March). A copy due in a locked period is made on the first open day. `next_date` shows the next one; it is empty once `end_date` is passed.
+- **Posted or reviewed.** Copies are posted unless `post` is false; then they wait in draft.
+- **Accruals.** With `reverse`, each copy (a manual entry) reverses itself on the next day, so a month end carries only that month's accrual.
+- **Running it.** The job `accounting.recurring_entries` makes what is due every day, catching up missed copies; `POST /accounting/actions/recurring_entry_generate` with `{"recurring_entry_id": 4, "up_to": "2027-03-31"}` does it on demand. Each copy emits `accounting.recurring_entry.generated`.
+
+A single draft can also be scheduled with `posting_schedule`: `at_date` posts it on its date (the daily job `accounting.posting_schedule`), and `monthly`, `quarterly` or `yearly` do the same and then repeat it: posting the entry creates its recurring schedule, with the entry as the model and first copy. The job posts each due draft on its own; one that cannot be posted (unbalanced, in a locked period) stays in draft and emits `accounting.journal_entry.posting_failed` with the reason, which accountants are notified of.
+
+Any manual entry can reverse itself without a schedule: set `reverse_on` (a date after the entry's own) before posting it, and posting also posts the reversal on that date. An entry whose automatic reversal is posted is not put back to draft: reset and cancel the reversal first, or reverse the entry.
 
 ## Budgets
 

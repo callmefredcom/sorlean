@@ -50,7 +50,8 @@ insert into core.setting_definition (key, data_type, description) values
  ('oss_opt_in', 'boolean', 'Apply destination VAT on EU distance sales from the first euro, without waiting for the EUR 10,000 threshold.'),
  ('payment_reference_scheme', 'text', 'Structured payment reference put on customer invoices when they are posted: ogm (Belgian +++ddd/dddd/ddddd+++), rf (ISO 11649) or invoice_number. Default: ogm for Belgian companies, rf otherwise.'),
  ('sepa_creditor_id', 'text', 'SEPA creditor identifier used in direct-debit files (accounting.payment_batch_export).'),
- ('peppol_endpoint', 'text', 'The company''s own Peppol endpoint as "scheme:id" (e.g. 0208:0123456789), used in e-invoices.');
+ ('peppol_endpoint', 'text', 'The company''s own Peppol endpoint as "scheme:id" (e.g. 0208:0123456789), used in e-invoices.'),
+ ('intercompany_bills', 'text', 'Customer invoices from another company of the group become vendor bills in this company (accounting.intercompany_mirror): draft, post, or unset (off).');
 insert into core.setting_definition (key, level, data_type, description) values
  ('trash_retention_days', 'global', 'integer', 'Days a deleted row stays in the trash before core.purge_trash() removes it for good (default 30).'),
  ('activity_retention_days', 'global', 'integer', 'Days business events and audit entries are kept before core.purge_activity() deletes them (0 or unset: kept for ever).');
@@ -635,7 +636,7 @@ select r.id, n.pattern from core.role r join (values
  ('employee','core.workflow.task.assigned'),
  ('sales_user','sales.sales_order.confirmed'), ('sales_user','crm.lead.won'),
  ('sales_manager','sales.%'), ('sales_manager','crm.lead.%'),
- ('accountant','accounting.journal_entry.posted'), ('accountant','accounting.journal_entry.paid'), ('accountant','accounting.payment.posted'), ('accountant','hr.expense.submitted'),
+ ('accountant','accounting.journal_entry.posted'), ('accountant','accounting.journal_entry.paid'), ('accountant','accounting.journal_entry.posting_failed'), ('accountant','accounting.payment.posted'), ('accountant','hr.expense.submitted'),
  ('billing','accounting.payment.posted'), ('billing','accounting.journal_entry.paid'),
  ('inventory_user','inventory.transfer.done'), ('inventory_user','purchasing.purchase_order.confirmed'), ('inventory_user','mfg.production_order.confirmed'),
  ('purchase_user','purchasing.%'),
@@ -653,7 +654,7 @@ insert into comms.activity_type (code, name, category, default_delay, sequence) 
 insert into core.job (name, command, schedule) values
  ('inventory.replenish', 'select inventory.replenish()', '1 day'),
  ('hr.accrue_leaves', 'select hr.accrue_leaves()', '1 day'),
- ('accounting.posting_schedule', $$select accounting.journal_entry_post(id) from accounting.journal_entry where state = 'draft' and posting_schedule <> 'no' and date <= current_date$$, '1 day'),
+ ('accounting.posting_schedule', 'select accounting.posting_schedule_run()', '1 day'),
  ('hr.expire_contracts', $$update hr.contract set state = 'expired' where state = 'running' and upper(valid) <= current_date$$, '1 day'),
  ('core.purge_idempotency_keys', $$delete from core.idempotency_key where created_at < now() - interval '2 days'$$, '1 day'),
  ('core.purge_trash', 'select core.purge_trash()', '1 day'),

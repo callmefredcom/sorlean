@@ -3976,8 +3976,8 @@ paths:
       - accounting
       summary: Mark a fiscal year as being closed (year-end adjustments in progress) and return the checklist
       description: 'Mark a fiscal year as being closed (year-end adjustments in progress) and return the checklist: draft
-        entries and unreconciled bank statement lines in the year, open earlier years, and the result so far. Nothing is locked
-        yet.
+        entries and unreconciled bank statement lines in the year, open earlier years, intercompany balances that do not agree
+        with another group company (accounting.intercompany_check), and the result so far. Nothing is locked yet.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -4250,6 +4250,88 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/intercompany_check:
+    post:
+      operationId: accounting_intercompany_check
+      tags:
+      - accounting
+      summary: Intercompany balances of a parent company's group at a date
+      description: 'Intercompany balances of a parent company''s group at a date: for each pair of group companies and each
+        currency of their documents, what the first company''s receivables and payables say the other owes (debit positive),
+        what the other''s say, the difference (zero when the books agree) and the mirrored bills still in draft. It covers
+        the companies of your request. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.intercompany_check
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parent_company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the parent company.
+                  x-references: core.company
+                as_of:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - parent_company_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        company_id:
+                          type: integer
+                          format: int64
+                        company_name:
+                          type: string
+                        counterpart_id:
+                          type: integer
+                          format: int64
+                        counterpart_name:
+                          type: string
+                        currency:
+                          type: string
+                        balance:
+                          type: number
+                        counterpart_balance:
+                          type: number
+                        difference:
+                          type: number
+                        draft_mirrors:
+                          type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/journal_entry_blockers:
     post:
       operationId: accounting_journal_entry_blockers
@@ -4384,7 +4466,8 @@ paths:
       - accounting
       summary: Validate and post a draft journal entry, invoice or bill
       description: 'Validate and post a draft journal entry, invoice or bill: checks balance and lock dates, assigns the document
-        number, freezes the lines. Returns the number.
+        number, freezes the lines; an entry with reverse_on also gets its reversal posted on that date, and a monthly, quarterly
+        or yearly posting_schedule creates its recurring schedule. Returns the number.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -5480,6 +5563,68 @@ paths:
                   result:
                     type:
                     - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/recurring_entry_generate:
+    post:
+      operationId: accounting_recurring_entry_generate
+      tags:
+      - accounting
+      summary: Make the copies of a recurring entry due up to p_up_to (default today), catching up any missed ones
+      description: 'Make the copies of a recurring entry due up to p_up_to (default today), catching up any missed ones: each
+        is dated on its schedule (the first open day when that period is locked), posted unless the schedule says to review
+        it in draft, and reverses itself the next day for an accrual. Returns the number of copies made.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.recurring_entry_generate
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recurring_entry_id:
+                  type: integer
+                  format: int64
+                  description: Id of the recurring entry.
+                  x-references: accounting.recurring_entry
+                up_to:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - recurring_entry_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
                     - 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -11901,6 +12046,13 @@ paths:
           - quarterly
           - yearly
         description: Only rows where posting_schedule equals this value.
+      - name: intercompany_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where intercompany_entry_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/Order'
@@ -15894,6 +16046,260 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
+  /accounting/recurring_entries:
+    get:
+      operationId: accounting_recurring_entry_list
+      tags:
+      - accounting
+      summary: List recurring entries
+      description: 'A schedule that copies a model journal entry, customer invoice or vendor bill (template_entry_id) every
+        month, quarter or year from start_date, to end_date when given. accounting.recurring_entry_generate makes what is
+        due (the daily job does it for every schedule); an accrual (reverse) reverses itself the next day.
+
+
+        Returns a page of accounting.recurring_entry rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: template_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where template_entry_id equals this value.
+      - name: frequency
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - monthly
+          - quarterly
+          - yearly
+        description: Only rows where frequency equals this value.
+      - name: post
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where post equals this value.
+      - name: reverse
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where reverse equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - name: last_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where last_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingRecurringEntry'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_recurring_entry_create
+      tags:
+      - accounting
+      summary: Create a recurring entry
+      description: 'Creates a accounting.recurring_entry row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `occurrences` cannot be set here: Copies made so far.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingRecurringEntryInput'
+              - type: object
+                required:
+                - name
+                - template_entry_id
+                - start_date
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingRecurringEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/recurring_entries/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_recurring_entry_get
+      tags:
+      - accounting
+      summary: Get a recurring entry
+      description: Returns one accounting.recurring_entry row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingRecurringEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_recurring_entry_update
+      tags:
+      - accounting
+      summary: Update a recurring entry
+      description: Changes the given fields of a accounting.recurring_entry row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingRecurringEntryInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingRecurringEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_recurring_entry_delete
+      tags:
+      - accounting
+      summary: Delete a recurring entry
+      description: Deletes a accounting.recurring_entry row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/report_lines:
     get:
       operationId: accounting_report_line_list
@@ -79673,7 +80079,9 @@ components:
           - monthly
           - quarterly
           - yearly
-          description: Posting schedule.
+          description: 'Post a draft automatically: at_date posts it on its date (the daily job accounting.posting_schedule);
+            monthly, quarterly and yearly do the same and then repeat it, posting creates its recurring schedule (accounting.recurring_entry)
+            with this entry as the model and first copy. no: posted by hand.'
           default: 'no'
         sent_at:
           type:
@@ -79695,6 +80103,23 @@ components:
             put back to draft.'
           readOnly: true
           x-changed-by: action
+        reverse_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          x-label: Reverse on
+          description: 'Accrual: posting the entry also posts its reversal on this date (after the entry''s own date; manual
+            entries only).'
+        intercompany_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-label: Intercompany invoice
+          x-references: accounting.journal_entry
+          description: The customer invoice or credit note of another company of the group this vendor bill or credit note
+            mirrors (accounting.intercompany_mirror). Id of a accounting.journal_entry row.
     AccountingJournalEntryInput:
       type: object
       description: Writable fields of accounting.journal_entry.
@@ -79841,7 +80266,9 @@ components:
           - monthly
           - quarterly
           - yearly
-          description: Posting schedule.
+          description: 'Post a draft automatically: at_date posts it on its date (the daily job accounting.posting_schedule);
+            monthly, quarterly and yearly do the same and then repeat it, posting creates its recurring schedule (accounting.recurring_entry)
+            with this entry as the model and first copy. no: posted by hand.'
           default: 'no'
         sent_at:
           type:
@@ -79854,6 +80281,23 @@ components:
           - string
           - 'null'
           description: Integrity hash.
+        reverse_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          x-label: Reverse on
+          description: 'Accrual: posting the entry also posts its reversal on this date (after the entry''s own date; manual
+            entries only).'
+        intercompany_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-label: Intercompany invoice
+          x-references: accounting.journal_entry
+          description: The customer invoice or credit note of another company of the group this vendor bill or credit note
+            mirrors (accounting.intercompany_mirror). Id of a accounting.journal_entry row.
     AccountingJournalInput:
       type: object
       description: Writable fields of accounting.journal.
@@ -82214,6 +82658,167 @@ components:
           - 'null'
           format: date
           description: Max date.
+    AccountingRecurringEntry:
+      type: object
+      description: A schedule that copies a model journal entry, customer invoice or vendor bill (template_entry_id) every
+        month, quarter or year from start_date, to end_date when given. accounting.recurring_entry_generate makes what is
+        due (the daily job does it for every schedule); an accrual (reverse) reverses itself the next day.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        template_entry_id:
+          type: integer
+          format: int64
+          x-references: accounting.journal_entry
+          description: 'The entry, invoice or bill copied each time: its lines, party, journal, currency and reference. Taxes
+            and totals of a copied invoice are computed again. Id of a accounting.journal_entry row.'
+        frequency:
+          type: string
+          enum:
+          - monthly
+          - quarterly
+          - yearly
+          description: Frequency.
+          default: monthly
+        start_date:
+          type: string
+          format: date
+          description: Date of the first copy; the next ones fall on the same day of the month (the last day of a shorter
+            month).
+        end_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: End date.
+        next_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'Server computed: date of the next copy, empty once end_date is passed.'
+          readOnly: true
+        occurrences:
+          type: integer
+          description: Copies made so far.
+          readOnly: true
+          x-changed-by: action
+        post:
+          type: boolean
+          description: Post each copy; otherwise it is left in draft to review.
+          default: true
+        reverse:
+          type: boolean
+          description: 'Accrual: each copy (a manual entry) reverses itself on the next day.'
+          default: false
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+        last_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: The latest copy. Id of a accounting.journal_entry row.
+    AccountingRecurringEntryInput:
+      type: object
+      description: Writable fields of accounting.recurring_entry.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        template_entry_id:
+          type: integer
+          format: int64
+          x-references: accounting.journal_entry
+          description: 'The entry, invoice or bill copied each time: its lines, party, journal, currency and reference. Taxes
+            and totals of a copied invoice are computed again. Id of a accounting.journal_entry row.'
+        frequency:
+          type: string
+          enum:
+          - monthly
+          - quarterly
+          - yearly
+          description: Frequency.
+          default: monthly
+        start_date:
+          type: string
+          format: date
+          description: Date of the first copy; the next ones fall on the same day of the month (the last day of a shorter
+            month).
+        end_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: End date.
+        post:
+          type: boolean
+          description: Post each copy; otherwise it is left in draft to review.
+          default: true
+        reverse:
+          type: boolean
+          description: 'Accrual: each copy (a manual entry) reverses itself on the next day.'
+          default: false
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+        last_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: The latest copy. Id of a accounting.journal_entry row.
     AccountingReportLine:
       type: object
       description: 'Line of a configurable financial statement (balance_sheet, profit_loss, tax_return ...): sums posted items

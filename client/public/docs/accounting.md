@@ -32,10 +32,10 @@ Limits: a bill posted before its goods are received books its whole price differ
 |---|---|
 | [Statements, ledgers and year-end closing](/docs/accounting-statements) | Statutory balance sheet and profit and loss for BE, FR, LU, NL and GB, comparatives, general and partner ledgers, the French audit file (FEC), fiscal years, closing and reopening |
 | [VAT returns and VIES checks](/docs/accounting-vat) | Official VAT return boxes, filing lifecycle and tax lock, Intervat XML and HMRC MTD exports, VIES checks |
-| [Fixed assets, deferrals and budgets](/docs/accounting-assets) | Depreciation schedules and postings, disposals, prepaid and deferred items, budget against actuals |
+| [Fixed assets, deferrals, recurring entries and budgets](/docs/accounting-assets) | Depreciation schedules and postings, disposals, prepaid and deferred items, recurring entries and accruals, budget against actuals |
 | [Reminders, SEPA files and e-invoicing](/docs/accounting-collections) | Dunning levels, letters and fees, SEPA credit transfers and direct debits, Peppol and Factur-X |
 | [Bank reconciliation](/docs/accounting-bank) | Statement import (camt.053, CODA, MT940, OFX, CSV), explained match suggestions, auto-reconcile, matching rules, PSD2 bank feeds |
-| [Advanced taxes and consolidation](/docs/accounting-taxes) | Cash-basis VAT, early-payment discounts, rounding, cascading taxes, OSS, group consolidation |
+| [Advanced taxes and consolidation](/docs/accounting-taxes) | Cash-basis VAT, early-payment discounts, rounding, cascading taxes, OSS, group consolidation, intercompany invoices |
 
 ## The Finance page
 
@@ -43,7 +43,7 @@ In the workspace, **Finance** (left menu) gathers the accountant's reports for t
 
 ## Periodic work runs by itself
 
-Depreciation and deferral recognition post monthly, dunning runs daily and the One-Stop Shop threshold is checked daily, each as a registered job in `core.job`. Every run is an ordinary action, so you can also call it from the API or a workflow step, for example in a month-end close workflow (see [Workflows](/docs/workflows)).
+Depreciation and deferral recognition post monthly; recurring entries, dunning and the One-Stop Shop threshold check run daily, each as a registered job in `core.job`. Every run is an ordinary action, so you can also call it from the API or a workflow step, for example in a month-end close workflow (see [Workflows](/docs/workflows)).
 
 ## Try it in the demo
 

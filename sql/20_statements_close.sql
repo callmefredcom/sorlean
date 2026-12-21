@@ -189,9 +189,11 @@ begin
   select count(*) into v_open_lines from accounting.bank_statement_line where company_id = fy.company_id and not is_reconciled and date between fy.starts_on and fy.ends_on;
   return jsonb_build_object('fiscal_year_id', fy.id, 'state', 'closing', 'draft_entries', v_drafts, 'unreconciled_statement_lines', v_open_lines,
                             'result', accounting.period_result(fy.company_id, fy.starts_on, fy.ends_on),
-                            'previous_years_open', (select count(*) from accounting.fiscal_year where company_id = fy.company_id and ends_on < fy.starts_on and state <> 'closed'));
+                            'previous_years_open', (select count(*) from accounting.fiscal_year where company_id = fy.company_id and ends_on < fy.starts_on and state <> 'closed'),
+                            'intercompany_differences', (select count(*) from accounting.intercompany_check(accounting.group_root(fy.company_id), fy.ends_on) x
+                                                          where fy.company_id in (x.company_id, x.counterpart_id) and (x.difference <> 0 or x.draft_mirrors > 0)));
 end $$;
-comment on function accounting.fiscal_year_prepare_close(bigint) is '@action Mark a fiscal year as being closed (year-end adjustments in progress) and return the checklist: draft entries and unreconciled bank statement lines in the year, open earlier years, and the result so far. Nothing is locked yet. [when state in (open, closing)]';
+comment on function accounting.fiscal_year_prepare_close(bigint) is '@action Mark a fiscal year as being closed (year-end adjustments in progress) and return the checklist: draft entries and unreconciled bank statement lines in the year, open earlier years, intercompany balances that do not agree with another group company (accounting.intercompany_check), and the result so far. Nothing is locked yet. [when state in (open, closing)]';
 
 -- Year-end closing. The closing entry, dated the last day of the year in the miscellaneous journal, moves every income
 -- and expense account balance to the result account (the pack's result_account, or result_loss_account for a loss),

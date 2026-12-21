@@ -125,6 +125,7 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_fiscal_year_reopen` — Reopen a closed fiscal year (administrators; refused while a later year is closed)
 - `accounting_general_ledger` *(read)* — General ledger
 - `accounting_iban_check` *(read)* — Check an IBAN (ISO 13616)
+- `accounting_intercompany_check` *(read)* — Intercompany balances of a parent company's group at a date
 - `accounting_journal_entry_blockers` *(read)* — Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how
 - `accounting_journal_entry_cancel` — Cancel a draft entry (it keeps its number if it had one)
 - `accounting_journal_entry_post` — Validate and post a draft journal entry, invoice or bill
@@ -144,6 +145,7 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_payment_batch_mark_sent` — Record that the exported file was uploaded to the bank
 - `accounting_payment_post` — Post a draft payment
 - `accounting_reconcile` — Match open debit and credit journal lines of one account (oldest first), e.g
+- `accounting_recurring_entry_generate` — Make the copies of a recurring entry due up to p_up_to (default today), catching up any missed ones
 - `accounting_register_payment` — Pay one or more posted invoices/bills of the same party through a bank or cash journal
 - `accounting_revalue_open_items` — Period-end currency revaluation
 - `accounting_rf_valid` *(read)* — Check an ISO 11649 creditor reference (RF + 2 check digits + up to 21 letters or digits)
