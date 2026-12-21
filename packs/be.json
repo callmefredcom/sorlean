@@ -1581,6 +1581,18 @@
    }
   },
   {
+   "code": "444900",
+   "name": "Goods received not invoiced",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Marchandises reçues - factures à recevoir",
+    "nl": "Ontvangen goederen - te ontvangen facturen",
+    "de": "Erhaltene Waren - zu erhaltende Rechnungen"
+   }
+  },
+  {
    "code": "450000",
    "name": "Estimated tax liabilities",
    "type": "current_liability",
@@ -6019,6 +6031,9 @@
   "exchange_loss_account": "654000",
   "suspense_account": "499000",
   "stock_valuation_account": "340000",
+  "stock_variation_account": "609400",
+  "stock_input_account": "444900",
+  "price_difference_account": "604000",
   "cash_difference_income_account": "743000",
   "cash_difference_expense_account": "643000",
   "bank_prefix": "550",

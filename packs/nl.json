@@ -473,6 +473,16 @@
    }
   },
   {
+   "code": "140600",
+   "name": "Goods received not invoiced",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "nl": "Ontvangen goederen, nog te ontvangen facturen"
+   }
+  },
+  {
    "code": "150000",
    "name": "VAT payable - standard rate",
    "type": "current_liability",
@@ -2666,6 +2676,9 @@
   "exchange_loss_account": "901500",
   "suspense_account": "200000",
   "stock_valuation_account": "330000",
+  "stock_variation_account": "700000",
+  "stock_input_account": "140600",
+  "price_difference_account": "704000",
   "cash_difference_income_account": "840500",
   "cash_difference_expense_account": "412500",
   "bank_prefix": "110",

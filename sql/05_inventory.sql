@@ -273,8 +273,10 @@ create table inventory.transfer (
   shipping_weight numeric,
   carrier_price numeric,
   note       text,
-  signed_by  text
+  signed_by  text,
+  accounting_date date
 );
+comment on column inventory.transfer.accounting_date is 'Date the stock value of this transfer is booked at (perpetual valuation). Empty: the day it is validated. A date in a locked period is booked on the first open day.';
 comment on table inventory.transfer is 'A stock operation document: receipt, delivery order, internal transfer. Holds stock movements; validated as a whole. | flags: audited';
 comment on column inventory.transfer.state is '[action-only] draft -> waiting (stock missing) / ready (reserved) -> done, or cancelled. Use inventory.transfer_confirm / transfer_validate / transfer_cancel.';
 comment on column inventory.transfer.group_key is 'Replenishment group: stock movements created for the same source document share it.';
@@ -416,6 +418,36 @@ create table inventory.landed_cost_line (
   account_id bigint references accounting.account
 );
 comment on table inventory.landed_cost_line is 'One cost to allocate and the key used to split it across the received stock movements.';
+comment on column inventory.landed_cost.journal_entry_id is 'Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate.';
+comment on column inventory.landed_cost_line.account_id is 'Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost moves into stock (perpetual valuation).';
+
+create table inventory.valuation_layer (
+  like core._base including all,
+  company_id bigint not null references core.company,
+  variant_id bigint not null references catalog.variant,
+  date       date not null,
+  kind       text not null check (kind in ('in','out','landed_cost','price_difference','opening')),
+  quantity   numeric not null default 0,
+  value      numeric not null,
+  remaining_qty   numeric not null default 0,
+  remaining_value numeric not null default 0,
+  movement_id      bigint references inventory.movement,
+  landed_cost_id   bigint references inventory.landed_cost,
+  bill_id          bigint references accounting.journal_entry,
+  journal_entry_id bigint references accounting.journal_entry,
+  description text
+);
+comment on table inventory.valuation_layer is 'The stock valuation subledger: every change in the value of a company''s stock, one row per movement in or out, landed cost and vendor-bill price difference. The value of stock at a date is the sum of value up to that date; accounting.stock_valuation_check compares it with the stock accounts. Written by the stock actions only.';
+comment on column inventory.valuation_layer.date is 'Accounting date of the change (the transfer''s or production order''s accounting date, moved to the first open day when its period is locked).';
+comment on column inventory.valuation_layer.kind is 'in: goods entering company stock; out: goods leaving it; landed_cost and price_difference: value added to goods still on hand; opening: stock on hand when valuation layers were introduced.';
+comment on column inventory.valuation_layer.quantity is 'Quantity in the product unit: positive in, negative out, zero for a value-only change.';
+comment on column inventory.valuation_layer.value is '[action-only] Value in company currency: positive raises stock value, negative lowers it.';
+comment on column inventory.valuation_layer.remaining_qty is 'For layers in: quantity of this layer still on hand, consumed oldest first.';
+comment on column inventory.valuation_layer.remaining_value is 'For layers in: value of what is still on hand (the cost of the next units out under FIFO).';
+comment on column inventory.valuation_layer.bill_id is 'Vendor bill or credit note whose difference with the order price this layer books.';
+comment on column inventory.valuation_layer.journal_entry_id is 'Entry booking this change in the stock account (perpetual valuation).';
+create index on inventory.valuation_layer (variant_id, company_id, date);
+create index on inventory.valuation_layer (variant_id, company_id) where remaining_qty <> 0;
 
 create table inventory.barcode_rule (
   like core._base including all,
@@ -656,9 +688,176 @@ begin
 end $$;
 comment on function inventory.transfer_confirm(bigint) is '@action Confirm a transfer and try to reserve stock for it ("check availability"; safe to call again). Returns the new state: ready when stock is reserved, waiting otherwise. [when state in (draft, waiting, ready)]';
 
+-- =====================================================================
+-- Stock valuation: the subledger (inventory.valuation_layer) and the stock accounts
+-- =====================================================================
+create function inventory.valuation_layer_guard() returns trigger language plpgsql as $$
+begin
+  if not core.in_action() then
+    perform core.fail('valuation_layer_locked', 'the stock valuation subledger is written by stock actions only',
+                      'Correct stock with inventory.adjust, or its value with a landed cost.');
+  end if;
+  return coalesce(new, old);
+end $$;
+create trigger valuation_layer_guard before update or delete on inventory.valuation_layer for each row execute function inventory.valuation_layer_guard();
+
+create function inventory.stock_account(p_variant_id bigint, p_company_id bigint, p_kind text) returns bigint language plpgsql stable as $$
+declare v_col text := case p_kind when 'valuation' then 'stock_valuation_account_id' when 'variation' then 'stock_variation_account_id'
+                                  when 'input' then 'stock_input_account_id' when 'price_difference' then 'price_difference_account_id' end;
+        v_id bigint;
+begin
+  with recursive c as (
+    select k.id, k.parent_id, 0 as depth from catalog.variant v join catalog.product p on p.id = v.product_id
+      join catalog.category k on k.id = p.category_id where v.id = p_variant_id
+    union all select k.id, k.parent_id, c.depth + 1 from catalog.category k join c on k.id = c.parent_id)
+  select (to_jsonb(ca) ->> v_col)::bigint into v_id
+    from c join accounting.category_account ca on ca.category_id = c.id and ca.company_id = p_company_id
+   where to_jsonb(ca) ->> v_col is not null order by c.depth limit 1;
+  v_id := coalesce(v_id, accounting.setting_id(p_company_id, v_col));
+  if v_id is null and p_kind = 'price_difference' then v_id := inventory.stock_account(p_variant_id, p_company_id, 'variation'); end if;
+  return v_id;
+end $$;
+comment on function inventory.stock_account(bigint, bigint, text) is 'Stock account of a variant in a company, p_kind valuation, variation, input (goods received not invoiced) or price_difference: the nearest category''s (accounting.category_account), else the company setting of the same name; price_difference falls back to variation.';
+
+-- posts a stock entry from [{account_id, amount (debit positive), name, variant_id, quantity}]; zero lines are left out, null when nothing is left
+create function inventory.stock_entry(p_company_id bigint, p_date date, p_ref text, p_origin text, p_lines jsonb) returns bigint
+language plpgsql set app.action = 'on' as $$
+declare v_entry bigint; l jsonb;
+begin
+  if not exists (select 1 from jsonb_array_elements(p_lines) x where coalesce((x ->> 'amount')::numeric, 0) <> 0) then return null; end if;
+  if exists (select 1 from jsonb_array_elements(p_lines) x where coalesce((x ->> 'amount')::numeric, 0) <> 0 and x ->> 'account_id' is null) then
+    perform core.fail('stock_account_missing', format('%s: a stock account is not configured', p_ref),
+                      'Set the stock accounts of the product category (accounting.category_account) or the company settings stock_valuation_account_id, stock_variation_account_id and price_difference_account_id.');
+  end if;
+  insert into accounting.journal_entry (company_id, journal_id, type, date, currency_id, ref, origin)
+  values (p_company_id, accounting.setting_id(p_company_id, 'misc_journal_id'), 'entry', p_date, (select currency_id from core.company where id = p_company_id), p_ref, p_origin)
+  returning id into v_entry;
+  for l in select * from jsonb_array_elements(p_lines) loop
+    continue when coalesce((l ->> 'amount')::numeric, 0) = 0;
+    insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, variant_id, quantity, debit, credit)
+    values (v_entry, p_company_id, (l ->> 'account_id')::bigint, coalesce(l ->> 'name', p_ref), (l ->> 'variant_id')::bigint, coalesce((l ->> 'quantity')::numeric, 0),
+            greatest((l ->> 'amount')::numeric, 0), greatest(-(l ->> 'amount')::numeric, 0));
+  end loop;
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  return v_entry;
+end $$;
+comment on function inventory.stock_entry(bigint, date, text, text, jsonb) is 'Internal: posts a stock valuation entry in the miscellaneous journal.';
+
+-- takes p_qty out of the oldest layers still on hand: their value is the FIFO cost of what leaves, missing what no layer covered
+create function inventory.consume_layers(p_variant_id bigint, p_company_id bigint, p_qty numeric, out value numeric, out missing numeric)
+language plpgsql set app.action = 'on' as $$
+declare l record; v_take numeric; v_part numeric;
+begin
+  value := 0; missing := p_qty;
+  for l in select id, remaining_qty, remaining_value from inventory.valuation_layer
+            where variant_id = p_variant_id and company_id = p_company_id and remaining_qty > 0 order by date, id for update loop
+    exit when missing <= 0;
+    v_take := least(l.remaining_qty, missing);
+    v_part := case when v_take = l.remaining_qty then l.remaining_value else round(l.remaining_value * v_take / l.remaining_qty, 2) end;
+    update inventory.valuation_layer set remaining_qty = remaining_qty - v_take, remaining_value = remaining_value - v_part where id = l.id;
+    value := value + v_part; missing := missing - v_take;
+  end loop;
+end $$;
+comment on function inventory.consume_layers(bigint, bigint, numeric) is 'Internal: consumes stock valuation layers oldest first (FIFO); returns their value and the quantity no layer covered.';
+
+create function inventory.refresh_cost(p_variant_id bigint, p_company_id bigint, p_fallback numeric default null) returns void
+language plpgsql set app.action = 'on' as $$
+declare v_method text; v_qty numeric; v_value numeric;
+begin
+  select coalesce(c.costing_method, 'standard') into v_method
+    from catalog.variant v join catalog.product p on p.id = v.product_id left join catalog.category c on c.id = p.category_id where v.id = p_variant_id;
+  if v_method = 'standard' then return; end if;
+  if v_method = 'fifo' then
+    select sum(remaining_qty), sum(remaining_value) into v_qty, v_value
+      from inventory.valuation_layer where variant_id = p_variant_id and company_id = p_company_id and remaining_qty > 0;
+  else
+    select sum(q.quantity) into v_qty from inventory.stock_level q join inventory.location lo on lo.id = q.location_id and lo.kind = 'internal'
+     where q.variant_id = p_variant_id and q.company_id = p_company_id;
+    select sum(value) into v_value from inventory.valuation_layer where variant_id = p_variant_id and company_id = p_company_id;
+  end if;
+  update catalog.variant set cost = case when coalesce(v_qty, 0) > 0 then round(coalesce(v_value, 0) / v_qty, 6) else coalesce(p_fallback, cost) end
+   where id = p_variant_id;
+end $$;
+comment on function inventory.refresh_cost(bigint, bigint, numeric) is 'Internal: sets the cost of a variant from its valuation layers: average = stock value / quantity on hand, FIFO = value of the units still on hand / their quantity; standard cost is never changed.';
+
+create function inventory.movement_value(p_movement_id bigint, p_qty numeric, p_onhand numeric) returns void
+language plpgsql set app.action = 'on' as $$
+declare m inventory.movement; p record; v_in boolean; v_supplier boolean; v_date date; v_cost numeric; v_value numeric; v_used record; v_layer bigint;
+        v_stock bigint; v_other bigint; v_order numeric; v_sign int; v_entry bigint; n record; v_left numeric; v_take numeric; v_booked numeric;
+        v_actual numeric; v_covered numeric := 0; v_covered_value numeric := 0; v_correction numeric := 0;
+begin
+  select * into m from inventory.movement where id = p_movement_id;
+  select pr.name, v.cost, coalesce(c.costing_method, 'standard') as costing_method, coalesce(c.valuation, 'periodic') as valuation
+    into p from catalog.variant v join catalog.product pr on pr.id = v.product_id left join catalog.category c on c.id = pr.category_id where v.id = m.variant_id;
+  select kind in ('internal','transit') into v_in from inventory.location where id = m.dest_location_id;
+  v_supplier := exists (select 1 from inventory.location where id in (m.source_location_id, m.dest_location_id) and kind = 'supplier');
+  -- the business date of the document, moved to the first open day when its period is locked: history never changes
+  v_date := accounting.open_date(m.company_id, coalesce((select accounting_date from inventory.transfer where id = m.transfer_id),
+                                                        (select accounting_date from mfg.production_order where id = coalesce(m.production_id, m.consumed_in_production_id)),
+                                                        current_date));
+  if v_in then
+    -- in: at the standard cost, else at the movement's cost (order price, production cost)
+    v_cost := case when p.costing_method = 'standard' then p.cost else coalesce(m.unit_cost, p.cost) end;
+    v_value := round(p_qty * v_cost, 2);
+    -- units that left before they arrived (negative stock) are settled first: the difference between the cost they left
+    -- at and what they cost is a correction of the period, so what is on hand keeps its own cost
+    v_left := p_qty;
+    for n in select id, remaining_qty, remaining_value from inventory.valuation_layer
+              where variant_id = m.variant_id and company_id = m.company_id and remaining_qty < 0 order by date, id for update loop
+      exit when v_left <= 0;
+      v_take := least(-n.remaining_qty, v_left);
+      v_booked := case when v_take = -n.remaining_qty then -n.remaining_value else round(-n.remaining_value * v_take / -n.remaining_qty, 2) end;
+      v_actual := case when v_take = p_qty then v_value else round(v_take * v_cost, 2) end;
+      update inventory.valuation_layer set remaining_qty = remaining_qty + v_take, remaining_value = remaining_value + v_booked where id = n.id;
+      v_left := v_left - v_take; v_covered := v_covered + v_take; v_covered_value := v_covered_value + v_actual;
+      v_correction := v_correction + v_actual - v_booked;
+    end loop;
+    insert into inventory.valuation_layer (company_id, variant_id, date, kind, quantity, value, remaining_qty, remaining_value, movement_id, description)
+    values (m.company_id, m.variant_id, v_date, 'in', p_qty, v_value, p_qty - v_covered, v_value - v_covered_value, m.id, coalesce(m.origin, p.name)) returning id into v_layer;
+    if v_correction <> 0 then
+      insert into inventory.valuation_layer (company_id, variant_id, date, kind, value, movement_id, description)
+      values (m.company_id, m.variant_id, v_date, 'out', -v_correction, m.id, 'Negative stock settled: ' || coalesce(m.origin, p.name));
+    end if;
+  else
+    -- out: FIFO takes the oldest layers' value; average and standard take the current cost, and the last unit takes what value is left;
+    -- what no layer covers (negative stock) leaves at the current cost and stays open until the next receipt settles it
+    select * into v_used from inventory.consume_layers(m.variant_id, m.company_id, p_qty);
+    v_value := case when p.costing_method = 'fifo' then v_used.value + round(v_used.missing * p.cost, 2)
+                    when p.costing_method = 'average' and p_qty = p_onhand
+                    then (select coalesce(sum(value), 0) from inventory.valuation_layer where variant_id = m.variant_id and company_id = m.company_id)
+                    else round(p_qty * p.cost, 2) end;
+    insert into inventory.valuation_layer (company_id, variant_id, date, kind, quantity, value, remaining_qty, remaining_value, movement_id, description)
+    values (m.company_id, m.variant_id, v_date, 'out', -p_qty, -v_value, -v_used.missing, -round(v_used.missing * p.cost, 2), m.id, coalesce(m.origin, p.name))
+    returning id into v_layer;
+  end if;
+  update inventory.movement set unit_cost = round(v_value / p_qty, 6), value = v_value where id = m.id;
+  perform inventory.refresh_cost(m.variant_id, m.company_id, case when v_in then v_cost end);
+
+  -- perpetual valuation: the stock account against goods received not invoiced (purchases and returns of a purchase
+  -- order, at the order price, any difference to price difference) or the stock variation account (everything else)
+  if p.valuation = 'perpetual' and accounting.setting_id(m.company_id, 'misc_journal_id') is not null then
+    v_stock := inventory.stock_account(m.variant_id, m.company_id, 'valuation');
+    v_other := case when v_supplier and m.purchase_order_line_id is not null then inventory.stock_account(m.variant_id, m.company_id, 'input') end;
+    v_order := case when v_other is not null then round(p_qty * purchasing.order_unit_cost(m.purchase_order_line_id), 2) else v_value end;
+    v_other := coalesce(v_other, inventory.stock_account(m.variant_id, m.company_id, 'variation'));
+    v_sign := case when v_in then 1 else -1 end;
+    if v_stock is not null and v_other is not null then
+      v_entry := inventory.stock_entry(m.company_id, v_date, 'Stock: ' || p.name, m.origin, jsonb_build_array(
+        jsonb_build_object('account_id', v_stock, 'amount', v_sign * v_value - v_correction, 'name', p.name, 'variant_id', m.variant_id, 'quantity', p_qty),
+        jsonb_build_object('account_id', v_other, 'amount', -v_sign * v_order, 'name', p.name, 'variant_id', m.variant_id, 'quantity', p_qty),
+        jsonb_build_object('account_id', inventory.stock_account(m.variant_id, m.company_id, 'price_difference'), 'amount', v_sign * (v_order - v_value),
+                           'name', 'Price difference: ' || p.name, 'variant_id', m.variant_id),
+        jsonb_build_object('account_id', inventory.stock_account(m.variant_id, m.company_id, 'variation'), 'amount', v_correction,
+                           'name', 'Negative stock settled: ' || p.name, 'variant_id', m.variant_id)));
+      update inventory.movement set journal_entry_id = v_entry where id = m.id;
+      update inventory.valuation_layer set journal_entry_id = v_entry where movement_id = m.id and journal_entry_id is null;
+    end if;
+  end if;
+end $$;
+comment on function inventory.movement_value(bigint, numeric, numeric) is 'Internal: values goods entering or leaving company stock (p_qty in the product unit, p_onhand before the move): writes the valuation layer, settles negative stock on receipt (the difference with the cost the missing units left at is a correction of the period), updates the cost and, for perpetual categories, posts the stock entry at the accounting date of the transfer or production order (the first open day when that period is locked).';
+
 create function inventory.movement_done(p_movement_id bigint) returns void language plpgsql set app.action = 'on' as $$
-declare m inventory.movement; p record; l record; v_qty numeric := 0; v_lot bigint; v_src_int boolean; v_dst_int boolean; v_onhand numeric; v_cost numeric; v_ccy bigint;
-        v_val bigint; v_var bigint; v_entry bigint; v_journal bigint;
+declare m inventory.movement; p record; l record; v_qty numeric := 0; v_lot bigint; v_src_int boolean; v_dst_int boolean; v_onhand numeric; v_cost numeric;
 begin
   select * into m from inventory.movement where id = p_movement_id for update;
   if m.state in ('done','cancelled') then return; end if;
@@ -706,29 +905,12 @@ begin
   end loop;
   update inventory.movement_line set done_at = now(), is_reserved = false where movement_id = m.id;
 
-  -- valuation: entering company stock = at movement cost (updates average cost); leaving = at current cost
+  -- moves inside the company keep their value; goods entering or leaving company stock are valued by inventory.movement_value
   v_cost := case when not v_src_int and v_dst_int then coalesce(m.unit_cost, p.cost) else p.cost end;
-  if p.is_stocked and not v_src_int and v_dst_int and p.costing_method in ('average','fifo') and v_onhand + v_qty > 0 then
-    update catalog.variant set cost = round((greatest(v_onhand, 0) * cost + v_qty * v_cost) / (greatest(v_onhand, 0) + v_qty), 6) where id = m.variant_id;
-  end if;
   update inventory.movement set state = 'done', done_at = now(), done_qty = core.unit_convert(v_qty, p.unit_id, m.unit_id),
          unit_cost = v_cost, value = round(v_qty * v_cost, 2) where id = m.id;
-
-  -- perpetual valuation: mirror the value change in the ledger
-  if p.is_stocked and p.valuation = 'perpetual' and v_src_int <> v_dst_int and round(v_qty * v_cost, 2) <> 0 then
-    select coalesce(ca.stock_valuation_account_id, accounting.setting_id(m.company_id, 'stock_valuation_account_id')),
-           coalesce(ca.stock_variation_account_id, accounting.setting_id(m.company_id, 'stock_variation_account_id'))
-      into v_val, v_var from (select 1) o left join accounting.category_account ca on ca.category_id = p.category_id and ca.company_id = m.company_id;
-    v_journal := accounting.setting_id(m.company_id, 'misc_journal_id');
-    if v_val is not null and v_var is not null and v_journal is not null then
-      select currency_id into v_ccy from core.company where id = m.company_id;
-      insert into accounting.journal_entry (company_id, journal_id, type, currency_id, ref) values (m.company_id, v_journal, 'entry', v_ccy, 'Stock: ' || p.name) returning id into v_entry;
-      insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, variant_id, quantity, debit, credit)
-      values (v_entry, m.company_id, v_val, p.name, m.variant_id, v_qty, case when v_dst_int then round(v_qty * v_cost, 2) else 0 end, case when v_dst_int then 0 else round(v_qty * v_cost, 2) end),
-             (v_entry, m.company_id, v_var, p.name, m.variant_id, v_qty, case when v_dst_int then 0 else round(v_qty * v_cost, 2) end, case when v_dst_int then round(v_qty * v_cost, 2) else 0 end);
-      perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
-      update inventory.movement set journal_entry_id = v_entry where id = m.id;
-    end if;
+  if p.is_stocked and v_src_int <> v_dst_int and v_qty <> 0 then
+    perform inventory.movement_value(m.id, v_qty, v_onhand);
   end if;
 
   -- release the next step of the chain, or push onward
@@ -738,7 +920,7 @@ begin
   perform core.emit('inventory.movement.done', 'inventory.movement', m.id,
           jsonb_build_object('variant_id', m.variant_id, 'quantity', v_qty, 'source_location_id', m.source_location_id, 'dest_location_id', m.dest_location_id), m.company_id);
 end $$;
-comment on function inventory.movement_done(bigint) is 'Execute one stock movement: updates stock levels, creates lots, values the movement, updates average cost, books perpetual valuation and releases chained movements.';
+comment on function inventory.movement_done(bigint) is 'Execute one stock movement: updates stock levels, creates lots, values the movement (inventory.movement_value) and releases chained movements.';
 
 create function inventory.transfer_validate(p_transfer_id bigint, p_create_backorder boolean default true) returns bigint
 language plpgsql set app.action = 'on' as $$
@@ -964,35 +1146,65 @@ end $$;
 comment on function inventory.replenish(bigint, numeric, bigint, bigint, text, text, bigint, bigint, timestamptz, bigint, bigint[], jsonb, int) is 'Satisfy a need for a variant at a location by applying the first matching supply rule: creates a stock movement (grouped into a transfer per group_key), and chains further needs for to-order supply, or creates purchase / production orders. Returns the id of the movement (or of the purchase line / production order) created. Used by sales, production and replenishment; p_values.links is copied to movement.extra (e.g. {"sales_order_line_id": 1}).';
 
 create function inventory.landed_cost_validate(p_landed_cost_id bigint) returns void language plpgsql set app.action = 'on' as $$
-declare lc inventory.landed_cost; l record; v_total numeric; m record; v_share numeric;
+declare lc inventory.landed_cost; l record; v_total numeric; m record; v_share numeric; v_rest numeric; v_kept numeric; v_date date; v_lines jsonb := '[]'; v_entry bigint;
 begin
   perform core.require_row('inventory.landed_cost', p_landed_cost_id, 'write');
   select * into lc from inventory.landed_cost where id = p_landed_cost_id for update;
   if lc.state <> 'draft' then perform core.fail('landed_cost_done', 'landed cost is already validated'); end if;
-  for l in select * from inventory.landed_cost_line where landed_cost_id = lc.id loop
+  v_date := accounting.open_date(lc.company_id, lc.date);
+  for l in select * from inventory.landed_cost_line where landed_cost_id = lc.id order by id loop
     select sum(case l.allocation_basis when 'equal' then 1 when 'by_quantity' then mv.done_qty when 'by_weight' then mv.done_qty * coalesce(v.weight, p.weight, 0)
-                                   when 'by_volume' then mv.done_qty * coalesce(v.volume, p.volume, 0) else coalesce(mv.value, 0) end)
+                                       when 'by_volume' then mv.done_qty * coalesce(v.volume, p.volume, 0) else coalesce(mv.value, 0) end)
       into v_total from inventory.movement mv join catalog.variant v on v.id = mv.variant_id join catalog.product p on p.id = v.product_id
      where mv.transfer_id = any(lc.transfer_ids) and mv.state = 'done';
     if coalesce(v_total, 0) = 0 then perform core.fail('landed_cost_base', format('cannot split "%s": allocation base is zero', l.name)); end if;
-    for m in select mv.id, mv.variant_id, mv.done_qty, mv.value, coalesce(v.weight, p.weight, 0) as w, coalesce(v.volume, p.volume, 0) as vol, p.unit_id, mv.unit_id as munit
+    v_rest := l.amount;
+    for m in select mv.id, mv.company_id, mv.variant_id, mv.done_qty, mv.value, coalesce(v.weight, p.weight, 0) as w, coalesce(v.volume, p.volume, 0) as vol,
+                    p.unit_id, mv.unit_id as munit, p.name, coalesce(c.valuation, 'periodic') as valuation, coalesce(c.costing_method, 'standard') as costing_method,
+                    row_number() over (order by mv.id) = count(*) over () as is_last
                from inventory.movement mv join catalog.variant v on v.id = mv.variant_id join catalog.product p on p.id = v.product_id
-              where mv.transfer_id = any(lc.transfer_ids) and mv.state = 'done' loop
-      v_share := round(l.amount * (case l.allocation_basis when 'equal' then 1 when 'by_quantity' then m.done_qty when 'by_weight' then m.done_qty * m.w
-                                     when 'by_volume' then m.done_qty * m.vol else coalesce(m.value, 0) end) / v_total, 2);
+               left join catalog.category c on c.id = p.category_id
+              where mv.transfer_id = any(lc.transfer_ids) and mv.state = 'done' order by mv.id loop
+      -- the last movement takes the rounding rest, so the whole cost is allocated to the cent
+      v_share := case when m.is_last then v_rest
+                      else round(l.amount * (case l.allocation_basis when 'equal' then 1 when 'by_quantity' then m.done_qty when 'by_weight' then m.done_qty * m.w
+                                               when 'by_volume' then m.done_qty * m.vol else coalesce(m.value, 0) end) / v_total, 2) end;
+      v_rest := v_rest - v_share;
       update inventory.movement set value = coalesce(value, 0) + v_share,
              unit_cost = (coalesce(value, 0) + v_share) / nullif(core.unit_convert(done_qty, m.munit, m.unit_id), 0),
              extra = extra || jsonb_build_object('landed_cost', coalesce((extra ->> 'landed_cost')::numeric, 0) + v_share)
        where id = m.id;
-      -- spread the extra value over what is still on hand
-      update catalog.variant va set cost = cost + v_share / nullif((select sum(quantity) from inventory.stock_level q join inventory.location lo on lo.id = q.location_id and lo.kind = 'internal' where q.variant_id = va.id), 0)
-       where va.id = m.variant_id
-         and (select sum(quantity) from inventory.stock_level q join inventory.location lo on lo.id = q.location_id and lo.kind = 'internal' where q.variant_id = va.id) > 0;
+      -- what is still on hand of this receipt takes its share into stock; the share of what already left is a cost of the period
+      -- (at standard cost, stock stays at the standard: all of it is a price difference)
+      select round(v_share * greatest(remaining_qty, 0) / quantity, 2) into v_kept
+        from inventory.valuation_layer where movement_id = m.id and kind = 'in' and quantity > 0 and m.costing_method <> 'standard';
+      v_kept := coalesce(v_kept, 0);
+      if v_kept <> 0 then
+        update inventory.valuation_layer set remaining_value = remaining_value + v_kept where movement_id = m.id and kind = 'in';
+        insert into inventory.valuation_layer (company_id, variant_id, date, kind, value, movement_id, landed_cost_id, description)
+        values (m.company_id, m.variant_id, v_date, 'landed_cost', v_kept, m.id, lc.id, l.name);
+        perform inventory.refresh_cost(m.variant_id, m.company_id);
+      end if;
+      if m.valuation = 'perpetual' then
+        if l.account_id is null then
+          perform core.fail('landed_cost_account', format('"%s" needs the account the cost was booked to', l.name),
+                            'Set account_id on the landed cost line (the account of the vendor bill line, e.g. freight to allocate).', 'account_id');
+        end if;
+        v_lines := v_lines || jsonb_build_array(
+          jsonb_build_object('account_id', inventory.stock_account(m.variant_id, m.company_id, 'valuation'), 'amount', v_kept, 'name', l.name || ': ' || m.name, 'variant_id', m.variant_id),
+          jsonb_build_object('account_id', inventory.stock_account(m.variant_id, m.company_id, case when m.costing_method = 'standard' then 'price_difference' else 'variation' end),
+                             'amount', v_share - v_kept, 'name', l.name || ': ' || m.name, 'variant_id', m.variant_id),
+          jsonb_build_object('account_id', l.account_id, 'amount', -v_share, 'name', l.name));
+      end if;
     end loop;
   end loop;
-  update inventory.landed_cost set state = 'done', name = coalesce(name, core.next_number('inventory.landed_cost', lc.company_id, lc.date, 'LC/')) where id = lc.id;
+  update inventory.landed_cost set state = 'done', name = coalesce(name, core.next_number('inventory.landed_cost', lc.company_id, lc.date, 'LC/')) where id = lc.id
+  returning name into lc.name;
+  v_entry := inventory.stock_entry(lc.company_id, v_date, 'Landed cost ' || lc.name, lc.name, v_lines);
+  update inventory.landed_cost set journal_entry_id = v_entry where id = lc.id;
+  update inventory.valuation_layer set journal_entry_id = v_entry where landed_cost_id = lc.id;
 end $$;
-comment on function inventory.landed_cost_validate(bigint) is '@action Allocate the landed-cost lines over the done stock movements of the listed transfers (by value, quantity, weight, volume or equally), raising movement values and the unit cost of stock still on hand. [when state in (draft)]';
+comment on function inventory.landed_cost_validate(bigint) is '@action Allocate the landed-cost lines over the done stock movements of the listed transfers (by value, quantity, weight, volume or equally). The share of goods still on hand raises their value and unit cost; the share of goods already gone is a cost of the period, as is all of it at standard cost (price difference). For perpetual categories it posts the entry (dated the landed cost''s date, or the first open day): stock and stock variation against each line''s account. [when state in (draft)]';
 
 create function inventory.carrier_price(p_carrier_id bigint, p_weight numeric, p_volume numeric, p_order_total numeric, p_quantity numeric)
 returns numeric language plpgsql stable as $$

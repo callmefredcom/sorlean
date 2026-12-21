@@ -171,9 +171,12 @@ create table accounting.category_account (
   stock_valuation_account_id bigint references accounting.account,
   stock_variation_account_id bigint references accounting.account,
   price_difference_account_id bigint references accounting.account,
-  unique (category_id, company_id)
+  unique (category_id, company_id),
+  stock_input_account_id bigint references accounting.account
 );
 comment on table accounting.category_account is 'Default accounts of a product category in one company.';
+comment on column accounting.category_account.stock_input_account_id is 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit it, at the order price. Empty: the company setting, else receipts are booked against the stock variation account.';
+comment on column accounting.category_account.price_difference_account_id is 'Where a vendor bill''s difference with the order price goes when the goods are no longer in stock (perpetual valuation). Empty: the company setting, else the stock variation account.';
 
 create table accounting.product_tax (
   product_id bigint not null references catalog.product on delete cascade,
@@ -1254,8 +1257,10 @@ begin
            tax_id, -tax_base, tax_tags, tax_distribution_id, cash_basis_line_id
       from accounting.journal_line where journal_entry_id = m.id order by id;
   else
-    insert into accounting.journal_line (journal_entry_id, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence)
-    select v_new, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence
+    insert into accounting.journal_line (journal_entry_id, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence,
+                                         purchase_order_line_id)
+    select v_new, company_id, kind, account_id, name, variant_id, unit_id, quantity, unit_price, discount, tax_ids, analytic_distribution, sequence,
+           purchase_order_line_id   -- a refund of a purchase order's bill makes it billable again (sql/07_purchasing.sql)
       from accounting.journal_line where journal_entry_id = m.id and kind in ('product','section','note') order by sequence, id;
   end if;
   if p_post then

@@ -21,7 +21,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-270 tables · 28 views · 4,074 columns · 214 business actions · 1,052 row-level security policies · 1,485 API operations
+271 tables · 28 views · 4,096 columns · 215 business actions · 1,056 row-level security policies · 1,491 API operations
 
 ---
 
@@ -276,9 +276,9 @@ server/storage.py                  attachment bytes in Cloudflare R2 or another 
 server/bootstrap.py                start on a hosted platform: schema or migrations, gateway password, company, gunicorn
 server/worker.py                   sends what the database queued: webhooks (signed, retried) and e-mail
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (762 paths, 1,485 operations), generated
+openapi/sorlean.yaml               the whole API (765 paths, 1,491 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
-openapi/ACTIONS.md                 one-line index of the 214 business actions
+openapi/ACTIONS.md                 one-line index of the 215 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
 storefront/, site.sh               the public storefront: a second, script-free head on the same API
 client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website editor's rich text mode: vendored, its
@@ -286,10 +286,12 @@ client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website edito
 client/public/vendor/zxing/        ZXing 0.23.0 (Apache-2.0), the camera's barcode reader where the browser has none
                                    (iPhone, iPad): vendored, npm integrity hash verified, loaded only when needed
 client/public/docs/                the Help Docs, served at /docs and inside the app at /app/help
-tests/01 … 19_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
+tests/01 … 31_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
-                                   collections, taxes, bank import, matching and feeds
-tests/e2e_api.py                   142 checks over HTTP as AI agents; every response validated against the spec
+                                   collections, taxes, bank import, matching and feeds, sign-in, website, storefront,
+                                   users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
+                                   and the Inventory to GL acceptance test
+tests/e2e_api.py                   164 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker

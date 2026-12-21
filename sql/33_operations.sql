@@ -4,6 +4,31 @@
 -- restore or an upgrade, and the gateway's /health/ready reports it.
 -- =====================================================================
 
+create function accounting.stock_valuation_check(p_company_id bigint, p_as_of date default null)
+returns table (account_id bigint, account_code text, ledger numeric, subledger numeric, difference numeric) language sql stable as $$
+  -- the stock accounts of perpetual categories against the valuation subledger (inventory.valuation_layer)
+  with sub as (
+    select inventory.stock_account(x.variant_id, p_company_id, 'valuation') as account_id, sum(x.value) as value
+      from (select y.variant_id, sum(y.value) as value from inventory.valuation_layer y
+             where y.company_id = p_company_id and (p_as_of is null or y.date <= p_as_of) group by y.variant_id) x
+      join catalog.variant v on v.id = x.variant_id join catalog.product p on p.id = v.product_id
+      join catalog.category c on c.id = p.category_id and c.valuation = 'perpetual'
+     group by 1),
+  acc as (
+    select stock_valuation_account_id as id from accounting.category_account where company_id = p_company_id and stock_valuation_account_id is not null
+    union select accounting.setting_id(p_company_id, 'stock_valuation_account_id')
+    union select account_id from sub)
+  select a.id, a.code, coalesce(g.value, 0), coalesce(s.value, 0), coalesce(g.value, 0) - coalesce(s.value, 0)
+    from accounting.account a
+    left join sub s on s.account_id = a.id
+    left join lateral (select sum(l.debit - l.credit) as value from accounting.journal_line l
+                         join accounting.journal_entry e on e.id = l.journal_entry_id and e.state = 'posted'
+                        where l.account_id = a.id and (p_as_of is null or l.date <= p_as_of)) g on true
+   where a.id in (select id from acc) and a.company_id = p_company_id
+   order by a.code
+$$;
+comment on function accounting.stock_valuation_check(bigint, date) is '@action Stock valuation against the ledger (perpetual valuation), per stock account at a date (default: today): the balance of the account, the value of stock in the valuation subledger, and the difference, which must be zero. Run it before closing a period. Read-only.';
+
 create function core.check_invariants() returns table (check_name text, company_id bigint, entity text, entity_id bigint, detail text)
 language sql stable as $$
   -- 1. every posted entry balances
@@ -62,8 +87,13 @@ language sql stable as $$
     from sales.sales_order o join inventory.transfer t on t.group_key = 'sales.sales_order:' || o.id
     join inventory.movement m on m.transfer_id = t.id and m.state not in ('done', 'cancelled')
    where o.state = 'cancelled'
+  union all
+  -- 8. perpetual stock: the stock accounts hold what the valuation subledger says
+  select 'stock_value_drift', c.id, 'accounting.account', x.account_id, format('%s: ledger %s, stock valuation %s', x.account_code, x.ledger, x.subledger)
+    from core.company c cross join lateral accounting.stock_valuation_check(c.id) x
+   where x.difference <> 0
 $$;
-comment on function core.check_invariants() is '@action Check the invariants no business state may break: posted entries balance, no line is reconciled beyond its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open movements hold, done transfers have nothing left to move, cancelled orders ship nothing. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.';
+comment on function core.check_invariants() is '@action Check the invariants no business state may break: posted entries balance, no line is reconciled beyond its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts equal the stock valuation. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.';
 
 -- =====================================================================
 -- Webhook delivery: a queue filled in the transaction that emits the event (core.emit), emptied by the worker

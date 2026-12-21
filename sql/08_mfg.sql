@@ -107,8 +107,10 @@ create table mfg.production_order (
   backorder_of_id bigint references mfg.production_order,
   extra_cost numeric not null default 0,
   unit_cost  numeric,
-  note       text
+  note       text,
+  accounting_date date
 );
+comment on column mfg.production_order.accounting_date is 'Date the stock value of the consumption and the output is booked at (perpetual valuation). Empty: the day the order is completed. A date in a locked period is booked on the first open day.';
 comment on table mfg.production_order is 'Manufacturing order: produce a quantity of a variant from a BoM. Confirmation creates component stock movements and work orders; completion consumes components and receives the finished product at its real cost. | flags: audited';
 comment on column mfg.production_order.state is '[action-only] draft -> confirmed -> in_progress -> done, or cancelled. Use mfg.production_confirm / production_done / production_cancel.';
 comment on column mfg.production_order.unit_cost is 'Actual cost per unit produced (components + work centre time + extra), set on completion.';

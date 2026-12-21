@@ -7204,6 +7204,13 @@ components:
           - string
           - 'null'
           description: Internal note.
+        accounting_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'Date the stock value of the consumption and the output is booked at (perpetual valuation). Empty:
+            the day the order is completed. A date in a locked period is booked on the first open day.'
     MfgProductionOrderInput:
       type: object
       description: Writable fields of mfg.production_order.
@@ -7362,6 +7369,13 @@ components:
           - string
           - 'null'
           description: Internal note.
+        accounting_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'Date the stock value of the consumption and the output is booked at (perpetual valuation). Empty:
+            the day the order is completed. A date in a locked period is booked on the first open day.'
     MfgRepairOrder:
       type: object
       description: Repair of a customer's or own product. Parts are stock movements with repair_order_id (add = consumed,

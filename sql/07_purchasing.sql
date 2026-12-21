@@ -170,6 +170,14 @@ create function purchasing.billable_qty(l purchasing.purchase_order_line, p_poli
 $$;
 comment on function purchasing.billable_qty(purchasing.purchase_order_line, text) is 'Quantity of a purchase line that can be billed now (ordered or received quantity per product bill policy).';
 
+create function purchasing.order_unit_cost(p_line_id bigint) returns numeric language sql stable as $$
+  select round(l.net_amount / nullif(l.quantity, 0) / o.currency_rate / core.unit_convert(1, l.unit_id, p.unit_id), 6)
+    from purchasing.purchase_order_line l join purchasing.purchase_order o on o.id = l.order_id
+    join catalog.variant v on v.id = l.variant_id join catalog.product p on p.id = v.product_id
+   where l.id = p_line_id
+$$;
+comment on function purchasing.order_unit_cost(bigint) is 'Order price of a purchase line per product unit, in company currency at the order''s rate, after discount: what receipts are valued at, and what goods received not invoiced holds for each unit received or billed.';
+
 create function purchasing.line_after() returns trigger language plpgsql as $$
 declare v_id bigint;
 begin
@@ -247,6 +255,77 @@ end $$;
 create trigger purchasing_on_bill_state after update of state on accounting.journal_entry
   for each row when (old.state is distinct from new.state) execute function purchasing.on_bill_state();
 
+-- Perpetual valuation with goods received not invoiced (GRNI, inventory.stock_account 'input'): a receipt credits GRNI at the
+-- order price (inventory.movement_value), the vendor bill debits it. The bill's difference with the order price is booked when
+-- the bill is posted: the share of the order's goods still on hand raises their value, the rest goes to the price difference
+-- account. GRNI is then zero once everything received is billed.
+create function purchasing.bill_line_account() returns trigger language plpgsql as $$
+begin
+  if new.purchase_order_line_id is not null and new.account_id is null and new.kind = 'product'
+     and exists (select 1 from accounting.journal_entry m where m.id = new.journal_entry_id and m.type in ('vendor_bill','vendor_credit_note'))
+     and exists (select 1 from catalog.variant v join catalog.product p on p.id = v.product_id join catalog.category c on c.id = p.category_id
+                  where v.id = new.variant_id and p.is_stocked and c.valuation = 'perpetual') then
+    new.account_id := inventory.stock_account(new.variant_id, (select company_id from accounting.journal_entry where id = new.journal_entry_id), 'input');
+  end if;
+  return new;
+end $$;
+create trigger bill_line_account before insert on accounting.journal_line for each row execute function purchasing.bill_line_account();
+
+create function purchasing.on_bill_posted(p_journal_entry_id bigint, p_payload jsonb) returns void language plpgsql set app.action = 'on' as $$
+declare b accounting.journal_entry; l record; lay record; v_date date; v_diff numeric; v_onhand numeric; v_kept numeric; v_left numeric; v_part numeric; v_lines jsonb := '[]'; v_entry bigint;
+begin
+  select * into b from accounting.journal_entry where id = p_journal_entry_id;
+  if b.type not in ('vendor_bill','vendor_credit_note') then return; end if;
+  v_date := accounting.open_date(b.company_id, b.date);
+  for l in select ml.variant_id, ml.purchase_order_line_id, ml.account_id, ml.debit - ml.credit as amount, p.name,
+                  core.unit_convert(ml.quantity, ml.unit_id, p.unit_id) as qty, c.costing_method
+             from accounting.journal_line ml join catalog.variant v on v.id = ml.variant_id join catalog.product p on p.id = v.product_id
+             join catalog.category c on c.id = p.category_id
+            where ml.journal_entry_id = b.id and ml.kind = 'product' and ml.purchase_order_line_id is not null and p.is_stocked and c.valuation = 'perpetual'
+              and ml.account_id = inventory.stock_account(ml.variant_id, b.company_id, 'input')
+            order by ml.sequence, ml.id loop
+    v_diff := l.amount - sign(l.amount) * round(abs(l.qty) * purchasing.order_unit_cost(l.purchase_order_line_id), 2);
+    continue when v_diff = 0;
+    select coalesce(sum(y.remaining_qty), 0) into v_onhand
+      from inventory.valuation_layer y join inventory.movement mv on mv.id = y.movement_id
+     where mv.purchase_order_line_id = l.purchase_order_line_id and y.kind = 'in' and y.remaining_qty > 0;
+    -- (at standard cost, stock stays at the standard: the whole difference is a price difference)
+    v_kept := case when l.qty <> 0 and l.costing_method <> 'standard' then round(v_diff * least(v_onhand, abs(l.qty)) / abs(l.qty), 2) else 0 end;
+    if v_kept <> 0 then
+      -- spread over the order's receipts still on hand, the last taking the rounding rest
+      v_left := v_kept;
+      for lay in select y.id, y.remaining_qty, row_number() over (order by y.date, y.id) = count(*) over () as is_last
+                   from inventory.valuation_layer y join inventory.movement mv on mv.id = y.movement_id
+                  where mv.purchase_order_line_id = l.purchase_order_line_id and y.kind = 'in' and y.remaining_qty > 0 order by y.date, y.id loop
+        v_part := case when lay.is_last then v_left else round(v_kept * lay.remaining_qty / v_onhand, 2) end;
+        update inventory.valuation_layer set remaining_value = remaining_value + v_part where id = lay.id;
+        v_left := v_left - v_part;
+      end loop;
+      insert into inventory.valuation_layer (company_id, variant_id, date, kind, value, bill_id, description)
+      values (b.company_id, l.variant_id, v_date, 'price_difference', v_kept, b.id, 'Price difference ' || b.name);
+      perform inventory.refresh_cost(l.variant_id, b.company_id);
+    end if;
+    v_lines := v_lines || jsonb_build_array(
+      jsonb_build_object('account_id', l.account_id, 'amount', -v_diff, 'name', 'Price difference: ' || l.name, 'variant_id', l.variant_id),
+      jsonb_build_object('account_id', inventory.stock_account(l.variant_id, b.company_id, 'valuation'), 'amount', v_kept, 'name', 'Price difference: ' || l.name, 'variant_id', l.variant_id),
+      jsonb_build_object('account_id', inventory.stock_account(l.variant_id, b.company_id, 'price_difference'), 'amount', v_diff - v_kept, 'name', 'Price difference: ' || l.name, 'variant_id', l.variant_id));
+  end loop;
+  v_entry := inventory.stock_entry(b.company_id, v_date, 'Price difference ' || b.name, b.name, v_lines);
+  update inventory.valuation_layer set journal_entry_id = v_entry where bill_id = b.id and journal_entry_id is null;
+end $$;
+comment on function purchasing.on_bill_posted(bigint, jsonb) is 'Hook on accounting.journal_entry.posted: books the difference between a vendor bill (or credit note) and the order price of the perpetual stock it bills, dated the bill''s date (or the first open day).';
+insert into core.hook (topic, handler) values ('accounting.journal_entry.posted', 'purchasing.on_bill_posted');
+
+create function purchasing.bill_reset_guard() returns trigger language plpgsql as $$
+begin
+  if exists (select 1 from inventory.valuation_layer where bill_id = old.id) then
+    perform core.fail('bill_valued', 'the bill''s price difference is part of the stock value', 'Refund the bill with a credit note (accounting.journal_entry_reverse) instead.');
+  end if;
+  return new;
+end $$;
+create trigger bill_reset_guard before update of state on accounting.journal_entry
+  for each row when (old.state = 'posted' and new.state <> 'posted') execute function purchasing.bill_reset_guard();
+
 -- =====================================================================
 -- Actions
 -- =====================================================================
@@ -275,8 +354,7 @@ begin
                                   origin, group_key, party_id, purchase_order_line_id, description, unit_cost)
       values (o.company_id, v_transfer, l.variant_id, l.unit_id, l.quantity, v_src, v_dest, coalesce(l.planned_at, now()),
               o.name, coalesce(l.group_key, 'purchasing.purchase_order:' || o.id), o.party_id, l.id, l.name,
-              -- cost per product unit in company currency
-              round(l.net_amount / nullif(l.quantity, 0) / o.currency_rate / core.unit_convert(1, l.unit_id, l.product_unit), 6))
+              purchasing.order_unit_cost(l.id))
       returning id into v_movement;
       -- to-order supply: the stock movements waiting for this purchase are chained to the receipt
       if l.group_key is not null then

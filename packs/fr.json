@@ -1163,6 +1163,16 @@
    }
   },
   {
+   "code": "408110",
+   "name": "Suppliers - goods received, invoices not yet received",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {
+    "fr": "Fournisseurs - Marchandises reçues, factures non parvenues"
+   }
+  },
+  {
    "code": "408400",
    "name": "Fixed asset suppliers - invoices not yet received",
    "type": "payable",
@@ -5958,6 +5968,9 @@
   "exchange_loss_account": "656000",
   "suspense_account": "471000",
   "stock_valuation_account": "370000",
+  "stock_variation_account": "603700",
+  "stock_input_account": "408110",
+  "price_difference_account": "607000",
   "cash_difference_income_account": "758000",
   "cash_difference_expense_account": "658000",
   "bank_prefix": "512",

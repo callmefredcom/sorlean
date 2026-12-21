@@ -277,6 +277,14 @@
    "translations": {}
   },
   {
+   "code": "210600",
+   "name": "Goods received not invoiced",
+   "type": "current_liability",
+   "is_reconcilable": false,
+   "tags": [],
+   "translations": {}
+  },
+  {
    "code": "211000",
    "name": "Other creditors",
    "type": "current_liability",
@@ -1663,6 +1671,9 @@
   "exchange_loss_account": "700200",
   "suspense_account": "900000",
   "stock_valuation_account": "100100",
+  "stock_variation_account": "500400",
+  "stock_input_account": "210600",
+  "price_difference_account": "500000",
   "cash_difference_income_account": "402500",
   "cash_difference_expense_account": "650500",
   "bank_prefix": "1200",

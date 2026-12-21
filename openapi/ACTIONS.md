@@ -146,6 +146,7 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_sepa_mandate_revoke` — Revoke a direct debit mandate (the customer withdrew it)
 - `accounting_statement` *(read)* — Balance sheet (p_report balance_sheet, cumulative to p_to; the unclosed result of the year sits in equity)…
 - `accounting_statement_line_reconcile` — Reconcile a bank statement line
+- `accounting_stock_valuation_check` *(read)* — Stock valuation against the ledger (perpetual valuation), per stock account at a date (default
 - `accounting_transaction_done` — Confirm an online payment transaction (called from the provider webhook)
 - `accounting_trial_balance` *(read)* — Trial balance
 - `accounting_unreconcile` — Undo every reconciliation involving the given journal lines, reversing any exchange-difference and…

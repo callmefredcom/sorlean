@@ -2,6 +2,16 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 21 December 2026 — stock valuation the ledger agrees with
+
+- **Inventory to GL passes.** SORlean now runs the [Inventory to GL acceptance test](/docs/acceptance-inventory-to-gl) in its own suite (`tests/31_inventory_to_gl.sql`). With perpetual valuation, the stock accounts equal the stock valuation after every step, goods received not invoiced clears, and closed periods never move. See [Stock valuation](/docs/accounting#stock-valuation).
+- **Goods received not invoiced.** Receipts credit it and vendor bills debit it, at the order price. A bill's difference with the order price goes into the value of the goods still on hand; the share of goods already gone goes to a price difference account.
+- **Landed costs reach the ledger.** Freight and duties are posted into stock and taken off the account the bill booked them to. The share of goods already consumed goes to stock variation instead of inflating what is left.
+- **FIFO, standard cost and negative stock.** FIFO costing consumes the oldest receipts first; at standard cost every difference is a price difference. Goods that leave before they arrive are settled by the next receipt, so what is on hand keeps its own cost.
+- **Dated stock.** Transfers and production orders take an accounting date, and a date in a locked period is booked on the first open day.
+- **Ready in every pack.** The Belgian, French, Luxembourg, Dutch and UK charts set the stock variation, goods received not invoiced and price difference accounts, so a new company only has to mark its categories perpetual.
+- **A check before closing.** `accounting.stock_valuation_check` compares each stock account with the stock valuation at a date; `core.check_invariants` reports any difference.
+
 ## 20 December 2026 — Peppol e-invoicing
 
 - **Peppol e-invoicing extension.** [A new extension prompt](/docs/ext-peppol) connects SORlean's e-invoice queue to a certified Peppol access point: validated sending with idempotent retries, delivery status, supplier invoices received as draft vendor bills, duplicate refusal and retention of the originals. The page suggests an access point to start with, Recommand, and explains how to set it up, from a free playground to going live.

@@ -37,6 +37,8 @@ insert into core.setting_definition (key, data_type, description) values
  ('localisation_pack', 'text', 'Code of the localisation pack loaded for this company (see accounting.load_pack).'),
  ('stock_valuation_account_id', 'accounting.account id', 'Balance-sheet account holding inventory value (perpetual valuation).'),
  ('stock_variation_account_id', 'accounting.account id', 'Counterpart account for inventory value changes (perpetual valuation).'),
+ ('stock_input_account_id', 'accounting.account id', 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit it, at the order price. Unset: receipts are booked against the stock variation account.'),
+ ('price_difference_account_id', 'accounting.account id', 'Where a vendor bill''s difference with the order price goes when the goods are no longer in stock (perpetual valuation; default: the stock variation account).'),
  ('deferred_expense_account_id', 'accounting.account id', 'Balance-sheet account for prepaid expenses spread by accounting.deferral_from_line.'),
  ('deferred_revenue_account_id', 'accounting.account id', 'Balance-sheet account for deferred revenue spread by accounting.deferral_from_line.'),
  ('result_account_id', 'accounting.account id', 'Equity account receiving the year''s result at closing (accounting.fiscal_year_close).'),
@@ -55,7 +57,7 @@ insert into core.setting_definition (key, level, data_type, description) values
 
 -- keys the application itself writes into extra
 insert into core.custom_field (entity, key, label, data_type, help) values
- ('inventory.movement', 'landed_cost', 'Landed cost', 'number', 'Landed costs allocated to this receipt (accounting.landed_cost_apply).'),
+ ('inventory.movement', 'landed_cost', 'Landed cost', 'number', 'Landed costs allocated to this receipt (inventory.landed_cost_validate).'),
  ('inventory.movement', 'cost_share_percent', 'Cost share (%)', 'number', 'Share of the production cost carried by this by-product.');
 
 -- what feeds full-text search (the first field of each entity is the result label)

@@ -24,6 +24,10 @@ begin
 end $$;
 select pg_temp.eq((select c.code from core.company co join core.currency c on c.id = co.currency_id where co.id = (select id from co where code = 'gb')), 'GBP', 'UK company keeps its books in GBP');
 select pg_temp.eq((select count(*) from co c join core.company k on k.id = c.id where k.settings ?& array['receivable_account_id','payable_account_id','income_account_id','expense_account_id','default_sale_tax_id','default_purchase_tax_id','exchange_gain_account_id','exchange_loss_account_id']), 5::bigint, 'all five companies have default accounts, taxes and exchange accounts');
+select pg_temp.eq((select count(*) from co c join core.company k on k.id = c.id
+                    join accounting.account a on a.id = (k.settings ->> 'stock_input_account_id')::bigint and a.type = 'current_liability' and not a.is_reconcilable
+                   where k.settings ?& array['stock_valuation_account_id','stock_variation_account_id','price_difference_account_id']), 5::bigint,
+                  'all five companies have stock accounts for perpetual valuation, goods received not invoiced on a non-reconcilable liability');
 select pg_temp.eq((select string_agg(c.code || ':' || t.amount::text, ' ' order by c.code) from co c join core.company k on k.id = c.id join accounting.tax t on t.id = (k.settings->>'default_sale_tax_id')::bigint),
                   'be:21.0 fr:20.0 gb:20.0 lu:17.0 nl:21.0', 'standard VAT rate per country');
 

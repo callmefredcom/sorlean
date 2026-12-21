@@ -10,7 +10,21 @@ SORlean keeps a complete double-entry ledger in PostgreSQL: invoices and bills d
 - **Payments and matching.** Payments, bank statement lines and matching rules reconcile open items; exchange differences are booked when currencies move between invoice and payment.
 - **Multi-currency.** Invoices in any currency, revaluation of open items, settlement across currencies.
 - **Analytic accounting.** Dimensions, analytic accounts, distribution rules and analytic entries.
+- **Stock valuation.** Perpetual valuation keeps the stock accounts equal to the stock: goods received not invoiced, price differences, landed costs, average or FIFO cost. See [Stock valuation](#stock-valuation).
 - **Reports.** Trial balance, aged receivables and payables, invoice analysis, statutory statements and VAT returns.
+
+## Stock valuation
+
+Product categories with **perpetual** valuation keep the stock accounts in step with the stock, entry by entry; periodic categories only keep the stock valuation itself.
+
+- **The stock valuation.** Every movement into or out of company stock, landed cost and price difference adds a row to `inventory.valuation_layer`. The value of stock at a date is the sum of those rows up to that date. Average cost is that value divided by the quantity on hand; FIFO consumes the oldest receipts first; standard cost never changes. Goods that leave before they arrive (negative stock) leave at the current cost, and the next receipt settles them: the difference with what they really cost is booked to stock variation, so what is on hand keeps its own cost.
+- **Accounts.** Per category (`accounting.category_account`) or for the company (settings of the same name): `stock_valuation_account_id` holds the stock, `stock_variation_account_id` takes the other side of deliveries, consumption, counts and scrap, `stock_input_account_id` is goods received not invoiced, and `price_difference_account_id` takes price differences on goods no longer in stock. The five localisation packs set all four, with goods received not invoiced on its own liability account (BE 444900, FR 408110, LU 441120, NL 140600, GB 210600).
+- **Purchases.** A receipt credits goods received not invoiced at the order price; the vendor bill debits it. When the bill's price differs, the share of the order's goods still on hand absorbs the difference (the cost of purchase is the price paid) and the rest goes to price difference; at standard cost all of it does, so goods received not invoiced is zero once everything received is billed. A bill whose difference went into stock is refunded with a credit note, not reset to draft.
+- **Landed costs.** Each landed cost line gives the account its cost was booked to on the bill (freight to allocate, for example). Validating posts the cost into stock for what is still on hand, and to stock variation for what is gone (to price difference at standard cost).
+- **Dates.** A transfer's or production order's `accounting_date` is the date its stock is booked at (default: the day it is done). A date in a locked period is booked on the first open day, so a closed period never changes.
+- **Check it.** `POST /accounting/actions/stock_valuation_check` with `{"company_id": 1, "as_of": "2027-03-31"}` gives, per stock account, the ledger balance, the stock valuation and the difference, which must be zero.
+
+Limits: a bill posted before its goods are received books its whole price difference to price difference. Production books its components and its output together when the order is completed, so no value sits in work in progress at a period end.
 
 ## Going further
 

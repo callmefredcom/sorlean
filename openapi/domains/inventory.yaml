@@ -473,7 +473,10 @@ paths:
       - inventory
       summary: Allocate the landed-cost lines over the done stock movements of the listed transfers (by value, quantity,…
       description: 'Allocate the landed-cost lines over the done stock movements of the listed transfers (by value, quantity,
-        weight, volume or equally), raising movement values and the unit cost of stock still on hand.
+        weight, volume or equally). The share of goods still on hand raises their value and unit cost; the share of goods
+        already gone is a cost of the period, as is all of it at standard cost (price difference). For perpetual categories
+        it posts the entry (dated the landed cost''s date, or the first open day): stock and stock variation against each
+        line''s account.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -6335,6 +6338,266 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /inventory/valuation_layers:
+    get:
+      operationId: inventory_valuation_layer_list
+      tags:
+      - inventory
+      summary: List valuation layers
+      description: 'The stock valuation subledger: every change in the value of a company''s stock, one row per movement in
+        or out, landed cost and vendor-bill price difference. The value of stock at a date is the sum of value up to that
+        date; accounting.stock_valuation_check compares it with the stock accounts. Written by the stock actions only.
+
+
+        Returns a page of inventory.valuation_layer rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: variant_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where variant_id equals this value.
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Only rows where date equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - in
+          - out
+          - landed_cost
+          - price_difference
+          - opening
+        description: Only rows where kind equals this value.
+      - name: movement_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where movement_id equals this value.
+      - name: landed_cost_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where landed_cost_id equals this value.
+      - name: bill_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where bill_id equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryValuationLayer'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: inventory_valuation_layer_create
+      tags:
+      - inventory
+      summary: Create a valuation layer
+      description: 'Creates a inventory.valuation_layer row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `value` cannot be set here: Value in company currency: positive raises stock value, negative lowers it.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/InventoryValuationLayerInput'
+              - type: object
+                required:
+                - company_id
+                - variant_id
+                - date
+                - kind
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryValuationLayer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /inventory/valuation_layers/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: inventory_valuation_layer_get
+      tags:
+      - inventory
+      summary: Get a valuation layer
+      description: Returns one inventory.valuation_layer row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryValuationLayer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: inventory_valuation_layer_update
+      tags:
+      - inventory
+      summary: Update a valuation layer
+      description: Changes the given fields of a inventory.valuation_layer row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryValuationLayerInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryValuationLayer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: inventory_valuation_layer_delete
+      tags:
+      - inventory
+      summary: Delete a valuation layer
+      description: Deletes a inventory.valuation_layer row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /inventory/warehouse_supply_routes:
     get:
       operationId: inventory_warehouse_supply_route_list
@@ -7492,7 +7755,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
+            of a accounting.journal_entry row.
     InventoryLandedCostInput:
       type: object
       description: Writable fields of inventory.landed_cost.
@@ -7533,7 +7797,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
+            of a accounting.journal_entry row.
     InventoryLandedCostLine:
       type: object
       description: One cost to allocate and the key used to split it across the received stock movements.
@@ -7605,7 +7870,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Id of a accounting.account row.
+          description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
+            moves into stock (perpetual valuation). Id of a accounting.account row.
     InventoryLandedCostLineInput:
       type: object
       description: Writable fields of inventory.landed_cost_line.
@@ -7646,7 +7912,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Id of a accounting.account row.
+          description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
+            moves into stock (perpetual valuation). Id of a accounting.account row.
     InventoryLocation:
       type: object
       description: 'A place stock can be: shelf (internal), or a virtual counterpart — supplier, customer, inventory loss,
@@ -10157,6 +10424,13 @@ components:
           - string
           - 'null'
           description: Signed by.
+        accounting_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'Date the stock value of this transfer is booked at (perpetual valuation). Empty: the day it is validated.
+            A date in a locked period is booked on the first open day.'
     InventoryTransferInput:
       type: object
       description: Writable fields of inventory.transfer.
@@ -10295,6 +10569,13 @@ components:
           - string
           - 'null'
           description: Signed by.
+        accounting_date:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 'Date the stock value of this transfer is booked at (perpetual valuation). Empty: the day it is validated.
+            A date in a locked period is booked on the first open day.'
     InventoryTransferType:
       type: object
       description: Kind of stock operation of a warehouse (Receipts, Delivery Orders, Internal Transfers, Manufacturing ...)
@@ -10493,6 +10774,200 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+    InventoryValuationLayer:
+      type: object
+      description: 'The stock valuation subledger: every change in the value of a company''s stock, one row per movement in
+        or out, landed cost and vendor-bill price difference. The value of stock at a date is the sum of value up to that
+        date; accounting.stock_valuation_check compares it with the stock accounts. Written by the stock actions only.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        date:
+          type: string
+          format: date
+          description: Accounting date of the change (the transfer's or production order's accounting date, moved to the first
+            open day when its period is locked).
+        kind:
+          type: string
+          enum:
+          - in
+          - out
+          - landed_cost
+          - price_difference
+          - opening
+          description: 'in: goods entering company stock; out: goods leaving it; landed_cost and price_difference: value added
+            to goods still on hand; opening: stock on hand when valuation layers were introduced.'
+        quantity:
+          type: number
+          description: 'Quantity in the product unit: positive in, negative out, zero for a value-only change.'
+          default: 0
+        value:
+          type: number
+          description: 'Value in company currency: positive raises stock value, negative lowers it.'
+          readOnly: true
+          x-changed-by: action
+        remaining_qty:
+          type: number
+          description: 'For layers in: quantity of this layer still on hand, consumed oldest first.'
+          default: 0
+        remaining_value:
+          type: number
+          description: 'For layers in: value of what is still on hand (the cost of the next units out under FIFO).'
+          default: 0
+        movement_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.movement
+          description: Id of a inventory.movement row.
+        landed_cost_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.landed_cost
+          description: Id of a inventory.landed_cost row.
+        bill_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Vendor bill or credit note whose difference with the order price this layer books. Id of a accounting.journal_entry
+            row.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Entry booking this change in the stock account (perpetual valuation). Id of a accounting.journal_entry
+            row.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+    InventoryValuationLayerInput:
+      type: object
+      description: Writable fields of inventory.valuation_layer.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        variant_id:
+          type: integer
+          format: int64
+          x-references: catalog.variant
+          description: Id of a catalog.variant row.
+        date:
+          type: string
+          format: date
+          description: Accounting date of the change (the transfer's or production order's accounting date, moved to the first
+            open day when its period is locked).
+        kind:
+          type: string
+          enum:
+          - in
+          - out
+          - landed_cost
+          - price_difference
+          - opening
+          description: 'in: goods entering company stock; out: goods leaving it; landed_cost and price_difference: value added
+            to goods still on hand; opening: stock on hand when valuation layers were introduced.'
+        quantity:
+          type: number
+          description: 'Quantity in the product unit: positive in, negative out, zero for a value-only change.'
+          default: 0
+        remaining_qty:
+          type: number
+          description: 'For layers in: quantity of this layer still on hand, consumed oldest first.'
+          default: 0
+        remaining_value:
+          type: number
+          description: 'For layers in: value of what is still on hand (the cost of the next units out under FIFO).'
+          default: 0
+        movement_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.movement
+          description: Id of a inventory.movement row.
+        landed_cost_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: inventory.landed_cost
+          description: Id of a inventory.landed_cost row.
+        bill_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Vendor bill or credit note whose difference with the order price this layer books. Id of a accounting.journal_entry
+            row.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Entry booking this change in the stock account (perpetual valuation). Id of a accounting.journal_entry
+            row.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
     InventoryWarehouse:
       type: object
       description: A physical site holding stock. Creating one also creates its locations, transfer types and default supply
