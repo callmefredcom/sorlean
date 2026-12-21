@@ -503,9 +503,13 @@ begin
     select * into s from core.sequence where code = p_code and company_id is null and period = '' for update;
   end if;
   if not found then
+    -- first use: when two transactions create the sequence at once, the second waits for the first and takes its row
     insert into core.sequence (company_id, code, prefix, reset)
     values (p_company_id, p_code, coalesce(p_default_prefix, upper(left(split_part(p_code, '.', 2), 3)) || '/'), p_default_reset)
-    returning * into s;
+    on conflict (company_id, code, period) do nothing;
+    select * into s from core.sequence
+     where code = p_code and company_id is not distinct from p_company_id and period = ''
+     for update;
   end if;
   v_period := case s.reset when 'yearly' then to_char(p_date, 'YYYY') when 'monthly' then to_char(p_date, 'YYYY-MM') else '' end;
   if v_period = '' then

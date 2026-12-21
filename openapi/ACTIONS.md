@@ -140,6 +140,7 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_fiscal_year_reopen` — Reopen a closed fiscal year (administrators; refused while a later year is closed)
 - `accounting_general_ledger` *(read)* — General ledger
 - `accounting_iban_check` *(read)* — Check an IBAN (ISO 13616)
+- `accounting_integrity_check` *(read)* — Verify the hash chain of a journal
 - `accounting_intercompany_check` *(read)* — Intercompany balances of a parent company's group at a date
 - `accounting_journal_entry_approve` — Approve a draft vendor bill for posting (needed above the company's bill_approval_threshold)
 - `accounting_journal_entry_blockers` *(read)* — Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how

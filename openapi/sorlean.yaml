@@ -5319,6 +5319,75 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/integrity_check:
+    post:
+      operationId: accounting_integrity_check
+      tags:
+      - accounting
+      summary: Verify the hash chain of a journal
+      description: 'Verify the hash chain of a journal: one row per problem (an entry out of the chain, a gap, an entry not
+        chained from the one before it, an entry whose number, date or lines changed after it was hashed, a journal whose
+        chain end does not match its last entry). None means the chain is intact. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.integrity_check
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                journal_id:
+                  type: integer
+                  format: int64
+                  description: Id of the journal.
+                  x-references: accounting.journal
+              required:
+              - journal_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        journal_entry_id:
+                          type: integer
+                          format: int64
+                        integrity_seq:
+                          type: integer
+                          format: int64
+                        name:
+                          type: string
+                        problem:
+                          type: string
+                        detail:
+                          type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/intercompany_check:
     post:
       operationId: accounting_intercompany_check
@@ -15179,7 +15248,9 @@ paths:
         cannot be set here: When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it
         is put back to draft. `approved_by` cannot be set here: Who approved the vendor bill for posting (accounting.journal_entry_approve),
         needed above the company''s bill_approval_threshold. `approved_at` cannot be set here: When the vendor bill was approved.
-        `approved_total` cannot be set here: The total the approval covers: a bill changed afterwards needs approving again.'
+        `approved_total` cannot be set here: The total the approval covers: a bill changed afterwards needs approving again.
+        `integrity_seq` cannot be set here: Position of the entry in its journal''s hash chain (1 for the first), in posting
+        order. `previous_hash` cannot be set here: Hash of the entry this one chains from (empty for the first of the chain).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -15808,8 +15879,13 @@ paths:
       tags:
       - accounting
       summary: Create a journal
-      description: Creates a accounting.journal row. Omitted fields take their defaults; read-only fields are computed by
+      description: 'Creates a accounting.journal row. Omitted fields take their defaults; read-only fields are computed by
         the server.
+
+
+        `last_integrity_hash` cannot be set here: Hash of the last entry chained in this journal: the next one posted chains
+        from it. `integrity_seq` cannot be set here: How many entries the journal''s hash chain holds (the integrity_seq of
+        the last one).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -85091,7 +85167,8 @@ components:
           description: Id of a core.party_bank_account row.
         hash_chain:
           type: boolean
-          description: Chain posted entries with a SHA-256 hash (inalterability requirement in some countries).
+          description: Chain posted entries with a SHA-256 hash (inalterability requirement in some countries). accounting.integrity_check
+            verifies the chain.
           default: false
         sequence:
           type: integer
@@ -85109,6 +85186,19 @@ components:
           x-references: accounting.book
           description: 'Adjustment book the journal belongs to (accounting.book): its entries only count in that book''s reports,
             never in the statutory books. Empty: a statutory journal. Id of a accounting.book row.'
+        last_integrity_hash:
+          type:
+          - string
+          - 'null'
+          description: 'Hash of the last entry chained in this journal: the next one posted chains from it.'
+          readOnly: true
+          x-changed-by: action
+        integrity_seq:
+          type: integer
+          format: int64
+          description: How many entries the journal's hash chain holds (the integrity_seq of the last one).
+          readOnly: true
+          x-changed-by: action
     AccountingJournalEntry:
       type: object
       description: 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt
@@ -85350,7 +85440,8 @@ components:
           type:
           - string
           - 'null'
-          description: Integrity hash.
+          description: SHA-256 of the previous entry's hash, the number, the date and every line (account:debit:credit), set
+            when posted in a hash-chained journal.
         posted_at:
           type:
           - string
@@ -85400,6 +85491,21 @@ components:
           - number
           - 'null'
           description: 'The total the approval covers: a bill changed afterwards needs approving again.'
+          readOnly: true
+          x-changed-by: action
+        integrity_seq:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Position of the entry in its journal's hash chain (1 for the first), in posting order.
+          readOnly: true
+          x-changed-by: action
+        previous_hash:
+          type:
+          - string
+          - 'null'
+          description: Hash of the entry this one chains from (empty for the first of the chain).
           readOnly: true
           x-changed-by: action
     AccountingJournalEntryInput:
@@ -85562,7 +85668,8 @@ components:
           type:
           - string
           - 'null'
-          description: Integrity hash.
+          description: SHA-256 of the previous entry's hash, the number, the date and every line (account:debit:credit), set
+            when posted in a hash-chained journal.
         reverse_on:
           type:
           - string
@@ -85652,7 +85759,8 @@ components:
           description: Id of a core.party_bank_account row.
         hash_chain:
           type: boolean
-          description: Chain posted entries with a SHA-256 hash (inalterability requirement in some countries).
+          description: Chain posted entries with a SHA-256 hash (inalterability requirement in some countries). accounting.integrity_check
+            verifies the chain.
           default: false
         sequence:
           type: integer

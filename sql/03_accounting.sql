@@ -47,7 +47,9 @@ create table accounting.journal (
   sequence   int not null default 10,
   active     boolean not null default true,
   unique (company_id, code),
-  book_id    bigint
+  book_id    bigint,
+  last_integrity_hash text,
+  integrity_seq bigint not null default 0
 );
 comment on column accounting.journal.book_id is 'Adjustment book the journal belongs to (accounting.book): its entries only count in that book''s reports, never in the statutory books. Empty: a statutory journal.';
 comment on table accounting.journal is 'Book in which entries are recorded and numbered: sales, purchases, bank, cash, miscellaneous.';
@@ -66,7 +68,9 @@ create table accounting.book (
 comment on table accounting.book is 'An adjustment book (e.g. IFRS): its journals (accounting.journal.book_id) hold the adjustments that turn the statutory figures into this book''s. Reports given p_book show statutory entries plus that book''s. | flags: audited';
 alter table accounting.journal add foreign key (book_id) references accounting.book;
 comment on column accounting.journal.default_account_id is 'Income/expense default for sale/purchase journals; the liquidity account for bank/cash journals.';
-comment on column accounting.journal.hash_chain is 'Chain posted entries with a SHA-256 hash (inalterability requirement in some countries).';
+comment on column accounting.journal.hash_chain is 'Chain posted entries with a SHA-256 hash (inalterability requirement in some countries). accounting.integrity_check verifies the chain.';
+comment on column accounting.journal.last_integrity_hash is '[action-only] Hash of the last entry chained in this journal: the next one posted chains from it.';
+comment on column accounting.journal.integrity_seq is '[action-only] How many entries the journal''s hash chain holds (the integrity_seq of the last one).';
 
 create table accounting.tax (
   like core._base including all,
@@ -245,6 +249,8 @@ create table accounting.journal_entry (
   approved_by bigint references core.app_user,
   approved_at timestamptz,
   approved_total numeric,
+  integrity_seq bigint,
+  previous_hash text,
   constraint journal_entry_reverse_on_check check (reverse_on is null or (type = 'entry' and reverse_on > date))
 );
 comment on column accounting.journal_entry.posted_at is '[action-only] When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it is put back to draft.';
@@ -252,6 +258,9 @@ comment on column accounting.journal_entry.posting_schedule is 'Post a draft aut
 comment on column accounting.journal_entry.reverse_on is 'Accrual: posting the entry also posts its reversal on this date (after the entry''s own date; manual entries only). [label: Reverse on]';
 comment on column accounting.journal_entry.approved_by is '[action-only] Who approved the vendor bill for posting (accounting.journal_entry_approve), needed above the company''s bill_approval_threshold.';
 comment on column accounting.journal_entry.approved_at is '[action-only] When the vendor bill was approved.';
+comment on column accounting.journal_entry.integrity_hash is 'SHA-256 of the previous entry''s hash, the number, the date and every line (account:debit:credit), set when posted in a hash-chained journal.';
+comment on column accounting.journal_entry.integrity_seq is '[action-only] Position of the entry in its journal''s hash chain (1 for the first), in posting order.';
+comment on column accounting.journal_entry.previous_hash is '[action-only] Hash of the entry this one chains from (empty for the first of the chain).';
 comment on column accounting.journal_entry.approved_total is '[action-only] The total the approval covers: a bill changed afterwards needs approving again.';
 comment on column accounting.journal_entry.intercompany_entry_id is 'The customer invoice or credit note of another company of the group this vendor bill or credit note mirrors (accounting.intercompany_mirror). [label: Intercompany invoice]';
 comment on table accounting.journal_entry is 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt = sales side (prefix customer_*); vendor_bill, vendor_credit_note, vendor_receipt = purchase side (prefix vendor_*). For invoices you write only the product lines: tax lines, the receivable/payable lines and all totals are derived. | flags: audited';
@@ -1043,8 +1052,15 @@ returns table (journal_entry_id bigint, code text, message text, hint text, fiel
 $$;
 comment on function accounting.journal_entry_blockers(bigint[]) is '@action Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party, a negative total, no line, a locked period, unbalanced lines, an archived account, and the vendor bill controls (approval, a duplicate invoice number, the three-way match with the purchase order). The same checks, in the same order, as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.';
 
+create function accounting.integrity_hash(p_journal_entry_id bigint, p_previous text, p_name text, p_date date) returns text language sql stable as $$
+  select encode(digest(coalesce(p_previous, '') || p_name || p_date::text ||
+         (select string_agg(account_id::text || ':' || debit::text || ':' || credit::text, '|' order by id) from accounting.journal_line where journal_entry_id = p_journal_entry_id),
+         'sha256'), 'hex')
+$$;
+comment on function accounting.integrity_hash(bigint, text, text, date) is 'Hash of a journal entry in its journal''s chain: SHA-256 of the previous entry''s hash, the number, the date and every line (account:debit:credit, in line order).';
+
 create function accounting.journal_entry_post(p_journal_entry_id bigint) returns text language plpgsql set app.action = 'on' as $$
-declare m accounting.journal_entry; j accounting.journal; v_diff numeric; v_prev text; v_name text; b record;
+declare m accounting.journal_entry; j accounting.journal; v_diff numeric; v_prev text; v_hash text; v_seq bigint; v_name text; b record;
 begin
   perform core.require_row('accounting.journal_entry', p_journal_entry_id, 'write');
   select * into m from accounting.journal_entry where id = p_journal_entry_id for update;
@@ -1069,12 +1085,14 @@ begin
   v_name := coalesce(m.name, core.next_number('accounting.' || j.code || case when m.type like '%credit_note' then '.refund' else '' end, m.company_id, m.date,
                  case when m.type like '%credit_note' then 'R' else '' end || j.code || '/{year}/', 'yearly'));
   if j.hash_chain then
-    select integrity_hash into v_prev from accounting.journal_entry
-     where journal_id = j.id and integrity_hash is not null order by id desc limit 1;
+    -- the journal row holds the end of its chain: locking it makes every posting in the journal (invoices and credit
+    -- notes alike) wait its turn, and each entry chains from the one posted before it, whatever their ids
+    select last_integrity_hash, integrity_seq + 1 into v_prev, v_seq from accounting.journal where id = j.id for no key update;
+    v_hash := accounting.integrity_hash(m.id, v_prev, v_name, m.date);
+    update accounting.journal set last_integrity_hash = v_hash, integrity_seq = v_seq where id = j.id;
   end if;
   update accounting.journal_entry set state = 'posted', name = v_name, posted_at = now(),
-         integrity_hash = case when j.hash_chain then encode(digest(coalesce(v_prev, '') || v_name || m.date::text ||
-              (select string_agg(account_id::text || ':' || debit::text || ':' || credit::text, '|' order by id) from accounting.journal_line where journal_entry_id = m.id), 'sha256'), 'hex') end
+         integrity_hash = v_hash, previous_hash = v_prev, integrity_seq = v_seq
    where id = m.id;
   update accounting.journal_line l set
          date = m.date,
@@ -1101,6 +1119,35 @@ begin
   return v_name;
 end $$;
 comment on function accounting.journal_entry_post(bigint) is '@action Validate and post a draft journal entry, invoice or bill: checks balance and lock dates, assigns the document number, freezes the lines; an entry with reverse_on also gets its reversal posted on that date, and a monthly, quarterly or yearly posting_schedule creates its recurring schedule. Returns the number. [when state in (draft)]';
+
+create function accounting.integrity_check(p_journal_id bigint)
+returns table (journal_entry_id bigint, integrity_seq bigint, name text, problem text, detail text) language sql stable as $$
+  -- walks a hash-chained journal in chain order: every entry must chain from the one before it and still hash to what it was posted with
+  with e as (
+    select m.id, m.integrity_seq as seq, m.name, m.date, m.integrity_hash, m.previous_hash,
+           lag(m.integrity_hash) over w as prior_hash, lag(m.integrity_seq) over w as prior_seq
+      from accounting.journal_entry m
+     where m.journal_id = p_journal_id and m.integrity_hash is not null
+    window w as (order by m.integrity_seq nulls last, m.id))
+  select x.* from (
+    select e.id, e.seq, e.name, 'not_in_chain', 'the entry is hashed but has no position in the chain' from e where e.seq is null
+    union all
+    select e.id, e.seq, e.name, 'position_gap', format('position %s follows position %s', e.seq, coalesce(e.prior_seq, 0))
+      from e where e.seq is not null and e.seq <> coalesce(e.prior_seq, 0) + 1
+    union all
+    select e.id, e.seq, e.name, 'broken_link', 'the entry does not chain from the entry before it'
+      from e where e.seq is not null and e.previous_hash is distinct from e.prior_hash
+    union all
+    select e.id, e.seq, e.name, 'hash_mismatch', 'the number, date or lines changed after the entry was hashed'
+      from e where e.integrity_hash is distinct from accounting.integrity_hash(e.id, e.previous_hash, e.name, e.date)
+    union all
+    select null::bigint, j.integrity_seq, j.name, 'chain_end', format('the journal''s chain ends at position %s, its last entry is at %s', j.integrity_seq, coalesce(t.seq, 0))
+      from accounting.journal j left join lateral (select e.seq, e.integrity_hash from e where e.seq is not null order by e.seq desc limit 1) t on true
+     where j.id = p_journal_id and (j.integrity_seq <> coalesce(t.seq, 0) or j.last_integrity_hash is distinct from t.integrity_hash)
+  ) x(journal_entry_id, integrity_seq, name, problem, detail)
+  order by x.integrity_seq nulls first, x.journal_entry_id
+$$;
+comment on function accounting.integrity_check(bigint) is '@action Verify the hash chain of a journal: one row per problem (an entry out of the chain, a gap, an entry not chained from the one before it, an entry whose number, date or lines changed after it was hashed, a journal whose chain end does not match its last entry). None means the chain is intact. Read-only.';
 
 create function accounting.journal_entry_reset_to_draft(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
 declare m accounting.journal_entry;

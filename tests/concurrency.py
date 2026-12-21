@@ -8,7 +8,8 @@ Loads a fresh database with the demo business, then, as its users (API keys thro
 gateway does, and through the gateway itself, in-process):
 
   * contention: orders reserving the same scarce stock, invoices posted at once, the same invoice posted and paid
-    twice at once, overlapping reconciliations, identical requests sharing an Idempotency-Key;
+    twice at once, invoices and credit notes posted at once in a hash-chained journal, overlapping reconciliations,
+    identical requests sharing an Idempotency-Key;
   * failure: an action failing halfway through another domain leaves nothing behind;
   * boundaries: company isolation over every action that takes a record id, privilege escalation, [action-only]
     columns written directly, the trust bracket, pooled connections that must forget who used them last, and
@@ -19,6 +20,7 @@ Deadlocks and serialization failures are retried as a client would (up to 5 time
 never touched: everything happens in the database named on the command line (default sorlean_conc), recreated here.
 """
 import io, json, os, random, re, subprocess, sys, threading, time
+from datetime import date
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -204,6 +206,28 @@ def posting_contention(u):
        "21 more posted invoices, no more")
     invariants("after concurrent posting")
     return invs
+
+
+def hash_chain_contention(u):
+    print("== hash chain: twelve invoices and twelve credit notes, the journal's first, posted at once in a hash-chained journal", flush=True)
+    journal = maint("""insert into accounting.journal (company_id, code, name, type, default_account_id, hash_chain)
+                       select 1, 'HCC', 'Hash-chained sales', 'sale', default_account_id, true from accounting.journal
+                        where id = (select (settings ->> 'sale_journal_id')::bigint from core.company where id = 1) returning id""")[0][0]
+    party = customer()
+    drafts = [maint("""with m as (insert into accounting.journal_entry (company_id, journal_id, type, party_id, invoiced_on)
+                                  values (1, %s, %s, %s, current_date) returning id)
+                       insert into accounting.journal_line (journal_entry_id, kind, name, quantity, unit_price) select id, 'product', 'Service', 1, 100 from m
+                       returning journal_entry_id""", (journal, "customer_credit_note" if i % 2 else "customer_invoice", party))[0][0] for i in range(24)]
+    # the journal's first invoice and first credit note: their numberings are created by this race
+    names = at_once(24, lambda i: u["alex"].one("select accounting.journal_entry_post(%s)", (drafts[i],)))
+    ok(all(isinstance(n, str) for n in names), f"all 24 posted, the numberings created on the way ({[n for n in names if not isinstance(n, str)][:2]})")
+    year = date.today().year
+    ok(sorted(names) == sorted([f"HCC/{year}/{n:05d}" for n in range(1, 13)] + [f"RHCC/{year}/{n:05d}" for n in range(1, 13)]),
+       f"numbered 1 to 12 in each numbering, with no gap ({sorted(names)[:2]} ..)")
+    ok(maint("select array_agg(integrity_seq order by integrity_seq) from accounting.journal_entry where journal_id = %s", (journal,))[0][0] == list(range(1, 25)),
+       "they take positions 1 to 24 in the chain, one each")
+    bad = maint("select problem, name, detail from accounting.integrity_check(%s)", (journal,))
+    ok(not bad, "each chains from the one posted before it: integrity_check finds nothing wrong" + (f": {bad[:3]}" if bad else ""))
 
 
 def payment_contention(u, invs):
@@ -493,6 +517,8 @@ def main():
         invs = posting_contention(u)
         if want("payments"):
             payment_contention(u, invs)
+    if want("hashchain"):
+        hash_chain_contention(u)
     if want("idempotency"):
         idempotency(u, keys)
     if want("rollback"):
