@@ -83,11 +83,18 @@ Quotations, sales orders, invoicing from orders, loyalty and coupons.
 Journal entries, invoices and bills, taxes, payments, bank reconciliation, analytics, reports.
 
 - `accounting_aged_balance` *(read)* — Aged receivable (p_kind receivable) or payable balance per party in 30-day buckets by due date
+- `accounting_allocation_rule_run` — Run an allocation rule for a period
+- `accounting_allocation_run_cancel` — Cancel an allocation run
 - `accounting_asset_confirm` — Start depreciating a draft asset
-- `accounting_asset_dispose` — Dispose of or sell a running asset on a date
+- `accounting_asset_dispose` — Dispose of or sell a running (or paused) asset on a date
 - `accounting_asset_from_bill_line` — Create a draft asset from a product line of a posted vendor bill
+- `accounting_asset_pause` — Stop depreciating an asset (out of use, under repair) after a date
 - `accounting_asset_post_depreciation` — Post every depreciation line of the company's running assets dated on or before p_up_to (each line once
 - `accounting_asset_register` *(read)* — Fixed-asset register at a date
+- `accounting_asset_resume` — Start depreciating a paused asset again from a date, over the useful life it had left when it was paused…
+- `accounting_asset_revalue` — Bring an asset to a new net book value on a date
+- `accounting_asset_sell` — Sell a running (or paused) asset on a customer invoice
+- `accounting_asset_split` — Split part of an asset off as a new asset on a date (one of several machines bought together, sold or…
 - `accounting_bad_debt_assessment` *(read)* — The doubtful receivables at a date
 - `accounting_bad_debt_provision` — Bring the provision for doubtful receivables to what accounting.bad_debt_assessment calls for at p_as_of
 - `accounting_bad_debt_write_off` — Write off what is left to pay on a posted customer invoice that will not be paid
@@ -105,12 +112,16 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_bank_statement_confirm` — Confirm a bank statement
 - `accounting_bank_statement_import` — Import a bank statement file into a bank journal
 - `accounting_bic_check` *(read)* — Check the format of a BIC (ISO 9362)
+- `accounting_book_close_year` — Close a fiscal year in an adjustment book
 - `accounting_budget_approve` — Approve a draft budget
+- `accounting_budget_compare` *(read)* — Two budget versions (or a budget and its forecast) line by line
+- `accounting_budget_copy` — Copy a budget, with its lines, as the next version of its family (draft, based_on_id pointing to it)
+- `accounting_budget_forecast` — A forecast from a budget at a date
 - `accounting_budget_reset_to_draft` — Put an approved budget back to draft so its lines can be revised
 - `accounting_budget_vs_actual` *(read)* — Budget against actuals
 - `accounting_cash_flow_statement` *(read)* — Cash flow statement of a period, indirect method
 - `accounting_compute_taxes` *(read)* — Compute taxes for a unit price and quantity
-- `accounting_consolidated_trial_balance` *(read)* — Consolidated trial balance of a parent company and all its subsidiaries (core.company.parent_id, any…
+- `accounting_consolidated_trial_balance` *(read)* — Consolidated trial balance of a parent company and its group (core.company.parent_id, any depth) in one…
 - `accounting_deferral_from_line` — Defer a posted expense line (prepaid expense) or income line (deferred revenue)
 - `accounting_deferral_post` — Post every deferral recognition line of the company dated on or before p_up_to (each once; a line in a…
 - `accounting_detect_tax_regime` *(read)* — Tax regime that applies to a party for a company
@@ -136,6 +147,8 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_journal_entry_post` — Validate and post a draft journal entry, invoice or bill
 - `accounting_journal_entry_reset_to_draft` — Put a posted or cancelled entry back to draft so it can be corrected
 - `accounting_journal_entry_reverse` — Create the reversing entry of a posted entry — a credit note for an invoice, a refund for a bill
+- `accounting_lease_confirm` — Start a draft lease
+- `accounting_lease_post` — Post every lease month of the company dated on or before p_up_to
 - `accounting_load_pack` — Install a localisation pack on a company
 - `accounting_matching_rule_apply` — Reconcile a bank statement line with a matching rule
 - `accounting_ogm_valid` *(read)* — Check a Belgian structured communication (OGM, +++ddd/dddd/ddddd+++)
@@ -152,6 +165,10 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_payroll_cancel` — Cancel a payroll run (a posted one is reversed), so the corrected run can be imported again
 - `accounting_payroll_import` — Import a payroll provider's run for a period
 - `accounting_payroll_post` — Post a payroll run as one entry, dated the run's date (or the first open day), in totals so that no…
+- `accounting_provision_adjust` — Bring a provision to a new best estimate at a closing
+- `accounting_provision_recognise` — Recognise a provision at its best estimate
+- `accounting_provision_register` *(read)* — The provisions of a period, as the notes to the accounts show them
+- `accounting_provision_use` — Use a provision for the obligation it was made for
 - `accounting_reconcile` — Match open debit and credit journal lines of one account (oldest first), e.g
 - `accounting_recurring_entry_generate` — Make the copies of a recurring entry due up to p_up_to (default today), catching up any missed ones
 - `accounting_register_payment` — Pay one or more posted invoices/bills of the same party through a bank or cash journal
@@ -168,6 +185,7 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_vat_filing_mark_accepted` — Record that the tax authority accepted a submitted VAT return (optionally with its final reference)
 - `accounting_vat_filing_mark_submitted` — Record that a prepared VAT return was filed with the tax authority, with its receipt reference
 - `accounting_vat_filing_prepare` — Prepare the VAT return of a period
+- `accounting_vat_prorata_adjust` — Apply the pro rata of deduction to a period
 - `accounting_vat_return` *(read)* — The periodic VAT return of a company for a period, laid out as its country's official form (BE grids, FR…
 - `accounting_vat_return_file` *(read)* — The file to transmit for a prepared VAT return, from its frozen amounts
 - `accounting_withholding_report` *(read)* — Tax withheld in a period, per party and withholding tax

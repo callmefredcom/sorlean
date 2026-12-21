@@ -46,9 +46,25 @@ create table accounting.journal (
   hash_chain boolean not null default false,
   sequence   int not null default 10,
   active     boolean not null default true,
+  unique (company_id, code),
+  book_id    bigint
+);
+comment on column accounting.journal.book_id is 'Adjustment book the journal belongs to (accounting.book): its entries only count in that book''s reports, never in the statutory books. Empty: a statutory journal.';
+comment on table accounting.journal is 'Book in which entries are recorded and numbered: sales, purchases, bank, cash, miscellaneous.';
+
+-- Adjustment books: a second set of figures (IFRS next to local GAAP, group reporting) kept as adjustments on top of the
+-- statutory books. Entries in a book's journals count only in that book's reports (p_book); statutory reports, closing,
+-- the VAT return and the French audit file never see them.
+create table accounting.book (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  code       text not null,
+  name       text not null,
+  description text,
   unique (company_id, code)
 );
-comment on table accounting.journal is 'Book in which entries are recorded and numbered: sales, purchases, bank, cash, miscellaneous.';
+comment on table accounting.book is 'An adjustment book (e.g. IFRS): its journals (accounting.journal.book_id) hold the adjustments that turn the statutory figures into this book''s. Reports given p_book show statutory entries plus that book''s. | flags: audited';
+alter table accounting.journal add foreign key (book_id) references accounting.book;
 comment on column accounting.journal.default_account_id is 'Income/expense default for sale/purchase journals; the liquidity account for bank/cash journals.';
 comment on column accounting.journal.hash_chain is 'Chain posted entries with a SHA-256 hash (inalterability requirement in some countries).';
 
@@ -425,7 +441,7 @@ create table accounting.analytic_entry (
   owner_id   bigint references core.app_user,
   variant_id bigint references catalog.variant,
   journal_line_id bigint references accounting.journal_line on delete cascade,
-  category   text not null default 'other' check (category in ('other','invoice','vendor_bill','timesheet','manufacturing','expense'))
+  category   text not null default 'other' check (category in ('other','invoice','vendor_bill','timesheet','manufacturing','expense','allocation'))
 );
 comment on table accounting.analytic_entry is 'Analytic entry: an amount (positive = revenue, negative = cost) and/or a quantity (hours for timesheets) on an analytic account. Generated from posted journal lines; timesheets are rows with category timesheet.';
 create index on accounting.analytic_entry (account_id, date);
@@ -1652,7 +1668,14 @@ comment on function core.set_rates(jsonb, date, bigint) is '@action Store exchan
 -- =====================================================================
 -- Reporting (report functions and SQL views)
 -- =====================================================================
-create function accounting.trial_balance(p_company_id bigint, p_from date, p_to date)
+create function accounting.in_book(p_journal_id bigint, p_company_id bigint, p_book text) returns boolean language sql stable as $$
+  -- statutory journals count everywhere; a book's journals only in that book's reports
+  select j.book_id is null or (p_book is not null and j.book_id = (select b.id from accounting.book b where b.company_id = p_company_id and b.code = p_book))
+    from accounting.journal j where j.id = p_journal_id
+$$;
+comment on function accounting.in_book(bigint, bigint, text) is 'Whether a journal''s entries count in the reports of a book: statutory journals always, a book''s journals only for that book (p_book, its code; null = the statutory books).';
+
+create function accounting.trial_balance(p_company_id bigint, p_from date, p_to date, p_book text default null)
 returns table (account_id bigint, code text, name text, type text, opening numeric, debit numeric, credit numeric, closing numeric)
 language sql stable as $$
   select a.id, a.code, a.name, a.type,
@@ -1661,12 +1684,13 @@ language sql stable as $$
          coalesce(sum(l.credit) filter (where l.date >= p_from), 0),
          coalesce(sum(l.debit - l.credit), 0)
     from accounting.account a
-    left join (accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted')
+    left join (accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+               and accounting.in_book(m.journal_id, m.company_id, p_book))
            on l.account_id = a.id and l.date <= p_to
    where a.company_id = p_company_id
    group by a.id order by a.code
 $$;
-comment on function accounting.trial_balance(bigint, date, date) is '@action Trial balance: opening balance, period debit/credit and closing balance per account from posted entries. Read-only.';
+comment on function accounting.trial_balance(bigint, date, date, text) is '@action Trial balance: opening balance, period debit/credit and closing balance per account from posted entries. p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.';
 
 create domain accounting.ledger_side as text check (value in ('receivable', 'payable'));
 comment on domain accounting.ledger_side is 'Which open items a report looks at: customers (receivable) or vendors (payable).';
@@ -1691,14 +1715,14 @@ language sql stable as $$
 $$;
 comment on function accounting.aged_balance(bigint, accounting.ledger_side, date) is '@action Aged receivable (p_kind receivable) or payable balance per party in 30-day buckets by due date. Read-only.';
 
-create function accounting.general_ledger(p_company_id bigint, p_from date, p_to date, p_account_code text default null)
+create function accounting.general_ledger(p_company_id bigint, p_from date, p_to date, p_account_code text default null, p_book text default null)
 returns table (account_id bigint, account_code text, account_name text, date date, journal_code text, journal_entry_id bigint, entry_name text, ref text,
                party_id bigint, party_name text, label text, debit numeric, credit numeric, balance numeric, matching_ref text, journal_line_id bigint)
 language sql stable as $$
   with opening as (
     select a.id, a.code, a.name, sum(l.debit - l.credit) as amount
       from accounting.journal_line l
-      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, p_book)
       join accounting.account a on a.id = l.account_id
      where l.company_id = p_company_id and l.date < p_from and (p_account_code is null or a.code like p_account_code || '%')
      group by a.id having sum(l.debit - l.credit) <> 0),
@@ -1706,7 +1730,7 @@ language sql stable as $$
     select a.id, a.code, a.name, l.date, j.code as journal_code, m.id as entry_id, m.name as entry_name, m.ref, l.party_id, p.name as party_name,
            coalesce(nullif(l.name, ''), m.ref, m.name) as label, l.debit, l.credit, l.matching_ref, l.id as line_id
       from accounting.journal_line l
-      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, p_book)
       join accounting.journal j on j.id = m.journal_id
       join accounting.account a on a.id = l.account_id
       left join core.party p on p.id = l.party_id
@@ -1724,7 +1748,7 @@ language sql stable as $$
                  mv.matching_ref, mv.line_id, 1 from moves mv) x
    order by x.code, x.sort, x.date, x.entry_name, x.line_id
 $$;
-comment on function accounting.general_ledger(bigint, date, date, text) is '@action General ledger: per account, the opening balance at p_from (a first row with no entry) and every posted line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code keeps the accounts whose code starts with it. Read-only.';
+comment on function accounting.general_ledger(bigint, date, date, text, text) is '@action General ledger: per account, the opening balance at p_from (a first row with no entry) and every posted line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code keeps the accounts whose code starts with it; p_book adds a book''s adjustments. Read-only.';
 
 create function accounting.partner_ledger(p_company_id bigint, p_from date, p_to date, p_kind accounting.ledger_side default 'receivable', p_party_id bigint default null)
 returns table (party_id bigint, party_name text, date date, journal_code text, journal_entry_id bigint, entry_name text, ref text, label text, due_on date,
@@ -1761,7 +1785,7 @@ returns table (code text, name text, parent_code text, sequence int, amount nume
   select r.code, r.name, r.parent_code, r.sequence,
          r.sign * coalesce((select sum(l.debit - l.credit)
               from accounting.journal_line l
-              join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+              join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, null)
               join accounting.account a on a.id = l.account_id
              where l.company_id = p_company_id and l.date <= p_to
                -- balance-sheet lines are cumulative; tax-grid lines are always for the period

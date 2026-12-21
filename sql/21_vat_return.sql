@@ -248,19 +248,23 @@ end $$;
 -- factor (the deductible half of a reverse charge) count positive too. Free entries: debit positive.
 create function accounting.vat_tagged_lines(p_company_id bigint, p_from date, p_to date)
 returns table (journal_line_id bigint, tags text[], documents text, amount numeric) language sql stable as $$
+  -- a cash-basis release (accounting.cash_basis_entry) is reported as the invoice or bill it comes from, on its payment date
   select l.id, l.tax_tags,
-         case when m.type like '%credit_note' then 'credit_notes' else 'invoices' end,
-         l.balance * accounting.journal_entry_sign(m.type) * case when m.type like '%credit_note' then -1 else 1 end
+         case when x.type like '%credit_note' then 'credit_notes' else 'invoices' end,
+         l.balance * accounting.journal_entry_sign(x.type) * case when x.type like '%credit_note' then -1 else 1 end
            * coalesce((select sign(d.factor_percent)
                          from accounting.tax_distribution d
-                        where l.kind = 'tax' and d.tax_id = l.tax_id and d.tags = l.tax_tags
-                          and d.document_type = case when m.type like '%credit_note' then 'refund' else 'invoice' end
+                        where l.tax_id is not null and d.tax_id = l.tax_id and d.tags = l.tax_tags
+                          and d.document_type = case when x.type like '%credit_note' then 'refund' else 'invoice' end
                         order by (d.account_id is not distinct from l.account_id) desc, d.id limit 1), 1)
     from accounting.journal_line l
     join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+    join accounting.journal j on j.id = m.journal_id and j.book_id is null
+    cross join lateral (select coalesce((select om.type from accounting.journal_line ol join accounting.journal_entry om on om.id = ol.journal_entry_id
+                                          where ol.id = l.cash_basis_line_id), m.type) as type) x
    where l.company_id = p_company_id and l.date between p_from and p_to and cardinality(l.tax_tags) > 0
 $$;
-comment on function accounting.vat_tagged_lines(bigint, date, date) is 'Posted lines with VAT return tags in a period, signed as documents (credit notes negative). Used by accounting.vat_return.';
+comment on function accounting.vat_tagged_lines(bigint, date, date) is 'Posted lines with VAT return tags in a period, signed as documents (credit notes negative); cash-basis releases count as the invoice or bill they come from. Statutory books only (no adjustment book). Used by accounting.vat_return.';
 
 create function accounting.vat_period_label(p_from date, p_to date) returns text language sql immutable as $$
   select case
@@ -328,6 +332,78 @@ comment on function accounting.vat_return(bigint, date, date, jsonb) is '@action
 -- ---------------------------------------------------------------------
 -- Filing lifecycle
 -- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------------
+-- Pro rata of deduction: a business with both taxed and exempt sales deducts only that share of its input VAT. The rest
+-- is a cost. accounting.vat_prorata_adjust books it for a period: a provisional rate during the year, the definitive one
+-- over the whole year at its end, each run booking only the difference with what earlier runs in the period booked.
+-- ---------------------------------------------------------------------
+create table accounting.vat_prorata (
+  like core._base including all,
+  company_id bigint not null default core.company_id() references core.company,
+  date_from  date not null,
+  date_to    date not null,
+  percent    numeric not null check (percent between 0 and 100),
+  non_deductible numeric not null default 0,
+  journal_entry_id bigint references accounting.journal_entry,
+  check (date_to >= date_from)
+);
+comment on table accounting.vat_prorata is 'A pro rata of deduction run (accounting.vat_prorata_adjust): the period, the deductible percentage, the input VAT it made non-deductible in total and the entry booking the difference with earlier runs. | flags: audited';
+
+create function accounting.vat_prorata_adjust(p_company_id bigint, p_from date, p_to date, p_percent numeric) returns jsonb
+language plpgsql set app.action = 'on' as $$
+declare v_acc bigint; v_target numeric := 0; v_entry bigint; v_lines jsonb := '[]'; g record; v_id bigint; v_dec int;
+begin
+  perform core.require('accounting', 'write');
+  perform accounting.require_company_access(p_company_id);
+  if p_percent is null or p_percent < 0 or p_percent > 100 then perform core.fail('percent_invalid', 'the deductible percentage is between 0 and 100', null, 'percent'); end if;
+  v_acc := accounting.setting_id(p_company_id, 'vat_non_deductible_account_id');
+  if v_acc is null then perform core.fail('missing_account', 'no account for non-deductible VAT', 'Set the company setting vat_non_deductible_account_id.'); end if;
+  select cu.decimals into v_dec from core.company co join core.currency cu on cu.id = co.currency_id where co.id = p_company_id;
+  -- deductible input VAT of the period: tax lines of purchase taxes on vendor documents, on a positive distribution
+  -- (the deductible side; the self-assessed side of a reverse charge is left alone), per account, tax and tags
+  for g in
+    select l.account_id, l.tax_id, l.tax_tags, sum(l.debit - l.credit) as vat,
+           -- what earlier runs inside the period already took off this account, tax and tags
+           coalesce((select sum(p.debit - p.credit) from accounting.journal_line p
+                       join accounting.journal_entry pm on pm.id = p.journal_entry_id and pm.state = 'posted'
+                       join accounting.vat_prorata vp on vp.journal_entry_id = pm.id and vp.company_id = p_company_id
+                      where p.account_id = l.account_id and p.tax_id is not distinct from l.tax_id and p.tax_tags = l.tax_tags
+                        and vp.date_from >= p_from and vp.date_to <= p_to), 0) as earlier
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.tax t on t.id = l.tax_id and t.usage = 'purchase' and not t.is_withholding
+      join accounting.tax_distribution d on d.id = l.tax_distribution_id and d.factor_percent > 0
+     where l.company_id = p_company_id and l.kind = 'tax' and m.type like 'vendor_%' and l.date between p_from and p_to
+     group by l.account_id, l.tax_id, l.tax_tags
+  loop
+    v_target := v_target + round(g.vat * (100 - p_percent) / 100.0, coalesce(v_dec, 2));
+    -- this run books what is non-deductible at p_percent, less what earlier runs booked (a negative amount on the VAT account)
+    v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', g.account_id, 'tax_id', g.tax_id, 'tax_tags', g.tax_tags,
+                                                               'amount', -round(g.vat * (100 - p_percent) / 100.0, coalesce(v_dec, 2)) - g.earlier));
+  end loop;
+  insert into accounting.vat_prorata (company_id, date_from, date_to, percent, non_deductible) values (p_company_id, p_from, p_to, p_percent, v_target)
+  returning id into v_id;
+  if exists (select 1 from jsonb_array_elements(v_lines) x where (x ->> 'amount')::numeric <> 0) then
+    insert into accounting.journal_entry (company_id, journal_id, type, date, currency_id, ref)
+    values (p_company_id, accounting.setting_id(p_company_id, 'misc_journal_id'), 'entry', accounting.open_date(p_company_id, p_to),
+            (select currency_id from core.company where id = p_company_id), format('VAT pro rata %s%% %s..%s', p_percent, p_from, p_to))
+    returning id into v_entry;
+    -- the input VAT account and its return box go down; the cost goes up
+    insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit, tax_id, tax_tags)
+    select v_entry, p_company_id, (x ->> 'account_id')::bigint, 'Non-deductible VAT (pro rata)',
+           greatest((x ->> 'amount')::numeric, 0), greatest(-(x ->> 'amount')::numeric, 0), (x ->> 'tax_id')::bigint,
+           array(select jsonb_array_elements_text(x -> 'tax_tags'))
+      from jsonb_array_elements(v_lines) x where (x ->> 'amount')::numeric <> 0;
+    insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit)
+    select v_entry, p_company_id, v_acc, 'Non-deductible VAT (pro rata)', greatest(-sum((x ->> 'amount')::numeric), 0), greatest(sum((x ->> 'amount')::numeric), 0)
+      from jsonb_array_elements(v_lines) x;
+    perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+    update accounting.vat_prorata set journal_entry_id = v_entry where id = v_id;
+  end if;
+  return jsonb_build_object('vat_prorata_id', v_id, 'non_deductible', v_target, 'journal_entry_id', v_entry);
+end $$;
+comment on function accounting.vat_prorata_adjust(bigint, date, date, numeric) is '@action Apply the pro rata of deduction to a period: of the input VAT booked on vendor documents dated in it, only p_percent stays deductible; the rest moves to vat_non_deductible_account_id (a cost), with the tags of its VAT return box so the deductible VAT reported falls with it. Run it with the provisional rate each period and with the definitive rate over the whole year: each run books only the difference with the runs inside its period. Returns {vat_prorata_id, non_deductible, journal_entry_id}.';
+
 create function accounting.vat_filing_prepare(p_company_id bigint, p_from date, p_to date, p_amendment boolean default false, p_manual jsonb default '{}')
 returns bigint language plpgsql set app.action = 'on' as $$
 declare r jsonb; f accounting.vat_filing; v_id bigint; v_label text; v_exists boolean;
@@ -491,7 +567,7 @@ begin
     v_doc := jsonb_build_object(
       'country', f.country_code,
       'form', case f.country_code when 'BE' then '625' when 'FR' then '3310-CA3-SD' when 'NL' then 'aangifte omzetbelasting' when 'GB' then 'VAT100'
-                                  when 'LU' then case when f.date_to - f.date_from < 40 then 'TVA_DECM' else 'TVA_DECT' end else 'VAT' end,
+                                  when 'LU' then case when f.date_to - f.date_from < 40 then 'TVA_DECM' when f.date_to - f.date_from < 100 then 'TVA_DECT' else 'TVA_DECA' end else 'VAT' end,
       'declarant', jsonb_build_object('name', p.name, 'vat', p.vat),
       'period', jsonb_build_object('from', f.date_from, 'to', f.date_to, 'label', v_label),
       'currency', (select code from core.currency where id = f.currency_id),

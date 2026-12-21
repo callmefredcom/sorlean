@@ -275,8 +275,14 @@ create table core.company (
   tax_locked_until      date,
   tax_calculation_rounding text not null default 'per_line' check (tax_calculation_rounding in ('per_line','globally')),
   settings    jsonb not null default '{}',
-  active      boolean not null default true
+  active      boolean not null default true,
+  ownership_percent numeric not null default 100 check (ownership_percent > 0 and ownership_percent <= 100),
+  consolidation_method text not null default 'full' check (consolidation_method in ('full','equity','none')),
+  investment_account_code text
 );
+comment on column core.company.ownership_percent is 'Share of this company its parent (parent_id) holds, in percent: under full consolidation the rest is the non-controlling interest; under the equity method, the share taken.';
+comment on column core.company.consolidation_method is 'How the parent''s consolidation takes this company: full (line by line, with non-controlling interests below 100 percent), equity (an associate: one investment line, the share of its net assets and result) or none (left out).';
+comment on column core.company.investment_account_code is 'Code of the parent''s account holding the investment in this company: consolidation eliminates it against the parent''s share of this company''s capital and reserves (the difference is goodwill).';
 comment on table core.company is 'A legal entity that keeps its own books. Branches are companies with parent_id. Company options live in `settings` (keys documented in core.setting_definition). | flags: audited';
 comment on column core.company.settings is 'Per-company options and default accounts/journals, keyed by setting code.';
 comment on column core.company.books_locked_until is 'No journal entry may be posted or changed on or before this date.';

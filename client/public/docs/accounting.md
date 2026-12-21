@@ -27,6 +27,10 @@ Product categories with **perpetual** valuation keep the stock accounts in step 
 
 Limits: a bill posted before its goods are received books its whole price difference to price difference. Production books its components and its output together when the order is completed, so no value sits in work in progress at a period end.
 
+## Analytic allocation
+
+The costs gathered on one analytic account (IT, the building, management) are spread over others at a period end by an allocation rule: the source, the shares (`targets`, adding up to 100) and optionally the accounts it covers (`account_code_prefix`). `accounting.allocation_rule_run` takes what the source carries in the period off it and spreads it over the targets, as analytic entries (category `allocation`); the general ledger does not change. A period is allocated once; `accounting.allocation_run_cancel` undoes a run.
+
 ## Vendor bill controls
 
 Three checks stop a vendor bill from being posted until they are met. They are blockers, so a screen or an agent sees what is missing before anyone posts (`accounting.journal_entry_blockers`):
@@ -45,7 +49,7 @@ SORlean does not compute pay: a payroll provider does. `accounting.payroll_impor
 |---|---|
 | [Statements, ledgers and year-end closing](/docs/accounting-statements) | Statutory balance sheet and profit and loss for BE, FR, LU, NL and GB, comparatives, the cash flow statement, general and partner ledgers, the French audit file (FEC), fiscal years, closing and reopening |
 | [VAT returns and VIES checks](/docs/accounting-vat) | Official VAT return boxes, filing lifecycle and tax lock, Intervat XML and HMRC MTD exports, VIES checks |
-| [Fixed assets, deferrals, recurring entries and budgets](/docs/accounting-assets) | Depreciation schedules and postings, disposals, prepaid and deferred items, recurring entries and accruals, budget against actuals |
+| [Fixed assets, leases, provisions, deferrals, recurring entries and budgets](/docs/accounting-assets) | Depreciation by fiscal year, pausing, revaluing, splitting and selling assets, leases (IFRS 16), provisions (IAS 37), prepaid and deferred items, recurring entries and accruals, budget versions, forecasts and actuals |
 | [Reminders, doubtful receivables, SEPA files and e-invoicing](/docs/accounting-collections) | Dunning levels, letters and fees, provisions for doubtful receivables and write-offs, SEPA credit transfers and direct debits, Peppol and Factur-X |
 | [Bank reconciliation](/docs/accounting-bank) | Statement import (camt.053, CODA, MT940, OFX, CSV), explained match suggestions, auto-reconcile, matching rules, PSD2 bank feeds |
 | [Advanced taxes and consolidation](/docs/accounting-taxes) | Cash-basis VAT, early-payment discounts, rounding, cascading taxes, OSS, withholding tax, group consolidation, intercompany invoices |

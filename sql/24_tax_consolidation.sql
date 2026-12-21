@@ -304,9 +304,14 @@ begin
   select decimals into v_dec from core.currency where id = v_cur;
   return query
   with recursive grp as (
-    select c.id, c.currency_id, c.party_id from core.company c where c.id = p_parent_company_id
+    -- the group: companies consolidated in full, any depth, with the share the parent holds through the chain; associates
+    -- (equity method) hang off them; companies left out (none), and what is below an associate, are not consolidated
+    select c.id, c.currency_id, c.party_id, c.parent_id, 'full'::text as method, 1::numeric as share, null::text as inv_code, true as is_root
+      from core.company c where c.id = p_parent_company_id
     union all
-    select c.id, c.currency_id, c.party_id from core.company c join grp on c.parent_id = grp.id),
+    select c.id, c.currency_id, c.party_id, c.parent_id, c.consolidation_method, grp.share * c.ownership_percent / 100.0, c.investment_account_code, false
+      from core.company c join grp on c.parent_id = grp.id
+     where grp.method = 'full' and c.consolidation_method <> 'none'),
   fx as (
     select g.id as company_id, g.currency_id,
            accounting.group_rate(p_parent_company_id, g.currency_id, v_cur, p_to) as closing,
@@ -318,37 +323,86 @@ begin
            case when a.type in ('income','other_income','expense','other_expense','depreciation','cost_of_sales')
                 then case when l.date >= p_from then 'pl' else 'prior' end
                 when a.type in ('equity','current_year_result') then 'equity' else 'bs' end as cls,
-           coalesce(p_eliminate and core.account_holder(l.party_id) in (select g.party_id from grp g where g.id <> l.company_id), false) as ic,
+           coalesce(p_eliminate and core.account_holder(l.party_id) in (select g.party_id from grp g where g.id <> l.company_id and g.method = 'full'), false) as ic,
            sum(l.debit - l.credit) as bal
       from accounting.journal_line l
-      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, null)
       join accounting.account a on a.id = l.account_id
      where l.company_id in (select g.id from grp g) and l.date <= p_to
      group by 1, 2, 3, 4, 5, 6, 7),
-  tr as (
-    select case when ln.cls = 'prior' then 'RETAINED' else ln.code end as code,
-           case when ln.cls = 'prior' then 'Results of prior periods' when ln.company_id = p_parent_company_id then ln.name end as parent_name,
-           case when ln.cls = 'prior' then 'Results of prior periods' else ln.name end as any_name,
-           case when ln.cls = 'prior' then 'equity' else ln.type end as type,
-           ln.company_id, ln.ic,
+  tr0 as (
+    select ln.company_id, ln.code, ln.name, ln.type, ln.cls, ln.ic, g.method, g.share, g.is_root, g.inv_code,
            ln.bal * case ln.cls when 'bs' then fx.closing when 'pl' then fx.average
                                 else accounting.group_rate(p_parent_company_id, fx.currency_id, v_cur, ln.date) end as amt
-      from ln join fx on fx.company_id = ln.company_id),
+      from ln join fx on fx.company_id = ln.company_id join grp g on g.id = ln.company_id),
+  -- the parent's investment in a subsidiary or associate, on the account its investment_account_code names
+  inv as (
+    select t.company_id, t.code, t.cls, sub.id as sub_id, sub.method as sub_method, t.amt
+      from tr0 t join grp sub on sub.parent_id = t.company_id and sub.inv_code = t.code and t.cls = 'bs'
+     where p_eliminate),
+  tr as (
+    select case when t.cls = 'prior' then 'RETAINED' else t.code end as code,
+           case when t.cls = 'prior' then 'Results of prior periods' when t.is_root then t.name end as parent_name,
+           case when t.cls = 'prior' then 'Results of prior periods' else t.name end as any_name,
+           case when t.cls = 'prior' then 'equity' else t.type end as type,
+           t.company_id, t.amt,
+           case when t.ic then t.amt else 0 end as ic_elim,
+           -- the minority share of a subsidiary's equity and earlier results goes to non-controlling interests
+           case when p_eliminate and not t.is_root and t.cls in ('equity', 'prior') then (1 - t.share) * t.amt else 0 end
+           -- the group's share of its capital and reserves is eliminated against the parent's investment
+           + case when p_eliminate and not t.is_root and t.cls = 'equity' and t.inv_code is not null then t.share * t.amt else 0 end
+           -- and so is the investment itself
+           + case when t.cls = 'bs' and exists (select 1 from inv i where i.company_id = t.company_id and i.code = t.code) then t.amt else 0 end as other_elim
+      from tr0 t where t.method = 'full'),
   acc as (
     select tr.code, coalesce(max(tr.parent_name), min(tr.any_name)) as name, min(tr.type) as type, count(distinct tr.company_id)::int as companies,
-           round(sum(tr.amt), v_dec) as balance, round(coalesce(sum(tr.amt) filter (where tr.ic), 0), v_dec) as eliminated
+           round(sum(tr.amt), v_dec) as balance, round(sum(tr.ic_elim), v_dec) as ic_eliminated, round(sum(tr.ic_elim + tr.other_elim), v_dec) as eliminated
       from tr group by tr.code),
+  sub as (
+    select g.id, g.share, g.inv_code,
+           coalesce(sum(t.amt) filter (where t.cls in ('equity', 'prior', 'pl')), 0) as equity_and_results,
+           coalesce(sum(t.amt) filter (where t.cls = 'pl'), 0) as result,
+           coalesce(sum(t.amt) filter (where t.cls = 'equity'), 0) as capital,
+           coalesce(sum(t.amt) filter (where t.cls = 'bs'), 0) as net_assets
+      from grp g left join tr0 t on t.company_id = g.id
+     where not g.is_root group by g.id, g.share, g.inv_code),
   extra as (
     select 'CTA'::text as code, 'Cumulative translation difference'::text as name, 'equity'::text as type,
-           (select count(*)::int from grp) as companies, -coalesce((select sum(a.balance) from acc a), 0) as balance, 0::numeric as eliminated
+           (select count(*)::int from grp where method = 'full') as companies, -coalesce((select sum(a.balance) from acc a), 0) as balance, 0::numeric as eliminated
     union all
-    select 'IC-DIFF', 'Intercompany elimination difference', 'current_liability', 0, 0::numeric, -coalesce((select sum(a.eliminated) from acc a), 0)
-     where p_eliminate)
+    select 'IC-DIFF', 'Intercompany elimination difference', 'current_liability', 0, 0::numeric, -coalesce((select sum(a.ic_eliminated) from acc a), 0)
+     where p_eliminate
+    union all  -- full consolidation below 100 percent: the minority's share of equity and results, and of the period's result
+    select 'NCI', 'Non-controlling interests', 'equity', 0, 0::numeric,
+           -round(coalesce((select sum((1 - s.share) * s.equity_and_results) from sub s join grp g on g.id = s.id and g.method = 'full'), 0), v_dec)
+     where p_eliminate and exists (select 1 from grp where method = 'full' and share < 1)
+    union all
+    select 'NCI-RESULT', 'Result attributable to non-controlling interests', 'expense', 0, 0::numeric,
+           round(coalesce((select sum((1 - s.share) * s.result) from sub s join grp g on g.id = s.id and g.method = 'full'), 0), v_dec)
+     where p_eliminate and exists (select 1 from grp where method = 'full' and share < 1)
+    union all  -- the investments eliminated against the share of capital and reserves: the difference is goodwill
+    select 'GOODWILL', 'Goodwill on consolidation', 'non_current_asset', 0, 0::numeric,
+           -round(coalesce((select sum(i.amt) from inv i where i.sub_method = 'full'), 0)
+                  + coalesce((select sum(s.share * s.capital) from sub s join grp g on g.id = s.id and g.method = 'full' where s.inv_code is not null), 0), v_dec)
+     where p_eliminate and exists (select 1 from inv where sub_method = 'full')
+    union all  -- associates: one line for the share of their net assets, one for the share of their result
+    select 'ASSOC', 'Investments in associates (equity method)', 'non_current_asset', count(*)::int,
+           round(sum(s.share * s.net_assets), v_dec), 0::numeric
+      from sub s join grp g on g.id = s.id and g.method = 'equity' having count(*) > 0
+    union all
+    select 'ASSOC-RESULT', 'Share of the result of associates', 'other_income', count(*)::int, round(sum(s.share * s.result), v_dec), 0::numeric
+      from sub s join grp g on g.id = s.id and g.method = 'equity' having count(*) > 0
+    union all
+    select 'ASSOC-RESERVES', 'Share of the reserves of associates', 'equity', count(*)::int,
+           -round(sum(s.share * s.net_assets), v_dec) - round(sum(s.share * s.result), v_dec),
+           -round(coalesce((select sum(i.amt) from inv i where i.sub_method = 'equity'), 0), v_dec)
+      from sub s join grp g on g.id = s.id and g.method = 'equity' having count(*) > 0)
   select x.code, x.name, x.type, x.companies, x.balance, x.eliminated, x.balance - x.eliminated
-    from (select a.*, 0 as ord from acc a union all select e.*, 1 from extra e) x
+    from (select a.code, a.name, a.type, a.companies, a.balance, a.eliminated, 0 as ord from acc a
+          union all select e.code, e.name, e.type, e.companies, e.balance, e.eliminated, 1 from extra e) x
    order by x.ord, x.code;
 end $$;
-comment on function accounting.consolidated_trial_balance(bigint, date, date, bigint, boolean) is '@action Consolidated trial balance of a parent company and all its subsidiaries (core.company.parent_id, any depth) in one currency (default: the parent''s), using the parent''s exchange rates: assets and liabilities at the closing rate of p_to, income and expenses of the period at the period-average rate, equity and earlier results (RETAINED line) at historical rates, with the cumulative translation difference on the CTA line. Accounts are matched by code. With p_eliminate, balances between group companies (lines whose party is another group company) are eliminated and any mismatch shows on the IC-DIFF line. Columns: balance (translated), eliminated, consolidated = balance - eliminated. Read-only.';
+comment on function accounting.consolidated_trial_balance(bigint, date, date, bigint, boolean) is '@action Consolidated trial balance of a parent company and its group (core.company.parent_id, any depth) in one currency (default: the parent''s), using the parent''s exchange rates: assets and liabilities at the closing rate of p_to, income and expenses of the period at the period-average rate, equity and earlier results (RETAINED line) at historical rates, with the cumulative translation difference on the CTA line. Companies are taken by their consolidation_method: full (accounts matched by code), equity (associates: ASSOC, ASSOC-RESULT and ASSOC-RESERVES lines for the group''s share of their net assets and result) or none (left out). With p_eliminate: balances between fully consolidated companies are eliminated (mismatches on IC-DIFF); below 100 percent ownership the minority''s share of equity and results moves to NCI, with NCI-RESULT showing its share of the period''s result; a parent''s investment (investment_account_code) is eliminated against its share of capital and reserves, the difference on GOODWILL. Statutory books only. Columns: balance (translated), eliminated, consolidated = balance - eliminated. Read-only.';
 
 -- ---------------------------------------------------------------------
 -- Intercompany: a customer invoice of one group company to another is mirrored as a vendor bill in the other (when the

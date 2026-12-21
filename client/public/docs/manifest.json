@@ -353,7 +353,9 @@
         "payroll",
         "vendor bill approval",
         "three-way match",
-        "duplicate invoice"
+        "duplicate invoice",
+        "allocation",
+        "cost centre"
       ]
     },
     {
@@ -379,7 +381,10 @@
         "audit file",
         "cash flow statement",
         "cash flow",
-        "IAS 7"
+        "IAS 7",
+        "IFRS",
+        "adjustment book",
+        "multi-GAAP"
       ]
     },
     {
@@ -398,13 +403,17 @@
         "vies",
         "grids",
         "boxes",
-        "filing"
+        "filing",
+        "pro rata",
+        "prorata",
+        "cash-basis VAT",
+        "annual return"
       ]
     },
     {
       "slug": "accounting-assets",
       "section": "Accounting",
-      "title": "Fixed assets, deferrals, recurring entries and budgets",
+      "title": "Fixed assets, leases, provisions, deferrals, recurring entries and budgets",
       "summary": "Depreciation schedules, disposals, prepaid expenses and deferred revenue, recurring entries and accruals, and budgets against actuals.",
       "keywords": [
         "fixed assets",
@@ -419,7 +428,15 @@
         "recurring entry",
         "accrual",
         "auto-reversing entry",
-        "month-end close"
+        "month-end close",
+        "lease",
+        "IFRS 16",
+        "provision",
+        "IAS 37",
+        "impairment",
+        "revaluation",
+        "budget forecast",
+        "budget version"
       ]
     },
     {
@@ -489,7 +506,12 @@
         "intercompany invoice",
         "group reconciliation",
         "withholding tax",
-        "withholding"
+        "withholding",
+        "non-controlling interests",
+        "minority interest",
+        "equity method",
+        "associate",
+        "goodwill"
       ]
     },
     {

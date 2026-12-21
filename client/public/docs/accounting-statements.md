@@ -110,6 +110,17 @@ POST /accounting/actions/cash_flow_statement
 
 An account's section follows its type. A tag overrides it: `cf_cash` (a deposit that counts as cash), `cf_operating`, `cf_investing` or `cf_financing` (a short-term loan, for example). Year-end closing entries are left out, so the statement reconciles to the change in cash whatever the period.
 
+## Adjustment books (IFRS)
+
+A company keeps its statutory books under local rules, and an **adjustment book** for another set of figures (IFRS, group reporting) on top of them. Create the book (`accounting.book`, code `IFRS`) and a journal with `book_id` pointing to it; the adjusting entries go in that journal. The statutory reports, the year-end closing, the VAT return, the French audit file and consolidation never see them. The trial balance, the statements, the general ledger and the cash flow statement take `book`: the statutory figures plus that book's adjustments.
+
+```http
+POST /accounting/actions/trial_balance
+{"company_id": 1, "from": "2027-01-01", "to": "2027-12-31", "book": "IFRS"}
+```
+
+`accounting.book_close_year` closes a fiscal year in the book: one entry in its journal moves the book's own income and expense adjustments to equity, so the next year starts from the book's retained earnings.
+
 ## General ledger and partner ledger
 
 The **general ledger** lists, per account, the opening balance and every posted line of a period with its journal, entry, partner, label and running balance; `account_code` keeps the accounts whose code starts with it. Each account ends on its trial balance closing.

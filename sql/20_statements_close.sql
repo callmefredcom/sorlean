@@ -169,13 +169,28 @@ end $$;
 comment on function accounting.fiscal_year_ensure(bigint, date) is '@action Return the fiscal year containing a date, creating it from the company''s fiscal year end (fiscal_year_end_month / fiscal_year_end_day) when it does not exist yet; it is fitted between existing years. Returns the fiscal year id.';
 
 -- the company's profit (positive) or loss over a period, from posted entries, leaving out year-end closing entries
+create table accounting.book_closing (
+  like core._base including all,
+  book_id    bigint not null references accounting.book on delete cascade,
+  fiscal_year_id bigint not null references accounting.fiscal_year on delete cascade,
+  journal_entry_id bigint not null references accounting.journal_entry,
+  unique (book_id, fiscal_year_id)
+);
+comment on table accounting.book_closing is 'The closing of a fiscal year in an adjustment book (accounting.book_close_year): the entry moving the book''s results of the year to equity.';
+
+create function accounting.is_closing_entry(p_journal_entry_id bigint) returns boolean language sql stable as $$
+  select exists (select 1 from accounting.fiscal_year f where f.closing_entry_id = p_journal_entry_id)
+      or exists (select 1 from accounting.book_closing b where b.journal_entry_id = p_journal_entry_id)
+$$;
+comment on function accounting.is_closing_entry(bigint) is 'Whether an entry closes a fiscal year (the statutory closing or a book''s): such entries are left out of profit and loss figures.';
+
 create function accounting.period_result(p_company_id bigint, p_from date, p_to date) returns numeric language sql stable as $$
   select coalesce(-sum(l.debit - l.credit), 0)
     from accounting.journal_line l
-    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, null)
     join accounting.account a on a.id = l.account_id and accounting.is_result_type(a.type)
    where l.company_id = p_company_id and l.date between p_from and p_to
-     and not exists (select 1 from accounting.fiscal_year f where f.closing_entry_id = m.id)
+     and not accounting.is_closing_entry(m.id)
 $$;
 
 create function accounting.fiscal_year_prepare_close(p_fiscal_year_id bigint) returns jsonb language plpgsql set app.action = 'on' as $$
@@ -204,12 +219,12 @@ comment on function accounting.fiscal_year_prepare_close(bigint) is '@action Mar
 create function accounting.closing_balances(p_company_id bigint, p_to date) returns table (account_id bigint, balance numeric) language sql stable as $$
   select l.account_id, sum(l.debit - l.credit)
     from accounting.journal_line l
-    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+    join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, null)
     join accounting.account a on a.id = l.account_id and accounting.is_result_type(a.type)
    where l.company_id = p_company_id and l.date <= p_to
    group by l.account_id having sum(l.debit - l.credit) <> 0
 $$;
-comment on function accounting.closing_balances(bigint, date) is 'Debit-minus-credit balance of each income and expense account of a company up to a date (posted entries): what a year-end closing transfers.';
+comment on function accounting.closing_balances(bigint, date) is 'Debit-minus-credit balance of each income and expense account of a company up to a date (posted statutory entries): what a year-end closing transfers.';
 
 create function accounting.fiscal_year_close(p_fiscal_year_id bigint, p_result_account_id bigint default null)
 returns jsonb language plpgsql set app.action = 'on' as $$
@@ -313,7 +328,7 @@ create domain accounting.statement_kind as text check (value in ('balance_sheet'
 comment on domain accounting.statement_kind is 'A statutory statement: the balance sheet or the profit and loss.';
 
 create function accounting.statement(p_company_id bigint, p_report accounting.statement_kind, p_from date, p_to date,
-                                     p_compare_from date default null, p_compare_to date default null)
+                                     p_compare_from date default null, p_compare_to date default null, p_book text default null)
 returns table (code text, name text, level int, parent_code text, kind text, amount numeric, comparative_amount numeric, sequence int)
 language plpgsql stable as $$
 #variable_conflict use_column
@@ -354,9 +369,9 @@ begin
            sum(l.debit - l.credit) filter (where case when v_bs then l.date <= p_to else l.date between p_from and p_to end) as cur,
            sum(l.debit - l.credit) filter (where v_cmp and case when v_bs then l.date <= p_compare_to else l.date between p_compare_from and p_compare_to end) as cmp
       from accounting.journal_line l
-      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, p_book)
      where l.company_id = p_company_id and l.date <= greatest(p_to, p_compare_to)
-       and (v_bs or not exists (select 1 from accounting.fiscal_year f where f.closing_entry_id = m.id))
+       and (v_bs or not accounting.is_closing_entry(m.id))
      group by l.account_id
   ), placed as (
     -- each account on its line; on the balance sheet, income and expenses not yet closed go to the result line
@@ -393,7 +408,46 @@ begin
     from chk k
   order by 8, 1;
 end $$;
-comment on function accounting.statement(bigint, accounting.statement_kind, date, date, date, date) is '@action Balance sheet (p_report balance_sheet, cumulative to p_to; the unclosed result of the year sits in equity) or profit and loss (profit_loss, from p_from to p_to, without year-end closing entries) in the statutory layout of the company''s localisation pack, else a generic layout. One row per line in display order with its depth (level), kind (line, total or check) and amount, plus the same for the comparison period when p_compare_to is given. The last row (code check) is assets minus equity and liabilities, or the result of accounts the layout misses: 0 when the statement is complete. Read-only.';
+comment on function accounting.statement(bigint, accounting.statement_kind, date, date, date, date, text) is '@action Balance sheet (p_report balance_sheet, cumulative to p_to; the unclosed result of the year sits in equity) or profit and loss (profit_loss, from p_from to p_to, without year-end closing entries) in the statutory layout of the company''s localisation pack, else a generic layout. One row per line in display order with its depth (level), kind (line, total or check) and amount, plus the same for the comparison period when p_compare_to is given. The last row (code check) is assets minus equity and liabilities, or the result of accounts the layout misses: 0 when the statement is complete. p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.';
+
+create function accounting.book_close_year(p_book_id bigint, p_fiscal_year_id bigint) returns bigint language plpgsql set app.action = 'on' as $$
+declare b accounting.book; fy accounting.fiscal_year; v_journal bigint; v_acc bigint; v_entry bigint; v_total numeric;
+begin
+  perform core.require_row('accounting.book', p_book_id, 'write');
+  select * into b from accounting.book where id = p_book_id;
+  select * into fy from accounting.fiscal_year where id = p_fiscal_year_id and company_id = b.company_id;
+  if not found then perform core.fail('not_found', 'fiscal year not found in the book''s company', null, 'fiscal_year_id'); end if;
+  if exists (select 1 from accounting.book_closing where book_id = b.id and fiscal_year_id = fy.id) then
+    perform core.fail('fiscal_year_closed', format('%s is already closed in book %s', fy.name, b.code));
+  end if;
+  select id into v_journal from accounting.journal where book_id = b.id and active order by sequence, id limit 1;
+  if v_journal is null then perform core.fail('missing_journal', format('book %s has no journal', b.code), 'Create a journal with book_id set to the book.'); end if;
+  v_acc := coalesce(fy.result_account_id, accounting.setting_id(b.company_id, 'result_account_id'));
+  if v_acc is null then perform core.fail('missing_account', 'no result account', 'Set the company setting result_account_id.'); end if;
+  -- the book's own income and expenses up to the year end (earlier book closings have zeroed the years before)
+  insert into accounting.journal_entry (company_id, journal_id, type, date, currency_id, ref)
+  values (b.company_id, v_journal, 'entry', fy.ends_on, (select currency_id from core.company where id = b.company_id), format('Closing %s, book %s', fy.name, b.code))
+  returning id into v_entry;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit)
+  select v_entry, b.company_id, x.account_id, 'Closing ' || fy.name, greatest(-x.bal, 0), greatest(x.bal, 0)
+    from (select l.account_id, sum(l.debit - l.credit) as bal
+            from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+            join accounting.journal j on j.id = m.journal_id and j.book_id = b.id
+            join accounting.account a on a.id = l.account_id and accounting.is_result_type(a.type)
+           where l.company_id = b.company_id and l.date <= fy.ends_on
+           group by l.account_id having sum(l.debit - l.credit) <> 0) x;
+  select coalesce(sum(debit - credit), 0) into v_total from accounting.journal_line where journal_entry_id = v_entry;
+  if not exists (select 1 from accounting.journal_line where journal_entry_id = v_entry) then
+    delete from accounting.journal_entry where id = v_entry;
+    return null;
+  end if;
+  insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit)
+  values (v_entry, b.company_id, v_acc, format('Result %s, book %s', fy.name, b.code), greatest(-v_total, 0), greatest(v_total, 0));
+  perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
+  insert into accounting.book_closing (book_id, fiscal_year_id, journal_entry_id) values (b.id, fy.id, v_entry);
+  return v_entry;
+end $$;
+comment on function accounting.book_close_year(bigint, bigint) is '@action Close a fiscal year in an adjustment book: one entry in the book''s journal, on the year end, moves the book''s own income and expense adjustments of the year to the result account, so the book''s next year starts from its own retained earnings. The statutory closing (accounting.fiscal_year_close) is separate. Returns the entry id (null when the book has no result in the year).';
 
 -- ---------------------------------------------------------------------
 -- Cash flow statement, indirect method (IAS 7): the period's result, adjusted for depreciation and the change in working
@@ -413,15 +467,15 @@ create function accounting.cash_flow_section(p_type text, p_tags text[]) returns
 $$;
 comment on function accounting.cash_flow_section(text, text[]) is 'The cash flow section of an account: by tag (cf_cash, cf_operating, cf_investing, cf_financing), else by type: liquidity is cash; fixed and other non-current assets investing; equity, long-term debt and credit cards financing; receivables, payables and other current items operating.';
 
-create function accounting.cash_flow_statement(p_company_id bigint, p_from date, p_to date)
+create function accounting.cash_flow_statement(p_company_id bigint, p_from date, p_to date, p_book text default null)
 returns table (section text, code text, name text, amount numeric) language sql stable as $$
   with l as (
     select l.journal_entry_id, l.date, l.debit - l.credit as amount, a.type, accounting.cash_flow_section(a.type, a.tags) as section
       from accounting.journal_line l
-      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, p_book)
       join accounting.account a on a.id = l.account_id
      where l.company_id = p_company_id and l.date <= p_to
-       and not exists (select 1 from accounting.fiscal_year f where f.closing_entry_id = m.id)),
+       and not accounting.is_closing_entry(m.id)),
   p as (select * from l where date >= p_from),
   -- depreciation and amortisation: depreciation charges booked against fixed or other non-current assets
   dep as (
@@ -461,7 +515,7 @@ returns table (section text, code text, name text, amount numeric) language sql 
     ) as x(ord, section, code, name, amount)
    order by x.ord
 $$;
-comment on function accounting.cash_flow_statement(bigint, date, date) is '@action Cash flow statement of a period, indirect method: the result, depreciation and amortisation, the change in receivables, payables and other working capital (operating), purchases and sales of non-current assets (investing), capital and borrowings (financing), and the change in cash from opening to closing. An account''s section follows its type unless a tag says otherwise (cf_cash, cf_operating, cf_investing, cf_financing, e.g. cf_financing on a short-term loan). Year-end closing entries are left out. The CHECK line is always zero. Read-only.';
+comment on function accounting.cash_flow_statement(bigint, date, date, text) is '@action Cash flow statement of a period, indirect method: the result, depreciation and amortisation, the change in receivables, payables and other working capital (operating), purchases and sales of non-current assets (investing), capital and borrowings (financing), and the change in cash from opening to closing. An account''s section follows its type unless a tag says otherwise (cf_cash, cf_operating, cf_investing, cf_financing, e.g. cf_financing on a short-term loan). Year-end closing entries are left out; p_book adds a book''s adjustments. The CHECK line is always zero. Read-only.';
 
 -- ---------------------------------------------------------------------
 -- French audit file (fichier des écritures comptables, FEC: article A47 A-1 of the Livre des procédures fiscales):
@@ -495,7 +549,7 @@ language sql stable as $$
            case when a.type in ('receivable', 'payable') then core.account_holder(l.party_id) end as party_id,
            sum(l.debit - l.credit) as amount
       from accounting.journal_line l
-      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted' and accounting.in_book(m.journal_id, m.company_id, null)
       join accounting.account a on a.id = l.account_id
       cross join c
      where l.company_id = p_company_id and l.date < p_from
@@ -518,7 +572,7 @@ language sql stable as $$
            1, l.id
       from accounting.journal_line l
       join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
-      join accounting.journal j on j.id = m.journal_id
+      join accounting.journal j on j.id = m.journal_id and j.book_id is null
       join accounting.account a on a.id = l.account_id
       cross join c
      where l.company_id = p_company_id and l.date between p_from and p_to and (l.debit <> 0 or l.credit <> 0))

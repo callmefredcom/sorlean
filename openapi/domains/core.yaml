@@ -3598,6 +3598,16 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: consolidation_method
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - full
+          - equity
+          - none
+        description: Only rows where consolidation_method equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -13076,6 +13086,27 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        ownership_percent:
+          type: number
+          description: 'Share of this company its parent (parent_id) holds, in percent: under full consolidation the rest
+            is the non-controlling interest; under the equity method, the share taken.'
+          default: 100
+        consolidation_method:
+          type: string
+          enum:
+          - full
+          - equity
+          - none
+          description: 'How the parent''s consolidation takes this company: full (line by line, with non-controlling interests
+            below 100 percent), equity (an associate: one investment line, the share of its net assets and result) or none
+            (left out).'
+          default: full
+        investment_account_code:
+          type:
+          - string
+          - 'null'
+          description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
+            against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
     CoreCompanyInput:
       type: object
       description: Writable fields of core.company.
@@ -13154,6 +13185,27 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        ownership_percent:
+          type: number
+          description: 'Share of this company its parent (parent_id) holds, in percent: under full consolidation the rest
+            is the non-controlling interest; under the equity method, the share taken.'
+          default: 100
+        consolidation_method:
+          type: string
+          enum:
+          - full
+          - equity
+          - none
+          description: 'How the parent''s consolidation takes this company: full (line by line, with non-controlling interests
+            below 100 percent), equity (an associate: one investment line, the share of its net assets and result) or none
+            (left out).'
+          default: full
+        investment_account_code:
+          type:
+          - string
+          - 'null'
+          description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
+            against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
     CoreCountry:
       type: object
       description: ISO 3166 country. `groups` holds group codes such as EU, SEPA.

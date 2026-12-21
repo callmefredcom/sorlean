@@ -121,10 +121,20 @@ A number that VIES does not know is not an error: the answer is `"valid": false`
 
 Layouts follow the official forms as published by the tax authorities. When a form changes, an accountant updates the rows of `accounting.vat_return_box` and `accounting.vat_return_check` for that country: add a box, change its tags or formula, or add a check. Formulas and checks accept box references written `{code}`, numbers, `+ - * /`, comparisons, `and`, `or`, `not`, `greatest`, `least` and `abs`; anything else is refused. To support another country, add its rows with the tags its localisation pack puts on taxes.
 
+## Pro rata of deduction
+
+A business with both taxed and exempt activities deducts only part of its input VAT. `accounting.vat_prorata_adjust` books the rest as a cost for a period: of the input VAT on vendor documents dated in it, only the percentage given stays deductible; the rest moves to `vat_non_deductible_account_id`, with the tags of its return box, so the deductible VAT reported falls with it. Run it with the provisional rate each period and with the definitive rate over the whole year: each run books only the difference with the earlier runs inside its period.
+
+```http
+POST /accounting/actions/vat_prorata_adjust
+{"company_id": 4, "from": "2027-01-01", "to": "2027-12-31", "percent": 75}
+```
+
+Cash-basis taxes (a `tax_point` of `payment`) are reported when the invoice is paid: the release entry carries the return tags, with the sign of the invoice or bill it comes from. A Luxembourg return prepared for a whole year is the annual return (`TVA_DECA` in the JSON export).
+
 ## Limits
 
-- Taxes with a `tax_point` of `payment` (cash accounting) are reported on the date of the invoice, not of its payment.
-- The Luxembourg layout covers the main codes of the periodic return; the annual return, the pro rata of deduction and the detailed exemption codes are not modelled.
+- The Luxembourg layout covers the main codes of the periodic return; the annual return uses the same codes, and its detailed exemption codes are entered as manual lines.
 - The French layout covers mainland rates and imports; overseas departments, Corsica, petroleum products and the assimilated taxes of annex 3310-A are entered as manual lines or outside SORlean.
 - The EC sales list, the Belgian annual customer listing and the Intrastat declarations are not produced.
 

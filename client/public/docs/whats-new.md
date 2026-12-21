@@ -2,6 +2,16 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 21 December 2026 — assets, VAT, IFRS books, leases, provisions and groups
+
+- **Fixed assets.** Depreciation follows the fiscal year; assets can be paused and resumed, revalued or impaired, split, and sold on a customer invoice with VAT. See [Fixed assets](/docs/accounting-assets#pausing-revaluing-and-splitting).
+- **Leases and provisions.** Leases under IFRS 16 (right-of-use asset, liability, monthly interest) and provisions under IAS 37 (recognised, adjusted, used, released), with their register. See [Leases](/docs/accounting-assets#leases-ifrs-16) and [Provisions](/docs/accounting-assets#provisions-ias-37).
+- **Deferrals and budgets.** Deferrals in equal months; budget versions, forecasts with the actuals to date, and comparisons.
+- **VAT.** The pro rata of deduction, provisional and definitive; the Luxembourg annual return. Fixed: cash-basis VAT was reported with the wrong sign on the return. See [Pro rata of deduction](/docs/accounting-vat#pro-rata-of-deduction).
+- **IFRS next to local rules.** Adjustment books on top of the statutory books, in the trial balance, statements, general ledger and cash flow, and closed on their own. See [Adjustment books](/docs/accounting-statements#adjustment-books-ifrs).
+- **Groups.** Minority interests, goodwill and associates under the equity method in the consolidation. See [Minority interests and associates](/docs/accounting-taxes#minority-interests-and-associates).
+- **Analytic allocation.** Costs of one cost centre spread over others at a period end. See [Analytic allocation](/docs/accounting#analytic-allocation).
+
 ## 21 December 2026 — cash flow, doubtful receivables, withholding tax, payroll and bill controls
 
 - **Cash flow statement.** By the indirect method, reconciled to the change in cash, with account tags to place an account in another section. See [Cash flow statement](/docs/accounting-statements#cash-flow-statement).

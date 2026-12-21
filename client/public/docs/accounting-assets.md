@@ -1,4 +1,4 @@
-# Fixed assets, deferrals, recurring entries and budgets
+# Fixed assets, leases, provisions, deferrals, recurring entries and budgets
 
 Track equipment from the vendor bill to its disposal, spread prepaid costs and advance billing over the months they cover, repeat entries and accruals on a schedule, and compare a monthly budget with what the books say.
 
@@ -70,7 +70,26 @@ POST /accounting/actions/asset_dispose
 {"asset_id": 57, "date": "2026-08-15", "sale_amount": 3000, "buyer_party_id": 10}
 ```
 
-The action first posts the depreciation due, charging the running period by days up to the disposal date, and drops the later schedule lines. It then posts one entry that removes the gross value and the accumulated depreciation, books the sale price on the buyer's receivable account, and books the difference with the net book value as a gain or a loss. With no `sale_amount` the asset is `disposed` and its whole net book value is a loss; with one it is `sold`. A disposal date in a locked period is refused with `period_locked`.
+The action first posts the depreciation due, charging the running period by days up to the disposal date, and drops the later schedule lines. It then posts one entry that removes the gross value and the accumulated depreciation, books the sale price (without tax: to charge VAT, sell it with `accounting.asset_sell`) on the buyer's receivable account, and books the difference with the net book value as a gain or a loss. With no `sale_amount` the asset is `disposed` and its whole net book value is a loss; with one it is `sold`. A disposal date in a locked period is refused with `period_locked`.
+
+### Selling on an invoice, with VAT
+
+`accounting.asset_sell` posts a customer invoice to the buyer for the price (with the taxes given, else the default sale tax) and disposes of the asset at that price. The invoice books the price on the category's gain account and the disposal takes it back from there, so only the gain or loss stays.
+
+```http
+POST /accounting/actions/asset_sell
+{"asset_id": 57, "buyer_party_id": 10, "price": 3000, "date": "2026-08-15"}
+```
+
+### Pausing, revaluing and splitting
+
+- **Pause and resume.** `accounting.asset_pause` posts what is due up to a date and stops; `accounting.asset_resume` starts again over the life the asset had left, so the pause moves the end of its life.
+- **Revalue.** `accounting.asset_revalue` brings an asset to a new net book value: an impairment (to `asset_impairment_account_id`, else the category's expense account) or an upward revaluation (the gross value against `asset_revaluation_reserve_account_id`, in equity). What is left is depreciated over the life left.
+- **Split.** `accounting.asset_split` takes part of an asset off as a new one (one of several machines bought together): it carries its share of the gross value, the salvage value and every posted charge. The books do not change, the register does.
+
+### Fiscal years
+
+Yearly schedules and the degressive method follow the company's fiscal year (`fiscal_year_end_month` and `fiscal_year_end_day`): with a year ending on 30 June, a yearly charge is dated 30 June and a first year starting in October is charged by days to that date.
 
 ### The asset register
 
@@ -104,6 +123,8 @@ POST /accounting/actions/deferral_post
 ```
 
 Each due line becomes an entry moving its share back to the expense or income account, with the source line's analytic split. Lines are posted once, a line in a locked period goes to the first open day, and a deferral whose lines are all posted becomes `done`. The job `accounting.deferral_recognition` runs it for every company on the first of each month.
+
+By default each month takes its share by days. Pass `"spread": "months"` to `deferral_from_line` for an equal amount per month the period touches (a subscription from 15 January to 14 December: twelve times the same amount).
 
 ## Recurring entries and accruals
 
@@ -143,6 +164,10 @@ POST /accounting/actions/budget_approve
 
 Approval checks that the budget has lines, that every month falls inside its period and that the accounts belong to its company. The lines are then frozen: changing one returns `budget_approved`. `budget_reset_to_draft` opens them again.
 
+### Versions and forecasts
+
+`accounting.budget_copy` copies a budget with its lines as the next version of its family (`version`, `based_on_id`), in draft, so it can be revised and approved while the original stays as it was. `accounting.budget_forecast` makes a forecast at a date: the months already ended hold the actuals, the later months the plan, so its total is the year's expected outcome. `accounting.budget_compare` sets two versions side by side, line by line.
+
 ### Budget against actuals
 
 ```http
@@ -162,10 +187,23 @@ One row per budget line:
 
 The committed column shows money already promised to suppliers that the books do not show yet. Read it next to `actual` to see how much of a cost budget is really left. It counts only lines of confirmed orders, reads the expense account the bill will use (product category, else the company default), and applies the line's analytic split when the budget line has an analytic account. You see it only for orders you are allowed to read.
 
+## Leases (IFRS 16)
+
+A lease records a right-of-use asset and a lease liability at the present value of its monthly payments, at the rate given (the rate implicit in the lease, or the incremental borrowing rate):
+
+```http
+POST /accounting/leases
+{"name": "Delivery van", "party_id": 31, "start_on": "2027-01-01", "months": 48, "payment": 650, "in_advance": true, "rate": 5.5, "asset_category_id": 7}
+```
+
+`accounting.lease_confirm` computes the present value, builds the monthly schedule (interest on the liability, principal repaid, the last month taking the rounding), creates the right-of-use asset in the category given (depreciated over the term like any asset) and posts the recognition. `accounting.lease_post` (and the monthly job `accounting.lease_posting`) books each month: the interest, and the payment owed to the lessor on its payable account. When the lessor sends invoices, set `invoiced`: the months then book only the interest, and each invoice is booked on the lease liability account. Accounts: `lease_liability_account_id` and `lease_interest_account_id` (company settings, or on the lease).
+
+## Provisions (IAS 37)
+
+A provision is a liability of uncertain timing or amount: a lawsuit, warranties, a restructuring. `accounting.provision_recognise` posts it at the best estimate (expense against the provision liability); `accounting.provision_adjust` brings it to a new estimate at a closing (an increase charged, a decrease released); `accounting.provision_use` books the obligation paid against it. A provision brought to zero is settled. `accounting.provision_register` gives, per provision and period, the opening amount, what was recognised, increased, released and used, and the closing amount, as the notes to the accounts show them. Accounts: `provision_liability_account_id`, `provision_expense_account_id`, `provision_release_account_id` (company settings, or given).
+
 ## Limits
 
-- Depreciation follows calendar years. A fiscal year that does not end on 31 December is not taken into account for yearly schedules or the degressive method.
-- A sale of an asset books the price without tax. If the sale is subject to VAT, issue a customer invoice for it as well.
-- Assets are not split or revalued, and their schedule cannot be paused. To change the value or life of a running asset, dispose of it and create a new one.
-- Deferrals are recognised monthly by days. Other spreads (equal months, weeks) are not available.
-- Budget lines are monthly. There is no budget versioning beyond draft and approved.
+- A change of fiscal year end does not rebuild the schedules of running assets; revalue or pause and resume an asset to rebuild it.
+- Leases are monthly with a fixed payment; changes to a lease (an extension, an index) are booked as a new lease.
+- Budget lines are monthly; deferrals spread by days or equal months, not by weeks.

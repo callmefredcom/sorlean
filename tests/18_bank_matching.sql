@@ -43,6 +43,9 @@ insert into core.party (id, name, is_customer, is_supplier, country_id) overridi
   (9801, 'Brasserie Lumière SA', true, false, 1), (9802, 'Atelier Verhaegen BV', true, false, 1), (9803, 'Papeterie Moderne', false, true, 1),
   (9804, 'Hooli Ltd', true, false, 1), (9805, 'Twin Peaks Ltd', true, false, 1);
 insert into core.party_bank_account (party_id, account_number) values (9802, 'BE71096123456769');
+-- rows added later (by later suites too) get ids past these fixed ones
+select setval(pg_get_serial_sequence(t, 'id'), greatest((select last_value from pg_sequences where schemaname || '.' || sequencename = pg_get_serial_sequence(t, 'id')), 9900))
+  from unnest(array['accounting.account', 'accounting.journal', 'core.party']) t \g /dev/null
 
 -- matching rule grammar
 select pg_temp.fails($$insert into accounting.matching_rule (company_id, name, match, lines) values (1, 'x', '{"label_like": "fee"}', '[]')$$, 'rule_match_unknown_key', 'rule: unknown condition refused');

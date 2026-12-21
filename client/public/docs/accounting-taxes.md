@@ -123,6 +123,17 @@ POST /accounting/actions/consolidated_trial_balance
 It covers the companies of your request, as row-level security applies to what it reads.
 
 
+### Minority interests and associates
+
+Each company says how its parent consolidates it: `ownership_percent` (the share the parent holds), `consolidation_method` (`full`, `equity` or `none`) and `investment_account_code` (the parent's account holding the investment in it).
+
+- **Full, below 100 %.** The minority's share of the subsidiary's equity and results moves to the `NCI` line (non-controlling interests), and `NCI-RESULT` shows its share of the period's result.
+- **Investment.** With `investment_account_code`, the parent's investment is eliminated against its share of the subsidiary's capital and reserves; the difference is `GOODWILL`.
+- **Equity method.** An associate is not added line by line: `ASSOC` carries the group's share of its net assets, `ASSOC-RESULT` its share of the result, and `ASSOC-RESERVES` the rest, the investment at cost eliminated.
+- **None.** The company is left out, and the parent keeps its investment at cost.
+
+The share held through several levels is multiplied along the chain. Goodwill is measured on the subsidiary's capital and reserves at the date of the balance, not at acquisition.
+
 ## Intercompany invoices
 
 When one company of a group invoices another, the other's books need the bill. Set `intercompany_bills` in the receiving company's settings to `post` (or `draft`, to review each one), and every customer invoice or credit note posted to it by a company of the same group (`core.company.parent_id`, any depth) becomes a vendor bill or credit note there:

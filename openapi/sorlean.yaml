@@ -1367,6 +1367,133 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/allocation_rule_run:
+    post:
+      operationId: accounting_allocation_rule_run
+      tags:
+      - accounting
+      summary: Run an allocation rule for a period
+      description: 'Run an allocation rule for a period: what its source analytic account carries in the period (on the rule''s
+        accounts, its own earlier allocations left out) is taken off the source and spread over the targets by their shares,
+        as analytic entries dated p_to (category allocation). The general ledger does not change. A period is allocated once.
+        Returns the run id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.allocation_rule_run
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rule_id:
+                  type: integer
+                  format: int64
+                  description: Id of the rule.
+                  x-references: accounting.allocation_rule
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+              required:
+              - rule_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/allocation_run_cancel:
+    post:
+      operationId: accounting_allocation_run_cancel
+      tags:
+      - accounting
+      summary: Cancel an allocation run
+      description: 'Cancel an allocation run: its analytic entries are removed, so the period can be allocated again.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.allocation_run_cancel
+      x-when:
+        state:
+        - done
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                run_id:
+                  type: integer
+                  format: int64
+                  description: Id of the run.
+                  x-references: accounting.allocation_run
+              required:
+              - run_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/asset_confirm:
     post:
       operationId: accounting_asset_confirm
@@ -1433,10 +1560,11 @@ paths:
       operationId: accounting_asset_dispose
       tags:
       - accounting
-      summary: Dispose of or sell a running asset on a date
-      description: 'Dispose of or sell a running asset on a date: posts the depreciation due (the running period charged by
-        days up to the date), then one entry removing the gross value and the accumulated depreciation, booking the sale price
-        on the buyer''s receivable and the gain or loss on the category accounts. Returns the disposal entry id.
+      summary: Dispose of or sell a running (or paused) asset on a date
+      description: 'Dispose of or sell a running (or paused) asset on a date: posts the depreciation due (the running period
+        charged by days up to the date), then one entry removing the gross value and the accumulated depreciation, booking
+        the sale price on the buyer''s receivable and the gain or loss on the category accounts. To sell it with VAT, use
+        accounting.asset_sell. Returns the disposal entry id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -1446,6 +1574,7 @@ paths:
       x-when:
         state:
         - running
+        - paused
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1553,6 +1682,68 @@ paths:
                     - integer
                     - 'null'
                     format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/asset_pause:
+    post:
+      operationId: accounting_asset_pause
+      tags:
+      - accounting
+      summary: Stop depreciating an asset (out of use, under repair) after a date
+      description: 'Stop depreciating an asset (out of use, under repair) after a date: posts what is due up to it, then nothing
+        more until accounting.asset_resume.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.asset_pause
+      x-when:
+        state:
+        - running
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                asset_id:
+                  type: integer
+                  format: int64
+                  description: Id of the asset.
+                  x-references: accounting.asset
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - asset_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1695,6 +1886,304 @@ paths:
                           type: number
                         book_value:
                           type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/asset_resume:
+    post:
+      operationId: accounting_asset_resume
+      tags:
+      - accounting
+      summary: Start depreciating a paused asset again from a date, over the useful life it had left when it was paused…
+      description: 'Start depreciating a paused asset again from a date, over the useful life it had left when it was paused
+        (the pause moves the end of its life). Returns the number of new schedule lines.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.asset_resume
+      x-when:
+        state:
+        - paused
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                asset_id:
+                  type: integer
+                  format: int64
+                  description: Id of the asset.
+                  x-references: accounting.asset
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - asset_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/asset_revalue:
+    post:
+      operationId: accounting_asset_revalue
+      tags:
+      - accounting
+      summary: Bring an asset to a new net book value on a date
+      description: 'Bring an asset to a new net book value on a date: posts the depreciation due, then an upward revaluation
+        (gross value against asset_revaluation_reserve_account_id, in equity) or an impairment (asset_impairment_account_id,
+        else the category''s expense account, against accumulated depreciation), and depreciates the new value over the life
+        left. Returns the entry id (null when the value does not change).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.asset_revalue
+      x-when:
+        state:
+        - running
+        - paused
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                asset_id:
+                  type: integer
+                  format: int64
+                  description: Id of the asset.
+                  x-references: accounting.asset
+                book_value:
+                  type: number
+                  description: Book value.
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                reason:
+                  type: string
+                  description: Optional.
+              required:
+              - asset_id
+              - book_value
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/asset_sell:
+    post:
+      operationId: accounting_asset_sell
+      tags:
+      - accounting
+      summary: Sell a running (or paused) asset on a customer invoice
+      description: 'Sell a running (or paused) asset on a customer invoice: posts the invoice to the buyer for p_price (with
+        p_tax_ids, else the default sale taxes) and disposes of the asset at that price (the price booked on the invoice is
+        taken back from the gain account, so only the gain or loss stays there). Returns the invoice id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.asset_sell
+      x-when:
+        state:
+        - running
+        - paused
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                asset_id:
+                  type: integer
+                  format: int64
+                  description: Id of the asset.
+                  x-references: accounting.asset
+                buyer_party_id:
+                  type: integer
+                  format: int64
+                  description: Id of the buyer party.
+                  x-references: core.party
+                price:
+                  type: number
+                  description: Price.
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                tax_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  description: Optional.
+                  x-references: accounting.tax
+              required:
+              - asset_id
+              - buyer_party_id
+              - price
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/asset_split:
+    post:
+      operationId: accounting_asset_split
+      tags:
+      - accounting
+      summary: Split part of an asset off as a new asset on a date (one of several machines bought together, sold or…
+      description: 'Split part of an asset off as a new asset on a date (one of several machines bought together, sold or
+        scrapped separately): the new asset takes p_value of the gross value and the same share of the salvage value and of
+        each posted charge, and both are depreciated over the life left. No entry: the books do not change, the register does.
+        Returns the new asset id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.asset_split
+      x-when:
+        state:
+        - running
+        - paused
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                asset_id:
+                  type: integer
+                  format: int64
+                  description: Id of the asset.
+                  x-references: accounting.asset
+                value:
+                  type: number
+                  description: Value.
+                name:
+                  type: string
+                  description: Optional.
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+              required:
+              - asset_id
+              - value
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2847,6 +3336,72 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/book_close_year:
+    post:
+      operationId: accounting_book_close_year
+      tags:
+      - accounting
+      summary: Close a fiscal year in an adjustment book
+      description: 'Close a fiscal year in an adjustment book: one entry in the book''s journal, on the year end, moves the
+        book''s own income and expense adjustments of the year to the result account, so the book''s next year starts from
+        its own retained earnings. The statutory closing (accounting.fiscal_year_close) is separate. Returns the entry id
+        (null when the book has no result in the year).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.book_close_year
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                book_id:
+                  type: integer
+                  format: int64
+                  description: Id of the book.
+                  x-references: accounting.book
+                fiscal_year_id:
+                  type: integer
+                  format: int64
+                  description: Id of the fiscal year.
+                  x-references: accounting.fiscal_year
+              required:
+              - book_id
+              - fiscal_year_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/budget_approve:
     post:
       operationId: accounting_budget_approve
@@ -2893,6 +3448,217 @@ paths:
                     type:
                     - integer
                     - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/budget_compare:
+    post:
+      operationId: accounting_budget_compare
+      tags:
+      - accounting
+      summary: Two budget versions (or a budget and its forecast) line by line
+      description: 'Two budget versions (or a budget and its forecast) line by line: the amount in each and the difference
+        (the other less the first). Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.budget_compare
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                budget_id:
+                  type: integer
+                  format: int64
+                  description: Id of the budget.
+                  x-references: accounting.budget
+                other_budget_id:
+                  type: integer
+                  format: int64
+                  description: Id of the other budget.
+              required:
+              - budget_id
+              - other_budget_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month:
+                          type: string
+                          format: date
+                        account_id:
+                          type: integer
+                          format: int64
+                        account_code_prefix:
+                          type: string
+                        analytic_account_id:
+                          type: integer
+                          format: int64
+                        label:
+                          type: string
+                        amount:
+                          type: number
+                        other_amount:
+                          type: number
+                        difference:
+                          type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/budget_copy:
+    post:
+      operationId: accounting_budget_copy
+      tags:
+      - accounting
+      summary: Copy a budget, with its lines, as the next version of its family (draft, based_on_id pointing to it)
+      description: 'Copy a budget, with its lines, as the next version of its family (draft, based_on_id pointing to it):
+        revise it and approve it while the original stays as it was. p_kind forecast makes it a forecast. Returns the new
+        budget id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.budget_copy
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                budget_id:
+                  type: integer
+                  format: int64
+                  description: Id of the budget.
+                  x-references: accounting.budget
+                name:
+                  type: string
+                  description: Optional.
+                kind:
+                  type: string
+                  description: Optional.
+              required:
+              - budget_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/budget_forecast:
+    post:
+      operationId: accounting_budget_forecast
+      tags:
+      - accounting
+      summary: A forecast from a budget at a date
+      description: 'A forecast from a budget at a date: a new version (kind forecast) whose months ended by p_as_of hold the
+        actuals and whose later months keep the budget, so its total is the year''s expected outcome. Returns the forecast
+        id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.budget_forecast
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                budget_id:
+                  type: integer
+                  format: int64
+                  description: Id of the budget.
+                  x-references: accounting.budget
+                as_of:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                name:
+                  type: string
+                  description: Optional.
+              required:
+              - budget_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3062,7 +3828,7 @@ paths:
         in receivables, payables and other working capital (operating), purchases and sales of non-current assets (investing),
         capital and borrowings (financing), and the change in cash from opening to closing. An account''s section follows
         its type unless a tag says otherwise (cf_cash, cf_operating, cf_investing, cf_financing, e.g. cf_financing on a short-term
-        loan). Year-end closing entries are left out. The CHECK line is always zero. Read-only.
+        loan). Year-end closing entries are left out; p_book adds a book''s adjustments. The CHECK line is always zero. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -3090,6 +3856,9 @@ paths:
                   type: string
                   format: date
                   description: To.
+                book:
+                  type: string
+                  description: Optional.
               required:
               - company_id
               - from
@@ -3211,14 +3980,17 @@ paths:
       operationId: accounting_consolidated_trial_balance
       tags:
       - accounting
-      summary: Consolidated trial balance of a parent company and all its subsidiaries (core.company.parent_id, any…
-      description: 'Consolidated trial balance of a parent company and all its subsidiaries (core.company.parent_id, any depth)
-        in one currency (default: the parent''s), using the parent''s exchange rates: assets and liabilities at the closing
-        rate of p_to, income and expenses of the period at the period-average rate, equity and earlier results (RETAINED line)
-        at historical rates, with the cumulative translation difference on the CTA line. Accounts are matched by code. With
-        p_eliminate, balances between group companies (lines whose party is another group company) are eliminated and any
-        mismatch shows on the IC-DIFF line. Columns: balance (translated), eliminated, consolidated = balance - eliminated.
-        Read-only.
+      summary: Consolidated trial balance of a parent company and its group (core.company.parent_id, any depth) in one…
+      description: 'Consolidated trial balance of a parent company and its group (core.company.parent_id, any depth) in one
+        currency (default: the parent''s), using the parent''s exchange rates: assets and liabilities at the closing rate
+        of p_to, income and expenses of the period at the period-average rate, equity and earlier results (RETAINED line)
+        at historical rates, with the cumulative translation difference on the CTA line. Companies are taken by their consolidation_method:
+        full (accounts matched by code), equity (associates: ASSOC, ASSOC-RESULT and ASSOC-RESERVES lines for the group''s
+        share of their net assets and result) or none (left out). With p_eliminate: balances between fully consolidated companies
+        are eliminated (mismatches on IC-DIFF); below 100 percent ownership the minority''s share of equity and results moves
+        to NCI, with NCI-RESULT showing its share of the period''s result; a parent''s investment (investment_account_code)
+        is eliminated against its share of capital and reserves, the difference on GOODWILL. Statutory books only. Columns:
+        balance (translated), eliminated, consolidated = balance - eliminated. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -3308,8 +4080,8 @@ paths:
       summary: Defer a posted expense line (prepaid expense) or income line (deferred revenue)
       description: 'Defer a posted expense line (prepaid expense) or income line (deferred revenue): posts the move of its
         amount to the deferral account (given, else company setting deferred_expense_account_id / deferred_revenue_account_id)
-        and schedules monthly recognition by days between p_start and p_end. Post the recognition with accounting.deferral_post.
-        Returns the deferral id.
+        and schedules monthly recognition between p_start and p_end, by days (p_spread days, the default) or in equal months
+        (months). Post the recognition with accounting.deferral_post. Returns the deferral id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -3344,6 +4116,10 @@ paths:
                   format: int64
                   description: Optional.
                   x-references: accounting.account
+                spread:
+                  type: string
+                  default: days
+                  description: Spread.
               required:
               - journal_line_id
               - start
@@ -4388,7 +5164,7 @@ paths:
       summary: General ledger
       description: 'General ledger: per account, the opening balance at p_from (a first row with no entry) and every posted
         line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code
-        keeps the accounts whose code starts with it. Read-only.
+        keeps the accounts whose code starts with it; p_book adds a book''s adjustments. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -4417,6 +5193,9 @@ paths:
                   format: date
                   description: To.
                 account_code:
+                  type: string
+                  description: Optional.
+                book:
                   type: string
                   description: Optional.
               required:
@@ -4988,6 +5767,129 @@ paths:
                     - integer
                     - 'null'
                     format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/lease_confirm:
+    post:
+      operationId: accounting_lease_confirm
+      tags:
+      - accounting
+      summary: Start a draft lease
+      description: 'Start a draft lease: computes the present value of its payments at its rate, builds the monthly schedule
+        (interest on the liability, principal repaid, the last month taking the rounding), creates and starts the right-of-use
+        asset (depreciated linearly over the term by the asset module) and posts the recognition: asset against lease liability.
+        Returns the number of months.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.lease_confirm
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lease_id:
+                  type: integer
+                  format: int64
+                  description: Id of the lease.
+                  x-references: accounting.lease
+              required:
+              - lease_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/lease_post:
+    post:
+      operationId: accounting_lease_post
+      tags:
+      - accounting
+      summary: Post every lease month of the company dated on or before p_up_to
+      description: 'Post every lease month of the company dated on or before p_up_to: the interest (interest account against
+        the lease liability) and, unless the lessor invoices, the payment owed to the lessor (lease liability against its
+        payable). A month in a locked period is posted on the first open day. Runs monthly as the job accounting.lease_posting.
+        Returns the number of months posted.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.lease_post
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: 'Default: the active company.'
+                  x-references: core.company
+                up_to:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -6068,6 +6970,336 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/provision_adjust:
+    post:
+      operationId: accounting_provision_adjust
+      tags:
+      - accounting
+      summary: Bring a provision to a new best estimate at a closing
+      description: 'Bring a provision to a new best estimate at a closing: an increase is charged to its expense account,
+        a decrease released to its release account; a new estimate of zero settles it. Returns the entry id (null when nothing
+        changes).
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.provision_adjust
+      x-when:
+        state:
+        - open
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provision_id:
+                  type: integer
+                  format: int64
+                  description: Id of the provision.
+                  x-references: accounting.provision
+                amount:
+                  type: number
+                  description: Amount.
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - provision_id
+              - amount
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/provision_recognise:
+    post:
+      operationId: accounting_provision_recognise
+      tags:
+      - accounting
+      summary: Recognise a provision at its best estimate
+      description: 'Recognise a provision at its best estimate: posts it (expense against the provision liability; accounts
+        given, else the company settings provision_expense_account_id and provision_liability_account_id). Returns the provision
+        id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.provision_recognise
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                name:
+                  type: string
+                  description: Name.
+                amount:
+                  type: number
+                  description: Amount.
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                liability_account_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: accounting.account
+                expense_account_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: accounting.account
+                party_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.party
+                kind:
+                  type: string
+                  description: Optional.
+                expected_on:
+                  type: string
+                  format: date
+                  description: Optional.
+              required:
+              - company_id
+              - name
+              - amount
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/provision_register:
+    post:
+      operationId: accounting_provision_register
+      tags:
+      - accounting
+      summary: The provisions of a period, as the notes to the accounts show them
+      description: 'The provisions of a period, as the notes to the accounts show them: per provision the opening amount,
+        what was recognised, increased, released and used, and the closing amount. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.provision_register
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        provision_id:
+                          type: integer
+                          format: int64
+                        name:
+                          type: string
+                        kind:
+                          type: string
+                        opening:
+                          type: number
+                        recognised:
+                          type: number
+                        increased:
+                          type: number
+                        released:
+                          type: number
+                        used:
+                          type: number
+                        closing:
+                          type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/provision_use:
+    post:
+      operationId: accounting_provision_use
+      tags:
+      - accounting
+      summary: Use a provision for the obligation it was made for
+      description: 'Use a provision for the obligation it was made for: the provision liability against p_account_id (the
+        bank, or the payable it is settled through). What is left stays provided; release it with accounting.provision_adjust
+        when it is no longer needed. Returns the entry id.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.provision_use
+      x-when:
+        state:
+        - open
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provision_id:
+                  type: integer
+                  format: int64
+                  description: Id of the provision.
+                  x-references: accounting.provision
+                amount:
+                  type: number
+                  description: Amount.
+                account_id:
+                  type: integer
+                  format: int64
+                  description: Id of the account.
+                  x-references: accounting.account
+                date:
+                  type: string
+                  format: date
+                  description: 'Default: today / now.'
+                note:
+                  type: string
+                  description: Optional.
+              required:
+              - provision_id
+              - amount
+              - account_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - integer
+                    - 'null'
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/reconcile:
     post:
       operationId: accounting_reconcile
@@ -6529,7 +7761,7 @@ paths:
         the company''s localisation pack, else a generic layout. One row per line in display order with its depth (level),
         kind (line, total or check) and amount, plus the same for the comparison period when p_compare_to is given. The last
         row (code check) is assets minus equity and liabilities, or the result of accounts the layout misses: 0 when the statement
-        is complete. Read-only.
+        is complete. p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -6570,6 +7802,9 @@ paths:
                 compare_to:
                   type: string
                   format: date
+                  description: Optional.
+                book:
+                  type: string
                   description: Optional.
               required:
               - company_id
@@ -6829,7 +8064,7 @@ paths:
       - accounting
       summary: Trial balance
       description: 'Trial balance: opening balance, period debit/credit and closing balance per account from posted entries.
-        Read-only.
+        p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -6857,6 +8092,9 @@ paths:
                   type: string
                   format: date
                   description: To.
+                book:
+                  type: string
+                  description: Optional.
               required:
               - company_id
               - from
@@ -7166,6 +8404,77 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/vat_prorata_adjust:
+    post:
+      operationId: accounting_vat_prorata_adjust
+      tags:
+      - accounting
+      summary: Apply the pro rata of deduction to a period
+      description: 'Apply the pro rata of deduction to a period: of the input VAT booked on vendor documents dated in it,
+        only p_percent stays deductible; the rest moves to vat_non_deductible_account_id (a cost), with the tags of its VAT
+        return box so the deductible VAT reported falls with it. Run it with the provisional rate each period and with the
+        definitive rate over the whole year: each run books only the difference with the runs inside its period. Returns {vat_prorata_id,
+        non_deductible, journal_entry_id}.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: accounting.vat_prorata_adjust
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+                percent:
+                  type: number
+                  description: Percent.
+              required:
+              - company_id
+              - from
+              - to
+              - percent
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/vat_return:
     post:
       operationId: accounting_vat_return
@@ -7366,6 +8675,447 @@ paths:
                           type: number
                         withheld:
                           type: number
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/allocation_rules:
+    get:
+      operationId: accounting_allocation_rule_list
+      tags:
+      - accounting
+      summary: List allocation rules
+      description: 'How the costs on one analytic account are spread over others: targets = {"<analytic_account_id>": percent,
+        ...} adding up to 100; account_code_prefix keeps only the costs on accounts whose code starts with it. Run by accounting.allocation_rule_run.
+
+
+        Returns a page of accounting.allocation_rule rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: source_analytic_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where source_analytic_account_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingAllocationRule'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_allocation_rule_create
+      tags:
+      - accounting
+      summary: Create a allocation rule
+      description: Creates a accounting.allocation_rule row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingAllocationRuleInput'
+              - type: object
+                required:
+                - name
+                - source_analytic_account_id
+                - targets
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingAllocationRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/allocation_rules/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_allocation_rule_get
+      tags:
+      - accounting
+      summary: Get a allocation rule
+      description: Returns one accounting.allocation_rule row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingAllocationRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_allocation_rule_update
+      tags:
+      - accounting
+      summary: Update a allocation rule
+      description: Changes the given fields of a accounting.allocation_rule row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingAllocationRuleInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingAllocationRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_allocation_rule_delete
+      tags:
+      - accounting
+      summary: Delete a allocation rule
+      description: Deletes a accounting.allocation_rule row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/allocation_runs:
+    get:
+      operationId: accounting_allocation_run_list
+      tags:
+      - accounting
+      summary: List allocation runs
+      description: 'One allocation of a rule for a period: the amount spread and its analytic entries (accounting.analytic_entry.allocation_run_id).
+
+
+        Returns a page of accounting.allocation_run rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: rule_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where rule_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - done
+          - cancelled
+        description: Only rows where state equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingAllocationRun'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_allocation_run_create
+      tags:
+      - accounting
+      summary: Create a allocation run
+      description: 'Creates a accounting.allocation_run row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `state` cannot be set here: done -> cancelled (accounting.allocation_run_cancel).'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingAllocationRunInput'
+              - type: object
+                required:
+                - company_id
+                - rule_id
+                - date_from
+                - date_to
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingAllocationRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/allocation_runs/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_allocation_run_get
+      tags:
+      - accounting
+      summary: Get a allocation run
+      description: Returns one accounting.allocation_run row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingAllocationRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_allocation_run_update
+      tags:
+      - accounting
+      summary: Update a allocation run
+      description: Changes the given fields of a accounting.allocation_run row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingAllocationRunInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingAllocationRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_allocation_run_delete
+      tags:
+      - accounting
+      summary: Delete a allocation run
+      description: Deletes a accounting.allocation_run row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7912,6 +9662,7 @@ paths:
           - timesheet
           - manufacturing
           - expense
+          - allocation
         description: Only rows where category equals this value.
       - name: project_id
         in: query
@@ -7947,6 +9698,13 @@ paths:
         schema:
           type: boolean
         description: Only rows where is_validated equals this value.
+      - name: allocation_run_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where allocation_run_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -8660,6 +10418,15 @@ paths:
           type: integer
           format: int64
         description: Only rows where journal_entry_id equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - depreciation
+          - impairment
+        description: Only rows where kind equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -8913,6 +10680,7 @@ paths:
           enum:
           - draft
           - running
+          - paused
           - disposed
           - sold
         description: Only rows where state equals this value.
@@ -8930,6 +10698,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where disposal_entry_id equals this value.
+      - name: sale_invoice_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where sale_invoice_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/Order'
@@ -8978,7 +10753,8 @@ paths:
         server.
 
 
-        `state` cannot be set here: draft -> running (accounting.asset_confirm) -> disposed or sold (accounting.asset_dispose).'
+        `state` cannot be set here: draft -> running (accounting.asset_confirm) <-> paused (accounting.asset_pause / asset_resume)
+        -> disposed or sold (accounting.asset_dispose, accounting.asset_sell).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -10017,6 +11793,434 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/book_closings:
+    get:
+      operationId: accounting_book_closing_list
+      tags:
+      - accounting
+      summary: List book closings
+      description: 'The closing of a fiscal year in an adjustment book (accounting.book_close_year): the entry moving the
+        book''s results of the year to equity.
+
+
+        Returns a page of accounting.book_closing rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: book_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where book_id equals this value.
+      - name: fiscal_year_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where fiscal_year_id equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingBookClosing'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_book_closing_create
+      tags:
+      - accounting
+      summary: Create a book closing
+      description: Creates a accounting.book_closing row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingBookClosingInput'
+              - type: object
+                required:
+                - book_id
+                - fiscal_year_id
+                - journal_entry_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBookClosing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/book_closings/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_book_closing_get
+      tags:
+      - accounting
+      summary: Get a book closing
+      description: Returns one accounting.book_closing row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBookClosing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_book_closing_update
+      tags:
+      - accounting
+      summary: Update a book closing
+      description: Changes the given fields of a accounting.book_closing row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingBookClosingInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBookClosing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_book_closing_delete
+      tags:
+      - accounting
+      summary: Delete a book closing
+      description: Deletes a accounting.book_closing row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/books:
+    get:
+      operationId: accounting_book_list
+      tags:
+      - accounting
+      summary: List books
+      description: 'An adjustment book (e.g. IFRS): its journals (accounting.journal.book_id) hold the adjustments that turn
+        the statutory figures into this book''s. Reports given p_book show statutory entries plus that book''s.
+
+
+        Returns a page of accounting.book rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingBook'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_book_create
+      tags:
+      - accounting
+      summary: Create a book
+      description: Creates a accounting.book row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingBookInput'
+              - type: object
+                required:
+                - code
+                - name
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBook'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/books/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_book_get
+      tags:
+      - accounting
+      summary: Get a book
+      description: Returns one accounting.book row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBook'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_book_update
+      tags:
+      - accounting
+      summary: Update a book
+      description: Changes the given fields of a accounting.book row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingBookInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBook'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_book_delete
+      tags:
+      - accounting
+      summary: Delete a book
+      description: Deletes a accounting.book row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/budget_lines:
     get:
       operationId: accounting_budget_line_list
@@ -10288,6 +12492,22 @@ paths:
           type: integer
           format: int64
         description: Only rows where approved_by equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - budget
+          - forecast
+        description: Only rows where kind equals this value.
+      - name: based_on_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where based_on_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/Order'
@@ -10936,8 +13156,8 @@ paths:
       - accounting
       summary: List deferrals
       description: 'A prepaid expense (kind expense) or deferred revenue (kind revenue): the amount of a bill or invoice line
-        parked on a balance-sheet account and recognised month by month, by days, between start_on and end_on. Created by
-        accounting.deferral_from_line.
+        parked on a balance-sheet account and recognised month by month between start_on and end_on, by days or in equal months.
+        Created by accounting.deferral_from_line.
 
 
         Returns a page of accounting.deferral rows (table), filtered by the query parameters, restricted to what the user
@@ -11024,6 +13244,15 @@ paths:
           - running
           - done
         description: Only rows where state equals this value.
+      - name: spread
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - days
+          - months
+        description: Only rows where spread equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/Order'
@@ -13528,6 +15757,13 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: book_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where book_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -13682,6 +15918,504 @@ paths:
       - accounting
       summary: Delete a journal
       description: Deletes a accounting.journal row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/lease_lines:
+    get:
+      operationId: accounting_lease_line_list
+      tags:
+      - accounting
+      summary: List lease lines
+      description: 'One month of a lease: the payment, the interest accrued on the liability and the principal repaid, posted
+        by accounting.lease_post.
+
+
+        Returns a page of accounting.lease_line rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: lease_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where lease_id equals this value.
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Only rows where date equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingLeaseLine'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_lease_line_create
+      tags:
+      - accounting
+      summary: Create a lease line
+      description: Creates a accounting.lease_line row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingLeaseLineInput'
+              - type: object
+                required:
+                - lease_id
+                - sequence
+                - date
+                - payment
+                - interest
+                - principal
+                - liability_after
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingLeaseLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/lease_lines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_lease_line_get
+      tags:
+      - accounting
+      summary: Get a lease line
+      description: Returns one accounting.lease_line row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingLeaseLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_lease_line_update
+      tags:
+      - accounting
+      summary: Update a lease line
+      description: Changes the given fields of a accounting.lease_line row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingLeaseLineInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingLeaseLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_lease_line_delete
+      tags:
+      - accounting
+      summary: Delete a lease line
+      description: Deletes a accounting.lease_line row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/leases:
+    get:
+      operationId: accounting_lease_list
+      tags:
+      - accounting
+      summary: List leases
+      description: 'A lease (IFRS 16) of an asset from a lessor: monthly payments over a term, discounted at the rate implicit
+        in the lease (or the incremental borrowing rate). accounting.lease_confirm recognises the right-of-use asset (an accounting.asset
+        of asset_category_id, depreciated over the term) and the lease liability; accounting.lease_post books each period.
+
+
+        Returns a page of accounting.lease rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: in_advance
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where in_advance equals this value.
+      - name: asset_category_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where asset_category_id equals this value.
+      - name: liability_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where liability_account_id equals this value.
+      - name: interest_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where interest_account_id equals this value.
+      - name: invoiced
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where invoiced equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - running
+          - ended
+        description: Only rows where state equals this value.
+      - name: asset_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where asset_id equals this value.
+      - name: recognition_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where recognition_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingLease'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_lease_create
+      tags:
+      - accounting
+      summary: Create a lease
+      description: 'Creates a accounting.lease row. Omitted fields take their defaults; read-only fields are computed by the
+        server.
+
+
+        `state` cannot be set here: draft -> running (accounting.lease_confirm) -> ended once every period is booked.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingLeaseInput'
+              - type: object
+                required:
+                - name
+                - party_id
+                - start_on
+                - months
+                - payment
+                - asset_category_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingLease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/leases/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_lease_get
+      tags:
+      - accounting
+      summary: Get a lease
+      description: Returns one accounting.lease row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingLease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_lease_update
+      tags:
+      - accounting
+      summary: Update a lease
+      description: Changes the given fields of a accounting.lease row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingLeaseInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingLease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_lease_delete
+      tags:
+      - accounting
+      summary: Delete a lease
+      description: Deletes a accounting.lease row. Refused with 409 while other rows reference it; documents with history
         (posted entries, done stock movements) can only be cancelled or reversed through their actions.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -17227,6 +19961,482 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/provision_movements:
+    get:
+      operationId: accounting_provision_movement_list
+      tags:
+      - accounting
+      summary: List provision movements
+      description: 'A change in a provision: recognised, increased, released (no longer needed) or used (the obligation paid),
+        with its entry.
+
+
+        Returns a page of accounting.provision_movement rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: provision_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where provision_id equals this value.
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Only rows where date equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - recognised
+          - increased
+          - released
+          - used
+        description: Only rows where kind equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingProvisionMovement'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_provision_movement_create
+      tags:
+      - accounting
+      summary: Create a provision movement
+      description: Creates a accounting.provision_movement row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingProvisionMovementInput'
+              - type: object
+                required:
+                - provision_id
+                - date
+                - kind
+                - amount
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingProvisionMovement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/provision_movements/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_provision_movement_get
+      tags:
+      - accounting
+      summary: Get a provision movement
+      description: Returns one accounting.provision_movement row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingProvisionMovement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_provision_movement_update
+      tags:
+      - accounting
+      summary: Update a provision movement
+      description: Changes the given fields of a accounting.provision_movement row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingProvisionMovementInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingProvisionMovement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_provision_movement_delete
+      tags:
+      - accounting
+      summary: Delete a provision movement
+      description: Deletes a accounting.provision_movement row. Refused with 409 while other rows reference it; documents
+        with history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/provisions:
+    get:
+      operationId: accounting_provision_list
+      tags:
+      - accounting
+      summary: List provisions
+      description: 'A provision (IAS 37): a present obligation of uncertain timing or amount, carried at the best estimate
+        of what it will cost. Recognised by accounting.provision_recognise, adjusted by accounting.provision_adjust, used
+        by accounting.provision_use.
+
+
+        Returns a page of accounting.provision rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: party_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where party_id equals this value.
+      - name: liability_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where liability_account_id equals this value.
+      - name: expense_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where expense_account_id equals this value.
+      - name: release_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where release_account_id equals this value.
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - settled
+        description: Only rows where state equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingProvision'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_provision_create
+      tags:
+      - accounting
+      summary: Create a provision
+      description: 'Creates a accounting.provision row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `amount` cannot be set here: The amount carried now. `state` cannot be set here: open -> settled once nothing is left.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingProvisionInput'
+              - type: object
+                required:
+                - name
+                - liability_account_id
+                - expense_account_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingProvision'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/provisions/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_provision_get
+      tags:
+      - accounting
+      summary: Get a provision
+      description: Returns one accounting.provision row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingProvision'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_provision_update
+      tags:
+      - accounting
+      summary: Update a provision
+      description: Changes the given fields of a accounting.provision row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingProvisionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingProvision'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_provision_delete
+      tags:
+      - accounting
+      summary: Delete a provision
+      description: Deletes a accounting.provision row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/reconciliations:
     get:
       operationId: accounting_reconciliation_list
@@ -19255,6 +22465,214 @@ paths:
       - accounting
       summary: Delete a vat filing
       description: Deletes a accounting.vat_filing row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/vat_proratas:
+    get:
+      operationId: accounting_vat_prorata_list
+      tags:
+      - accounting
+      summary: List vat proratas
+      description: 'A pro rata of deduction run (accounting.vat_prorata_adjust): the period, the deductible percentage, the
+        input VAT it made non-deductible in total and the entry booking the difference with earlier runs.
+
+
+        Returns a page of accounting.vat_prorata rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingVatProrata'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_vat_prorata_create
+      tags:
+      - accounting
+      summary: Create a vat prorata
+      description: Creates a accounting.vat_prorata row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingVatProrataInput'
+              - type: object
+                required:
+                - date_from
+                - date_to
+                - percent
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingVatProrata'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/vat_proratas/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_vat_prorata_get
+      tags:
+      - accounting
+      summary: Get a vat prorata
+      description: Returns one accounting.vat_prorata row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingVatProrata'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_vat_prorata_update
+      tags:
+      - accounting
+      summary: Update a vat prorata
+      description: Changes the given fields of a accounting.vat_prorata row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingVatProrataInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingVatProrata'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_vat_prorata_delete
+      tags:
+      - accounting
+      summary: Delete a vat prorata
+      description: Deletes a accounting.vat_prorata row. Refused with 409 while other rows reference it; documents with history
         (posted entries, done stock movements) can only be cancelled or reversed through their actions.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -30098,6 +33516,16 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: consolidation_method
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - full
+          - equity
+          - none
+        description: Only rows where consolidation_method equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -77765,6 +81193,193 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+    AccountingAllocationRule:
+      type: object
+      description: 'How the costs on one analytic account are spread over others: targets = {"<analytic_account_id>": percent,
+        ...} adding up to 100; account_code_prefix keeps only the costs on accounts whose code starts with it. Run by accounting.allocation_rule_run.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        source_analytic_account_id:
+          type: integer
+          format: int64
+          x-references: accounting.analytic_account
+          description: Id of a accounting.analytic_account row.
+        account_code_prefix:
+          type:
+          - string
+          - 'null'
+          description: Account code prefix.
+        targets:
+          description: 'The shares: {"<analytic_account_id>": percent}, adding up to 100.'
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    AccountingAllocationRuleInput:
+      type: object
+      description: Writable fields of accounting.allocation_rule.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        source_analytic_account_id:
+          type: integer
+          format: int64
+          x-references: accounting.analytic_account
+          description: Id of a accounting.analytic_account row.
+        account_code_prefix:
+          type:
+          - string
+          - 'null'
+          description: Account code prefix.
+        targets:
+          description: 'The shares: {"<analytic_account_id>": percent}, adding up to 100.'
+        active:
+          type: boolean
+          description: 'False = archived: hidden from default lists but kept for history.'
+          default: true
+    AccountingAllocationRun:
+      type: object
+      description: 'One allocation of a rule for a period: the amount spread and its analytic entries (accounting.analytic_entry.allocation_run_id).'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        rule_id:
+          type: integer
+          format: int64
+          x-references: accounting.allocation_rule
+          description: Id of a accounting.allocation_rule row.
+        date_from:
+          type: string
+          format: date
+          description: Date from.
+        date_to:
+          type: string
+          format: date
+          description: Date to.
+        amount:
+          type: number
+          description: Amount.
+          default: 0
+        state:
+          type: string
+          enum:
+          - done
+          - cancelled
+          description: done -> cancelled (accounting.allocation_run_cancel).
+          readOnly: true
+          x-changed-by: action
+    AccountingAllocationRunInput:
+      type: object
+      description: Writable fields of accounting.allocation_run.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        rule_id:
+          type: integer
+          format: int64
+          x-references: accounting.allocation_rule
+          description: Id of a accounting.allocation_rule row.
+        date_from:
+          type: string
+          format: date
+          description: Date from.
+        date_to:
+          type: string
+          format: date
+          description: Date to.
+        amount:
+          type: number
+          description: Amount.
+          default: 0
     AccountingAnalyticAccount:
       type: object
       description: 'Cost/profit centre within a plan: a project, department, contract ...'
@@ -78054,6 +81669,7 @@ components:
           - timesheet
           - manufacturing
           - expense
+          - allocation
           description: Category.
           default: other
         project_id:
@@ -78088,6 +81704,13 @@ components:
           type: boolean
           description: True when validated.
           default: false
+        allocation_run_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.allocation_run
+          description: The allocation run that made this entry (category allocation). Id of a accounting.allocation_run row.
     AccountingAnalyticEntryInput:
       type: object
       description: Writable fields of accounting.analytic_entry.
@@ -78164,6 +81787,7 @@ components:
           - timesheet
           - manufacturing
           - expense
+          - allocation
           description: Category.
           default: other
         project_id:
@@ -78198,6 +81822,13 @@ components:
           type: boolean
           description: True when validated.
           default: false
+        allocation_run_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.allocation_run
+          description: The allocation run that made this entry (category allocation). Id of a accounting.allocation_run row.
     AccountingAnalyticRule:
       type: object
       description: Rule proposing an analytic distribution for lines matching party/product/category/account prefix.
@@ -78423,9 +82054,11 @@ components:
           enum:
           - draft
           - running
+          - paused
           - disposed
           - sold
-          description: draft -> running (accounting.asset_confirm) -> disposed or sold (accounting.asset_dispose).
+          description: draft -> running (accounting.asset_confirm) <-> paused (accounting.asset_pause / asset_resume) -> disposed
+            or sold (accounting.asset_dispose, accounting.asset_sell).
           readOnly: true
           x-changed-by: action
         disposed_on:
@@ -78461,6 +82094,20 @@ components:
           - string
           - 'null'
           description: Internal note.
+        paused_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Last day depreciated before the asset was paused (server set; empty while it runs).
+          readOnly: true
+        sale_invoice_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Customer invoice the asset was sold on (accounting.asset_sell). Id of a accounting.journal_entry row.
     AccountingAssetCategory:
       type: object
       description: 'A class of fixed assets (IT equipment, vehicles, buildings ...): the accounts, the depreciation method
@@ -78570,7 +82217,7 @@ components:
           enum:
           - monthly
           - yearly
-          description: Depreciation entries per month (dated month end) or per year (dated 31 December).
+          description: Depreciation entries per month (dated month end) or per fiscal year (dated the fiscal year end).
           default: monthly
         uses_prorata:
           type: boolean
@@ -78658,7 +82305,7 @@ components:
           enum:
           - monthly
           - yearly
-          description: Depreciation entries per month (dated month end) or per year (dated 31 December).
+          description: Depreciation entries per month (dated month end) or per fiscal year (dated the fiscal year end).
           default: monthly
         uses_prorata:
           type: boolean
@@ -78737,6 +82384,13 @@ components:
           x-references: accounting.journal_entry
           description: Posted depreciation entry; NULL = not posted yet (server set). Id of a accounting.journal_entry row.
           readOnly: true
+        kind:
+          type: string
+          enum:
+          - depreciation
+          - impairment
+          description: 'depreciation: a scheduled charge; impairment: a write-down to a lower value (accounting.asset_revalue).'
+          default: depreciation
     AccountingAssetDepreciationInput:
       type: object
       description: Writable fields of accounting.asset_depreciation.
@@ -78758,6 +82412,13 @@ components:
         amount:
           type: number
           description: Amount.
+        kind:
+          type: string
+          enum:
+          - depreciation
+          - impairment
+          description: 'depreciation: a scheduled charge; impairment: a write-down to a lower value (accounting.asset_revalue).'
+          default: depreciation
     AccountingAssetInput:
       type: object
       description: Writable fields of accounting.asset.
@@ -78836,6 +82497,13 @@ components:
           - string
           - 'null'
           description: Internal note.
+        sale_invoice_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Customer invoice the asset was sold on (accounting.asset_sell). Id of a accounting.journal_entry row.
     AccountingBadDebtRule:
       type: object
       description: 'Provision rate for doubtful receivables by age: an invoice overdue by at least days_overdue is provided
@@ -79481,6 +83149,156 @@ components:
           description: 'Structured payment reference found on the transaction: a Belgian structured communication (OGM/VCS)
             as its 12 digits, or an ISO 11649 creditor reference (RF...) compact and upper-case. Both are checked (mod 97)
             before they are stored.'
+    AccountingBook:
+      type: object
+      description: 'An adjustment book (e.g. IFRS): its journals (accounting.journal.book_id) hold the adjustments that turn
+        the statutory figures into this book''s. Reports given p_book show statutory entries plus that book''s.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        code:
+          type: string
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
+    AccountingBookClosing:
+      type: object
+      description: 'The closing of a fiscal year in an adjustment book (accounting.book_close_year): the entry moving the
+        book''s results of the year to equity.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        book_id:
+          type: integer
+          format: int64
+          x-references: accounting.book
+          description: Id of a accounting.book row.
+        fiscal_year_id:
+          type: integer
+          format: int64
+          x-references: accounting.fiscal_year
+          description: Id of a accounting.fiscal_year row.
+        journal_entry_id:
+          type: integer
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+    AccountingBookClosingInput:
+      type: object
+      description: Writable fields of accounting.book_closing.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        book_id:
+          type: integer
+          format: int64
+          x-references: accounting.book
+          description: Id of a accounting.book row.
+        fiscal_year_id:
+          type: integer
+          format: int64
+          x-references: accounting.fiscal_year
+          description: Id of a accounting.fiscal_year row.
+        journal_entry_id:
+          type: integer
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+    AccountingBookInput:
+      type: object
+      description: Writable fields of accounting.book.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        code:
+          type: string
+          description: Short unique code.
+        name:
+          type: string
+          description: Display name / title.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Free-text description.
     AccountingBudget:
       type: object
       description: 'A budget for a period (usually a fiscal year): amounts per account (or account code prefix), optionally
@@ -79564,6 +83382,25 @@ components:
           - string
           - 'null'
           description: Internal note.
+        kind:
+          type: string
+          enum:
+          - budget
+          - forecast
+          description: 'budget: the plan; forecast: the plan revised during the period (accounting.budget_forecast: actuals
+            for the months gone, the plan for the rest).'
+          default: budget
+        version:
+          type: integer
+          description: Version within the family of budgets copied from one another (accounting.budget_copy).
+          default: 1
+        based_on_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.budget
+          description: The budget this version was copied from. Id of a accounting.budget row.
     AccountingBudgetInput:
       type: object
       description: Writable fields of accounting.budget.
@@ -79591,6 +83428,25 @@ components:
           - string
           - 'null'
           description: Internal note.
+        kind:
+          type: string
+          enum:
+          - budget
+          - forecast
+          description: 'budget: the plan; forecast: the plan revised during the period (accounting.budget_forecast: actuals
+            for the months gone, the plan for the rest).'
+          default: budget
+        version:
+          type: integer
+          description: Version within the family of budgets copied from one another (accounting.budget_copy).
+          default: 1
+        based_on_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.budget
+          description: The budget this version was copied from. Id of a accounting.budget row.
     AccountingBudgetLine:
       type: object
       description: 'Budgeted amount of one month for one account, or for every account whose code starts with account_code_prefix,
@@ -79872,8 +83728,8 @@ components:
     AccountingDeferral:
       type: object
       description: 'A prepaid expense (kind expense) or deferred revenue (kind revenue): the amount of a bill or invoice line
-        parked on a balance-sheet account and recognised month by month, by days, between start_on and end_on. Created by
-        accounting.deferral_from_line.'
+        parked on a balance-sheet account and recognised month by month between start_on and end_on, by days or in equal months.
+        Created by accounting.deferral_from_line.'
       properties:
         id:
           type: integer
@@ -79986,6 +83842,14 @@ components:
           description: draft -> running (accounting.deferral_from_line) -> done once every line is posted.
           readOnly: true
           x-changed-by: action
+        spread:
+          type: string
+          enum:
+          - days
+          - months
+          description: 'How the amount is spread over the months: days (each month in proportion to its days inside the period)
+            or months (an equal amount for every month the period touches).'
+          default: days
     AccountingDeferralInput:
       type: object
       description: Writable fields of accounting.deferral.
@@ -80052,6 +83916,14 @@ components:
           description: Id of a core.party row.
         analytic_distribution:
           description: Analytic distribution.
+        spread:
+          type: string
+          enum:
+          - days
+          - months
+          description: 'How the amount is spread over the months: days (each month in proportion to its days inside the period)
+            or months (an equal amount for every month the period touches).'
+          default: days
     AccountingDeferralLine:
       type: object
       description: One month of a deferral's recognition, posted by accounting.deferral_post.
@@ -81229,6 +85101,14 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        book_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.book
+          description: 'Adjustment book the journal belongs to (accounting.book): its entries only count in that book''s reports,
+            never in the statutory books. Empty: a statutory journal. Id of a accounting.book row.'
     AccountingJournalEntry:
       type: object
       description: 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt
@@ -81782,6 +85662,14 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        book_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.book
+          description: 'Adjustment book the journal belongs to (accounting.book): its entries only count in that book''s reports,
+            never in the statutory books. Empty: a statutory journal. Id of a accounting.book row.'
     AccountingJournalLine:
       type: object
       description: 'Journal line: one debit or credit on an account. On invoices, kind product lines are entered by the user
@@ -82162,6 +86050,325 @@ components:
           format: int64
           x-references: purchasing.purchase_order_line
           description: Purchase order line billed by this bill line. Id of a purchasing.purchase_order_line row.
+    AccountingLease:
+      type: object
+      description: 'A lease (IFRS 16) of an asset from a lessor: monthly payments over a term, discounted at the rate implicit
+        in the lease (or the incremental borrowing rate). accounting.lease_confirm recognises the right-of-use asset (an accounting.asset
+        of asset_category_id, depreciated over the term) and the lease liability; accounting.lease_post books each period.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        start_on:
+          type: string
+          format: date
+          description: Start date.
+        months:
+          type: integer
+          description: Months.
+        payment:
+          type: number
+          description: Payment per month, without VAT.
+        in_advance:
+          type: boolean
+          description: Payments at the start of each month (true) or at its end.
+          default: true
+        rate:
+          type: number
+          description: Annual discount rate in percent.
+          default: 0
+        asset_category_id:
+          type: integer
+          format: int64
+          x-references: accounting.asset_category
+          description: Id of a accounting.asset_category row.
+        liability_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.account
+          description: 'Lease liability account (default: company setting lease_liability_account_id). Id of a accounting.account
+            row.'
+        interest_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.account
+          description: 'Interest expense account (default: company setting lease_interest_account_id). Id of a accounting.account
+            row.'
+        invoiced:
+          type: boolean
+          description: 'The lessor sends invoices (book them on the lease liability account): each period then books only
+            the interest. Otherwise each period also books the payment owed to the lessor.'
+          default: false
+        state:
+          type: string
+          enum:
+          - draft
+          - running
+          - ended
+          description: draft -> running (accounting.lease_confirm) -> ended once every period is booked.
+          readOnly: true
+          x-changed-by: action
+        initial_value:
+          type:
+          - number
+          - 'null'
+          description: 'Present value of the payments: the right-of-use asset and the lease liability at the start (server
+            set).'
+          readOnly: true
+        asset_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.asset
+          description: Id of a accounting.asset row.
+        recognition_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    AccountingLeaseInput:
+      type: object
+      description: Writable fields of accounting.lease.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        party_id:
+          type: integer
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        start_on:
+          type: string
+          format: date
+          description: Start date.
+        months:
+          type: integer
+          description: Months.
+        payment:
+          type: number
+          description: Payment per month, without VAT.
+        in_advance:
+          type: boolean
+          description: Payments at the start of each month (true) or at its end.
+          default: true
+        rate:
+          type: number
+          description: Annual discount rate in percent.
+          default: 0
+        asset_category_id:
+          type: integer
+          format: int64
+          x-references: accounting.asset_category
+          description: Id of a accounting.asset_category row.
+        liability_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.account
+          description: 'Lease liability account (default: company setting lease_liability_account_id). Id of a accounting.account
+            row.'
+        interest_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.account
+          description: 'Interest expense account (default: company setting lease_interest_account_id). Id of a accounting.account
+            row.'
+        invoiced:
+          type: boolean
+          description: 'The lessor sends invoices (book them on the lease liability account): each period then books only
+            the interest. Otherwise each period also books the payment owed to the lessor.'
+          default: false
+        asset_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.asset
+          description: Id of a accounting.asset row.
+        recognition_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    AccountingLeaseLine:
+      type: object
+      description: 'One month of a lease: the payment, the interest accrued on the liability and the principal repaid, posted
+        by accounting.lease_post.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        lease_id:
+          type: integer
+          format: int64
+          x-references: accounting.lease
+          description: Id of a accounting.lease row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+        date:
+          type: string
+          format: date
+          description: Date of the record.
+        payment:
+          type: number
+          description: Payment.
+        interest:
+          type: number
+          description: Interest.
+        principal:
+          type: number
+          description: Principal.
+        liability_after:
+          type: number
+          description: Liability after.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+    AccountingLeaseLineInput:
+      type: object
+      description: Writable fields of accounting.lease_line.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        lease_id:
+          type: integer
+          format: int64
+          x-references: accounting.lease
+          description: Id of a accounting.lease row.
+        sequence:
+          type: integer
+          description: Display order (lower first).
+        date:
+          type: string
+          format: date
+          description: Date of the record.
+        payment:
+          type: number
+          description: Payment.
+        interest:
+          type: number
+          description: Interest.
+        principal:
+          type: number
+          description: Principal.
+        liability_after:
+          type: number
+          description: Liability after.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
     AccountingMatchingRule:
       type: object
       description: 'Bank reconciliation rule. match = conditions on statement lines, all of which must hold: label_contains
@@ -84233,6 +88440,270 @@ components:
           format: int64
           x-references: accounting.tax
           description: Id of a accounting.tax row.
+    AccountingProvision:
+      type: object
+      description: 'A provision (IAS 37): a present obligation of uncertain timing or amount, carried at the best estimate
+        of what it will cost. Recognised by accounting.provision_recognise, adjusted by accounting.provision_adjust, used
+        by accounting.provision_use.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type:
+          - string
+          - 'null'
+          description: Variant of the record; see the allowed values.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        liability_account_id:
+          type: integer
+          format: int64
+          x-references: accounting.account
+          description: Id of a accounting.account row.
+        expense_account_id:
+          type: integer
+          format: int64
+          x-references: accounting.account
+          description: Id of a accounting.account row.
+        release_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.account
+          description: 'Account credited when the provision falls (default: company setting provision_release_account_id,
+            else the expense account). Id of a accounting.account row.'
+        amount:
+          type: number
+          description: The amount carried now.
+          readOnly: true
+          x-changed-by: action
+        state:
+          type: string
+          enum:
+          - open
+          - settled
+          description: open -> settled once nothing is left.
+          readOnly: true
+          x-changed-by: action
+        expected_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Expected date.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    AccountingProvisionInput:
+      type: object
+      description: Writable fields of accounting.provision.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        name:
+          type: string
+          description: Display name / title.
+        kind:
+          type:
+          - string
+          - 'null'
+          description: Variant of the record; see the allowed values.
+        party_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.party
+          description: Id of a core.party row.
+        liability_account_id:
+          type: integer
+          format: int64
+          x-references: accounting.account
+          description: Id of a accounting.account row.
+        expense_account_id:
+          type: integer
+          format: int64
+          x-references: accounting.account
+          description: Id of a accounting.account row.
+        release_account_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.account
+          description: 'Account credited when the provision falls (default: company setting provision_release_account_id,
+            else the expense account). Id of a accounting.account row.'
+        expected_on:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Expected date.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    AccountingProvisionMovement:
+      type: object
+      description: 'A change in a provision: recognised, increased, released (no longer needed) or used (the obligation paid),
+        with its entry.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        provision_id:
+          type: integer
+          format: int64
+          x-references: accounting.provision
+          description: Id of a accounting.provision row.
+        date:
+          type: string
+          format: date
+          description: Date of the record.
+        kind:
+          type: string
+          enum:
+          - recognised
+          - increased
+          - released
+          - used
+          description: Variant of the record; see the allowed values.
+        amount:
+          type: number
+          description: Amount.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
+    AccountingProvisionMovementInput:
+      type: object
+      description: Writable fields of accounting.provision_movement.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        provision_id:
+          type: integer
+          format: int64
+          x-references: accounting.provision
+          description: Id of a accounting.provision row.
+        date:
+          type: string
+          format: date
+          description: Date of the record.
+        kind:
+          type: string
+          enum:
+          - recognised
+          - increased
+          - released
+          - used
+          description: Variant of the record; see the allowed values.
+        amount:
+          type: number
+          description: Amount.
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+        note:
+          type:
+          - string
+          - 'null'
+          description: Internal note.
     AccountingReconciliation:
       type: object
       description: A (partial) match between a debit line and a credit line of the same account, e.g. invoice vs payment.
@@ -85598,6 +90069,104 @@ components:
           - string
           - 'null'
           description: Internal note.
+    AccountingVatProrata:
+      type: object
+      description: 'A pro rata of deduction run (accounting.vat_prorata_adjust): the period, the deductible percentage, the
+        input VAT it made non-deductible in total and the entry booking the difference with earlier runs.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        date_from:
+          type: string
+          format: date
+          description: Date from.
+        date_to:
+          type: string
+          format: date
+          description: Date to.
+        percent:
+          type: number
+          description: Percent.
+        non_deductible:
+          type: number
+          description: Non deductible.
+          default: 0
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+    AccountingVatProrataInput:
+      type: object
+      description: Writable fields of accounting.vat_prorata.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        date_from:
+          type: string
+          format: date
+          description: Date from.
+        date_to:
+          type: string
+          format: date
+          description: Date to.
+        percent:
+          type: number
+          description: Percent.
+        non_deductible:
+          type: number
+          description: Non deductible.
+          default: 0
+        journal_entry_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
     AccountingVatReturnBox:
       type: object
       description: 'One box (grid, line, rubriek) of a country''s periodic VAT return. source tags: the sum of posted journal
@@ -90866,6 +95435,27 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        ownership_percent:
+          type: number
+          description: 'Share of this company its parent (parent_id) holds, in percent: under full consolidation the rest
+            is the non-controlling interest; under the equity method, the share taken.'
+          default: 100
+        consolidation_method:
+          type: string
+          enum:
+          - full
+          - equity
+          - none
+          description: 'How the parent''s consolidation takes this company: full (line by line, with non-controlling interests
+            below 100 percent), equity (an associate: one investment line, the share of its net assets and result) or none
+            (left out).'
+          default: full
+        investment_account_code:
+          type:
+          - string
+          - 'null'
+          description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
+            against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
     CoreCompanyInput:
       type: object
       description: Writable fields of core.company.
@@ -90944,6 +95534,27 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        ownership_percent:
+          type: number
+          description: 'Share of this company its parent (parent_id) holds, in percent: under full consolidation the rest
+            is the non-controlling interest; under the equity method, the share taken.'
+          default: 100
+        consolidation_method:
+          type: string
+          enum:
+          - full
+          - equity
+          - none
+          description: 'How the parent''s consolidation takes this company: full (line by line, with non-controlling interests
+            below 100 percent), equity (an associate: one investment line, the share of its net assets and result) or none
+            (left out).'
+          default: full
+        investment_account_code:
+          type:
+          - string
+          - 'null'
+          description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
+            against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
     CoreCountry:
       type: object
       description: ISO 3166 country. `groups` holds group codes such as EU, SEPA.

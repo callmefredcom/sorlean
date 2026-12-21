@@ -64,7 +64,15 @@ insert into core.setting_definition (key, data_type, description) values
  ('payroll_deductions_account_id', 'accounting.account id', 'Liability for other deductions from pay (default: the net pay account).'),
  ('bill_approval_threshold', 'numeric', 'Vendor bills from this total (with tax, in company currency) need approval before posting (accounting.journal_entry_approve). Unset: no approval.'),
  ('bill_price_tolerance_percent', 'numeric', 'Three-way match: a bill line may exceed its purchase order price by at most this percent. Unset: prices are not checked.'),
- ('bill_quantity_tolerance_percent', 'numeric', 'Three-way match: a purchase order line may be billed for at most this percent more than was received (or ordered, for products billed on order). Unset: quantities are not checked.');
+ ('bill_quantity_tolerance_percent', 'numeric', 'Three-way match: a purchase order line may be billed for at most this percent more than was received (or ordered, for products billed on order). Unset: quantities are not checked.'),
+ ('asset_revaluation_reserve_account_id', 'accounting.account id', 'Equity account credited when an asset is revalued upwards (accounting.asset_revalue).'),
+ ('asset_impairment_account_id', 'accounting.account id', 'Expense account of asset impairments (accounting.asset_revalue; default: the asset category''s depreciation expense account).'),
+ ('vat_non_deductible_account_id', 'accounting.account id', 'Expense account receiving the input VAT made non-deductible by the pro rata of deduction (accounting.vat_prorata_adjust).'),
+ ('provision_liability_account_id', 'accounting.account id', 'Default liability account of provisions (accounting.provision_recognise).'),
+ ('provision_expense_account_id', 'accounting.account id', 'Default expense account charged when a provision is recognised or increased.'),
+ ('provision_release_account_id', 'accounting.account id', 'Default account credited when a provision is released (default: the provision''s expense account).'),
+ ('lease_liability_account_id', 'accounting.account id', 'Default lease liability account (accounting.lease, IFRS 16).'),
+ ('lease_interest_account_id', 'accounting.account id', 'Default interest expense account of leases.');
 insert into core.setting_definition (key, level, data_type, description) values
  ('trash_retention_days', 'global', 'integer', 'Days a deleted row stays in the trash before core.purge_trash() removes it for good (default 30).'),
  ('activity_retention_days', 'global', 'integer', 'Days business events and audit entries are kept before core.purge_activity() deletes them (0 or unset: kept for ever).');
