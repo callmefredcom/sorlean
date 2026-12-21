@@ -10,6 +10,7 @@
 import * as THREE from "../vendor/three/three.module.min.js";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { loadSchemaModel } from "./schema_map.js";
+import { STATS } from "./stats.js";
 import { applyTheme, currentTheme } from "./state.js";
 import { h, icon, fill, clear, toast, copyButton } from "./ui.js";
 
@@ -644,8 +645,8 @@ function world(model, renderer) {
   }
 
   // ---------------------------------------------------------------- the intro card (the page's <main>)
-  const nt = nodes.filter((n) => !n.t.view).length, nv = N - nt;
-  const statsLine = `${nt} tables · ${nv} views · ${edges.length} relations · ${W.doms.length} domains`;
+  // the catalog's figures, as the landing page quotes them (the world draws only what the API exposes)
+  const statsLine = `${STATS.tables} tables · ${STATS.views} views · ${edges.length} relations · ${W.doms.length} domains`;
   $id("stats").textContent = statsLine;
   const touch = matchMedia("(pointer: coarse)").matches;
   function hideIntro() { main.hidden = true; store.set(INTRO_SEEN, "1"); }
