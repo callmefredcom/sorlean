@@ -1,5 +1,5 @@
 """What search engines, link previews and AI crawlers see of the public pages (/, /docs, /docs/<slug>,
-/prompt-builder, /api-spec), plus /robots.txt, /sitemap.xml and /llms.txt.
+/prompt-builder, /api-spec, /3d-immersive), plus /robots.txt, /sitemap.xml and /llms.txt.
 
 The pages are drawn in the browser, so without this a crawler sees one title, one description and an empty
 skeleton everywhere. Here each page gets, at serve time:
@@ -21,6 +21,7 @@ PUBLIC = {   # the other public pages: their title, description and structured d
     "landing.html": ("/", None, None),
     "prompt-builder.html": ("/prompt-builder", "Prompt builder", "WebApplication"),
     "api-spec.html": ("/api-spec", "API specification", "TechArticle"),
+    "3d-immersive.html": ("/3d-immersive", "Schema world", "WebApplication"),
 }
 
 
@@ -77,7 +78,7 @@ class Seo:
 
     # ------------------------------------------------------------------ pages
     def page(self, name):
-        """landing.html, prompt-builder.html or api-spec.html with their head completed (bytes), or None."""
+        """One of the PUBLIC pages (landing.html, prompt-builder.html...) with its head completed (bytes), or None."""
         if name not in PUBLIC:
             return None
         return self._cached(("page", name), [name, "docs/manifest.json"], lambda: self._page(name))
@@ -235,7 +236,7 @@ class Seo:
 
     def sitemap(self):
         man = self.manifest()
-        rows = [("/", None), ("/docs", None), ("/prompt-builder", None), ("/api-spec", None)]
+        rows = [("/", None), ("/docs", None), ("/prompt-builder", None), ("/api-spec", None), ("/3d-immersive", None)]
         rows += [(self.docs_path(p["slug"]), p.get("updated")) for p in man.get("pages", []) if p.get("slug") != "start"]
         urls = "".join(f"<url><loc>{esc(self.url(path))}</loc>" + (f"<lastmod>{esc(mod)}</lastmod>" if mod else "") + "</url>"
                        for path, mod in rows)
@@ -254,7 +255,8 @@ class Seo:
                 out += [f"- [{p['title']}]({self.url(self.docs_path(p['slug']))}): {p.get('summary', '')}" for p in pages]
                 out.append("")
         out += ["## Optional", f"- [API specification]({self.url('/api-spec')}): the OpenAPI 3.1 contract, readable",
-                f"- [Prompt builder]({self.url('/prompt-builder')}): a build prompt for Claude Code or Codex", ""]
+                f"- [Prompt builder]({self.url('/prompt-builder')}): a build prompt for Claude Code or Codex",
+                f"- [Schema world]({self.url('/3d-immersive')}): every table and relation of the schema in 3D, with its main flows", ""]
         return "\n".join(out).encode()
 
 

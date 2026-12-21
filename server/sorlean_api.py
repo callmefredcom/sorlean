@@ -759,6 +759,8 @@ class App:
                 return self.html(self.seo.page("prompt-builder.html"), req)   # a custom build prompt for a coding agent, from a few answers
             if self.client_dir and parts == ["api-spec"]:
                 return self.html(self.seo.page("api-spec.html"), req)   # /openapi.json made readable, with a copy button
+            if self.client_dir and parts == ["3d-immersive"]:
+                return self.html(self.seo.page("3d-immersive.html"), req)   # the whole schema as a 3D world, with its flows
             if self.client_dir and parts and parts[0] == "docs" and len(parts) <= 2:
                 # the public Help Docs: the page prerendered for crawlers, then drawn from /app/docs/ in the browser
                 page = self.seo.docs(parts[1] if len(parts) == 2 else "start")

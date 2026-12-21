@@ -1,0 +1,13 @@
+{
+  "beats": [
+    {"id": "world", "text": "This is SORlean, seen from the inside. Every star is a table of its PostgreSQL schema. Every line is a foreign key that ties two of them together.", "audio": "world.mp3", "voiced": "7f0083c9dbdc"},
+    {"id": "core", "text": "Sales, stock, manufacturing, people, the website: every domain hangs off one shared core of companies, contacts, users and events.", "audio": "core.mp3", "voiced": "ec46d4cb545d"},
+    {"id": "rules", "text": "And the rules live here too. Accounting's state machines, lock dates and checks are enforced by the database itself, whoever is asking: a person, an app, or an AI agent.", "audio": "rules.mp3", "voiced": "884fa68216db"},
+    {"id": "endpoint", "text": "Every table is already an API. A journal entry is one endpoint, and row-level security decides, row by row, who may read it or change it.", "audio": "endpoint.mp3", "voiced": "97a003e1479d"},
+    {"id": "order", "text": "Now follow one order. Confirming it reserves the stock. Shipping moves it. The invoice is posted to the ledger, and the payment is matched against it. Each step is one SQL function, in one transaction.", "audio": "order.mp3", "voiced": "87ffc27152d0"},
+    {"id": "stock", "text": "Stock takes the same road. Every move is valued and posted, so the stock accounts always equal the inventory. Nobody reconciles anything at the end of the month.", "audio": "stock.mp3", "voiced": "90d40f94528d"},
+    {"id": "events", "text": "And every action ends in an event. Webhooks, workflows and AI agents all listen to the same contract. The interface is optional, and replaceable.", "audio": "events.mp3", "voiced": "d8e21f5399f4"},
+    {"id": "alive", "text": "None of this is a mock-up. A virtual team is running a company on SORlean right now, through the same API. These are its steps, as they happen.", "audio": "alive.mp3", "voiced": "2aa36260bf8f"},
+    {"id": "end", "text": "That's the whole idea. Schema first, interface optional. Try the demo, or build your own.", "audio": "end.mp3", "voiced": "cac2ea61f91e"}
+  ]
+}

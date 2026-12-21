@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Schema world — the whole SORlean schema in 3D</title>
+  <meta name="description" content="Fly through every table of SORlean's PostgreSQL schema in 3D: 14 domains, their foreign keys, and how an order, an invoice or a stock move travels through them. The schema is the product; every head reads the same contract.">
+  <meta name="theme-color" content="#4F46E5">
+  <meta property="og:title" content="Schema world: the whole SORlean schema in 3D">
+  <meta property="og:description" content="Every table and relation of a headless ERP, in one 3D world you can orbit, zoom and search. Play the flows to watch an order become a delivery, an invoice, a payment and an event.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/app/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="SORlean">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/app/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/app/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="/app/vendor/three/three.module.min.js">
+  <link rel="stylesheet" href="/app/assets/app.css">
+  <script src="/app/js/theme-boot.js"></script>
+  <script type="module" src="/app/js/immersive.js"></script>
+</head>
+<body class="bg-bg overflow-hidden overscroll-none">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn">Skip to content</a>
+  <div id="stage" class="fixed inset-0 select-none" aria-hidden="true"></div>
+  <div id="labels" class="fixed inset-0 pointer-events-none overflow-hidden" aria-hidden="true"></div>
+
+  <header class="fixed top-0 inset-x-0 z-40 border-b border-line/70 bg-bg/70 backdrop-blur">
+    <div class="px-4 sm:px-6 h-14 flex items-center gap-3">
+      <a href="/" class="shrink-0" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="28" height="28"></a>
+      <span class="font-semibold text-ink text-sm whitespace-nowrap">Schema world</span>
+      <span id="stats" class="hidden lg:inline text-xs text-ink-3 whitespace-nowrap"></span>
+      <div class="ml-auto flex items-center gap-2">
+        <div id="search-wrap" class="relative"></div>
+        <a href="/app/alive" class="btn btn-ghost hidden md:inline-flex gap-1.5"><span class="relative flex w-2 h-2" aria-hidden="true"><span class="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping"></span><span class="relative inline-flex w-2 h-2 rounded-full bg-emerald-500"></span></span>It Is Alive</a>
+        <button type="button" id="theme" class="btn btn-ghost btn-icon" aria-label="Toggle dark mode">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <a href="/app/setup" class="btn btn-primary hidden sm:inline-flex">Try the demo</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="fixed z-30 top-[4.25rem] left-4 right-4 sm:right-auto sm:left-6 sm:w-[380px] card shadow-pop p-4 sm:p-5 bg-surface/90 backdrop-blur">
+    <h1 class="text-xl font-semibold tracking-tight text-ink">The whole schema, in 3D</h1>
+    <p class="mt-2 text-sm text-ink-2 leading-6">Every table of SORlean's PostgreSQL schema, grouped by domain and joined by its foreign keys. The database holds the rules; the API, the web client and AI agents are heads over it.</p>
+    <noscript><p class="mt-2 text-sm text-ink-2">This page draws the schema with WebGL and needs JavaScript. The same map in 2D is on <a class="text-accent hover:underline" href="/docs/architecture">the architecture page</a>.</p></noscript>
+  </main>
+
+  <aside id="legend" class="fixed z-30 left-4 sm:left-6 bottom-[8.5rem] sm:bottom-28 hidden"></aside>
+  <aside id="panel" class="fixed z-50 hidden" aria-label="Table details"></aside>
+  <div id="dock" class="fixed z-40 inset-x-0 bottom-0 pb-[max(env(safe-area-inset-bottom),0.75rem)] pointer-events-none"></div>
+  <div id="toasts" class="fixed z-[90] bottom-4 right-4 left-4 sm:left-auto flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>

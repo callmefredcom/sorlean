@@ -57,7 +57,8 @@ export function renderAlive(target, { inApp = false, q = {} } = {}) {
         h("div", { class: "max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-3" },
           h("a", { href: "/", "aria-label": "SORlean home" }, logo(28)),
           h("span", { class: "font-semibold text-ink text-sm" }, "It Is Alive"),
-          h("div", { class: "ml-auto flex items-center gap-2" }, h("a", { href: "/docs/alive", class: "btn btn-ghost hidden sm:inline-flex" }, "How it works"), themeBtn,
+          h("div", { class: "ml-auto flex items-center gap-2" }, h("a", { href: "/docs/alive", class: "btn btn-ghost hidden sm:inline-flex" }, "How it works"),
+            h("a", { href: "/3d-immersive", class: "btn btn-ghost", title: "The whole schema as a 3D world, live" }, icon("world3d", "w-4 h-4"), h("span", { class: "hidden sm:inline" }, "3D world")), themeBtn,
             h("a", { href: "/app/setup", class: "btn btn-primary" }, "Try the demo")))),
       h("main", { id: "main" }, body)));
   }
@@ -88,6 +89,7 @@ export function renderAlive(target, { inApp = false, q = {} } = {}) {
         h("span", {}, `One step ${pace}`)),
       h("div", { class: "mt-5 flex flex-wrap gap-2" },
         h("button", { type: "button", class: "btn btn-primary", onclick: () => openOffice({ status }) }, icon("users", "w-4 h-4"), "See the office"),
+        h("a", { href: "/3d-immersive#live", class: "btn", title: "Watch the team's steps light up the tables they touch, in the whole schema in 3D" }, icon("world3d", "w-4 h-4"), "See it in 3D"),
         mine ? h("a", { href: "/app/activity", class: "btn" }, icon("history", "w-4 h-4"), "Open the Activity stream") : null,
         !guest ? h("button", { type: "button", class: "btn", title: "A seat that can act, for half an hour: confirm a quotation, ship it, record a payment, and watch the team carry on",
           onclick: (e) => lendHand(e.currentTarget) }, icon("userCheck", "w-4 h-4"), "Lend a hand") : null,

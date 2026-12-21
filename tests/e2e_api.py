@@ -596,6 +596,8 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 429 and json.loads(b)["code"] == "ai_daily_limit" and hd.get("Retry-After"), "public demo: past the server's daily AI allowance the assistant answers 429 ai_daily_limit")
         st, b, _ = raw(base, "GET", "/prompt-builder")
         ok(st == 200 and "<title>Prompt builder" in b, "public demo: the prompt builder page is served")
+        st, b, _ = raw(base, "GET", "/3d-immersive")
+        ok(st == 200 and "<title>Schema world" in b and "/app/js/immersive.js" in b and b.count("<h1") == 1, "public demo: the 3D schema world page is served, with one h1 for crawlers")
         st, _, _ = raw(base, "POST", "/prompt-builder/built", {"modules": ["sales", "not_a_module"], "country": "BE", "agent": "claude", "options": ["r2"], "description": "never kept"})
         ok(st == 204, "public demo: a built prompt is acknowledged (modules, country, agent and options only)")
         st, _, _ = raw(base, "POST", "/prompt-builder/built", ["not", "an", "object"])
@@ -624,6 +626,7 @@ def public_demo(env, showroom_key, other_key):
         st, b, hd = raw(base, "GET", "/sitemap.xml")
         ok(st == 200 and "xml" in hd.get("Content-Type", "") and all(f"<loc>https://e2e.test/docs/{p['slug']}</loc>" in b for p in man["pages"] if p["slug"] != "start"),
            "sitemap.xml lists every docs page")
+        ok("<loc>https://e2e.test/3d-immersive</loc>" in b, "sitemap.xml lists the 3D schema world")
         st, b, _ = raw(base, "GET", "/robots.txt")
         ok(st == 200 and "Sitemap: https://e2e.test/sitemap.xml" in b and "Disallow: /app/" in b, "robots.txt points to the sitemap and keeps the app out")
         st, b, _ = raw(base, "GET", "/llms.txt")
