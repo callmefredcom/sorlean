@@ -3518,6 +3518,252 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/fec_checks:
+    post:
+      operationId: accounting_fec_checks
+      tags:
+      - accounting
+      summary: What a tax auditor's tool would flag in the French audit file (FEC) of a period
+      description: 'What a tax auditor''s tool would flag in the French audit file (FEC) of a period: numbered entries that
+        are not posted (a gap in the file), missing numbers and entries dated before an earlier number of their sequence,
+        a missing SIREN, a file that does not balance. None: the file is clean. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.fec_checks
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                        journal_entry_id:
+                          type: integer
+                          format: int64
+                        message:
+                          type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/fec_export:
+    post:
+      operationId: accounting_fec_export
+      tags:
+      - accounting
+      summary: The French audit file (FEC) of a period, usually a fiscal year
+      description: 'The French audit file (FEC) of a period, usually a fiscal year: {filename (SIREN + FEC + closing date),
+        content_type, content, lines, debit, credit, checks}. content is the file: tab-separated, UTF-8, a header line, the
+        opening balances then every posted line (accounting.fec_lines). checks is accounting.fec_checks: hand the file over
+        when it is empty. Nothing is sent. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.fec_export
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/fec_lines:
+    post:
+      operationId: accounting_fec_lines
+      tags:
+      - accounting
+      summary: The lines of the French audit file (FEC) for a period
+      description: 'The lines of the French audit file (FEC) for a period: the opening balances first (journal AN, à-nouveaux:
+        balance-sheet accounts, receivables and payables per partner, earlier unclosed results on the result account), then
+        every posted line from p_from to p_to, in the 18 columns of article A47 A-1 LPF. accounting.fec_export renders them
+        as the file. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.fec_lines
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        journal_code:
+                          type: string
+                        journal_lib:
+                          type: string
+                        ecriture_num:
+                          type: string
+                        ecriture_date:
+                          type: string
+                          format: date
+                        compte_num:
+                          type: string
+                        compte_lib:
+                          type: string
+                        comp_aux_num:
+                          type: string
+                        comp_aux_lib:
+                          type: string
+                        piece_ref:
+                          type: string
+                        piece_date:
+                          type: string
+                          format: date
+                        ecriture_lib:
+                          type: string
+                        debit:
+                          type: number
+                        credit:
+                          type: number
+                        ecriture_let:
+                          type: string
+                        date_let:
+                          type: string
+                          format: date
+                        valid_date:
+                          type: string
+                          format: date
+                        montant_devise:
+                          type: number
+                        idevise:
+                          type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /accounting/actions/financial_report:
     post:
       operationId: accounting_financial_report
@@ -3830,6 +4076,113 @@ paths:
                 type: object
                 properties:
                   result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/general_ledger:
+    post:
+      operationId: accounting_general_ledger
+      tags:
+      - accounting
+      summary: General ledger
+      description: 'General ledger: per account, the opening balance at p_from (a first row with no entry) and every posted
+        line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code
+        keeps the accounts whose code starts with it. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.general_ledger
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+                account_code:
+                  type: string
+                  description: Optional.
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        account_id:
+                          type: integer
+                          format: int64
+                        account_code:
+                          type: string
+                        account_name:
+                          type: string
+                        date:
+                          type: string
+                          format: date
+                        journal_code:
+                          type: string
+                        journal_entry_id:
+                          type: integer
+                          format: int64
+                        entry_name:
+                          type: string
+                        ref:
+                          type: string
+                        party_id:
+                          type: integer
+                          format: int64
+                        party_name:
+                          type: string
+                        label:
+                          type: string
+                        debit:
+                          type: number
+                        credit:
+                          type: number
+                        balance:
+                          type: number
+                        matching_ref:
+                          type: string
+                        journal_line_id:
+                          type: integer
+                          format: int64
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4583,6 +4936,120 @@ paths:
                 type: object
                 properties:
                   result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/actions/partner_ledger:
+    post:
+      operationId: accounting_partner_ledger
+      tags:
+      - accounting
+      summary: Customer (p_kind receivable) or vendor (payable) statement
+      description: 'Customer (p_kind receivable) or vendor (payable) statement: per partner (or only p_party_id), the opening
+        balance at p_from (a first row with no entry) and every posted receivable or payable line to p_to, with its due date,
+        matching code, the amount still open on it, and the running balance (debit positive). Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: accounting.partner_ledger
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                  format: int64
+                  description: Id of the company.
+                  x-references: core.company
+                from:
+                  type: string
+                  format: date
+                  description: From.
+                to:
+                  type: string
+                  format: date
+                  description: To.
+                kind:
+                  type: string
+                  enum:
+                  - receivable
+                  - payable
+                  description: 'Which open items a report looks at: customers (receivable) or vendors (payable).'
+                  default: receivable
+                party_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.party
+              required:
+              - company_id
+              - from
+              - to
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        party_id:
+                          type: integer
+                          format: int64
+                        party_name:
+                          type: string
+                        date:
+                          type: string
+                          format: date
+                        journal_code:
+                          type: string
+                        journal_entry_id:
+                          type: integer
+                          format: int64
+                        entry_name:
+                          type: string
+                        ref:
+                          type: string
+                        label:
+                          type: string
+                        due_on:
+                          type: string
+                          format: date
+                        debit:
+                          type: number
+                        credit:
+                          type: number
+                        balance:
+                          type: number
+                        matching_ref:
+                          type: string
+                        open_amount:
+                          type: number
+                        journal_line_id:
+                          type: integer
+                          format: int64
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -11482,7 +11949,9 @@ paths:
         by the server.
 
 
-        `state` cannot be set here: draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft.'
+        `state` cannot be set here: draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft. `posted_at`
+        cannot be set here: When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it
+        is put back to draft.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -79217,6 +79686,15 @@ components:
           - string
           - 'null'
           description: Integrity hash.
+        posted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: 'When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it is
+            put back to draft.'
+          readOnly: true
+          x-changed-by: action
     AccountingJournalEntryInput:
       type: object
       description: Writable fields of accounting.journal_entry.

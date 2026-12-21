@@ -11,7 +11,7 @@ SORlean keeps a complete double-entry ledger in PostgreSQL: invoices and bills d
 - **Multi-currency.** Invoices in any currency, revaluation of open items, settlement across currencies.
 - **Analytic accounting.** Dimensions, analytic accounts, distribution rules and analytic entries.
 - **Stock valuation.** Perpetual valuation keeps the stock accounts equal to the stock: goods received not invoiced, price differences, landed costs, average or FIFO cost. See [Stock valuation](#stock-valuation).
-- **Reports.** Trial balance, aged receivables and payables, invoice analysis, statutory statements and VAT returns.
+- **Reports.** Trial balance, general ledger, partner ledgers, aged receivables and payables, invoice analysis, statutory statements, VAT returns and the French audit file (FEC).
 
 ## Stock valuation
 
@@ -30,7 +30,7 @@ Limits: a bill posted before its goods are received books its whole price differ
 
 | Page | What it covers |
 |---|---|
-| [Statements and year-end closing](/docs/accounting-statements) | Statutory balance sheet and profit and loss for BE, FR, LU, NL and GB, comparatives, fiscal years, closing and reopening |
+| [Statements, ledgers and year-end closing](/docs/accounting-statements) | Statutory balance sheet and profit and loss for BE, FR, LU, NL and GB, comparatives, general and partner ledgers, the French audit file (FEC), fiscal years, closing and reopening |
 | [VAT returns and VIES checks](/docs/accounting-vat) | Official VAT return boxes, filing lifecycle and tax lock, Intervat XML and HMRC MTD exports, VIES checks |
 | [Fixed assets, deferrals and budgets](/docs/accounting-assets) | Depreciation schedules and postings, disposals, prepaid and deferred items, budget against actuals |
 | [Reminders, SEPA files and e-invoicing](/docs/accounting-collections) | Dunning levels, letters and fees, SEPA credit transfers and direct debits, Peppol and Factur-X |

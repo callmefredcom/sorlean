@@ -220,8 +220,10 @@ create table accounting.journal_entry (
   posting_schedule  text not null default 'no' check (posting_schedule in ('no','at_date','monthly','quarterly','yearly')),
   sent_at    timestamptz,
   integrity_hash text,
-  unique (company_id, journal_id, name)
+  unique (company_id, journal_id, name),
+  posted_at  timestamptz
 );
+comment on column accounting.journal_entry.posted_at is '[action-only] When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it is put back to draft.';
 comment on table accounting.journal_entry is 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt = sales side (prefix customer_*); vendor_bill, vendor_credit_note, vendor_receipt = purchase side (prefix vendor_*). For invoices you write only the product lines: tax lines, the receivable/payable lines and all totals are derived. | flags: audited';
 comment on column accounting.journal_entry.state is '[action-only] draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft.';
 comment on column accounting.journal_entry.name is 'Document number, assigned from the journal sequence when posted.';
@@ -976,7 +978,7 @@ begin
     select integrity_hash into v_prev from accounting.journal_entry
      where journal_id = j.id and integrity_hash is not null order by id desc limit 1;
   end if;
-  update accounting.journal_entry set state = 'posted', name = v_name,
+  update accounting.journal_entry set state = 'posted', name = v_name, posted_at = now(),
          integrity_hash = case when j.hash_chain then encode(digest(coalesce(v_prev, '') || v_name || m.date::text ||
               (select string_agg(account_id::text || ':' || debit::text || ':' || credit::text, '|' order by id) from accounting.journal_line where journal_entry_id = m.id), 'sha256'), 'hex') end
    where id = m.id;
@@ -1009,7 +1011,7 @@ begin
     perform core.fail('entry_reconciled', 'the entry is reconciled', 'Call accounting.unreconcile on its lines first.');
   end if;
   delete from accounting.analytic_entry where journal_line_id in (select id from accounting.journal_line where journal_entry_id = m.id);
-  update accounting.journal_entry set state = 'draft' where id = m.id;
+  update accounting.journal_entry set state = 'draft', posted_at = null where id = m.id;
   update accounting.journal_line set balance_due = 0, foreign_balance_due = 0 where journal_entry_id = m.id;
 end $$;
 comment on function accounting.journal_entry_reset_to_draft(bigint) is '@action Put a posted or cancelled entry back to draft so it can be corrected. Refused when reconciled, locked or hash-chained. [when state in (posted, cancelled); payment_status in (not_paid)]';
@@ -1577,6 +1579,71 @@ language sql stable as $$
    group by p.id, p.name order by 8 desc
 $$;
 comment on function accounting.aged_balance(bigint, accounting.ledger_side, date) is '@action Aged receivable (p_kind receivable) or payable balance per party in 30-day buckets by due date. Read-only.';
+
+create function accounting.general_ledger(p_company_id bigint, p_from date, p_to date, p_account_code text default null)
+returns table (account_id bigint, account_code text, account_name text, date date, journal_code text, journal_entry_id bigint, entry_name text, ref text,
+               party_id bigint, party_name text, label text, debit numeric, credit numeric, balance numeric, matching_ref text, journal_line_id bigint)
+language sql stable as $$
+  with opening as (
+    select a.id, a.code, a.name, sum(l.debit - l.credit) as amount
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.account a on a.id = l.account_id
+     where l.company_id = p_company_id and l.date < p_from and (p_account_code is null or a.code like p_account_code || '%')
+     group by a.id having sum(l.debit - l.credit) <> 0),
+  moves as (
+    select a.id, a.code, a.name, l.date, j.code as journal_code, m.id as entry_id, m.name as entry_name, m.ref, l.party_id, p.name as party_name,
+           coalesce(nullif(l.name, ''), m.ref, m.name) as label, l.debit, l.credit, l.matching_ref, l.id as line_id
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal j on j.id = m.journal_id
+      join accounting.account a on a.id = l.account_id
+      left join core.party p on p.id = l.party_id
+     where l.company_id = p_company_id and l.date between p_from and p_to and (l.debit <> 0 or l.credit <> 0)
+       and (p_account_code is null or a.code like p_account_code || '%'))
+  select x.id, x.code, x.name, x.date, x.journal_code, x.entry_id, x.entry_name, x.ref, x.party_id, x.party_name, x.label, x.debit, x.credit,
+         coalesce((select o.amount from opening o where o.id = x.id), 0)
+           + sum(x.debit - x.credit) over (partition by x.id order by x.sort, x.date, x.entry_name, x.line_id),
+         x.matching_ref, x.line_id
+    from (select o.id, o.code, o.name, p_from as date, null::text as journal_code, null::bigint as entry_id, null::text as entry_name, null::text as ref,
+                 null::bigint as party_id, null::text as party_name, 'Opening balance' as label, 0::numeric as debit, 0::numeric as credit,
+                 null::text as matching_ref, null::bigint as line_id, 0 as sort from opening o
+          union all
+          select mv.id, mv.code, mv.name, mv.date, mv.journal_code, mv.entry_id, mv.entry_name, mv.ref, mv.party_id, mv.party_name, mv.label, mv.debit, mv.credit,
+                 mv.matching_ref, mv.line_id, 1 from moves mv) x
+   order by x.code, x.sort, x.date, x.entry_name, x.line_id
+$$;
+comment on function accounting.general_ledger(bigint, date, date, text) is '@action General ledger: per account, the opening balance at p_from (a first row with no entry) and every posted line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code keeps the accounts whose code starts with it. Read-only.';
+
+create function accounting.partner_ledger(p_company_id bigint, p_from date, p_to date, p_kind accounting.ledger_side default 'receivable', p_party_id bigint default null)
+returns table (party_id bigint, party_name text, date date, journal_code text, journal_entry_id bigint, entry_name text, ref text, label text, due_on date,
+               debit numeric, credit numeric, balance numeric, matching_ref text, open_amount numeric, journal_line_id bigint)
+language sql stable as $$
+  with l as (
+    select core.account_holder(l.party_id) as holder, l.*, m.name as entry_name, m.ref as entry_ref, j.code as journal_code
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal j on j.id = m.journal_id
+      join accounting.account a on a.id = l.account_id and a.type = case p_kind when 'payable' then 'payable' else 'receivable' end
+     where l.company_id = p_company_id and l.date <= p_to and (l.debit <> 0 or l.credit <> 0)),
+  opening as (
+    select holder, sum(debit - credit) as amount from l where date < p_from and (p_party_id is null or holder = core.account_holder(p_party_id))
+     group by holder having sum(debit - credit) <> 0)
+  select x.holder, p.name, x.date, x.journal_code, x.entry_id, x.entry_name, x.ref, x.label, x.due_on, x.debit, x.credit,
+         coalesce((select o.amount from opening o where o.holder is not distinct from x.holder), 0)
+           + sum(x.debit - x.credit) over (partition by x.holder order by x.sort, x.date, x.entry_name, x.line_id),
+         x.matching_ref, x.open_amount, x.line_id
+    from (select o.holder, p_from as date, null::text as journal_code, null::bigint as entry_id, null::text as entry_name, null::text as ref,
+                 'Opening balance' as label, null::date as due_on, 0::numeric as debit, 0::numeric as credit, null::text as matching_ref,
+                 null::numeric as open_amount, null::bigint as line_id, 0 as sort from opening o
+          union all
+          select l.holder, l.date, l.journal_code, l.journal_entry_id, l.entry_name, l.entry_ref, coalesce(nullif(l.name, ''), l.entry_ref, l.entry_name),
+                 l.due_on, l.debit, l.credit, l.matching_ref, l.balance_due, l.id, 1
+            from l where l.date >= p_from and (p_party_id is null or l.holder = core.account_holder(p_party_id))) x
+    left join core.party p on p.id = x.holder
+   order by p.name, x.holder, x.sort, x.date, x.entry_name, x.line_id
+$$;
+comment on function accounting.partner_ledger(bigint, date, date, accounting.ledger_side, bigint) is '@action Customer (p_kind receivable) or vendor (payable) statement: per partner (or only p_party_id), the opening balance at p_from (a first row with no entry) and every posted receivable or payable line to p_to, with its due date, matching code, the amount still open on it, and the running balance (debit positive). Read-only.';
 
 create function accounting.financial_report(p_report text, p_company_id bigint, p_from date, p_to date)
 returns table (code text, name text, parent_code text, sequence int, amount numeric) language sql stable as $$

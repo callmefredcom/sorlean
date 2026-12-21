@@ -115,11 +115,15 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_einvoice_cii` *(read)* — UN/CEFACT Cross Industry Invoice XML (the Factur-X / ZUGFeRD EN 16931 profile) of a posted customer…
 - `accounting_einvoice_queue` — Queue a posted customer invoice or credit note for electronic delivery
 - `accounting_einvoice_ubl` *(read)* — Peppol BIS Billing 3.0 e-invoice (UBL 2.1 Invoice, or CreditNote for a credit note) of a posted customer…
+- `accounting_fec_checks` *(read)* — What a tax auditor's tool would flag in the French audit file (FEC) of a period
+- `accounting_fec_export` *(read)* — The French audit file (FEC) of a period, usually a fiscal year
+- `accounting_fec_lines` *(read)* — The lines of the French audit file (FEC) for a period
 - `accounting_financial_report` *(read)* — Evaluate a configured financial statement (balance_sheet, profit_loss, tax_return ...) for a period
 - `accounting_fiscal_year_close` — Close a fiscal year
 - `accounting_fiscal_year_ensure` — Return the fiscal year containing a date, creating it from the company's fiscal year end…
 - `accounting_fiscal_year_prepare_close` — Mark a fiscal year as being closed (year-end adjustments in progress) and return the checklist
 - `accounting_fiscal_year_reopen` — Reopen a closed fiscal year (administrators; refused while a later year is closed)
+- `accounting_general_ledger` *(read)* — General ledger
 - `accounting_iban_check` *(read)* — Check an IBAN (ISO 13616)
 - `accounting_journal_entry_blockers` *(read)* — Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how
 - `accounting_journal_entry_cancel` — Cancel a draft entry (it keeps its number if it had one)
@@ -132,6 +136,7 @@ Journal entries, invoices and bills, taxes, payments, bank reconciliation, analy
 - `accounting_oss_enable` — Set a company up for the EU One-Stop Shop
 - `accounting_oss_return` *(read)* — One-Stop Shop return of a quarter
 - `accounting_oss_threshold` *(read)* — Where a company stands against the EUR 10,000 EU-wide threshold for distance sales to consumers
+- `accounting_partner_ledger` *(read)* — Customer (p_kind receivable) or vendor (payable) statement
 - `accounting_payment_batch_cancel` — Cancel a draft or exported batch; its payments are released and can be put in another batch
 - `accounting_payment_batch_done` — Confirm that the bank executed the batch
 - `accounting_payment_batch_export` — Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit),…

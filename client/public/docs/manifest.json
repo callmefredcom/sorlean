@@ -355,8 +355,8 @@
     {
       "slug": "accounting-statements",
       "section": "Accounting",
-      "title": "Statements and year-end closing",
-      "summary": "Statutory balance sheet and profit and loss per country, comparatives, fiscal years, closing and reopening.",
+      "title": "Statements, ledgers and year-end closing",
+      "summary": "Statutory balance sheet and profit and loss per country, comparatives, general and partner ledgers, the French audit file (FEC), fiscal years, closing and reopening.",
       "keywords": [
         "balance sheet",
         "profit and loss",
@@ -366,7 +366,13 @@
         "fiscal year",
         "closing",
         "year end",
-        "retained earnings"
+        "retained earnings",
+        "general ledger",
+        "partner ledger",
+        "customer statement",
+        "FEC",
+        "fichier des écritures comptables",
+        "audit file"
       ]
     },
     {

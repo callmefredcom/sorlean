@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 21 December 2026 — ledgers and the French audit file
+
+- **General ledger and partner ledgers.** Per account, or per customer or vendor: the opening balance, every posted line and the running balance, from the API or any agent. See [General ledger and partner ledger](/docs/accounting-statements#general-ledger-and-partner-ledger).
+- **French audit file (FEC).** The *fichier des écritures comptables* of a period in the official 18 columns, with the opening balances, matching codes, posting dates and foreign currencies, named from the company's SIREN, and checked for what an auditor's tool would flag: numbering gaps, entries out of order, a missing SIREN. See [French audit file](/docs/accounting-statements#french-audit-file-fec).
+- **Posting date.** Every journal entry now records when it was posted (`posted_at`).
+
 ## 21 December 2026 — stock valuation the ledger agrees with
 
 - **Inventory to GL passes.** SORlean now runs the [Inventory to GL acceptance test](/docs/acceptance-inventory-to-gl) in its own suite (`tests/31_inventory_to_gl.sql`). With perpetual valuation, the stock accounts equal the stock valuation after every step, goods received not invoiced clears, and closed periods never move. See [Stock valuation](/docs/accounting#stock-valuation).

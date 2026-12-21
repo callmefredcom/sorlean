@@ -394,6 +394,136 @@ end $$;
 comment on function accounting.statement(bigint, accounting.statement_kind, date, date, date, date) is '@action Balance sheet (p_report balance_sheet, cumulative to p_to; the unclosed result of the year sits in equity) or profit and loss (profit_loss, from p_from to p_to, without year-end closing entries) in the statutory layout of the company''s localisation pack, else a generic layout. One row per line in display order with its depth (level), kind (line, total or check) and amount, plus the same for the comparison period when p_compare_to is given. The last row (code check) is assets minus equity and liabilities, or the result of accounts the layout misses: 0 when the statement is complete. Read-only.';
 
 -- ---------------------------------------------------------------------
+-- French audit file (fichier des écritures comptables, FEC: article A47 A-1 of the Livre des procédures fiscales):
+-- every posted line of a period, with the opening balances (à-nouveaux) first, in the 18 columns the tax
+-- administration reads. accounting.fec_checks lists what an auditor's tool would flag; accounting.fec_export renders the file.
+-- ---------------------------------------------------------------------
+create function accounting.fec_text(p_text text) returns text language sql immutable as
+$$ select nullif(btrim(regexp_replace(coalesce(p_text, ''), '[\t\r\n]+', ' ', 'g')), '') $$;
+comment on function accounting.fec_text(text) is 'A text field of the French audit file: tabs and line breaks (the file''s separators) become spaces.';
+
+create function accounting.fec_siren(p_company_id bigint) returns text language sql stable as $$
+  select coalesce(substring(regexp_replace(coalesce(p.company_registry, ''), '\D', '', 'g') from '^\d{9}'),
+                  substring(upper(regexp_replace(coalesce(p.vat, ''), '\s', '', 'g')) from '^FR[0-9A-Z]{2}(\d{9})$'))
+    from core.company c join core.party p on p.id = c.party_id where c.id = p_company_id
+$$;
+comment on function accounting.fec_siren(bigint) is 'The SIREN of a company (9 digits): from its registry number (SIRET or SIREN), else from its French VAT number.';
+
+create function accounting.fec_lines(p_company_id bigint, p_from date, p_to date)
+returns table (journal_code text, journal_lib text, ecriture_num text, ecriture_date date, compte_num text, compte_lib text,
+               comp_aux_num text, comp_aux_lib text, piece_ref text, piece_date date, ecriture_lib text, debit numeric, credit numeric,
+               ecriture_let text, date_let date, valid_date date, montant_devise numeric, idevise text)
+language sql stable as $$
+  with c as (
+    select co.id, co.currency_id, (co.settings ->> 'result_account_id')::bigint as result_account_id,
+           coalesce((select f.starts_on from accounting.fiscal_year f where f.company_id = co.id and p_from between f.starts_on and f.ends_on), p_from) as fy_start
+      from core.company co where co.id = p_company_id),
+  -- opening balances: balance-sheet accounts to the day before p_from, receivables and payables per partner; income and
+  -- expenses of earlier fiscal years not yet closed go to the result account, those of this year before p_from stay on theirs
+  bal as (
+    select case when accounting.is_result_type(a.type) and l.date < c.fy_start then coalesce(c.result_account_id, a.id) else a.id end as account_id,
+           case when a.type in ('receivable', 'payable') then core.account_holder(l.party_id) end as party_id,
+           sum(l.debit - l.credit) as amount
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.account a on a.id = l.account_id
+      cross join c
+     where l.company_id = p_company_id and l.date < p_from
+     group by 1, 2 having sum(l.debit - l.credit) <> 0),
+  opening as (
+    select 'AN'::text as journal_code, 'A-nouveaux'::text as journal_lib, 'AN-' || to_char(p_from, 'YYYYMMDD') as ecriture_num, p_from as ecriture_date,
+           a.id as account_id, b.party_id, 'AN-' || to_char(p_from, 'YYYYMMDD') as piece_ref, p_from as piece_date, 'A-nouveaux' as ecriture_lib,
+           greatest(b.amount, 0) as debit, greatest(-b.amount, 0) as credit, null::text as ecriture_let, null::date as date_let, p_from as valid_date,
+           null::numeric as montant_devise, null::text as idevise, 0 as sort, null::bigint as line_id
+      from bal b join accounting.account a on a.id = b.account_id),
+  moves as (
+    select j.code, j.name, m.name, l.date, a.id, case when a.type in ('receivable', 'payable') then core.account_holder(l.party_id) end,
+           coalesce(nullif(m.ref, ''), m.name), coalesce(m.invoiced_on, m.date),
+           coalesce(nullif(l.name, ''), nullif(m.ref, ''), m.name), l.debit, l.credit,
+           l.matching_ref,
+           case when l.matching_ref is not null then (select max(r.max_date) from accounting.reconciliation r where l.id in (r.debit_line_id, r.credit_line_id)) end,
+           coalesce(m.posted_at::date, m.date),
+           case when l.currency_id is distinct from c.currency_id then l.foreign_amount end,
+           case when l.currency_id is distinct from c.currency_id then (select code from core.currency where id = l.currency_id) end,
+           1, l.id
+      from accounting.journal_line l
+      join accounting.journal_entry m on m.id = l.journal_entry_id and m.state = 'posted'
+      join accounting.journal j on j.id = m.journal_id
+      join accounting.account a on a.id = l.account_id
+      cross join c
+     where l.company_id = p_company_id and l.date between p_from and p_to and (l.debit <> 0 or l.credit <> 0))
+  select x.journal_code, x.journal_lib, x.ecriture_num, x.ecriture_date, a.code,
+         coalesce((select t.value from core.translation t where t.entity = 'accounting.account' and t.entity_id = a.id and t.field = 'name' and t.lang = 'fr'), a.name),
+         coalesce(p.ref, p.id::text), p.name, x.piece_ref, x.piece_date, x.ecriture_lib, round(x.debit, 2), round(x.credit, 2),
+         x.ecriture_let, x.date_let, x.valid_date, round(x.montant_devise, 2), x.idevise
+    from (select * from opening union all select * from moves) x
+    join accounting.account a on a.id = x.account_id
+    left join core.party p on p.id = x.party_id
+   order by x.sort, x.ecriture_date, x.journal_code, x.ecriture_num, x.line_id, a.code
+$$;
+comment on function accounting.fec_lines(bigint, date, date) is '@action The lines of the French audit file (FEC) for a period: the opening balances first (journal AN, à-nouveaux: balance-sheet accounts, receivables and payables per partner, earlier unclosed results on the result account), then every posted line from p_from to p_to, in the 18 columns of article A47 A-1 LPF. accounting.fec_export renders them as the file. Read-only.';
+
+create function accounting.fec_checks(p_company_id bigint, p_from date, p_to date)
+returns table (code text, journal_entry_id bigint, message text) language sql stable as $$
+  -- the numbering of each sequence (an entry name less its trailing number): continuous, and in date order
+  with n as (
+    select m.id, m.name, m.state, m.date, regexp_replace(m.name, '\d+$', '') as prefix, substring(m.name from '(\d+)$')::bigint as num
+      from accounting.journal_entry m
+     where m.company_id = p_company_id and m.name ~ '\d+$'
+       and m.date between p_from and p_to),
+  s as (select n.*, lag(num) over w as prev_num, max(date) over (partition by prefix order by num rows between unbounded preceding and 1 preceding) as max_before
+          from n window w as (partition by prefix order by num))
+  select 'number_not_posted', id, format('%s is numbered but %s: the sequence has a gap in the file', name, state) from s where state <> 'posted'
+  union all
+  select 'number_missing', id, format('%s follows number %s: %s missing', name, prev_num,
+                                      case when num - prev_num = 2 then (prev_num + 1)::text else format('%s to %s', prev_num + 1, num - 1) end)
+    from s where num - prev_num > 1
+  union all
+  select 'not_chronological', id, format('%s is dated %s, before an earlier number of its sequence (%s)', name, date, max_before)
+    from s where date < max_before and state = 'posted'
+  union all
+  select 'siren_missing', null::bigint, 'the company has no SIREN: set its registry number (company_registry) or its French VAT number'
+   where accounting.fec_siren(p_company_id) is null
+  union all
+  select 'unbalanced', null::bigint, format('the file does not balance: debits %s, credits %s', sum(debit), sum(credit))
+    from accounting.fec_lines(p_company_id, p_from, p_to) having sum(debit) <> sum(credit)
+$$;
+comment on function accounting.fec_checks(bigint, date, date) is '@action What a tax auditor''s tool would flag in the French audit file (FEC) of a period: numbered entries that are not posted (a gap in the file), missing numbers and entries dated before an earlier number of their sequence, a missing SIREN, a file that does not balance. None: the file is clean. Read-only.';
+
+
+create function accounting.fec_export(p_company_id bigint, p_from date, p_to date) returns jsonb language sql stable as $$
+  -- tab-separated, header line first, dates YYYYMMDD, amounts with a decimal comma and no thousands separator, CRLF
+  with r as (
+    select concat_ws(E'\t', journal_code, journal_lib, ecriture_num, to_char(ecriture_date, 'YYYYMMDD'), compte_num, compte_lib,
+                     coalesce(comp_aux_num, ''), coalesce(comp_aux_lib, ''), piece_ref, to_char(piece_date, 'YYYYMMDD'), ecriture_lib,
+                     replace(to_char(debit, 'FM999999999990.00'), '.', ','), replace(to_char(credit, 'FM999999999990.00'), '.', ','),
+                     coalesce(ecriture_let, ''), coalesce(to_char(date_let, 'YYYYMMDD'), ''), to_char(valid_date, 'YYYYMMDD'),
+                     coalesce(replace(to_char(montant_devise, 'FM999999999990.00'), '.', ','), ''), coalesce(idevise, '')) as line,
+           debit, credit, ord
+      from (select journal_code, accounting.fec_text(journal_lib) as journal_lib, accounting.fec_text(ecriture_num) as ecriture_num, ecriture_date,
+                   compte_num, accounting.fec_text(compte_lib) as compte_lib, accounting.fec_text(comp_aux_num) as comp_aux_num,
+                   accounting.fec_text(comp_aux_lib) as comp_aux_lib, accounting.fec_text(piece_ref) as piece_ref, piece_date,
+                   accounting.fec_text(ecriture_lib) as ecriture_lib, debit, credit, ecriture_let, date_let, valid_date, montant_devise, idevise, ord
+              from accounting.fec_lines(p_company_id, p_from, p_to) with ordinality f(journal_code, journal_lib, ecriture_num, ecriture_date, compte_num, compte_lib,
+                     comp_aux_num, comp_aux_lib, piece_ref, piece_date, ecriture_lib, debit, credit, ecriture_let, date_let, valid_date, montant_devise, idevise, ord)) x)
+  select jsonb_build_object(
+    'filename', coalesce(accounting.fec_siren(p_company_id), '') || 'FEC' || to_char(p_to, 'YYYYMMDD') || '.txt',
+    'content_type', 'text/plain; charset=utf-8',
+    'content', concat_ws(E'\r\n', 'JournalCode' || E'\t' || 'JournalLib' || E'\t' || 'EcritureNum' || E'\t' || 'EcritureDate' || E'\t' || 'CompteNum' || E'\t' ||
+                                  'CompteLib' || E'\t' || 'CompAuxNum' || E'\t' || 'CompAuxLib' || E'\t' || 'PieceRef' || E'\t' || 'PieceDate' || E'\t' ||
+                                  'EcritureLib' || E'\t' || 'Debit' || E'\t' || 'Credit' || E'\t' || 'EcritureLet' || E'\t' || 'DateLet' || E'\t' ||
+                                  'ValidDate' || E'\t' || 'Montantdevise' || E'\t' || 'Idevise',
+                         (select string_agg(line, E'\r\n' order by ord) from r)) || E'\r\n',
+    'lines', (select count(*) from r),
+    'debit', (select coalesce(sum(debit), 0) from r),
+    'credit', (select coalesce(sum(credit), 0) from r),
+    'checks', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'journal_entry_id', journal_entry_id, 'message', message)), '[]')
+                 from accounting.fec_checks(p_company_id, p_from, p_to)))
+$$;
+comment on function accounting.fec_export(bigint, date, date) is '@action The French audit file (FEC) of a period, usually a fiscal year: {filename (SIREN + FEC + closing date), content_type, content, lines, debit, credit, checks}. content is the file: tab-separated, UTF-8, a header line, the opening balances then every posted line (accounting.fec_lines). checks is accounting.fec_checks: hand the file over when it is empty. Nothing is sent. Read-only.';
+
+
+-- ---------------------------------------------------------------------
 -- Demo: fiscal years for the current and the previous year; the previous
 -- year is closed when it holds posted entries and no drafts. demo.seed_dates
 -- back-dates documents after the modules have run, so call this after it

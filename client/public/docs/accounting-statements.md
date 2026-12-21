@@ -1,6 +1,6 @@
-# Statements and year-end closing
+# Statements, ledgers and year-end closing
 
-SORlean produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, and closes fiscal years with a single action.
+SORlean produces the statutory balance sheet and profit and loss of each supported country from the ledger, with comparatives and a balance check, closes fiscal years with a single action, and gives the general ledger, partner ledgers and the French audit file (FEC).
 
 ## Balance sheet and profit and loss
 
@@ -89,5 +89,40 @@ POST /accounting/actions/fiscal_year_reopen
 ```
 
 The closing entry is reversed on the year end, the lock date returns to its value before the closing (at most the day before the year starts) and the year is `open` again; `accounting.fiscal_year.reopened` is emitted. Reopening is refused while a later year is closed (`next_year_closed`): reopen the latest year first. While a year is closed, the lock date cannot be moved back into it by hand.
+
+
+## General ledger and partner ledger
+
+The **general ledger** lists, per account, the opening balance and every posted line of a period with its journal, entry, partner, label and running balance; `account_code` keeps the accounts whose code starts with it. Each account ends on its trial balance closing.
+
+```http
+POST /accounting/actions/general_ledger
+{"company_id": 1, "from": "2027-01-01", "to": "2027-12-31", "account_code": "6"}
+```
+
+The **partner ledger** is the statement of a customer (`kind` receivable) or vendor (`payable`): the opening balance, every receivable or payable line with its due date and matching code, what is still open on it, and the running balance. Leave out `party_id` for all partners.
+
+```http
+POST /accounting/actions/partner_ledger
+{"company_id": 1, "from": "2027-01-01", "to": "2027-12-31", "kind": "receivable", "party_id": 42}
+```
+
+## French audit file (FEC)
+
+A French company hands the tax administration its *fichier des écritures comptables* on request during an audit (article L47 A of the Livre des procédures fiscales; format of article A47 A-1). `accounting.fec_export` gives the file of a period, usually a fiscal year:
+
+```http
+POST /accounting/actions/fec_export
+{"company_id": 3, "from": "2027-01-01", "to": "2027-12-31"}
+```
+
+It returns `filename` (the SIREN, `FEC`, the closing date: `732829320FEC20271231.txt`), `content` (the file), the number of `lines`, total `debit` and `credit`, and `checks`.
+
+- **Format.** Tab-separated, UTF-8, a header line, CRLF line ends; the 18 columns JournalCode to Idevise; dates as `YYYYMMDD`, amounts with a decimal comma. Tabs and line breaks inside a label become spaces.
+- **Opening balances first.** Journal `AN` (à-nouveaux), dated the first day: balance-sheet accounts, receivables and payables per partner, and the results of earlier years not yet closed on the result account. The same whether the previous year is closed or not.
+- **Every posted line of the period**, in date order: account and its French label, the partner on receivable and payable lines (CompAuxNum is the partner's reference), the document reference and date, the matching code of settled items with the date they were settled, the posting date (ValidDate, from `posted_at`), and the amount and currency of foreign-currency lines.
+- **Checks** (`accounting.fec_checks`) list what an auditor's tool would flag: a numbered entry that is not posted (a gap in the file), a missing number, an entry dated before an earlier number of its sequence, a missing SIREN (from the company's registry number, else its French VAT number), a file that does not balance. Hand the file over when `checks` is empty.
+
+The file is generated, not sent. `accounting.fec_lines` returns the same lines as rows, to inspect them before exporting.
 
 ---
