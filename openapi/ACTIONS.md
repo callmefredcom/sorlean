@@ -23,6 +23,7 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 - `core_set_rates` — Store exchange rates valid from a date
 - `core_user_invite` — Invite someone (administrators)
 - `core_user_set_active` — Deactivate or reactivate a user (administrators, for users of their own companies)
+- `core_user_set_principal` — Set the person who answers for an agent (administrators, for users of their own companies)
 - `core_user_set_roles` — Set a user's roles (administrators, for users of their own companies)
 - `core_webhook_delivery_retry` — Try one delivery again now, from its first attempt
 - `core_webhook_replay` — Send events to a webhook again

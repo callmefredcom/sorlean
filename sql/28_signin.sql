@@ -214,3 +214,24 @@ begin
   return p_active;
 end $$;
 comment on function core.user_set_active(bigint, boolean) is '@action Deactivate or reactivate a user (administrators, for users of their own companies). A deactivated user''s API keys stop working at once, their browser sessions end on their next request and pending sign-in links are cancelled; their records and history stay. You cannot deactivate yourself.';
+
+create function core.user_set_principal(p_user_id bigint, p_principal_id bigint) returns bigint language plpgsql set app.action = 'on' as $$
+declare u core.app_user; p core.app_user;
+begin
+  perform core.require('core', 'admin');
+  u := core.manageable_user(p_user_id);
+  if u.kind <> 'agent' then
+    perform core.fail('not_an_agent', 'only an agent answers to a principal', 'Give the person''s agent a user of kind agent, then set its principal.', 'user_id');
+  end if;
+  if p_principal_id is not null then
+    select * into p from core.app_user where id = p_principal_id;
+    if not found or p.kind <> 'internal' or not p.active then
+      perform core.fail('principal_invalid', 'the principal must be an active member of staff (kind internal)', null, 'principal_id');
+    end if;
+    p := core.manageable_user(p_principal_id);
+  end if;
+  update core.app_user set principal_id = p_principal_id where id = u.id;
+  perform core.emit('core.user.principal_changed', 'core.app_user', u.id, jsonb_build_object('principal_id', p_principal_id), u.company_id);
+  return p_principal_id;
+end $$;
+comment on function core.user_set_principal(bigint, bigint) is '@action Set the person who answers for an agent (administrators, for users of their own companies): an active member of staff, or null to clear it. From the agent''s next request, every change it makes records them in core.audit_log.principal_id next to the agent (user_id) and the key (credential_id). The agent keeps its own roles.';

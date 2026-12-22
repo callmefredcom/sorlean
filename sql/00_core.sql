@@ -54,6 +54,14 @@ create function core.uid() returns bigint language sql stable as
 $$ select nullif(current_setting('app.user_id', true), '')::bigint $$;
 comment on function core.uid() is 'Current application user id (transaction setting app.user_id).';
 
+create function core.credential_id() returns bigint language sql stable as
+$$ select nullif(current_setting('app.credential_id', true), '')::bigint $$;
+comment on function core.credential_id() is 'API key the current request signed in with (transaction setting app.credential_id).';
+
+create function core.principal_id() returns bigint language sql stable as
+$$ select nullif(current_setting('app.principal_id', true), '')::bigint $$;
+comment on function core.principal_id() is 'When the current user is an agent, the person who answers for it (transaction setting app.principal_id).';
+
 create function core.company_ids() returns bigint[] language sql stable as
 $$ select coalesce(string_to_array(nullif(current_setting('app.company_ids', true), ''), ',')::bigint[], '{}') $$;
 comment on function core.company_ids() is 'Companies the current request may see (setting app.company_ids, comma separated). First one is the active company.';
@@ -301,11 +309,14 @@ create table core.app_user (
   notification_channel text not null default 'email' check (notification_channel in ('email','inbox')),
   preferences  jsonb not null default '{}',
   last_login_at timestamptz,
-  active       boolean not null default true
+  active       boolean not null default true,
+  principal_id bigint references core.app_user,
+  check (principal_id is null or (kind = 'agent' and principal_id <> id))
 );
 comment on table core.app_user is 'Someone or something that can sign in: employee (internal), customer (portal), anonymous visitor (public), AI agent (agent) or the system itself. | flags: audited';
 comment on column core.app_user.kind is 'internal = staff; portal = external customer/supplier limited to own documents; agent = AI agent acting through API keys.';
 comment on column core.app_user.password_hash is 'crypt() hash; never returned by the API.';
+comment on column core.app_user.principal_id is '[action-only] For an agent, the person who answers for it (core.user_set_principal): every change the agent makes records them in core.audit_log.principal_id.';
 alter table core.party add foreign key (owner_id) references core.app_user;
 
 create table core.user_company (
@@ -789,7 +800,9 @@ create table core.audit_log (
   changes    jsonb not null,
   company_id bigint,
   txid       bigint default txid_current(),
-  cause      text default nullif(current_setting('app.cause', true), '')
+  cause      text default nullif(current_setting('app.cause', true), ''),
+  credential_id bigint default core.credential_id(),
+  principal_id bigint default core.principal_id()
 );
 comment on table core.audit_log is 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column: [old, new]}.';
 comment on column core.audit_log.company_id is 'Company of the changed row (the company itself for core.company), so the history is filtered by company like the rows it describes and leaves with a purged company.';
@@ -797,11 +810,13 @@ create index on core.audit_log (entity, entity_id, at desc);
 create index on core.audit_log (company_id, id);
 create index on core.audit_log (txid);
 comment on column core.audit_log.txid is 'The database transaction the change was made in: every event and audit entry of one action shares it (what happened together).';
+comment on column core.audit_log.credential_id is 'API key the change was made with (core.credential; the id stays here after the key is deleted). Empty for jobs and the database''s own maintenance.';
+comment on column core.audit_log.principal_id is 'When user_id is an agent, the person who answered for it at the time (core.app_user.principal_id): the agent drafted, this person is accountable.';
 comment on column core.audit_log.cause is 'Why it happened: the API action (sales.order_confirm), the direct write (POST /sales/sales_orders), the job (job:core.purge_trash) or the virtual team step (team:confirm) of the request; empty for the database''s own maintenance.';
 
 create function core.audit() returns trigger language plpgsql security definer set search_path = core, pg_temp as $$
 -- trigger arguments: columns never to log (secrets and [no-audit] columns, set by core.apply_conventions)
-declare v_changes jsonb; v_entity text := tg_table_schema || '.' || tg_table_name;
+declare v_changes jsonb; v_entity text := tg_table_schema || '.' || tg_table_name; v_restricted text[]; v_hidden jsonb;
         v_skip text[] := coalesce(tg_argv::text[], '{}') || array['updated_at','updated_by','password_hash','content','search_vector'];
         v_row jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
         v_company bigint := case when v_entity = 'core.company' then (v_row->>'id')::bigint else (v_row->>'company_id')::bigint end;
@@ -819,19 +834,35 @@ begin
     insert into core.audit_log (entity, entity_id, operation, changes, company_id) values (v_entity, new.id, 'insert', '{}', v_company);
     return new;
   elsif tg_op = 'DELETE' then
+    v_changes := to_jsonb(old) - v_skip;
+  else
+    select jsonb_object_agg(n.key, jsonb_build_array(o.value, n.value)) into v_changes
+      from jsonb_each(to_jsonb(new)) n join jsonb_each(to_jsonb(old)) o using (key)
+     where n.value is distinct from o.value
+       and n.key <> all (v_skip);
+    if v_changes is null then return new; end if;
+  end if;
+  -- fields some role may not read go in an entry of their own: core.audit_readable hides that entry from those
+  -- readers and leaves them the rest of the change
+  select array_agg(field) into v_restricted from core.field_permission where entity = v_entity and not can_read and v_changes ? field;
+  if v_restricted is not null then
+    v_hidden := (select jsonb_object_agg(key, value) from jsonb_each(v_changes) where key = any(v_restricted));
+    v_changes := v_changes - v_restricted;
     insert into core.audit_log (entity, entity_id, operation, changes, company_id)
-    values (v_entity, old.id, 'delete', to_jsonb(old) - v_skip, v_company);
-    return old;
+    values (v_entity, (v_row->>'id')::bigint, lower(tg_op), v_hidden, v_company);
   end if;
-  select jsonb_object_agg(n.key, jsonb_build_array(o.value, n.value)) into v_changes
-    from jsonb_each(to_jsonb(new)) n join jsonb_each(to_jsonb(old)) o using (key)
-   where n.value is distinct from o.value
-     and n.key <> all (v_skip);
-  if v_changes is not null then
-    insert into core.audit_log (entity, entity_id, operation, changes, company_id) values (v_entity, new.id, 'update', v_changes, v_company);
+  if v_changes <> '{}' or tg_op = 'DELETE' then
+    insert into core.audit_log (entity, entity_id, operation, changes, company_id) values (v_entity, (v_row->>'id')::bigint, lower(tg_op), v_changes, v_company);
   end if;
-  return new;
+  return case when tg_op = 'DELETE' then old else new end;
 end $$;
+
+create function core.audit_readable(p_entity text, p_changes jsonb) returns boolean language sql stable as $$
+  select not exists (select 1 from jsonb_object_keys(p_changes) k
+                       join pg_attribute a on a.attrelid = to_regclass(p_entity) and a.attname = k and a.attnum > 0 and not a.attisdropped
+                      where not has_column_privilege(a.attrelid, a.attnum, 'SELECT'))
+$$;
+comment on function core.audit_readable(text, jsonb) is 'Internal: whether the current database role may read every field an audit entry records (the read policy of core.audit_log), so a record''s history never shows a value its fields hide from the reader.';
 
 create table core.event (
   id          bigint generated always as identity primary key,

@@ -251,9 +251,13 @@ create table accounting.journal_entry (
   approved_total numeric,
   integrity_seq bigint,
   previous_hash text,
+  posted_by  bigint references core.app_user,
+  posted_principal_id bigint references core.app_user,
   constraint journal_entry_reverse_on_check check (reverse_on is null or (type = 'entry' and reverse_on > date))
 );
 comment on column accounting.journal_entry.posted_at is '[action-only] When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it is put back to draft.';
+comment on column accounting.journal_entry.posted_by is '[action-only] User who posted the entry, a person or an agent (empty when a job posted it). Cleared when it is put back to draft.';
+comment on column accounting.journal_entry.posted_principal_id is '[action-only] When an agent posted the entry, the person who answered for it at the time (core.app_user.principal_id). Cleared when it is put back to draft.';
 comment on column accounting.journal_entry.posting_schedule is 'Post a draft automatically: at_date posts it on its date (the daily job accounting.posting_schedule); monthly, quarterly and yearly do the same and then repeat it, posting creates its recurring schedule (accounting.recurring_entry) with this entry as the model and first copy. no: posted by hand.';
 comment on column accounting.journal_entry.reverse_on is 'Accrual: posting the entry also posts its reversal on this date (after the entry''s own date; manual entries only). [label: Reverse on]';
 comment on column accounting.journal_entry.approved_by is '[action-only] Who approved the vendor bill for posting (accounting.journal_entry_approve), needed above the company''s bill_approval_threshold.';
@@ -1091,7 +1095,7 @@ begin
     v_hash := accounting.integrity_hash(m.id, v_prev, v_name, m.date);
     update accounting.journal set last_integrity_hash = v_hash, integrity_seq = v_seq where id = j.id;
   end if;
-  update accounting.journal_entry set state = 'posted', name = v_name, posted_at = now(),
+  update accounting.journal_entry set state = 'posted', name = v_name, posted_at = now(), posted_by = core.uid(), posted_principal_id = core.principal_id(),
          integrity_hash = v_hash, previous_hash = v_prev, integrity_seq = v_seq
    where id = m.id;
   update accounting.journal_line l set
@@ -1166,7 +1170,7 @@ begin
                              (select name from accounting.journal_entry where reversed_entry_id = m.id and state = 'posted' limit 1)));
   end if;
   delete from accounting.analytic_entry where journal_line_id in (select id from accounting.journal_line where journal_entry_id = m.id);
-  update accounting.journal_entry set state = 'draft', posted_at = null where id = m.id;
+  update accounting.journal_entry set state = 'draft', posted_at = null, posted_by = null, posted_principal_id = null where id = m.id;
   update accounting.journal_line set balance_due = 0, foreign_balance_due = 0 where journal_entry_id = m.id;
 end $$;
 comment on function accounting.journal_entry_reset_to_draft(bigint) is '@action Put a posted or cancelled entry back to draft so it can be corrected. Refused when reconciled, locked or hash-chained. [when state in (posted, cancelled); payment_status in (not_paid)]';

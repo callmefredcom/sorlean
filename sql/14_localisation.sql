@@ -383,6 +383,7 @@ begin
   if not found then return null; end if;
   update core.credential set last_used_at = now() where id = c.id and (last_used_at is null or last_used_at < now() - interval '1 minute');
   return jsonb_build_object('user_id', u.id, 'login', u.login, 'kind', u.kind, 'company_id', u.company_id, 'lang', u.lang, 'scope', c.scope,
+           'credential_id', c.id, 'principal_id', u.principal_id,
            'company_ids', (select coalesce(jsonb_agg(distinct x), '[]') from (select u.company_id as x union select company_id from core.user_company where user_id = u.id) s),
            'roles', (select coalesce(jsonb_agg(r.code order by r.code), '[]') from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id),
            'permissions', (select coalesce(jsonb_agg(jsonb_build_object('domain', p.domain, 'level', p.level, 'scope', g.scope) order by p.domain, p.level), '[]')
@@ -396,7 +397,7 @@ begin
                                                           where g.domain = '*' and t like '%:%' and split_part(t, ':', 1) <> '*') d) p
                             where ur.user_id = u.id and p.level is not null));
 end $$;
-comment on function core.authenticate(text) is 'Gateway use: resolves an API key to its user, companies, roles and permissions (narrowed to the key''s scope); null when the key is unknown, expired or its user inactive.';
+comment on function core.authenticate(text) is 'Gateway use: resolves an API key to its user, the key itself, the agent''s principal, companies, roles and permissions (narrowed to the key''s scope); null when the key is unknown, expired or its user inactive.';
 
 create function core.begin_request(p_key text, p_company_ids bigint[] default null) returns jsonb language plpgsql as $$
 declare v jsonb; v_mine bigint[]; v_companies bigint[];
@@ -414,10 +415,11 @@ begin
     v_companies := array[(v ->> 'company_id')::bigint] || array(select c from unnest(v_mine) c where c <> (v ->> 'company_id')::bigint);
   end if;
   perform set_config('app.user_id', v ->> 'user_id', true), set_config('app.company_ids', array_to_string(v_companies, ','), true),
-          set_config('app.lang', coalesce(v ->> 'lang', ''), true), set_config('app.key_scope', coalesce(v ->> 'scope', ''), true);
+          set_config('app.lang', coalesce(v ->> 'lang', ''), true), set_config('app.key_scope', coalesce(v ->> 'scope', ''), true),
+          set_config('app.credential_id', v ->> 'credential_id', true), set_config('app.principal_id', coalesce(v ->> 'principal_id', ''), true);
   return v || core.user_access() || jsonb_build_object('company_ids', to_jsonb(v_companies), 'schema_version', core.schema_version());
 end $$;
-comment on function core.begin_request(text, bigint[]) is 'Gateway use, once per request: authenticates the API key, checks the requested companies, sets the transaction''s user context and key scope, and returns the identity with its field restrictions. Null when the key is invalid.';
+comment on function core.begin_request(text, bigint[]) is 'Gateway use, once per request: authenticates the API key, checks the requested companies, sets the transaction''s user context (user, key, agent''s principal) and key scope, and returns the identity with its field restrictions. Null when the key is invalid.';
 
 create function core.idempotency_claim(p_key text, p_operation text, p_request_hash text) returns jsonb language plpgsql as $$
 declare r core.idempotency_key; v_key text := core.uid()::text || ':' || p_key;

@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 22 December 2026 — agents, history and stock journals
+
+- **Agents and their principals.** An administrator names the member of staff who answers for an agent. Every change then records the agent, its principal at the time and the API key used. Posted journal entries say who posted them and, for an agent, its principal. See [AI agents are users](/docs/security#ai-agents-are-users).
+- **Fixed: history showed restricted fields.** A field hidden from someone, such as an employee's hourly cost, could still be read in the *History* of a record they could see. The history now leaves out every field its reader may not see. See [The audit log](/docs/security#the-audit-log).
+- **A stock journal per site.** Stock entries go to the warehouse's own journal, else the company's stock journal, else the miscellaneous journal as before. Sites stop waiting on each other for entry numbers: twice the stock postings per second at two sites, and an accountant's entry no longer waits behind a busy warehouse. See [Stock valuation](/docs/accounting#stock-valuation).
+
 ## 21 December 2026 — assets, VAT, IFRS books, leases, provisions and groups
 
 - **Fixed assets.** Depreciation follows the fiscal year; assets can be paused and resumed, revalued or impaired, split, and sold on a customer invoice with VAT. See [Fixed assets](/docs/accounting-assets#pausing-revaluing-and-splitting).

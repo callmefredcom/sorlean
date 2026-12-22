@@ -230,6 +230,69 @@ def hash_chain_contention(u):
     ok(not bad, "each chains from the one posted before it: integrity_check finds nothing wrong" + (f": {bad[:3]}" if bad else ""))
 
 
+def stock_journal_throughput(u, clerks=8, products=20, rounds=8):
+    print(f"== stock journals: {clerks} clerks at two sites count {products} perpetual products each, {rounds} times, "
+          "first in the shared miscellaneous journal, then with a stock journal per site", flush=True)
+    # stock on two accounts, the accountant's entries on two others, so the stock ledger stays equal to the valuation
+    a, b, c, d = [r[0] for r in maint("select id from accounting.account where company_id = 1 and type not in ('receivable','payable') "
+                                      "and not is_reconcilable order by id limit 4")]
+    maint(f"""insert into catalog.category (name, costing_method, valuation) values ('Throughput', 'standard', 'perpetual');
+              insert into accounting.category_account (category_id, company_id, stock_valuation_account_id, stock_variation_account_id)
+              select id, 1, {a}, {b} from catalog.category where name = 'Throughput';
+              insert into catalog.product (name, kind, is_stocked, sales_price, company_id, unit_id, category_id)
+              select 'Throughput ' || n, 'goods', true, 10, 1, (select unit_id from catalog.product where company_id = 1 and is_stocked order by id limit 1),
+                     (select id from catalog.category where name = 'Throughput') from generate_series(1, {clerks * products}) n;
+              update catalog.variant v set cost = 2 from catalog.product p where p.id = v.product_id and p.name like 'Throughput %';
+              insert into inventory.warehouse (name, code, company_id) values ('Throughput B', 'TPB', 1)""")
+    sites = [r[0] for r in maint("select id from inventory.warehouse where company_id = 1 and (code = 'TPB' or id = (select min(id) from inventory.warehouse where company_id = 1)) order by id")]
+    locs = {w: maint("select stock_location_id from inventory.warehouse where id = %s", (w,))[0][0] for w in sites}
+    variants = [r[0] for r in maint("select v.id from catalog.variant v join catalog.product p on p.id = v.product_id where p.name like 'Throughput %' order by v.id")]
+    misc = maint("select (settings ->> 'misc_journal_id')::bigint from core.company where id = 1")[0][0]
+
+    def run(first_qty):
+        """Each clerk counts its own products at its site, one transaction per count; meanwhile an accountant posts
+        ten entries in the miscellaneous journal. Returns (seconds, slowest accountant posting in seconds)."""
+        drafts = [maint("""with m as (insert into accounting.journal_entry (company_id, journal_id, type, ref) values (1, %s, 'entry', 'throughput') returning id)
+                           insert into accounting.journal_line (journal_entry_id, company_id, account_id, name, debit, credit)
+                           select id, 1, x.acc, 'throughput', x.d, x.c from m, (values (%s, 1, 0), (%s, 0, 1)) x(acc, d, c) returning journal_entry_id""",
+                        (misc, c, d))[0][0] for _ in range(10)]
+        waits = []
+
+        def clerk(i):
+            if i == clerks:   # the accountant
+                for d in drafts:
+                    t = time.time()
+                    u["admin"].one("select accounting.journal_entry_post(%s)", (d,))
+                    waits.append(time.time() - t)
+                    time.sleep(0.05)
+                return None
+            mine, loc = variants[i * products:(i + 1) * products], locs[sites[i % 2]]
+            for r in range(rounds):
+                u["admin"].run("select count(inventory.adjust(v, %s, %s)) from unnest(%s::bigint[]) v", (loc, first_qty + r, mine))
+            return None
+        t0 = time.time()
+        res = at_once(clerks + 1, clerk)
+        ok(not any(isinstance(r, Exception) for r in res), f"every count and posting succeeds ({[r for r in res if isinstance(r, Exception)][:1]})")
+        return time.time() - t0, max(waits)
+
+    n = clerks * products * rounds
+    shared, shared_wait = run(1)
+    stock = maint("""select count(*) from accounting.journal_entry m join accounting.journal_line l on l.journal_entry_id = m.id and l.variant_id = any(%s)
+                      where m.journal_id = %s and l.debit > 0""", (variants, misc))[0][0]
+    ok(stock == n, f"shared: the {n} stock entries are in the miscellaneous journal ({stock})")
+    for code, w in zip(("TPA", "TPB"), sites):
+        maint("insert into accounting.journal (company_id, code, name, type) values (1, %s, %s, 'general')", (code, "Stock " + code))
+        maint("update inventory.warehouse set stock_journal_id = (select id from accounting.journal where company_id = 1 and code = %s) where id = %s", (code, w))
+    split, split_wait = run(1 + rounds)
+    year = date.today().year
+    for code in ("TPA", "TPB"):
+        names = sorted(r[0] for r in maint("select m.name from accounting.journal_entry m join accounting.journal j on j.id = m.journal_id where j.code = %s and j.company_id = 1", (code,)))
+        ok(names == [f"{code}/{year}/{k:05d}" for k in range(1, n // 2 + 1)], f"per site: {code} holds its site's {n // 2} entries, numbered with no gap")
+    print(f"   shared journal:   {n} stock entries in {shared:.2f} s ({n / shared:.0f}/s), an accountant's posting waited up to {shared_wait * 1000:.0f} ms", flush=True)
+    print(f"   journal per site: {n} stock entries in {split:.2f} s ({n / split:.0f}/s), an accountant's posting waited up to {split_wait * 1000:.0f} ms", flush=True)
+    invariants("after counts at two sites at once")
+
+
 def payment_contention(u, invs):
     print("== payments: the same invoice paid by four clerks at once; overlapping reconciliations", flush=True)
     bank = maint("select id from accounting.journal where company_id = 1 and type = 'bank' order by id limit 1")[0][0]
@@ -519,6 +582,8 @@ def main():
             payment_contention(u, invs)
     if want("hashchain"):
         hash_chain_contention(u)
+    if want("stockjournals"):
+        stock_journal_throughput(u)
     if want("idempotency"):
         idempotency(u, keys)
     if want("rollback"):

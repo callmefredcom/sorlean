@@ -20,9 +20,22 @@ create table inventory.warehouse (
   resupplies_by_manufacturing boolean not null default true,
   sequence   int not null default 10,
   active     boolean not null default true,
+  stock_journal_id bigint references accounting.journal,
   unique (company_id, code)
 );
 comment on table inventory.warehouse is 'A physical site holding stock. Creating one also creates its locations, transfer types and default supply route (inventory.warehouse_setup).';
+comment on column inventory.warehouse.stock_journal_id is 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id, else misc_journal_id.';
+
+create function inventory.warehouse_stock_journal() returns trigger language plpgsql as $$
+begin
+  if new.stock_journal_id is not null and not exists (select 1 from accounting.journal where id = new.stock_journal_id and company_id = new.company_id and type = 'general') then
+    perform core.fail('stock_journal_invalid', 'a site''s stock journal is a general journal of its company',
+                      'Choose a journal of type general of the same company, or leave it empty to use the company''s.', 'stock_journal_id');
+  end if;
+  return new;
+end $$;
+create trigger warehouse_stock_journal before insert or update of stock_journal_id, company_id on inventory.warehouse
+  for each row execute function inventory.warehouse_stock_journal();
 
 create table inventory.location (
   like core._base including all,
@@ -719,8 +732,14 @@ begin
 end $$;
 comment on function inventory.stock_account(bigint, bigint, text) is 'Stock account of a variant in a company, p_kind valuation, variation, input (goods received not invoiced) or price_difference: the nearest category''s (accounting.category_account), else the company setting of the same name; price_difference falls back to variation.';
 
+create function inventory.stock_journal(p_company_id bigint, p_warehouse_id bigint default null) returns bigint language sql stable as $$
+  select coalesce((select stock_journal_id from inventory.warehouse where id = p_warehouse_id and company_id = p_company_id),
+                  accounting.setting_id(p_company_id, 'stock_journal_id'), accounting.setting_id(p_company_id, 'misc_journal_id'))
+$$;
+comment on function inventory.stock_journal(bigint, bigint) is 'Journal of the stock valuation entries of a site: its stock_journal_id, else the company setting stock_journal_id, else misc_journal_id.';
+
 -- posts a stock entry from [{account_id, amount (debit positive), name, variant_id, quantity}]; zero lines are left out, null when nothing is left
-create function inventory.stock_entry(p_company_id bigint, p_date date, p_ref text, p_origin text, p_lines jsonb) returns bigint
+create function inventory.stock_entry(p_company_id bigint, p_date date, p_ref text, p_origin text, p_lines jsonb, p_warehouse_id bigint default null) returns bigint
 language plpgsql set app.action = 'on' as $$
 declare v_entry bigint; l jsonb;
 begin
@@ -730,7 +749,7 @@ begin
                       'Set the stock accounts of the product category (accounting.category_account) or the company settings stock_valuation_account_id, stock_variation_account_id and price_difference_account_id.');
   end if;
   insert into accounting.journal_entry (company_id, journal_id, type, date, currency_id, ref, origin)
-  values (p_company_id, accounting.setting_id(p_company_id, 'misc_journal_id'), 'entry', p_date, (select currency_id from core.company where id = p_company_id), p_ref, p_origin)
+  values (p_company_id, inventory.stock_journal(p_company_id, p_warehouse_id), 'entry', p_date, (select currency_id from core.company where id = p_company_id), p_ref, p_origin)
   returning id into v_entry;
   for l in select * from jsonb_array_elements(p_lines) loop
     continue when coalesce((l ->> 'amount')::numeric, 0) = 0;
@@ -741,7 +760,7 @@ begin
   perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
   return v_entry;
 end $$;
-comment on function inventory.stock_entry(bigint, date, text, text, jsonb) is 'Internal: posts a stock valuation entry in the miscellaneous journal.';
+comment on function inventory.stock_entry(bigint, date, text, text, jsonb, bigint) is 'Internal: posts a stock valuation entry in the stock journal of the site (inventory.stock_journal), the company''s when no site is given.';
 
 -- takes p_qty out of the oldest layers still on hand: their value is the FIFO cost of what leaves, missing what no layer covered
 create function inventory.consume_layers(p_variant_id bigint, p_company_id bigint, p_qty numeric, out value numeric, out missing numeric)
@@ -784,7 +803,7 @@ create function inventory.movement_value(p_movement_id bigint, p_qty numeric, p_
 language plpgsql set app.action = 'on' as $$
 declare m inventory.movement; p record; v_in boolean; v_supplier boolean; v_date date; v_cost numeric; v_value numeric; v_used record; v_layer bigint;
         v_stock bigint; v_other bigint; v_order numeric; v_sign int; v_entry bigint; n record; v_left numeric; v_take numeric; v_booked numeric;
-        v_actual numeric; v_covered numeric := 0; v_covered_value numeric := 0; v_correction numeric := 0;
+        v_actual numeric; v_covered numeric := 0; v_covered_value numeric := 0; v_correction numeric := 0; v_site bigint;
 begin
   select * into m from inventory.movement where id = p_movement_id;
   select pr.name, v.cost, coalesce(c.costing_method, 'standard') as costing_method, coalesce(c.valuation, 'periodic') as valuation
@@ -835,7 +854,9 @@ begin
 
   -- perpetual valuation: the stock account against goods received not invoiced (purchases and returns of a purchase
   -- order, at the order price, any difference to price difference) or the stock variation account (everything else)
-  if p.valuation = 'perpetual' and accounting.setting_id(m.company_id, 'misc_journal_id') is not null then
+  -- the site whose stock changes: its stock journal takes the entry
+  v_site := (select warehouse_id from inventory.location where id = case when v_in then m.dest_location_id else m.source_location_id end);
+  if p.valuation = 'perpetual' and inventory.stock_journal(m.company_id, v_site) is not null then
     v_stock := inventory.stock_account(m.variant_id, m.company_id, 'valuation');
     v_other := case when v_supplier and m.purchase_order_line_id is not null then inventory.stock_account(m.variant_id, m.company_id, 'input') end;
     v_order := case when v_other is not null then round(p_qty * purchasing.order_unit_cost(m.purchase_order_line_id), 2) else v_value end;
@@ -848,7 +869,7 @@ begin
         jsonb_build_object('account_id', inventory.stock_account(m.variant_id, m.company_id, 'price_difference'), 'amount', v_sign * (v_order - v_value),
                            'name', 'Price difference: ' || p.name, 'variant_id', m.variant_id),
         jsonb_build_object('account_id', inventory.stock_account(m.variant_id, m.company_id, 'variation'), 'amount', v_correction,
-                           'name', 'Negative stock settled: ' || p.name, 'variant_id', m.variant_id)));
+                           'name', 'Negative stock settled: ' || p.name, 'variant_id', m.variant_id)), v_site);
       update inventory.movement set journal_entry_id = v_entry where id = m.id;
       update inventory.valuation_layer set journal_entry_id = v_entry where movement_id = m.id and journal_entry_id is null;
     end if;

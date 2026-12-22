@@ -72,6 +72,8 @@ Only administrators see **Users & access** in the menu and can invite or change 
 
 AI agents and scripts are not invited: they get a user of kind **agent** with narrow roles (**Read-only agent** to start with) and an API key from the `api_key_create` action. See [AI agents are users](/docs/security#ai-agents-are-users).
 
+Name the person who answers for each agent with the `user_set_principal` action. Every change the agent makes then records the agent, that person and the key it used, so the audit log tells an agent's work from a person's.
+
 ## Notifications
 
 Business events pop up top right, for the people whose work they concern: a confirmed order for sales, a posted bill for accounting, a hire for HR. They come from the events of records each person may see, never someone else's company, and never what they did themselves. A click opens the record.

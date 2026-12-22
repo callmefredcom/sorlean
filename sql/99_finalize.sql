@@ -28,6 +28,7 @@ insert into core.setting_definition (key, data_type, description) values
  ('sale_journal_id', 'accounting.journal id', 'Journal for customer invoices.'),
  ('purchase_journal_id', 'accounting.journal id', 'Journal for vendor bills.'),
  ('misc_journal_id', 'accounting.journal id', 'Journal for miscellaneous entries (stock valuation ...).'),
+ ('stock_journal_id', 'accounting.journal id', 'Journal for stock valuation entries (default: misc_journal_id); a warehouse''s own stock_journal_id comes first.'),
  ('expense_journal_id', 'accounting.journal id', 'Journal for employee expenses.'),
  ('exchange_journal_id', 'accounting.journal id', 'Journal for exchange-difference and revaluation entries (default: misc_journal_id).'),
  ('exchange_gain_account_id', 'accounting.account id', 'Income account for exchange gains.'),
@@ -495,7 +496,8 @@ begin
     if 'entity' = any(v_cols) and 'entity_id' = any(v_cols) then
       v_read  := format('(%s) and %s', v_read, case when v_tbl in ('core.audit_log', 'core.event')
                                                      then '((select core.perm_scope(''core'', ''admin'')) is not null or ' || v_visible || ')'
-                                                     else v_visible end);
+                                                     else v_visible end)
+                 || case when v_tbl = 'core.audit_log' then ' and core.audit_readable(entity, changes)' else '' end;   -- history shows no field hidden from the reader
       v_write := format('(%s) and core.can_see(entity, entity_id)', v_write);
     end if;
     -- workflows: definitions are read by whoever may read the entity's domain and written by its designers (admin level
@@ -715,5 +717,6 @@ select distinct r.id, n.nspname || '.' || c.relname, a.attname, false, false
  where r.code in ('portal', 'public')
    and coalesce(obj_description(c.oid), '') !~ '\| flags:.*\minternal\M'
    and (a.attname in ('created_by', 'updated_by')
-        or exists (select 1 from pg_constraint k where k.conrelid = c.oid and k.contype = 'f' and k.conkey = array[a.attnum] and k.confrelid = 'core.app_user'::regclass))
+        or exists (select 1 from pg_constraint k where k.conrelid = c.oid and k.contype = 'f' and k.conkey = array[a.attnum] and k.confrelid = 'core.app_user'::regclass)
+        or (n.nspname || '.' || c.relname = 'core.audit_log' and a.attname in ('principal_id', 'credential_id')))
 on conflict do nothing;

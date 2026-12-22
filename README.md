@@ -21,7 +21,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-284 tables · 28 views · 4,298 columns · 250 business actions · 1,108 row-level security policies · 1,591 API operations
+284 tables · 28 views · 4,304 columns · 251 business actions · 1,108 row-level security policies · 1,592 API operations
 
 ---
 
@@ -276,9 +276,9 @@ server/storage.py                  attachment bytes in Cloudflare R2 or another 
 server/bootstrap.py                start on a hosted platform: schema or migrations, gateway password, company, gunicorn
 server/worker.py                   sends what the database queued: webhooks (signed, retried) and e-mail
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (826 paths, 1,591 operations), generated
+openapi/sorlean.yaml               the whole API (827 paths, 1,592 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
-openapi/ACTIONS.md                 one-line index of the 250 business actions
+openapi/ACTIONS.md                 one-line index of the 251 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
 storefront/, site.sh               the public storefront: a second, script-free head on the same API
 client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website editor's rich text mode: vendored, its
@@ -291,7 +291,7 @@ tests/01 … 31_*.sql                SQL suites: accounting, supply chain, manuf
                                    collections, taxes, bank import, matching and feeds, sign-in, website, storefront,
                                    users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
                                    and the Inventory to GL acceptance test
-tests/e2e_api.py                   166 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   169 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker

@@ -6833,6 +6833,13 @@ paths:
         schema:
           type: boolean
         description: Only rows where active equals this value.
+      - name: stock_journal_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where stock_journal_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -11076,6 +11083,15 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        stock_journal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal
+          description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
+            own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
+            else misc_journal_id. Id of a accounting.journal row.'
     InventoryWarehouseInput:
       type: object
       description: Writable fields of inventory.warehouse.
@@ -11152,6 +11168,15 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+        stock_journal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: accounting.journal
+          description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
+            own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
+            else misc_journal_id. Id of a accounting.journal row.'
     InventoryWarehouseSupplyRoute:
       type: object
       description: Default supply routes of a warehouse.

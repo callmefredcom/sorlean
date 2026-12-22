@@ -529,6 +529,18 @@ def main():
         st, r = call(ADM, "POST", "/core/actions/user_set_active", {"user_id": uid, "active": False}, expect=200)
         ok(psql(f"select active::text from core.app_user where id = {uid}") == "false" and psql(f"select count(*) from core.signin_token where user_id = {uid}") == "0",
            "deactivating someone also cancels their pending sign-in link")
+        # an agent's principal: who answers for what it does (core.user_set_principal, core.audit_log.principal_id)
+        st, pr = call(ADM, "POST", "/auth/invitations", {"name": "Paula Principal", "email": "paula.principal@e2e.example", "roles": ["employee"]}, expect=201)
+        pid = pr["user"]["user_id"]
+        st, err = call(ADM, "POST", "/core/actions/user_set_principal", {"user_id": pid, "principal_id": pid})
+        ok(st == 422 and err["code"] == "not_an_agent", "only an agent answers to a principal")
+        st, err = call(K, "POST", "/core/actions/user_set_principal", {"user_id": 701, "principal_id": pid})
+        ok(st == 403, "only administrators set it")
+        st, r = call(ADM, "POST", "/core/actions/user_set_principal", {"user_id": 701, "principal_id": pid}, expect=200)
+        st, lead = call(K, "POST", "/crm/leads", {"name": "drafted by an agent"}, expect=201)
+        ok(psql(f"select a.user_id || ',' || a.principal_id || ',' || (a.credential_id = c.id) from core.audit_log a join core.credential c on c.user_id = 701 and c.name = 'e2e' "
+                f"where a.entity = 'crm.lead' and a.entity_id = {lead['id']} and a.operation = 'insert'") == f"701,{pid},true",
+           "the agent's change records the agent, its principal and the key it used")
 
         public_demo(env, K, A)
 
