@@ -32,11 +32,13 @@ import { renderAlive } from "./views/alive.js";
 import { renderStart } from "./views/start.js";
 import { renderStory } from "./views/story.js";
 import { renderWebhooks } from "./views/webhooks.js";
+import { TOURS, resolveTour, showTour, closeTour } from "./views/tour.js";
 
 const root = document.getElementById("root");
 let main = null;
 let started = false;
 let pendingPath = null;   // deep link to return to after signing in
+let pendingTour = null;   // a landing-page scenario to open and explain after signing in
 
 function leave() {
   main?.dispatchEvent(new CustomEvent("view:leave"));
@@ -73,8 +75,10 @@ function notFound(m, what) {
 route("/app/signin", () => {
   // /app/signin?as=<login>&next=/app/... (links from the landing page): sign in as that demo user, then open next
   const q = new URLSearchParams(location.search);
-  const as = q.get("as"), next = q.get("next");
+  const as = q.get("as"), next = q.get("next"), tour = q.get("tour");
   if (next && next.startsWith("/app/") && !next.startsWith("/app/signin") && !next.startsWith("/app/setup") && !next.startsWith("//")) pendingPath = next;
+  pendingTour = Object.hasOwn(TOURS, tour || "") ? tour : null;
+  closeTour();
   if (as) { session.clear(); state.me = null; }
   else if (session.key && state.me) return navigate("/app/", { replace: true });
   main = null;
@@ -131,15 +135,21 @@ async function afterSignIn() {
     return;
   }
   main = null;
-  const next = pendingPath || (location.pathname.startsWith("/app/signin") || location.pathname.startsWith("/app/setup") || location.pathname === "/" ? "/app/" : location.pathname + location.search);
+  let next = pendingPath || (location.pathname.startsWith("/app/signin") || location.pathname.startsWith("/app/setup") || location.pathname === "/" ? "/app/" : location.pathname + location.search);
   pendingPath = null;
+  const tour = pendingTour;
+  pendingTour = null;
+  let facts = {};
+  if (tour) ({ path: next, facts } = await resolveTour(tour, next));
   if (!started) { started = true; history.replaceState({}, "", next); startRouter(); }
   else navigate(next, { replace: true });
+  if (tour) showTour(tour, facts);
 }
 
 /** "Switch seat": another of the visitor's users, on the same company. */
 async function switchSeat(u) {
   stopNotifier();
+  closeTour();
   await signOutSession();
   state.me = null;
   main = null;
@@ -155,6 +165,7 @@ async function switchSeat(u) {
 
 function signOut() {
   stopNotifier();
+  closeTour();
   signOutSession();
   state.me = null;
   main = null;

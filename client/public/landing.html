@@ -183,8 +183,8 @@
     <section id="try" class="scroll-mt-16 border-t border-line">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 py-20">
         <p class="text-xs font-semibold uppercase tracking-wider text-ink-3">What you can test</p>
-        <h2 class="mt-3 text-3xl font-semibold tracking-tight max-w-3xl">Ten scenarios. Same data, different people.</h2>
-        <p class="mt-4 text-ink-2 leading-7 max-w-3xl">The demo business is Northwind Trading: a Belgian company with French and UK subsidiaries, 122 customers and suppliers, 114 sales orders from quotation to payment, 16 employees and 4 projects. Each button signs you in as the person named and opens the right screen.</p>
+        <h2 class="mt-3 text-3xl font-semibold tracking-tight max-w-3xl">Twelve scenarios. Same data, different people.</h2>
+        <p class="mt-4 text-ink-2 leading-7 max-w-3xl">The demo business is Northwind Trading: a Belgian company with French and UK subsidiaries, 122 customers and suppliers, 114 sales orders from quotation to payment, 16 employees and 4 projects. Each button signs you in as the person named, opens the screen the scenario is about and explains what you are looking at.</p>
         <p id="demo-off" class="mt-4 card border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200 dark:border-amber-400/30 p-4 text-sm" hidden>
           Demo sign-in is off on this server. Start it with <code class="font-mono">./demo.sh</code> to use these buttons, or sign in with an API key.
         </p>
@@ -204,8 +204,8 @@
             <h3 class="mt-1 text-lg font-medium">A salesperson sees their own business</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Sam Claes, salesperson, opens Quotations &amp; Orders and sees 37 of the 114 orders: their own and the unassigned ones. Maria Janssens, sales manager, sees all of them and the subsidiaries' too: 146 orders. Same table, same query; the difference is a policy in PostgreSQL.</p>
             <div class="mt-5 flex flex-wrap gap-2">
-              <a class="btn btn-primary" data-as="sam" href="/app/signin?as=sam&amp;next=/app/r/sales/sales_orders">Try as Sam →</a>
-              <a class="btn" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/sales/sales_orders">Compare as Maria</a>
+              <a class="btn btn-primary" data-as="sam" href="/app/signin?as=sam&amp;tour=rls&amp;next=/app/r/sales/sales_orders">Try as Sam →</a>
+              <a class="btn" data-as="maria" href="/app/signin?as=maria&amp;tour=rls-maria&amp;next=/app/r/sales/sales_orders">Compare as Maria</a>
             </div>
           </article>
 
@@ -213,7 +213,7 @@
             <p class="text-xs text-ink-3">Actions and state machines</p>
             <h3 class="mt-1 text-lg font-medium">One action, three domains</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">As Sam, open a draft quotation and press Confirm. The order is confirmed and its delivery is created and reserved in the warehouse, though Sam has no right to create deliveries: the action checked Sam's right to the order, then acted on their behalf. Try to edit the State field by hand instead: it is locked, and the database names the action to use.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="sam" href="/app/signin?as=sam&amp;next=/app/r/sales/sales_orders">Try as Sam →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="sam" href="/app/signin?as=sam&amp;tour=confirm&amp;next=/app/r/sales/sales_orders">Try as Sam →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
@@ -221,8 +221,8 @@
             <h3 class="mt-1 text-lg font-medium">A note is as private as its record</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Hana Wouters, HR officer, sees all 32 employment contracts and the salary-review notes on them. Sam sees only their own contract history and the notes on it, although every note in the system lives in the same messages table. Notes, files, tags and history follow the visibility of the record they belong to.</p>
             <div class="mt-5 flex flex-wrap gap-2">
-              <a class="btn btn-primary" data-as="hana" href="/app/signin?as=hana&amp;next=/app/r/hr/contracts">Try as Hana →</a>
-              <a class="btn" data-as="sam" href="/app/signin?as=sam&amp;next=/app/r/hr/contracts">Compare as Sam</a>
+              <a class="btn btn-primary" data-as="hana" href="/app/signin?as=hana&amp;tour=private&amp;next=/app/r/hr/contracts">Try as Hana →</a>
+              <a class="btn" data-as="sam" href="/app/signin?as=sam&amp;tour=private-sam&amp;next=/app/r/hr/contracts">Compare as Sam</a>
             </div>
           </article>
 
@@ -230,63 +230,63 @@
             <p class="text-xs text-ink-3">Column privileges</p>
             <h3 class="mt-1 text-lg font-medium">Customers see their documents, not your costs</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Margaret Holt, a customer contact at Globex, sees Globex's 9 orders and 7 invoices. No product costs, no unit costs on order lines, no names of the staff behind them: those columns are not granted to their database role, so not even a hand-written query could read them. The Leads menu is simply not there.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="globex" href="/app/signin?as=globex&amp;next=/app/r/sales/sales_orders">Try as Margaret →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="globex" href="/app/signin?as=globex&amp;tour=portal&amp;next=/app/r/sales/sales_orders">Try as Margaret →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">AI agents</p>
             <h3 class="mt-1 text-lg font-medium">An agent that can look but not touch</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Robo Assistant is a read-only AI agent. It reads every order, invoice and stock record across the three companies; any action it attempts, such as Confirm or Post, is refused. Even Robo cannot read employment contracts: private records stay private for readers of everything.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="robo" href="/app/signin?as=robo&amp;next=/app/r/sales/sales_orders">Try as Robo →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="robo" href="/app/signin?as=robo&amp;tour=agent&amp;next=/app/r/sales/sales_orders">Try as Robo →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">Introspection</p>
             <h3 class="mt-1 text-lg font-medium">Read the schema itself</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Every rule on this page is readable — policies included. The schema explorer draws every table, column, relation and row-security predicate from what the server already serves: the OpenAPI description and the readable core tables. The client ships no schema knowledge of its own.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="robo" href="/app/signin?as=robo&amp;next=/app/schema">Explore the schema →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="robo" href="/app/signin?as=robo&amp;tour=schema&amp;next=/app/schema">Explore the schema →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">AI assistant</p>
             <h3 class="mt-1 text-lg font-medium">Ask the database</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Ask “Which customers owe us the most?” and the assistant writes SQL, runs it read-only with your permissions and charts the answer — the SQL stays visible on every card. Ask the same question as Sam and the numbers shrink: row-level security holds for AI-written queries too. Drop a receipt on it and it drafts the expense through the same REST API.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/assistant">Try as Maria →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;tour=assistant&amp;next=/app/assistant">Try as Maria →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">Multi-company, multi-currency</p>
             <h3 class="mt-1 text-lg font-medium">Three companies, three sets of books</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Olivia Peeters, administrator, switches company in the top bar: Northwind Trading in Belgium, Northwind France SAS and Northwind Trading UK Ltd, which keeps its books in pounds. Each has its own national chart of accounts, VAT rates and tax regimes.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="admin" href="/app/signin?as=admin&amp;next=/app/r/accounting/journal_entries">Try as Olivia →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="admin" href="/app/signin?as=admin&amp;tour=companies&amp;next=/app/r/accounting/journal_entries">Try as Olivia →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">Full-text search</p>
             <h3 class="mt-1 text-lg font-medium">Search the way people type</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Press <span class="kbd">⌘ K</span> or <span class="kbd">Ctrl K</span> and type <span class="font-mono text-sm">chloe</span>: you find Chloé Petit as a contact and as an employee. Search ignores accents, matches the start of words, and covers contacts, products, leads, orders, invoices, projects, tasks and employees, each filtered by what you may see.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/">Try as Maria →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;tour=search&amp;next=/app/">Try as Maria →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">Trash</p>
             <h3 class="mt-1 text-lg font-medium">Delete without fear</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Delete a contact and the toast offers Undo. The Trash view lists deleted contacts with a Restore button, and a contact can only be deleted for good from there. A deleted record keeps its messages and attachments until the trash is purged.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/core/parties">Try as Maria →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;tour=trash&amp;next=/app/r/core/parties">Try as Maria →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">Audit and validation</p>
             <h3 class="mt-1 text-lg font-medium">History you didn't have to write</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Change a contact's e-mail and open the History tab: who changed which field, from what to what. Secrets such as PINs never enter it. Type an address without a domain and the database refuses it, naming the field.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/core/parties">Try as Maria →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;tour=history&amp;next=/app/r/core/parties">Try as Maria →</a></div>
           </article>
 
           <article class="card p-6 flex flex-col">
             <p class="text-xs text-ink-3">Extensibility</p>
             <h3 class="mt-1 text-lg font-medium">Custom fields the database checks</h3>
             <p class="mt-3 text-ink-2 leading-7 flex-1">Contacts carry custom fields such as Customer tier, LinkedIn and Onboarded on. They are rows in a table rather than code, show up as typed inputs, and are type-checked by the database. A custom field that becomes important can be promoted to a real column while the system keeps running.</p>
-            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;next=/app/r/core/parties">Try as Maria →</a></div>
+            <div class="mt-5"><a class="btn btn-primary" data-as="maria" href="/app/signin?as=maria&amp;tour=custom&amp;next=/app/r/core/parties">Try as Maria →</a></div>
           </article>
         </div>
 
