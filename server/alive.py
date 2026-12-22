@@ -22,7 +22,7 @@ is seeded first, visitors are moved to it, then the old one is purged whole (dem
 Visitors can also lend a hand (POST /demo/alive/hand: a writable seat for half an hour, the team works around them),
 and register a webhook on the living company to watch its deliveries arrive (the webhook inspector, /demo/hooks/<token>).
 """
-import json, os, random, secrets, sys, threading, time, traceback
+import hashlib, json, os, random, secrets, sys, threading, time, traceback
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -81,6 +81,8 @@ class Alive:
         self.leader_conn, self.next_at, self.birth_retry_at = None, 0.0, 0.0
         self.lock = threading.Lock()
         self.steps = self.catalogue()
+        with open(BLUEPRINT, "rb") as f:
+            self.blueprint = hashlib.sha256(f.read()).hexdigest()[:16]   # the alive.json this process would give birth from
 
     # ------------------------------------------------------------------ lifecycle
     def start(self):
@@ -103,7 +105,10 @@ class Alive:
         if not self.lead():
             return
         st = self.state
-        if (st is None or st["reborn_at"] <= datetime.now(timezone.utc)) and now >= self.birth_retry_at:
+        # a company born from another alive.json (a deploy changed it, or the previous release, still running while the new
+        # one reloaded the demo, gave birth from its own) is reborn from this one; one born minutes ago is left to settle
+        stale = (st is not None and st["blueprint"] != self.blueprint and st["born_at"] < datetime.now(timezone.utc) - timedelta(minutes=3))
+        if (st is None or stale or st["reborn_at"] <= datetime.now(timezone.utc)) and now >= self.birth_retry_at:
             self.rebirth()
             self.next_at = now + 5
             return
@@ -155,15 +160,16 @@ class Alive:
         """Every process: the current living company, its seats, the team's latest steps."""
         with self.owner() as conn:
             row = conn.execute("""
-                select a.company_id, c.name, a.born_at, a.reborn_at, a.seats from demo.alive_company a join core.company c on c.id = a.company_id
+                select a.company_id, c.name, a.born_at, a.reborn_at, a.seats, c.settings #>> '{alive,blueprint}'
+                  from demo.alive_company a join core.company c on c.id = a.company_id
                  where a.active order by a.born_at desc limit 1""").fetchone()
             guests = [r[0] for r in conn.execute("select login from demo.alive_guest where expires_at > now() and company_id = %s", (row[0] if row else 0,))]
         with self.lock:
             if row is None:
                 self.state, self.seat_logins = None, frozenset()
             else:
-                cid, name, born, reborn, seats = row
-                self.state = {"company_id": cid, "name": name, "born_at": born, "reborn_at": reborn, "seats": seats}
+                cid, name, born, reborn, seats, blueprint = row
+                self.state = {"company_id": cid, "name": name, "born_at": born, "reborn_at": reborn, "seats": seats, "blueprint": blueprint}
                 self.seat_logins = frozenset(s["login"] for s in seats)
             self.guest_logins = frozenset(guests)
             self.read_at = time.monotonic()
@@ -211,8 +217,8 @@ class Alive:
                 roles = [r for (r,) in conn.execute("select r.code from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = %s order by r.code", (uid,))]
                 seats.append({"login": login, "base": base, "user_id": uid, "name": name, "job": job_title, "roles": roles, "key": key, "note": SEAT_NOTES.get(base, "")})
             # the wizard's purge stays the safety net should this server stop: past the rebirth, the company is purged anyway
-            conn.execute("""update core.company set settings = jsonb_set(settings, '{demo,expires_at}', to_jsonb(%s::text)) || jsonb_build_object('alive', jsonb_build_object('born_at', %s::text, 'reborn_at', %s::text))
-                             where id = %s""", ((reborn + timedelta(hours=3)).isoformat(), born.isoformat(), reborn.isoformat(), cid))
+            conn.execute("""update core.company set settings = jsonb_set(settings, '{demo,expires_at}', to_jsonb(%s::text)) || jsonb_build_object('alive', jsonb_build_object('born_at', %s::text, 'reborn_at', %s::text, 'blueprint', %s::text))
+                             where id = %s""", ((reborn + timedelta(hours=3)).isoformat(), born.isoformat(), reborn.isoformat(), self.blueprint, cid))
             conn.execute("update demo.alive_company set active = false where active")
             conn.execute("insert into demo.alive_company (company_id, born_at, reborn_at, seats) values (%s, %s, %s, %s::jsonb)", (cid, born, reborn, json.dumps(seats)))
             conn.commit()
