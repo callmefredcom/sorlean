@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.join(ROOT, "server"))
 import sorlean_api   # wires Problem into the assistant module
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
+import assistant as assistant_mod
 from assistant import Assistant, readable
 from sorlean_api import Problem
 
@@ -62,10 +63,35 @@ ok(a._trash_filters("select 1 from core.event, core.party where deleted_at is nu
 ok(a._trash_filters("with t as (select * from core.party) select * from t where t.deleted_at is null").endswith("t.deleted_at is null"),
    "a filter on a name it cannot resolve (a CTE) stays")
 
+# the tables a question needs: picked by the model from every table, with the tables they reference
+a.catalog = SimpleNamespace(by_entity={"core.party": {"fks": {}}, "core.app_user": {"fks": {"party_id": "core.party"}},
+                                       "core.company": {"fks": {}}, "mfg.work_center": {"fks": {"plant_id": "mfg.plant"}},
+                                       "mfg.plant": {"fks": {}}, "mfg.time_log": {"fks": {"work_center_id": "mfg.work_center"}},
+                                       "crm.lead": {"fks": {}}})
+a.index = "(index)"
+def picks(reply, ctx=None):
+    assistant_mod.chat = lambda *args, **kw: reply
+    return a._pick_tables("base", "model", [], "question", None, ctx)
+got = picks('{"tables": ["mfg.time_log"]}')
+ok(got[:3] == ["core.party", "core.app_user", "core.company"] and "mfg.time_log" in got and "mfg.work_center" in got,
+   "a picked table comes with people and companies, and the tables it references")
+ok("nope.table" not in picks('{"tables": ["mfg.time_log", "nope.table"]}'), "a table that does not exist is left out")
+ok("crm.lead" in picks('{"tables": ["mfg.time_log"]}', ctx="crm.lead"), "the record the user is looking at is always included")
+assistant_mod.DIGEST_TABLES = ["core.party", "crm.lead"]
+ok(picks('{"tables": []}') == ["core.party", "crm.lead"] and picks("not json") == ["core.party", "crm.lead"],
+   "when the pick fails, the fixed digest")
+
 # dates for the summary, as people write them
 bxl = ZoneInfo("Europe/Brussels")
 ok(readable("2026-02-02T12:11:28.647439+00:00", bxl) == "2 Feb 2026 13:11", "a timestamp reads as day, month, year and time, in the user's zone")
 ok(readable("2026-12-22T09:27:30.1264+00:00", bxl) == "22 Dec 2026 10:27", "whatever its fraction of a second")
 ok(readable("2026-02-02") == "2 Feb 2026", "a date reads as day, month and year")
 ok(readable("2026-02") == "2026-02" and readable(42) == 42 and readable("Maria") == "Maria", "anything else is left alone")
+ok(readable("00:35:12.808975", kind="interval") == "35 min" and readable("01:05:00", kind="interval") == "1 h 05 min",
+   "a duration reads in minutes and hours")
+ok(readable("1 day 02:05:00", kind="interval") == "1 d 2 h" and readable("3 mons 2 days", kind="interval") == "3 mo 2 d"
+   and readable("-00:05:00", kind="interval") == "-5 min", "in days and months when longer, negative when it is")
+ok(readable("12:30:00", kind="time") == "12:30" and readable("12:30:00") == "12:30:00",
+   "a time of day stays a time: only its column's type makes a value a duration")
+ok(readable(0.6220008658) == 0.62 and readable(1.5) == 1.5, "a long fraction is rounded to two decimals")
 print(f"\nall {passed} assistant checks passed")

@@ -1154,6 +1154,7 @@ class App:
                 return
             with self.pool.connection() as c:
                 self.catalog = Catalog(c)
+                self.assistant.refresh(c, self.catalog)   # the assistant knows the new tables and columns too
 
     # --- resources
     def one(self, cur, r, acc, rid, fields=None, expand=None):

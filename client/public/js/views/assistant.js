@@ -80,8 +80,25 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/;
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const isoOf = (v) => v.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00");   // what Date parses everywhere
-function fmtMoment(v) {
+// an interval as PostgreSQL writes it (00:35:12.8, 1 day 02:05:00, 3 mons 2 days) as people say it: 35 min, 1 d 2 h, 3 mo 2 d
+const ISO_SPAN = /^(-)?(?:(\d+) years? ?)?(?:(\d+) mons? ?)?(?:(-?\d+) days? ?)?(?:(-)?(\d+):(\d{2}):(\d{2})(?:\.\d+)?)?$/;
+function fmtSpan(v) {
+  const m = typeof v === "string" && v.trim() ? ISO_SPAN.exec(v) : null;
+  if (!m || ![2, 3, 4, 6].some((i) => m[i])) return null;
+  const [, neg, years, months, days, tneg, hh, mm, ss] = m;
+  const secs = Number(hh || 0) * 3600 + Number(mm || 0) * 60 + Number(ss || 0);
+  const d = Number(days || 0) + Math.floor(secs / 86400), rest = secs % 86400;
+  const h = Math.floor(rest / 3600), min = Math.floor(rest % 3600 / 60), sec = rest % 60;
+  const parts = [years ? `${years} y` : "", months ? `${months} mo` : "", d ? `${d} d` : ""];
+  if (years || months || d) parts.push(h ? `${h} h` : "");
+  else parts.push(h ? `${h} h ${String(min).padStart(2, "0")} min` : min ? `${min} min` : `${sec} s`);
+  return (neg || tneg ? "-" : "") + parts.filter(Boolean).join(" ");
+}
+/** A result value that is a moment or a duration, formatted; null for anything else. kind comes from the column's type. */
+function fmtMoment(v, kind) {
   if (typeof v !== "string") return null;
+  if (kind === "interval") return fmtSpan(v);
+  if (kind === "time") return /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : null;
   if (ISO_DATE.test(v)) return dateFmt.format(new Date(v + "T00:00:00"));
   if (ISO_TIME.test(v)) return fmtDateTime(isoOf(v));
   return null;
@@ -157,12 +174,12 @@ function chartBlock(data) {
       }
     }
     return h("div", { class: "rounded-lg border border-line bg-subtle/50 px-4 py-3" },
-      h("p", { class: "text-3xl font-semibold tracking-tight tabular-nums" }, isNum(v) ? fmtNumber(v) : fmtMoment(v) ?? String(v ?? "—")),
+      h("p", { class: "text-3xl font-semibold tracking-tight tabular-nums" }, isNum(v) ? fmtNumber(v) : fmtMoment(v, data.kinds?.[col]) ?? String(v ?? "—")),
       h("p", { class: "text-xs text-ink-3 mt-0.5" }, caption));
   }
   if (!y || !x) return null;
   const data24 = rows.slice(0, 24);
-  const cats = data24.map((r) => { const v = r[x]; return ISO_TIME.test(v ?? "") ? dateFmt.format(new Date(isoOf(v))) : fmtMoment(v) ?? String(v ?? "—"); });
+  const cats = data24.map((r) => { const v = r[x]; return ISO_TIME.test(v ?? "") ? dateFmt.format(new Date(isoOf(v))) : fmtMoment(v, data.kinds?.[x]) ?? String(v ?? "—"); });
   const vals = data24.map((r) => Number(r[y]) || 0);
   const caption = `${y.replace(/_/g, " ")} by ${x.replace(/_/g, " ")}` + (rows.length > 24 ? ` — first 24 of ${rows.length}` : "");
   let svg;
@@ -618,7 +635,7 @@ export function createChat({ compact = false, getContext = null } = {}) {
       h("div", { class: "px-4 pb-3 space-y-3" },
         data.answer ? h("p", { class: "text-sm text-ink-2 whitespace-pre-wrap" }, data.answer) : null,
         chartBlock(data),
-        rows.length ? dataTable(columns, rows, data.links) : null,
+        rows.length ? dataTable(columns, rows, data.links, data.kinds || {}) : null,
         sqlBlock,
         chips.length ? h("div", { class: "flex flex-wrap gap-2" }, chips) : null),
       h("div", { class: "px-4 py-2 border-t border-line text-2xs text-ink-3 flex flex-wrap gap-x-3" },
@@ -639,14 +656,14 @@ export function createChat({ compact = false, getContext = null } = {}) {
         h("pre", { class: "p-3 pr-20 font-mono text-xs whitespace-pre-wrap break-words max-h-64 overflow-y-auto scroll-thin" }, sql)));
   }
 
-  function dataTable(columns, rows, links) {
+  function dataTable(columns, rows, links, kinds = {}) {
     const numeric = new Set(columns.filter((c) => rows.every((r) => r[c] === null || isNum(r[c]))));
     const targets = linkTargets(links, columns, rows);
     const labelFor = {};   // label column -> its id column (the cell that gets the link)
     for (const [idCol, t] of Object.entries(targets)) if (t.labelCol) labelFor[t.labelCol] = idCol;
     const cell = (r, c) => {
       const v = r[c];
-      let content = v === null || v === undefined ? h("span", { class: "text-ink-3" }, "—") : numeric.has(c) ? fmtNumber(v) : fmtMoment(v) ?? String(v);
+      let content = v === null || v === undefined ? h("span", { class: "text-ink-3" }, "—") : numeric.has(c) ? fmtNumber(v) : fmtMoment(v, kinds[c]) ?? String(v);
       const idCol = labelFor[c];
       if (idCol && v !== null && v !== undefined && isNum(r[idCol]))
         content = recordLink(recordHref(targets[idCol].res, r[idCol]), String(v));           // label cell -> its record
