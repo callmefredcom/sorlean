@@ -49,6 +49,7 @@ DIGEST_TABLES = [
     "project.project", "project.task", "project.timesheet",
     "marketing.campaign", "marketing.mailing", "marketing.event",
     "core.workflow", "core.workflow_run", "core.workflow_task", "comms.activity",
+    "core.event",
 ]
 SKIP_COLS = {"extra", "created_by", "updated_by"}
 TYPE_SHORT = {"timestamp with time zone": "timestamptz", "character varying": "text", "double precision": "float8"}
@@ -333,7 +334,12 @@ class Assistant:
                 + self.digest + "\n\n"
                 "Rules:\n"
                 "- PostgreSQL. Exactly one statement, SELECT (or WITH ... SELECT) only. Never modify data.\n"
-                "- Where a table has a deleted_at column, add `deleted_at is null` (soft-deleted rows live in a trash).\n"
+                "- Where a table's column list above includes deleted_at, add `deleted_at is null` (soft-deleted rows live in a trash); "
+                "never on a table whose list does not show it (core.event has none).\n"
+                "- What someone did (today, this week ...): core.event, one row per business event, topic like "
+                "'sales.sales_order.confirmed', occurred_at when, user_id who. A person is named by core.party.name through "
+                "core.app_user.party_id: join core.event.user_id = core.app_user.id, core.app_user.party_id = core.party.id. "
+                "Return occurred_at, topic, entity, entity_id, ordered by occurred_at.\n"
                 "- Filter on exactly what the question asks: besides `deleted_at is null`, add no conditions "
                 "the user did not ask for (e.g. 'open leads' means status = 'open', nothing more).\n"
                 "- crm.lead holds the whole pipeline; people call every row a 'lead'. Never filter on its "
