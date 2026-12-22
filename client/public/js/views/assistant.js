@@ -6,7 +6,7 @@
 import { get, post, del } from "../api.js";
 import { state, canRead, isDesigner } from "../state.js";
 import { spec, recordHref, singularTitle } from "../spec.js";
-import { h, icon, clear, fill, toast, badge, fmtNumber, fmtMoney, humanizeValue } from "../ui.js";
+import { h, icon, clear, fill, toast, badge, fmtNumber, fmtMoney, fmtDateTime, humanizeValue } from "../ui.js";
 import { navigate } from "../router.js";
 import { topicLabel } from "./workflow_panel.js";
 
@@ -75,6 +75,17 @@ function s(tag, attrs, ...children) {
 }
 
 const isNum = (v) => v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && !isNaN(Number(v));
+// dates and timestamps as the database returns them (2026-02-02, 2026-02-02T12:11:28.647439+00:00), shown in the viewer's locale and zone
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/;
+const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const isoOf = (v) => v.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00");   // what Date parses everywhere
+function fmtMoment(v) {
+  if (typeof v !== "string") return null;
+  if (ISO_DATE.test(v)) return dateFmt.format(new Date(v + "T00:00:00"));
+  if (ISO_TIME.test(v)) return fmtDateTime(isoOf(v));
+  return null;
+}
 const truncate = (text, n) => (text.length > n ? text.slice(0, Math.max(1, n - 1)) + "…" : text);
 
 /** Server-declared links ({id_col: "schema.table"}) -> targets the user may actually open:
@@ -146,12 +157,12 @@ function chartBlock(data) {
       }
     }
     return h("div", { class: "rounded-lg border border-line bg-subtle/50 px-4 py-3" },
-      h("p", { class: "text-3xl font-semibold tracking-tight tabular-nums" }, isNum(v) ? fmtNumber(v) : String(v ?? "—")),
+      h("p", { class: "text-3xl font-semibold tracking-tight tabular-nums" }, isNum(v) ? fmtNumber(v) : fmtMoment(v) ?? String(v ?? "—")),
       h("p", { class: "text-xs text-ink-3 mt-0.5" }, caption));
   }
   if (!y || !x) return null;
   const data24 = rows.slice(0, 24);
-  const cats = data24.map((r) => String(r[x] ?? "—").replace(/^(\d{4}-\d{2}-\d{2})T.*$/, "$1"));
+  const cats = data24.map((r) => { const v = r[x]; return ISO_TIME.test(v ?? "") ? dateFmt.format(new Date(isoOf(v))) : fmtMoment(v) ?? String(v ?? "—"); });
   const vals = data24.map((r) => Number(r[y]) || 0);
   const caption = `${y.replace(/_/g, " ")} by ${x.replace(/_/g, " ")}` + (rows.length > 24 ? ` — first 24 of ${rows.length}` : "");
   let svg;
@@ -635,7 +646,7 @@ export function createChat({ compact = false, getContext = null } = {}) {
     for (const [idCol, t] of Object.entries(targets)) if (t.labelCol) labelFor[t.labelCol] = idCol;
     const cell = (r, c) => {
       const v = r[c];
-      let content = v === null || v === undefined ? h("span", { class: "text-ink-3" }, "—") : numeric.has(c) ? fmtNumber(v) : String(v);
+      let content = v === null || v === undefined ? h("span", { class: "text-ink-3" }, "—") : numeric.has(c) ? fmtNumber(v) : fmtMoment(v) ?? String(v);
       const idCol = labelFor[c];
       if (idCol && v !== null && v !== undefined && isNum(r[idCol]))
         content = recordLink(recordHref(targets[idCol].res, r[idCol]), String(v));           // label cell -> its record

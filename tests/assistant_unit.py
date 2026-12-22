@@ -1,11 +1,14 @@
 """The assistant's SQL guard (server/assistant.py Assistant._check_sql) without a database or a model: what it lets
-through to the read-only sandbox and what it refuses. Run: .venv/bin/python tests/assistant_unit.py"""
+through to the read-only sandbox and what it refuses; the trash filters it drops from tables without a trash, and the
+dates it writes for the summary. Run: .venv/bin/python tests/assistant_unit.py"""
 import os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "server"))
 import sorlean_api   # wires Problem into the assistant module
-from assistant import Assistant
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+from assistant import Assistant, readable
 from sorlean_api import Problem
 
 passed = 0
@@ -41,4 +44,28 @@ ok(refused("select pg_terminate_backend(1)") == "query_rejected", "backend contr
 ok(refused("select current_setting('app.user_id')") is None, "reading a setting is harmless and allowed")
 ok(refused("select name from catalog.product where name ilike '%set_configuration%'") is None,
    "the guard matches whole words only: a literal that merely contains one still passes")
-print(f"\nall {passed} assistant guard checks passed")
+
+# trash filters: only tables with a deleted_at column have a trash
+a = Assistant.__new__(Assistant)
+a.catalog = SimpleNamespace(by_entity={"core.event": {"cols": {"id": {}, "occurred_at": {}}},
+                                       "core.party": {"cols": {"id": {}, "name": {}, "deleted_at": {}}},
+                                       "core.app_user": {"cols": {"id": {}, "party_id": {}}}})
+ok(a._trash_filters("select min(occurred_at) from core.event where deleted_at is null")
+   == "select min(occurred_at) from core.event where true", "a trash filter on a table without a trash is dropped")
+sql = ("select e.topic from core.event e join core.app_user u on u.id = e.user_id join core.party p on p.id = u.party_id "
+       "where e.deleted_at is null and u.deleted_at IS NULL and p.deleted_at is null")
+ok(a._trash_filters(sql).endswith("where true and true and p.deleted_at is null"), "per alias: kept only where the table has a trash")
+ok(a._trash_filters("select count(*) from core.party where deleted_at is null") == "select count(*) from core.party where deleted_at is null",
+   "kept on a table with a trash")
+ok(a._trash_filters("select 1 from core.event, core.party where deleted_at is null").endswith("deleted_at is null"),
+   "an unqualified filter stays when any table of the query has a trash")
+ok(a._trash_filters("with t as (select * from core.party) select * from t where t.deleted_at is null").endswith("t.deleted_at is null"),
+   "a filter on a name it cannot resolve (a CTE) stays")
+
+# dates for the summary, as people write them
+bxl = ZoneInfo("Europe/Brussels")
+ok(readable("2026-02-02T12:11:28.647439+00:00", bxl) == "2 Feb 2026 13:11", "a timestamp reads as day, month, year and time, in the user's zone")
+ok(readable("2026-12-22T09:27:30.1264+00:00", bxl) == "22 Dec 2026 10:27", "whatever its fraction of a second")
+ok(readable("2026-02-02") == "2 Feb 2026", "a date reads as day, month and year")
+ok(readable("2026-02") == "2026-02" and readable(42) == 42 and readable("Maria") == "Maria", "anything else is left alone")
+print(f"\nall {passed} assistant checks passed")
