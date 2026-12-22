@@ -1084,8 +1084,8 @@ class App:
         elif parts == ["assistant", "config"] and req.method == "GET":
             status, body = 200, self.assistant.config()
         elif len(parts) == 2 and parts[0] == "assistant" and req.method == "POST":
-            self.limit(req, "assistant", ident["user_id"])
-            if parts[1] != "config":
+            self.limit(req, "assistant_answer" if parts[1] == "answer" else "assistant", ident["user_id"])
+            if parts[1] not in ("config", "answer"):   # a summary belongs to a question the allowance already counted
                 self.ai_budget(req)
             req.llm_auth = (key, wanted)   # set first: a failed call is still flushed and logged
             status, body = self.assistant.handle(cur, parts[1], req.json(), ident, log=req.llm_records.append)

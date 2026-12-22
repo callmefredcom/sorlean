@@ -184,7 +184,7 @@ api -X POST "$BASE/assistant/query" \
   | jq -c '{answer, columns, rows: (.rows | length)}'
 ```
 
-The answer comes back with `title`, `sql` (the single SELECT that ran with your permissions), `chart`, `columns`, `rows`, `links`, `followups` and `truncated`. `POST /assistant/ingest` takes `{"image": "data:image/jpeg;base64,...", "kind": "auto"}` and returns an extraction plus the REST calls that would create the draft record; `POST /assistant/workflow_draft` takes `{"text": "..."}` and returns a workflow proposal. Neither creates anything itself. Without keys, these routes return 503 `assistant_not_configured`. See [The AI assistant](/docs/assistant).
+The answer comes back with `title`, `sql` (the single SELECT that ran with your permissions), `chart`, `columns`, `kinds` (the columns that hold dates, timestamps, times of day or durations), `rows`, `links`, `followups` and `truncated`. To show the rows sooner, send `"answer": false`: the summary is left out (`answer` is null), and `POST /assistant/answer` with `{question, columns, kinds, rows, total, truncated}` returns `{answer, followups}` afterwards. The web client does this. `POST /assistant/ingest` takes `{"image": "data:image/jpeg;base64,...", "kind": "auto"}` and returns an extraction plus the REST calls that would create the draft record; `POST /assistant/workflow_draft` takes `{"text": "..."}` and returns a workflow proposal. Neither creates anything itself. Without keys, these routes return 503 `assistant_not_configured`. See [The AI assistant](/docs/assistant).
 
 ## When a call fails
 

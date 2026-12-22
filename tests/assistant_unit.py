@@ -69,14 +69,21 @@ a.catalog = SimpleNamespace(by_entity={"core.party": {"fks": {}}, "core.app_user
                                        "mfg.plant": {"fks": {}}, "mfg.time_log": {"fks": {"work_center_id": "mfg.work_center"}},
                                        "crm.lead": {"fks": {}}})
 a.index = "(index)"
-def picks(reply, ctx=None):
+def picks(reply, ctx=None, history=(), question="question", remembered=False):
     assistant_mod.chat = lambda *args, **kw: reply
-    return a._pick_tables("base", "model", [], "question", None, ctx)
+    if not remembered:
+        a._picks = {}
+    return a._pick_tables("base", "model", list(history), question, None, ctx)
 got = picks('{"tables": ["mfg.time_log"]}')
 ok(got[:3] == ["core.party", "core.app_user", "core.company"] and "mfg.time_log" in got and "mfg.work_center" in got,
    "a picked table comes with people and companies, and the tables it references")
 ok("nope.table" not in picks('{"tables": ["mfg.time_log", "nope.table"]}'), "a table that does not exist is left out")
 ok("crm.lead" in picks('{"tables": ["mfg.time_log"]}', ctx="crm.lead"), "the record the user is looking at is always included")
+first = picks('{"tables": ["mfg.time_log"]}', question="Which stations stopped today?")
+ok(picks("the model is not asked", question="which  stations stopped TODAY?", remembered=True) == first,
+   "the same question asked again reuses its pick without asking the model")
+ok("crm.lead" in picks('{"tables": ["crm.lead"]}', question="Which stations stopped today?", remembered=True,
+                       history=[{"role": "user", "content": "earlier"}]), "a question within a conversation is always picked afresh")
 assistant_mod.DIGEST_TABLES = ["core.party", "crm.lead"]
 ok(picks('{"tables": []}') == ["core.party", "crm.lead"] and picks("not json") == ["core.party", "crm.lead"],
    "when the pick fails, the fixed digest")

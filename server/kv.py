@@ -35,6 +35,7 @@ DEFAULT_LIMITS = {
     "session_create": (10, 60),    # sign-ins, per client IP
     "signin": (20, 3600),          # magic-link requests, per client IP (SQL holds the durable caps)
     "assistant": (30, 60),         # LLM-backed endpoints, per user (cost)
+    "assistant_answer": (30, 60),  # POST /assistant/answer, the summary of a question already counted above
     "demo": (60, 60),              # public demo endpoints, per client IP
     "alive": (240, 60),            # the living company's page and office (GET /demo/alive, polled), per client IP
     "alive_hand": (6, 3600),       # writable seats and webhook inspectors on the living company, per client IP

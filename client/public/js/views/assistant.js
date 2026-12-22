@@ -60,8 +60,13 @@ function resolveRefs(body, created) {
 }
 
 function loadThread() {
-  try { return JSON.parse(sessionStorage.getItem(THREAD) || "[]"); } catch { return []; }
+  let entries;
+  try { entries = JSON.parse(sessionStorage.getItem(THREAD) || "[]"); } catch { return []; }
+  // a summary still on its way when the page was left never arrives: the answer is the row count
+  for (const e of entries) if (e?.data?.summarising) { delete e.data.summarising; e.data.answer ??= rowCount(e.data); }
+  return entries;
 }
+const rowCount = (d) => `The query returned ${(d.rows || []).length}${d.truncated ? "+" : ""} row${(d.rows || []).length === 1 ? "" : "s"}.`;
 function saveThread(entries) {
   try { sessionStorage.setItem(THREAD, JSON.stringify(entries.slice(-MAX_ENTRIES))); } catch { /* storage blocked or full */ }
 }
@@ -411,8 +416,11 @@ export function createChat({ compact = false, getContext = null } = {}) {
     }
     const context = getContext ? getContext() : null;
     try {
-      const data = await post("/assistant/query", { question, history: history.slice(-6), ...(context ? { context } : {}) });
-      pushEntry({ role: "assistant", data });
+      // the rows first, the summary after: it is a second model call the answer need not wait for
+      const data = await post("/assistant/query", { question, history: history.slice(-6), answer: false, ...(context ? { context } : {}) });
+      const entry = { role: "assistant", data: { ...data, summarising: data.answer == null && !!data.sql } };
+      pushEntry(entry);
+      if (entry.data.summarising) summarise(entry, question);
     } catch (err) {
       pushEntry({ role: "error", problem: { status: err.status, code: err.code, detail: err.detail, hint: err.hint } });
     } finally {
@@ -420,6 +428,21 @@ export function createChat({ compact = false, getContext = null } = {}) {
       setBusy(false);
       input.focus();
     }
+  }
+
+  async function summarise(entry, question) {
+    const d = entry.data;
+    try {
+      const r = await post("/assistant/answer", { question, columns: d.columns, kinds: d.kinds || {}, rows: (d.rows || []).slice(0, 30),
+        total: (d.rows || []).length, truncated: !!d.truncated });
+      d.answer = r.answer || rowCount(d);
+      d.followups = r.followups || [];
+    } catch {
+      d.answer = rowCount(d);   // the rows still answer the question
+    }
+    delete d.summarising;
+    saveThread(entries);
+    drawThread();
   }
 
   async function scan(note) {
@@ -633,7 +656,8 @@ export function createChat({ compact = false, getContext = null } = {}) {
         icon("sparkles", "w-4 h-4 text-accent"),
         h("h2", { class: "text-sm font-semibold flex-1 min-w-0 truncate" }, data.title || "Result")),
       h("div", { class: "px-4 pb-3 space-y-3" },
-        data.answer ? h("p", { class: "text-sm text-ink-2 whitespace-pre-wrap" }, data.answer) : null,
+        data.summarising ? h("p", { class: "text-sm text-ink-3 animate-pulse" }, "Summarising…")
+          : data.answer ? h("p", { class: "text-sm text-ink-2 whitespace-pre-wrap" }, data.answer) : null,
         chartBlock(data),
         rows.length ? dataTable(columns, rows, data.links, data.kinds || {}) : null,
         sqlBlock,
