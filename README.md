@@ -12,6 +12,10 @@ https://github.com/user-attachments/assets/36f08e4b-7180-4747-9b75-55569d2b0a62
 **The 3-minute walkthrough** ([full quality, 1080p](https://github.com/callmefredcom/sorlean/releases/download/v0.1.0/sorlean-walkthrough.mp4)) · **[Try the live demo](https://sorlean.com)**: describe
 your business and get your own company in seconds · Open source under the [MIT License](LICENSE)
 
+**Stay up to date:** choose *Watch → Custom → Releases* at the top of this page and GitHub tells you about each release.
+Running a fork? *Sync fork*, then restart: pending migrations apply on start. Every change is listed in
+[What's new](https://sorlean.com/docs/whats-new).
+
 SORlean is a schema-first, headless ERP. The PostgreSQL schema *is* the product: every business rule, permission and state
 machine lives in the database. Everything else, the API, the web client, the AI assistant and your own agents, is a
 replaceable head over a contract generated from that schema.
