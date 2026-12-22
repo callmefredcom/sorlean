@@ -184,7 +184,9 @@ class Alive:
         wiz = self.wizard_cls(self.app.dsn)
         wiz.on_event = lambda *a, **k: None
         bp, _ = wiz.validate(raw, naming=True)
-        job = {"id": "alive", "blueprint": bp, "steps": []}
+        if isinstance(raw.get("story"), dict):
+            bp["story"] = raw["story"]   # the company's own words (its till, projects, notes): written in this repo, not by a model
+        job ={"id": "alive", "blueprint": bp, "steps": []}
         t0 = time.monotonic()
         wiz.run(job)
         if job.get("status") != "done":

@@ -74,6 +74,14 @@ $$ select coalesce(p_bp #>> string_to_array(p_path, '.'), p_default) $$;
 -- what the stops are about), else Northwind's own
 create function demo.fl(p_bp jsonb, p_path text, p_default text) returns text language sql immutable as
 $$ select demo.bp(p_bp, 'floor.' || p_path, p_default) $$;
+-- the words of a curated business (blueprint.story: its till, projects, notes, as It Is Alive's demo/alive.json tells them),
+-- else Northwind's own; demo.stl reads a list, kept only when it has as many entries as the default
+create function demo.st(p_bp jsonb, p_path text, p_default text) returns text language sql immutable as
+$$ select demo.bp(p_bp, 'story.' || p_path, p_default) $$;
+create function demo.stl(p_bp jsonb, p_path text, p_default text[]) returns text[] language sql immutable as $$
+  select case when jsonb_typeof(p_bp #> string_to_array('story.' || p_path, '.')) = 'array' and jsonb_array_length(p_bp #> string_to_array('story.' || p_path, '.')) = cardinality(p_default)
+              then array(select jsonb_array_elements_text(p_bp #> string_to_array('story.' || p_path, '.'))) else p_default end
+$$;
 -- volume of a module: counts.<key> wins, else the scale preset (small = 30 % of medium)
 create function demo.n(p_bp jsonb, p_key text, p_medium int) returns int language sql immutable as $$
   select coalesce((p_bp -> 'counts' ->> p_key)::int,
@@ -958,9 +966,9 @@ begin
   select party_id into v_cust from demo.customers(p_company) order by idx limit 1;
   select party_id into v_sup from demo.suppliers(p_company) order by idx limit 1;
   insert into inventory.transfer (company_id, transfer_type_id, party_id, source_location_id, dest_location_id, origin, owner_id, state)
-  values (p_company, v_out, v_cust, w.stock_location_id, inventory.virtual_location('customer', p_company), 'Showroom samples on loan', v_will, 'draft') returning id into t;
+  values (p_company, v_out, v_cust, w.stock_location_id, inventory.virtual_location('customer', p_company), demo.st(p_blueprint, 'inventory.loan', 'Showroom samples on loan'), v_will, 'draft') returning id into t;
   insert into inventory.movement (company_id, transfer_id, variant_id, unit_id, demand_qty, source_location_id, dest_location_id, origin, party_id)
-  select p_company, t, va.id, pr.unit_id, 2, w.stock_location_id, inventory.virtual_location('customer', p_company), 'Showroom samples on loan', v_cust
+  select p_company, t, va.id, pr.unit_id, 2, w.stock_location_id, inventory.virtual_location('customer', p_company), demo.st(p_blueprint, 'inventory.loan', 'Showroom samples on loan'), v_cust
     from catalog.variant va join catalog.product pr on pr.id = va.product_id where va.id = goods[2];
   perform inventory.transfer_confirm(t); perform inventory.transfer_validate(t);
   perform demo.dated('inventory.transfer', t, (current_date - 130)::date);
@@ -1084,8 +1092,8 @@ begin
             v_created + demo.rint(30, 120), demo.ts(v_created), demo.ts(v_created + 2),
             demo.pick(array['referral','website','trade_fair','linkedin','cold_call']), demo.pick(array['email','phone','event','organic']),
             demo.rint(0, 3), p_company, v_extra,
-            'Contact: ' || coalesce(c.name, o.name) || '. ' || demo.pick(array['Decision expected after the board meeting.','Budget approved, comparing three suppliers.',
-              'Needs delivery before the office move.','Asked for samples and a showroom visit.','Framework agreement possible if pilot succeeds.']))
+            'Contact: ' || coalesce(c.name, o.name) || '. ' || demo.pick(demo.stl(p_blueprint, 'crm.lead_notes', array['Decision expected after the board meeting.','Budget approved, comparing three suppliers.',
+              'Needs delivery before the office move.','Asked for samples and a showroom visit.','Framework agreement possible if pilot succeeds.'])))
     returning id into l;
     perform demo.dated('crm.lead', l, v_created);
     if v_stage = 5 then perform crm.lead_won(l); v_won := v_won + 1;
@@ -1125,7 +1133,7 @@ begin
    where not exists (select 1 from comms.template where code = 'sales.quotation');
   if cardinality(goods) = 0 or not exists (select 1 from demo.customers(p_company)) then return jsonb_build_object('orders', 0); end if;
   insert into sales.quote_template (name, company_id, validity_days, note, lines)
-  select 'Workstation starter pack', p_company, 30, 'Standard offer for a new workstation; installation optional.',
+  select demo.st(p_blueprint, 'quote_template.name', 'Workstation starter pack'), p_company, 30, demo.st(p_blueprint, 'quote_template.note', 'Standard offer for a new workstation; installation optional.'),
          (select jsonb_agg(jsonb_build_object('variant_id', va.id, 'quantity', 1, 'name', p.name, 'is_optional', p.kind = 'service')) from (select * from demo.products(p_company) p where p.can_sell order by (p.kind = 'service'), p.sales_price desc limit 4) p join catalog.variant va on va.product_id = p.id and va.active);
   select party_id into key from demo.customers(p_company) order by idx limit 1;
   select count(*) into v_home from demo.customers(p_company) where cc = v_cc;
@@ -1524,7 +1532,7 @@ begin
   select id into v_job from hr.job where company_id = p_company order by (name ilike '%account%') desc, (name ilike '%sales%') desc, id limit 1;
   select id into v_job2 from hr.job where company_id = p_company and id <> v_job order by (name ilike '%warehouse%') desc, (name ilike '%technician%') desc, id limit 1;
   update hr.job set is_recruiting = true, openings = 1, is_published = true, owner_id = v_hana, contract_kind = 'permanent',
-         description = 'You grow a portfolio of accounts in the region and work closely with the project team on fit-out projects.',
+         description = demo.st(p_blueprint, 'recruiting.description', 'You grow a portfolio of accounts in the region and work closely with the project team on fit-out projects.'),
          requirements = 'Three years of B2B sales experience; Dutch, French and English.' where id = v_job;
   update hr.job set is_recruiting = true, openings = 2, is_published = true, owner_id = v_hana, contract_kind = 'permanent',
          description = 'Receiving, picking and preparing customer deliveries in a growing team.', requirements = 'Forklift licence an asset.' where id = v_job2;
@@ -1589,6 +1597,12 @@ declare
   s_done bigint := demo.stage('project.task', 'Done', 4, false, true, true);
   p_planned bigint := demo.stage('project.project', 'Planned', 1); p_prog bigint := demo.stage('project.project', 'In Progress', 2); p_closed bigint := demo.stage('project.project', 'Closed', 3, false, true, true);
   techs bigint[]; consultant bigint; cust1 text; cust2 text; v_sector text := demo.bp(p_blueprint, 'sector', 'wholesale');
+  t1 text[] := demo.stl(p_blueprint, 'projects.0.tasks', array['Site survey and measurements', 'Space plan: floors 3 and 4', 'Client sign-off on layout', 'Order furniture (120 workstations)', 'Install acoustic panels', 'Assemble sit-stand desks floor 3', 'Assemble sit-stand desks floor 4', 'Meeting room AV installation', 'IT desk setup (docking + monitors)', 'Snag list walkthrough with facility manager', 'Handover and training', 'Final invoice and project close']);
+  t2 text[] := demo.stl(p_blueprint, 'projects.1.tasks', array['Kick-off workshop with management', 'Occupancy sensor data analysis', 'Employee survey (450 respondents)', 'Desk-sharing ratio recommendation', 'Ergonomic audit – production offices', 'Budget estimate for phase 2', 'Final report and presentation', 'Proposal for furniture roll-out']);
+  ms text[] := demo.stl(p_blueprint, 'projects.0.milestones', array['Design approved', 'Fit-out complete', 'Handover']);
+  ms2 text[] := demo.stl(p_blueprint, 'projects.1.milestones', array['Research complete', 'Recommendations delivered']);
+  ms3 text[] := demo.stl(p_blueprint, 'projects.2.milestones', array['Showroom ready', 'Launch']);
+  t3 text[] := demo.stl(p_blueprint, 'projects.2.tasks', array['Choose new flooring supplier', 'Remove old display furniture', 'Paint and lighting works', 'Install lounge and meeting zones', 'Coffee corner with espresso demo', 'Product labels and QR codes', 'Photo shoot for website', 'Opening event invitations', 'Customer opening evening', 'Snag list']);
 begin
   u_sam := coalesce(reps[1], u_mgr); u_sue := coalesce(reps[2], reps[1], u_mgr);
   select array_agg(id) into techs from hr.employee where company_id = p_company and active and (job_title ilike '%technician%' or job_title ilike '%specialist%' or job_title ilike '%operator%');
@@ -1601,20 +1615,23 @@ begin
   drop table if exists demo_task;
   create temp table demo_task (project int, name text, stage text, owner text, hours numeric, start_offset int, prio int) on commit drop;
   insert into demo_task values
-   (1,'Site survey and measurements','Done','maria',6,150,1), (1,'Space plan: floors 3 and 4','Done','maria',16,140,2), (1,'Client sign-off on layout','Done','maria',2,120,1),
-   (1,'Order furniture (120 workstations)','Done','will',4,110,1), (1,'Install acoustic panels','Done','will',28,80,0), (1,'Assemble sit-stand desks floor 3','Done','will',40,60,1),
-   (1,'Assemble sit-stand desks floor 4','Review','will',36,35,1), (1,'Meeting room AV installation','In Progress','will',18,20,2), (1,'IT desk setup (docking + monitors)','In Progress','sam',22,15,1),
-   (1,'Snag list walkthrough with facility manager','Backlog','maria',0,-10,0), (1,'Handover and training','Backlog','maria',0,-20,0), (1,'Final invoice and project close','Backlog','maria',0,-30,0),
-   (2,'Kick-off workshop with management','Done','sue',8,100,1), (2,'Occupancy sensor data analysis','Done','sue',20,90,0), (2,'Employee survey (450 respondents)','Done','sue',12,75,0),
-   (2,'Desk-sharing ratio recommendation','Review','sue',14,40,2), (2,'Ergonomic audit – production offices','In Progress','sue',10,25,1), (2,'Budget estimate for phase 2','In Progress','maria',4,12,1),
-   (2,'Final report and presentation','Backlog','sue',0,-14,1), (2,'Proposal for furniture roll-out','Backlog','sue',0,-25,0),
-   (3,'Choose new flooring supplier','Done','admin',3,70,0), (3,'Remove old display furniture','Done','will',12,55,0), (3,'Paint and lighting works','Done','admin',6,45,0),
-   (3,'Install lounge and meeting zones','In Progress','will',16,20,1), (3,'Coffee corner with espresso demo','In Progress','will',6,10,0), (3,'Product labels and QR codes','Review','hana',4,8,0),
-   (3,'Photo shoot for website','Backlog','sue',0,-7,0), (3,'Opening event invitations','Backlog','maria',0,-15,2), (3,'Customer opening evening','Backlog','maria',0,-28,1), (3,'Snag list','Backlog','will',0,-30,0);
+   (1,t1[1],'Done','maria',6,150,1), (1,t1[2],'Done','maria',16,140,2), (1,t1[3],'Done','maria',2,120,1),
+   (1,t1[4],'Done','will',4,110,1), (1,t1[5],'Done','will',28,80,0), (1,t1[6],'Done','will',40,60,1),
+   (1,t1[7],'Review','will',36,35,1), (1,t1[8],'In Progress','will',18,20,2), (1,t1[9],'In Progress','sam',22,15,1),
+   (1,t1[10],'Backlog','maria',0,-10,0), (1,t1[11],'Backlog','maria',0,-20,0), (1,t1[12],'Backlog','maria',0,-30,0),
+   (2,t2[1],'Done','sue',8,100,1), (2,t2[2],'Done','sue',20,90,0), (2,t2[3],'Done','sue',12,75,0),
+   (2,t2[4],'Review','sue',14,40,2), (2,t2[5],'In Progress','sue',10,25,1), (2,t2[6],'In Progress','maria',4,12,1),
+   (2,t2[7],'Backlog','sue',0,-14,1), (2,t2[8],'Backlog','sue',0,-25,0), (3,t3[1],'Done','admin',3,70,0),
+   (3,t3[2],'Done','will',12,55,0), (3,t3[3],'Done','admin',6,45,0), (3,t3[4],'In Progress','will',16,20,1),
+   (3,t3[5],'In Progress','will',6,10,0), (3,t3[6],'Review','hana',4,8,0), (3,t3[7],'Backlog','sue',0,-7,0),
+   (3,t3[8],'Backlog','maria',0,-15,2), (3,t3[9],'Backlog','maria',0,-28,1), (3,t3[10],'Backlog','will',0,-30,0);
   for r in select * from (values
-      (1, cust1 || ' – HQ office fit-out', 'Fit-out of floors 3 and 4 of the customer''s headquarters: 120 sit-stand workstations, acoustic treatment, 6 meeting rooms with AV.', cust1, 'maria', 160, -30, 520::numeric, 'at_risk'),
-      (2, cust2 || ' – Hybrid workplace study', 'Consulting assignment: hybrid-work policy, desk-sharing ratio and ergonomic audit.', cust2, 'sue', 110, -25, 160, 'on_track'),
-      (3, 'Showroom refurbishment', 'Internal project: new showroom layout at the head office, lounge and coffee demo corner.', null, 'admin', 75, -30, 120, 'on_track')) p(n, name, descr, cust, owner, started, ends, hours, status)
+      (1, cust1 || ' – ' || demo.st(p_blueprint, 'projects.0.name', 'HQ office fit-out'),
+          demo.st(p_blueprint, 'projects.0.description', 'Fit-out of floors 3 and 4 of the customer''s headquarters: 120 sit-stand workstations, acoustic treatment, 6 meeting rooms with AV.'), cust1, 'maria', 160, -30, 520::numeric, 'at_risk'),
+      (2, cust2 || ' – ' || demo.st(p_blueprint, 'projects.1.name', 'Hybrid workplace study'),
+          demo.st(p_blueprint, 'projects.1.description', 'Consulting assignment: hybrid-work policy, desk-sharing ratio and ergonomic audit.'), cust2, 'sue', 110, -25, 160, 'on_track'),
+      (3, demo.st(p_blueprint, 'projects.2.name', 'Showroom refurbishment'),
+          demo.st(p_blueprint, 'projects.2.description', 'Internal project: new showroom layout at the head office, lounge and coffee demo corner.'), null, 'admin', 75, -30, 120, 'on_track')) p(n, name, descr, cust, owner, started, ends, hours, status)
      where p.n <= v_n loop
     insert into project.project (company_id, name, description, party_id, owner_id, stage_id, visibility, allows_timesheets, billing, starts_on, ends_on, allocated_hours, status)
     values (p_company, r.name, r.descr, (select party_id from demo.customers(p_company) where name = r.cust), case r.owner when 'maria' then u_mgr when 'sue' then u_sue else u_admin end,
@@ -1622,7 +1639,7 @@ begin
     returning id into pr;
     insert into project.status_update (project_id, name, status, progress_percent, description, owner_id, date)
     values (pr, 'Monthly update', r.status, case when r.status = 'at_risk' then 55 else 60 end,
-            case when r.status = 'at_risk' then 'Floor 4 desks delayed by two weeks: supplier backorder on 180 cm desk frames. Handover moved to early next month.'
+            case when r.status = 'at_risk' then demo.st(p_blueprint, 'projects.0.update', 'Floor 4 desks delayed by two weeks: supplier backorder on 180 cm desk frames. Handover moved to early next month.')
                  else 'On schedule. Remaining work is mostly finishing and handover.' end,
             case r.owner when 'maria' then u_mgr when 'sue' then u_sue else u_admin end, current_date - 6);
     k := 0;
@@ -1655,23 +1672,26 @@ begin
     -- work breakdown: an umbrella task over the tasks that are really its parts, milestones per phase
     if r.n = 1 then
       insert into project.task (project_id, company_id, name, stage_id, state, priority, sequence, owner_id, description)
-      select pr, p_company, 'Workstation roll-out (floors 3–4)', stage_id, 'in_progress', 1, 38, owner_id, 'Umbrella task: ordering and assembling the 120 workstations.' from project.task where project_id = pr and sequence = 60 returning id into par;
+      select pr, p_company, demo.st(p_blueprint, 'projects.0.umbrella', 'Workstation roll-out (floors 3–4)'), stage_id, 'in_progress', 1, 38, owner_id,
+             demo.st(p_blueprint, 'projects.0.umbrella_note', 'Umbrella task: ordering and assembling the 120 workstations.') from project.task where project_id = pr and sequence = 60 returning id into par;
       update project.task set parent_id = par where project_id = pr and sequence in (40, 60, 70);
-      insert into project.milestone (project_id, name, deadline) values (pr, 'Design approved', current_date - 45), (pr, 'Fit-out complete', current_date + 10), (pr, 'Handover', current_date + 30);
+      insert into project.milestone (project_id, name, deadline) values (pr, ms[1], current_date - 45), (pr, ms[2], current_date + 10), (pr, ms[3], current_date + 30);
       update project.task t set milestone_id = m.id from project.milestone m where t.project_id = pr and m.project_id = pr
-         and m.name = case when t.sequence <= 30 then 'Design approved' when t.sequence <= 90 then 'Fit-out complete' else 'Handover' end;
+         and m.name = case when t.sequence <= 30 then ms[1] when t.sequence <= 90 then ms[2] else ms[3] end;
     elsif r.n = 2 then
       insert into project.task (project_id, company_id, name, stage_id, state, priority, sequence, owner_id, description)
-      select pr, p_company, 'Field research', stage_id, 'in_progress', 0, 15, owner_id, 'Umbrella task: everything measured on site before the recommendation.' from project.task where project_id = pr and sequence = 30 returning id into par;
+      select pr, p_company, demo.st(p_blueprint, 'projects.1.umbrella', 'Field research'), stage_id, 'in_progress', 0, 15, owner_id,
+             demo.st(p_blueprint, 'projects.1.umbrella_note', 'Umbrella task: everything measured on site before the recommendation.') from project.task where project_id = pr and sequence = 30 returning id into par;
       update project.task set parent_id = par where project_id = pr and sequence in (20, 30, 50);
-      insert into project.milestone (project_id, name, deadline) values (pr, 'Research complete', current_date - 20), (pr, 'Recommendations delivered', current_date + 15);
-      update project.task t set milestone_id = m.id from project.milestone m where t.project_id = pr and m.project_id = pr and m.name = case when t.sequence <= 50 then 'Research complete' else 'Recommendations delivered' end;
+      insert into project.milestone (project_id, name, deadline) values (pr, ms2[1], current_date - 20), (pr, ms2[2], current_date + 15);
+      update project.task t set milestone_id = m.id from project.milestone m where t.project_id = pr and m.project_id = pr and m.name = case when t.sequence <= 50 then ms2[1] else ms2[2] end;
     else
       insert into project.task (project_id, company_id, name, stage_id, state, priority, sequence, owner_id, description)
-      select pr, p_company, 'Opening event', stage_id, 'in_progress', 1, 75, owner_id, 'Umbrella task: invitations and the customer opening evening.' from project.task where project_id = pr and sequence = 90 returning id into par;
+      select pr, p_company, demo.st(p_blueprint, 'projects.2.umbrella', 'Opening event'), stage_id, 'in_progress', 1, 75, owner_id,
+             demo.st(p_blueprint, 'projects.2.umbrella_note', 'Umbrella task: invitations and the customer opening evening.') from project.task where project_id = pr and sequence = 90 returning id into par;
       update project.task set parent_id = par where project_id = pr and sequence in (80, 90);
-      insert into project.milestone (project_id, name, deadline) values (pr, 'Showroom ready', current_date + 5), (pr, 'Launch', current_date + 20);
-      update project.task t set milestone_id = m.id from project.milestone m where t.project_id = pr and m.project_id = pr and m.name = case when t.sequence <= 60 then 'Showroom ready' else 'Launch' end;
+      insert into project.milestone (project_id, name, deadline) values (pr, ms3[1], current_date + 5), (pr, ms3[2], current_date + 20);
+      update project.task t set milestone_id = m.id from project.milestone m where t.project_id = pr and m.project_id = pr and m.name = case when t.sequence <= 60 then ms3[1] else ms3[2] end;
     end if;
     v_tasks := v_tasks + 1;
   end loop;
@@ -1679,11 +1699,12 @@ begin
   update project.milestone ms set reached_at = x.done_at
     from (select m.id, coalesce(max(t.closed_at), now()) as done_at from project.milestone m join project.project p on p.id = m.project_id join project.task t on t.milestone_id = m.id
            where p.company_id = p_company group by m.id having bool_and(t.state = 'done')) x where x.id = ms.id;
-  -- a project template, ready to copy for the next fit-out
+  -- a project template, ready to copy for the next customer project
   insert into project.project (company_id, name, description, owner_id, stage_id, is_template, allows_timesheets, billing)
-  values (p_company, 'Template – office fit-out', 'Standard task list for a fit-out project.', u_mgr, p_planned, true, true, 'none') returning id into pr;
+  values (p_company, demo.st(p_blueprint, 'template.name', 'Template – office fit-out'), demo.st(p_blueprint, 'template.description', 'Standard task list for a fit-out project.'), u_mgr, p_planned, true, true, 'none') returning id into pr;
   insert into project.task (project_id, company_id, name, stage_id, sequence, allocated_hours, is_template)
-  select pr, p_company, x.name, s_backlog, x.seq, x.hours, true from (values ('Site survey', 10, 8), ('Space plan', 20, 16), ('Customer sign-off', 30, 2), ('Order and delivery', 40, 4), ('Installation', 50, 40), ('Handover', 60, 4)) x(name, seq, hours);
+  select pr, p_company, x.name, s_backlog, x.seq * 10, x.hours, true
+    from unnest(demo.stl(p_blueprint, 'template.tasks', array['Site survey', 'Space plan', 'Customer sign-off', 'Order and delivery', 'Installation', 'Handover']), array[8, 16, 2, 4, 40, 4]) with ordinality x(name, hours, seq);
   drop table demo_task;
   return jsonb_build_object('projects', v_n, 'tasks', v_tasks, 'timesheets', v_ts, 'milestones', (select count(*) from project.milestone m join project.project p on p.id = m.project_id where p.company_id = p_company), 'templates', 1);
 end $$;
@@ -1750,9 +1771,9 @@ begin
           demo.fl(p_blueprint, 'batch.description', 'Everything a new colleague needs on day one, packed by our team.'), true, false, true, case when v_own then null else 2.4 end, v_cid) returning id into v_box;
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, can_sell, can_purchase, weight, company_id)
   values (demo.fl(p_blueprint, 'made.component', 'Booth frame & door kit'), 'goods', true, v_cat, v_unit, 0, false, true, case when v_own then null else 38 end, v_cid) returning id into v_frame;
-  update catalog.variant set sku = 'MFG-KIT-DESK', cost = 0 where product_id = v_kit returning id into v_kit_v;
-  update catalog.variant set sku = 'MFG-BOOTH-1P', cost = case when v_own then round(v_price * 0.54) else 1900 end, barcode = demo.ean13(id) where product_id = v_booth returning id into v_booth_v;
-  update catalog.variant set sku = 'MFG-BOX-WLC', cost = case when v_own then round(v_batch_price * 0.48, 2) else 120 end, barcode = demo.ean13(id) where product_id = v_box returning id into v_box_v;
+  update catalog.variant set sku = case when v_own then 'MFG-KIT' else 'MFG-KIT-DESK' end, cost = 0 where product_id = v_kit returning id into v_kit_v;
+  update catalog.variant set sku = case when v_own then 'MFG-MADE' else 'MFG-BOOTH-1P' end, cost = case when v_own then round(v_price * 0.54) else 1900 end, barcode = demo.ean13(id) where product_id = v_booth returning id into v_booth_v;
+  update catalog.variant set sku = case when v_own then 'MFG-BATCH' else 'MFG-BOX-WLC' end, cost = case when v_own then round(v_batch_price * 0.48, 2) else 120 end, barcode = demo.ean13(id) where product_id = v_box returning id into v_box_v;
   update catalog.variant set sku = 'CMP-FRAME-KIT', cost = case when v_own then round(v_price * 0.14) else 480 end, barcode = demo.ean13(id) where product_id = v_frame returning id into v_frame_v;
   if v_sup is not null then
     insert into catalog.supplier_price (party_id, product_id, price, currency_id, min_qty, lead_days, sequence, supplier_sku) values (v_sup, v_frame, case when v_own then round(v_price * 0.14) else 480 end, (select id from core.currency where code = 'EUR'), 0, 21, 1, 'FRM-KIT-01');
@@ -1762,14 +1783,14 @@ begin
   -- work centres and bills of materials
   insert into mfg.work_center (company_id, name, code, capacity, efficiency_percent, cost_per_hour, setup_minutes, cleanup_minutes, oee_target) values (p_company, demo.fl(p_blueprint, 'lines.0.stations.0.name', 'Assembly line'), demo.fl(p_blueprint, 'lines.0.stations.0.code', 'ASM'), 2, 95, 60, 15, 10, 85) returning id into wc_asm;
   insert into mfg.work_center (company_id, name, code, capacity, cost_per_hour, setup_minutes, cleanup_minutes) values (p_company, demo.fl(p_blueprint, 'lines.0.stations.2.name', 'Packing station'), demo.fl(p_blueprint, 'lines.0.stations.2.code', 'PCK'), 1, 35, 5, 5) returning id into wc_pack;
-  insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id) values (p_company, v_kit, 'BOM-KIT-DESK', 'kit', 1, v_unit) returning id into b_kit;
+  insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id) values (p_company, v_kit, case when v_own then 'BOM-KIT' else 'BOM-KIT-DESK' end, 'kit', 1, v_unit) returning id into b_kit;
   insert into mfg.bom_line (bom_id, variant_id, quantity, unit_id, sequence) values (b_kit, c_desk, 1, v_unit, 10), (b_kit, c_chair, 1, v_unit, 20), (b_kit, c_arm, 1, v_unit, 30);
-  insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id, consumption, lead_days) values (p_company, v_booth, 'BOM-BOOTH', 'manufacture', 1, v_unit, 'warning', 5) returning id into b_booth;
+  insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id, consumption, lead_days) values (p_company, v_booth, case when v_own then 'BOM-MADE' else 'BOM-BOOTH' end, 'manufacture', 1, v_unit, 'warning', 5) returning id into b_booth;
   insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, demo.fl(p_blueprint, 'made.steps.0', 'Frame assembly'), wc_asm, 10, 90, case when v_own then null else 'Bolt the frame kit, fit the door and the ventilation unit.' end) returning id into op1;
   insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, demo.fl(p_blueprint, 'made.steps.1', 'Panel mounting'), wc_asm, 20, 60, case when v_own then null else 'Mount six felt panels, cable the worktop.' end) returning id into op2;
   insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes, instructions) values (b_booth, demo.fl(p_blueprint, 'made.steps.2', 'Quality check'), wc_asm, 30, 20, case when v_own then null else 'Door seal, light, ventilation, acoustic test.' end) returning id into op3;
   insert into mfg.bom_line (bom_id, variant_id, quantity, unit_id, sequence, operation_id) values (b_booth, v_frame_v, 1, v_unit, 10, op1), (b_booth, c_panel, 6, v_unit, 20, op2), (b_booth, c_dock, 1, v_unit, 30, op2);
-  insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id, consumption) values (p_company, v_box, 'BOM-BOX-10', 'manufacture', 10, v_unit, 'strict') returning id into b_box;
+  insert into mfg.bom (company_id, product_id, code, type, quantity, unit_id, consumption) values (p_company, v_box, case when v_own then 'BOM-BATCH' else 'BOM-BOX-10' end, 'manufacture', 10, v_unit, 'strict') returning id into b_box;
   insert into mfg.bom_operation (bom_id, name, work_center_id, sequence, duration_minutes) values (b_box, demo.fl(p_blueprint, 'batch.step', 'Packing'), wc_pack, 10, 40) returning id into op4;
   insert into mfg.bom_line (bom_id, variant_id, quantity, unit_id, sequence, operation_id) values (b_box, c_note, 10, v_unit, 10, op4), (b_box, c_pen, 10, v_unit, 20, op4), (b_box, c_org, 10, v_unit, 30, op4), (b_box, c_head, 10, v_unit, 40, op4);
   insert into mfg.bom_byproduct (bom_id, variant_id, quantity, unit_id, cost_share_percent) select b_booth, va.id, 1, v_unit, 2 from catalog.variant va where va.id = c_org and c_org <> c_dock limit 1;
@@ -1845,9 +1866,13 @@ begin
   values (p_company, case when v_own then 'Intermittent fault, to inspect' else 'Labels smudged, print head to clean' end, eq, 'corrective', st_new, 0, v_will, v_will, 'Warehouse',
           case when v_own then 'Stops now and then during the shift.' else 'Every third label is unreadable.' end);
   insert into mfg.equipment (company_id, name, category, serial_no, model, owner_id, technician_id, team, location, cost, effective_on, warranty_until, scrapped_on, active)
-  values (p_company, 'Espresso machine – showroom (old)', 'Showroom', 'ESP-' || (20 + p_company), 'Jura X8', v_admin, v_will, 'Facilities', 'Showroom', 2400, current_date - 1500, current_date - 770, current_date - 30, false) returning id into eq;
+  values (p_company, case when v_own then v_machine || ' (old)' else 'Espresso machine – showroom (old)' end, case when v_own then 'Workshop' else 'Showroom' end, 'ESP-' || (20 + p_company),
+          case when v_own then null else 'Jura X8' end, v_admin, v_will, case when v_own then 'Workshop' else 'Facilities' end, case when v_own then 'Workshop' else 'Showroom' end,
+          2400, current_date - 1500, current_date - 770, current_date - 30, false) returning id into eq;
   insert into mfg.maintenance_request (company_id, name, equipment_id, kind, stage_id, priority, owner_id, requested_by, team, closed_at, description)
-  values (p_company, 'Boiler failure – beyond economic repair', eq, 'corrective', st_scrap, 1, v_admin, v_admin, 'Facilities', (current_date - 30)::timestamptz + interval '16 hours', 'Replaced by the Espresso Machine Pro from stock.');
+  values (p_company, case when v_own then 'Worn out – beyond economic repair' else 'Boiler failure – beyond economic repair' end, eq, 'corrective', st_scrap, 1, v_admin, v_admin,
+          case when v_own then 'Workshop' else 'Facilities' end, (current_date - 30)::timestamptz + interval '16 hours',
+          case when v_own then 'Replaced by the new ' || lower(v_machine) || '.' else 'Replaced by the Espresso Machine Pro from stock.' end);
   -- the plant floor: one plant in Brussels time with a line the two stations sit on, two shifts, the reasons a station stops
   insert into mfg.plant (company_id, name, code, warehouse_id, timezone, address) values (p_company, demo.fl(p_blueprint, 'plant.name', 'Antwerp plant'), demo.fl(p_blueprint, 'plant.code', 'ANT'), w.id, v_tz,
           demo.fl(p_blueprint, 'plant.city', 'Noorderlaan 140, 2030 Antwerpen')) returning id into v_plant;
@@ -1949,7 +1974,7 @@ create function demo.seed_pos(p_company bigint, p_blueprint jsonb) returns jsonb
 declare
   w inventory.warehouse := demo.warehouse(p_company); pm_cash bigint; pm_card bigint; pm_acct bigint; cfg bigint; ses bigint; o bigint; i int; k int; v_n int := demo.n(p_blueprint, 'pos_tickets', 20);
   items bigint[]; cat_cof bigint; cat_sup bigint; v_lines jsonb; v_total numeric; v_cash boolean; v_party bigint; v_day date; v_cashj accounting.journal; v_tickets int := 0; v_refund bigint; v_invoiced int := 0;
-  contacts bigint[]; v_team bigint; v_entry bigint; v_rec int := 0; v_cashier bigint := coalesce(demo.user_by_role(p_company, 'pos_user'), demo.admin(p_company));
+  contacts bigint[]; v_team bigint; v_entry bigint; v_rec int := 0; v_cashier bigint := coalesce(demo.user_by_role(p_company, 'pos_user'), demo.admin(p_company)); r record;
 begin
   if w.id is null then return jsonb_build_object('tickets', 0); end if;
   perform demo.as_user(v_cashier);   -- sessions and tickets belong to the cashier who opened them
@@ -1957,24 +1982,41 @@ begin
   insert into pos.payment_method (company_id, name, kind, journal_id, sequence) values (p_company, 'Cash', 'cash', v_cashj.id, 10) returning id into pm_cash;
   insert into pos.payment_method (company_id, name, kind, journal_id, terminal, sequence) values (p_company, 'Card terminal', 'bank', demo.journal(p_company, 'BNK'), 'adyen', 20) returning id into pm_card;
   insert into pos.payment_method (company_id, name, kind, sequence) values (p_company, 'Customer account', 'pay_later', 30) returning id into pm_acct;
-  insert into pos.category (name, sequence, color) values ('Coffee & tea', 10, 2) returning id into cat_cof;
-  insert into pos.category (name, sequence, color) values ('Office supplies', 20, 5) returning id into cat_sup;
-  update catalog.product p set is_pos_available = true, pos_category_ids = array[case when c.name = 'Coffee & Pantry' then cat_cof else cat_sup end]
-    from catalog.category c where c.id = p.category_id and p.id in (select id from demo.products(p_company)) and (p.is_pos_available or c.name in ('Coffee & Pantry','Office Supplies')) and p.kind = 'goods';
+  if jsonb_typeof(p_blueprint #> '{story,pos,categories}') = 'array' then
+    -- the business's own screen categories, each with the products it files there: the till sells those and nothing else,
+    -- one product per name (a product made in the workshop may share its name with the catalogue's)
+    update catalog.product set is_pos_available = false where id in (select id from demo.products(p_company));
+    for r in select x ->> 'name' as name, x -> 'products' as products, ord from jsonb_array_elements(p_blueprint #> '{story,pos,categories}') with ordinality x(x, ord) loop
+      insert into pos.category (name, sequence, color) values (r.name, r.ord * 10, (r.ord * 3 % 10)::smallint) returning id into cat_cof;
+      update catalog.product p set is_pos_available = true, pos_category_ids = array[cat_cof]
+       where p.id in (select min(id) from demo.products(p_company) group by name) and p.name in (select jsonb_array_elements_text(r.products));
+    end loop;
+  elsif p_blueprint ? 'products' then
+    -- a business of its own without a story: its goods, under a name that fits any trade
+    insert into pos.category (name, sequence, color) values ('Products', 10, 2) returning id into cat_cof;
+    update catalog.product p set is_pos_available = true, pos_category_ids = array[cat_cof]
+     where p.id in (select id from demo.products(p_company)) and p.can_sell and p.kind = 'goods';
+  else
+    insert into pos.category (name, sequence, color) values ('Coffee & tea', 10, 2) returning id into cat_cof;
+    insert into pos.category (name, sequence, color) values ('Office supplies', 20, 5) returning id into cat_sup;
+    update catalog.product p set is_pos_available = true, pos_category_ids = array[case when c.name = 'Coffee & Pantry' then cat_cof else cat_sup end]
+      from catalog.category c where c.id = p.category_id and p.id in (select id from demo.products(p_company)) and (p.is_pos_available or c.name in ('Coffee & Pantry','Office Supplies')) and p.kind = 'goods';
+  end if;
   select array_agg(va.id order by va.id) into items from demo.products(p_company) p join catalog.variant va on va.product_id = p.id and va.active where p.is_pos_available and p.sales_price < 800;
   if items is null then select array_agg(va.id order by p.sales_price) into items from demo.products(p_company) p join catalog.variant va on va.product_id = p.id and va.active where p.kind = 'goods' limit 8; end if;
   if items is null then return jsonb_build_object('tickets', 0); end if;   -- a services business has nothing to sell over the counter
   update catalog.product set is_pos_available = true where id in (select product_id from catalog.variant where id = any(items));
   select id into v_team from crm.team where company_id = p_company order by sequence limit 1;
   insert into pos.register (company_id, name, warehouse_id, sale_journal_id, payment_method_ids, team_id, receipt_header, receipt_footer, settings)
-  values (p_company, 'Showroom shop', w.id, demo.journal(p_company, 'INV'), array[pm_cash, pm_card, pm_acct], v_team,
-          (select name from core.company where id = p_company) || ' – showroom', 'Thank you for your visit. Returns within 14 days with this receipt.',
+  values (p_company, demo.st(p_blueprint, 'pos.register', case when p_blueprint ? 'products' then 'Shop counter' else 'Showroom shop' end), w.id, demo.journal(p_company, 'INV'), array[pm_cash, pm_card, pm_acct], v_team,
+          (select name from core.company where id = p_company) || ' – ' || demo.st(p_blueprint, 'pos.receipt', case when p_blueprint ? 'products' then 'shop' else 'showroom' end),
+          demo.st(p_blueprint, 'pos.footer', 'Thank you for your visit. Returns within 14 days with this receipt.'),
           '{"tips": false, "cash_rounding": 0.05, "bills": [5, 10, 20, 50, 100], "print_receipt": true}') returning id into cfg;
   select coalesce(array_agg(demo.contact_of(party_id)), '{}') into contacts from demo.customers(p_company) where cc = demo.company_cc(p_company);
 
   -- a session nine days ago, closed and posted
   v_day := current_date - 9;
-  ses := pos.session_open(cfg, 150, 'Float counted by the showroom host.');
+  ses := pos.session_open(cfg, 150, demo.st(p_blueprint, 'pos.float_note', 'Float counted by the showroom host.'));
   perform demo.dated('pos.session', ses, v_day);
   for i in 1 .. v_n loop
     v_lines := '[]';
@@ -1984,7 +2026,7 @@ begin
     v_party := case when i % 3 = 0 and cardinality(contacts) > 0 then contacts[1 + i % cardinality(contacts)] end;
     v_cash := i % 2 = 0;
     insert into pos.sale (session_id, party_id, service, source, ordered_at, note)
-    values (ses, v_party, 'counter', case when i % 9 = 0 then 'kiosk' else 'pos' end, v_day::timestamp + make_interval(hours => 9 + (i * 23) % 9, mins => (i * 17) % 60), case when i = 4 then 'Gift wrapping' end) returning id into o;
+    values (ses, v_party, 'counter', case when i % 9 = 0 then 'kiosk' else 'pos' end, v_day::timestamp + make_interval(hours => 9 + (i * 23) % 9, mins => (i * 17) % 60), case when i = 4 then demo.st(p_blueprint, 'pos.ticket_note', 'Gift wrapping') end) returning id into o;
     insert into pos.sale_line (sale_id, variant_id, quantity, discount) select o, (l ->> 'variant_id')::bigint, (l ->> 'quantity')::numeric, (l ->> 'discount')::numeric from jsonb_array_elements(v_lines) l;
     if i = 6 and v_party is not null then update pos.sale set to_invoice = true where id = o; v_invoiced := v_invoiced + 1; end if;
     select gross_total into v_total from pos.sale where id = o;
@@ -2475,9 +2517,9 @@ begin
     if r.id % 4 = 1 then
       v_at := demo.ts(r.d + 1);
       insert into comms.message (entity, entity_id, kind, author_id, body, body_format, sent_at, created_at, company_id)
-      values ('sales.sales_order', r.id, 'note', v_owner_party, demo.pick(array['Customer asked for delivery before the end of the month — checked with the warehouse, stock is fine.',
+      values ('sales.sales_order', r.id, 'note', v_owner_party, demo.pick(demo.stl(p_blueprint, 'chatter.order_notes', array['Customer asked for delivery before the end of the month — checked with the warehouse, stock is fine.',
               'Margin is thin on this one; the 10% discount was approved.', 'Competitor offered 5% less on the chairs, we held our price because installation is included.',
-              'Credit check OK. Payment history good.', 'Call the facility manager before delivery, the building has restricted access.', 'Upsell opportunity: they are moving a second site next year.']),
+              'Credit check OK. Payment history good.', 'Call the facility manager before delivery, the building has restricted access.', 'Upsell opportunity: they are moving a second site next year.'])),
               'text', v_at, v_at, p_company);
       v_msgs := v_msgs + 1;
     end if;
@@ -2489,14 +2531,14 @@ begin
     v_at := demo.ts(r.created + 3);
     insert into comms.follower (entity, entity_id, party_id) values ('crm.lead', r.id, v_author) on conflict do nothing;
     insert into comms.message (entity, entity_id, kind, author_id, body, body_format, sent_at, created_at, company_id)
-    values ('crm.lead', r.id, 'note', v_author, demo.pick(array['First call done. Decision maker is the CFO, budget is confirmed for Q2.', 'They visited the showroom and liked the sit-stand desks and the acoustic panels.',
+    values ('crm.lead', r.id, 'note', v_author, demo.pick(demo.stl(p_blueprint, 'chatter.lead_notes', array['First call done. Decision maker is the CFO, budget is confirmed for Q2.', 'They visited the showroom and liked the sit-stand desks and the acoustic panels.',
             'Sent the reference list. Follow up next Tuesday.', 'Tender published — deadline in three weeks. Need the ergonomic certificates.', 'Price is the main concern; propose the leasing option.',
-            'Met at the facility management fair. Warm lead.']), 'text', v_at, v_at, p_company);
+            'Met at the facility management fair. Warm lead.'])), 'text', v_at, v_at, p_company);
     v_msgs := v_msgs + 1;
     if r.party_id is not null and r.id % 4 = 0 then
       v_at := demo.ts(r.created + 6);
       insert into comms.message (entity, entity_id, kind, author_id, subject, body, body_format, sent_at, created_at, company_id)
-      values ('crm.lead', r.id, 'email_out', v_author, 'Follow-up on our meeting', '<p>Thank you for your time yesterday. As promised, here is a first budget estimate and the product sheets. Happy to arrange a showroom visit.</p>', 'html', v_at, v_at, p_company);
+      values ('crm.lead', r.id, 'email_out', v_author, 'Follow-up on our meeting', '<p>' || demo.st(p_blueprint, 'chatter.follow_up', 'Thank you for your time yesterday. As promised, here is a first budget estimate and the product sheets. Happy to arrange a showroom visit.') || '</p>', 'html', v_at, v_at, p_company);
       v_msgs := v_msgs + 1;
     end if;
   end loop;
@@ -2528,7 +2570,8 @@ begin
   for r in select p.id, b.at::date as d, p.state from mfg.production_order p join demo.backdate b on b.entity = 'mfg.production_order' and b.entity_id = p.id where p.company_id = p_company and p.kind = 'manufacture' and p.state in ('done','in_progress') loop
     v_at := demo.ts(r.d + 1);
     insert into comms.message (entity, entity_id, kind, author_id, body, body_format, sent_at, created_at, company_id)
-    values ('mfg.production_order', r.id, 'note', will_p, case r.state when 'done' then 'Quality check passed; booths wrapped and labelled for the customer.' else 'Waiting for the headsets from receiving before the packing can finish.' end, 'text', v_at, v_at, p_company);
+    values ('mfg.production_order', r.id, 'note', will_p, case r.state when 'done' then demo.st(p_blueprint, 'chatter.production_done', 'Quality check passed; booths wrapped and labelled for the customer.')
+                                                               else demo.st(p_blueprint, 'chatter.production_waiting', 'Waiting for the headsets from receiving before the packing can finish.') end, 'text', v_at, v_at, p_company);
     v_msgs := v_msgs + 1;
   end loop;
   for r in select m.id from mfg.maintenance_request m where m.company_id = p_company and m.kind = 'corrective' order by m.id limit 2 loop
@@ -2617,7 +2660,8 @@ begin
 
   -- calendar: the meetings behind some of those activities
   insert into comms.calendar_event (name, description, period, location, owner_id, entity, entity_id, company_id, reminders)
-  select 'Showroom visit – ' || c.name, 'Walk through the new lounge range and the sit-stand desks.', tstzrange(demo.ts(current_date + 3), demo.ts(current_date + 3) + interval '90 minutes'), 'Showroom', u_mgr, 'core.party', c.party_id, p_company, array[interval '1 day', interval '30 minutes']
+  select demo.st(p_blueprint, 'calendar.visit', 'Showroom visit') || ' – ' || c.name, demo.st(p_blueprint, 'calendar.visit_note', 'Walk through the new lounge range and the sit-stand desks.'),
+         tstzrange(demo.ts(current_date + 3), demo.ts(current_date + 3) + interval '90 minutes'), demo.st(p_blueprint, 'calendar.location', 'Showroom'), u_mgr, 'core.party', c.party_id, p_company, array[interval '1 day', interval '30 minutes']
     from demo.customers(p_company) c order by c.idx limit 1 returning id into v_cal;
   insert into comms.calendar_attendee (event_id, party_id, status) select v_cal, x, 'accepted' from unnest(array[mgr_p, demo.contact_of(v_key)]) x on conflict do nothing;
   insert into comms.calendar_event (name, period, location, owner_id, company_id, rrule) values ('Weekly sales meeting', tstzrange(date_trunc('week', now()) + interval '9 hours', date_trunc('week', now()) + interval '10 hours'), 'Meeting room 1', u_mgr, p_company, 'FREQ=WEEKLY;BYDAY=MO') returning id into v_cal;

@@ -17,6 +17,7 @@
     "hr_ops",
     "project",
     "mfg",
+    "pos",
     "workflows"
   ],
   "products": [
@@ -193,6 +194,167 @@
       "changeover": "switching from city to cargo wheels",
       "material": "battery cells from Voltcell",
       "planned": "monthly calibration of the torque tools"
+    }
+  },
+  "story": {
+    "pos": {
+      "register": "Ghent bike shop",
+      "receipt": "bike shop",
+      "footer": "Ride safe! Returns within 14 days with this receipt; the first service check is on us.",
+      "float_note": "Float counted when the shop opened.",
+      "ticket_note": "Fitted while the customer waited",
+      "categories": [
+        {
+          "name": "E-bikes",
+          "products": [
+            "Brightspoke City e-bike",
+            "Brightspoke Cargo e-bike",
+            "Brightspoke Fold e-bike"
+          ]
+        },
+        {
+          "name": "Accessories",
+          "products": [
+            "Spare battery 500 Wh",
+            "Child seat kit",
+            "Pannier bag set",
+            "Smart lock"
+          ]
+        },
+        {
+          "name": "Workshop",
+          "products": [
+            "Annual service"
+          ]
+        }
+      ]
+    },
+    "projects": [
+      {
+        "name": "cargo e-bike fleet roll-out",
+        "description": "Twelve cargo e-bikes for the courier fleet: boxes and branding fitted, GPS trackers, rider training and a maintenance contract.",
+        "update": "The last six cargo bikes are two weeks late: the battery supplier is on backorder. Handover moved to early next month.",
+        "tasks": [
+          "Route and load survey with the dispatchers",
+          "Spec sheet: box, battery and gearing",
+          "Customer sign-off on the spec",
+          "Order frames and batteries (12 bikes)",
+          "Fit cargo boxes and company branding",
+          "Assemble cargo bikes 1–6",
+          "Assemble cargo bikes 7–12",
+          "Fit GPS trackers and smart locks",
+          "Set up the fleet maintenance contract",
+          "Test ride with the riders",
+          "Handover and rider training",
+          "Final invoice and project close"
+        ],
+        "umbrella": "Fleet build (12 cargo bikes)",
+        "umbrella_note": "Umbrella task: ordering and assembling the twelve cargo bikes.",
+        "milestones": [
+          "Spec approved",
+          "Fleet built",
+          "Handover"
+        ]
+      },
+      {
+        "name": "bike-to-work study",
+        "description": "Advisory assignment: commuting survey, an e-bike leasing policy and a test-ride week for the staff.",
+        "tasks": [
+          "Kick-off with HR and facilities",
+          "Commute distance analysis",
+          "Staff survey (180 respondents)",
+          "Leasing policy recommendation",
+          "Bike parking and charging audit",
+          "Budget estimate for the leasing scheme",
+          "Final report and presentation",
+          "Proposal for the test-ride week"
+        ],
+        "umbrella": "Commute research",
+        "umbrella_note": "Umbrella task: everything measured before the recommendation.",
+        "milestones": [
+          "Research complete",
+          "Recommendations delivered"
+        ]
+      },
+      {
+        "name": "Shop refurbishment",
+        "description": "Internal project: a new layout for the Ghent shop, a test-ride corner and a faster service counter.",
+        "tasks": [
+          "Choose new flooring supplier",
+          "Remove old display racks",
+          "Paint and lighting works",
+          "Build the test-ride corner",
+          "Service counter with a repair stand",
+          "Product labels and QR codes",
+          "Photo shoot for website",
+          "Opening event invitations",
+          "Customer opening evening",
+          "Snag list"
+        ],
+        "umbrella": "Opening event",
+        "umbrella_note": "Umbrella task: invitations and the customer opening evening.",
+        "milestones": [
+          "Shop ready",
+          "Launch"
+        ]
+      }
+    ],
+    "template": {
+      "name": "Template – fleet roll-out",
+      "description": "Standard task list for a business fleet.",
+      "tasks": [
+        "Route survey",
+        "Spec sheet",
+        "Customer sign-off",
+        "Order and delivery",
+        "Assembly and fitting",
+        "Handover and training"
+      ]
+    },
+    "quote_template": {
+      "name": "Fleet starter pack",
+      "note": "Standard offer for a business fleet: our main models, delivered ready to ride."
+    },
+    "recruiting": {
+      "description": "You grow a portfolio of business fleets in the region and work closely with the workshop on fleet roll-outs."
+    },
+    "crm": {
+      "lead_notes": [
+        "Decision expected after the board meeting.",
+        "Budget approved, comparing three bike shops.",
+        "Needs the bikes before the spring season.",
+        "Asked for a test ride at the shop.",
+        "Fleet contract possible if the pilot bikes work out."
+      ]
+    },
+    "chatter": {
+      "lead_notes": [
+        "First call done. Decision maker is the CFO, budget is confirmed for Q2.",
+        "They test-rode the cargo e-bike at the shop and loved it.",
+        "Sent the reference list. Follow up next Tuesday.",
+        "Tender published — deadline in three weeks. Need the battery safety certificates.",
+        "Price is the main concern; propose the leasing option.",
+        "Met at the cycling trade fair. Warm lead."
+      ],
+      "follow_up": "Thank you for your time yesterday. As promised, here is a first budget estimate and the spec sheets. Happy to book a test ride at the shop.",
+      "order_notes": [
+        "Customer asked for delivery before the end of the month — checked with the warehouse, stock is fine.",
+        "Margin is thin on this one; the 10% discount was approved.",
+        "Competitor offered 5% less on the cargo bikes, we held our price because the first service is included.",
+        "Credit check OK. Payment history good.",
+        "Riders pick the bikes up at the shop; book a fitting slot for each of them.",
+        "Upsell opportunity: they open a second depot next year."
+      ],
+      "production_done": "Test ride passed; bikes wrapped and labelled for the customer.",
+      "production_waiting": "Waiting for the battery cells from receiving before the drivetrain station can finish."
+    },
+    "calendar": {
+      "visit": "Test ride",
+      "visit_note": "Test rides on the city and cargo e-bikes, then a look at the fleet service plan.",
+      "location": "Ghent bike shop"
+    },
+    "inventory": {
+      "loan": "Demo bikes on loan for a test week"
     }
   }
 }
