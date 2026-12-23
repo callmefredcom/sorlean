@@ -977,7 +977,7 @@ def build(domains, title_suffix=""):
     comps["schemas"].update(dict(sorted(schemas.items())))
     spec = {
         "openapi": "3.1.0",
-        "info": {"title": "SORlean API" + title_suffix, "version": "0.2.0", "description": INTRO,
+        "info": {"title": "SORlean API" + title_suffix, "version": "0.3.0", "description": INTRO,
                  "license": {"name": "MIT", "identifier": "MIT"}},
         "servers": [{"url": "https://erp.example.com/api/v1", "description": "Replace with your deployment."}],
         "security": [{"apiKey": []}],

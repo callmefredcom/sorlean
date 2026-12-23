@@ -132,6 +132,9 @@ begin
   perform pg_temp.eq(accounting.vat_filing_mark_accepted(f, 'ACK-9'), 'VAT 2031-Q2', 'submitted return accepted');
   perform pg_temp.eq((select state || '/' || reference from accounting.vat_filing where id = f), 'accepted/ACK-9', 'acceptance recorded');
   perform pg_temp.fails(format($q$select accounting.vat_filing_mark_accepted(%s)$q$, f2), 'filing_not_submitted', 'a draft cannot be accepted');
+  perform pg_temp.fails(format('delete from accounting.vat_filing where id = %s', f), 'filing_not_draft', 'an accepted return cannot be deleted');
+  delete from accounting.vat_filing where id = f2;
+  perform pg_temp.eq((select count(*) from accounting.vat_filing where id = f2), 0::bigint, 'a draft return can be deleted');
   perform pg_temp.doc(be, 'customer_invoice', c_be, '2031-07-02', 10);
   perform pg_temp.eq(true, true, 'entries after the tax lock date still post');
 end $$;

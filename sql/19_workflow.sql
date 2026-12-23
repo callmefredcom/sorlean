@@ -274,21 +274,76 @@ begin
 end $$;
 comment on function core.filter_predicate(text, jsonb) is 'Compiles a structured filter in the API grammar (eq ne gt gte lt lte in like ilike is_null contains overlaps; and/or/not) to a SQL predicate over the record alias r. Unknown columns or operators raise unknown_column / unknown_operator.';
 
-create function core.workflow_eval(p_entity text, p_entity_id bigint, p_filter jsonb, p_sql text, p_payload jsonb default '{}') returns boolean
-language plpgsql as $$
-declare v_pred text; v_ok boolean;
+-- A raw SQL condition runs as erp_condition, a role with nothing but the API's rights (member of erp_api): row-level
+-- security and column grants apply to it as to the user it is evaluated for, inside a read-only bracket
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'erp_condition') then
+    create role erp_condition nologin in role erp_api;
+  end if;
+end $$;
+
+create function core.workflow_condition(p_entity text, p_entity_id bigint, p_sql text, p_payload jsonb) returns boolean
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare v_ok boolean;
 begin
-  v_pred := nullif(concat_ws(' and ', case when p_filter is not null and p_filter <> 'null'::jsonb then '(' || core.filter_predicate(p_entity, p_filter) || ')' end,
-                                      case when nullif(btrim(p_sql), '') is not null then '(' || p_sql || ')' end), '');
-  if v_pred is null then return true; end if;
-  execute format('select exists (select 1 from %s r, (select $2::jsonb as payload) e where r.id = $1 and (%s))', p_entity::regclass, v_pred)
+  if p_entity_id is null then   -- compile only
+    execute format('select 1 from %s r, (select ''{}''::jsonb as payload) e where (%s) limit 0', p_entity::regclass, p_sql);
+    return false;
+  end if;
+  execute format('select exists (select 1 from %s r, (select $2::jsonb as payload) e where r.id = $1 and (%s))', p_entity::regclass, p_sql)
      into v_ok using p_entity_id, coalesce(p_payload, '{}');
   return v_ok;
 end $$;
-comment on function core.workflow_eval(text, bigint, jsonb, text, jsonb) is 'Evaluates a structured and/or raw condition on one record (alias r; the event payload as e.payload). No condition = true.';
+alter function core.workflow_condition(text, bigint, text, jsonb) owner to erp_condition;
+revoke execute on function core.workflow_condition(text, bigint, text, jsonb) from public;
+grant execute on function core.workflow_condition(text, bigint, text, jsonb) to current_user;
+comment on function core.workflow_condition(text, bigint, text, jsonb) is 'Internal: evaluates a raw SQL condition on one record (alias r; the event payload as e.payload) as the role erp_condition, so only what the API may read is read. Called by core.workflow_sql_run, which sets who it is evaluated for; NULL p_entity_id only compiles it.';
+
+create function core.workflow_sql_run(p_entity text, p_entity_id bigint, p_sql text, p_payload jsonb, p_user_id bigint, p_company_id bigint) returns boolean
+language plpgsql as $$
+-- the condition sees what p_user_id sees in p_company_id, writes nothing, and acts on nobody's trust: the identity,
+-- the read-only mode and the open trust brackets are taken for the call and given back by rolling the block back
+declare v_ok boolean; v_state text; v_msg text;
+begin
+  begin
+    delete from core.trusted_call where xid = pg_current_xact_id_if_assigned();
+    perform set_config('app.user_id', coalesce(p_user_id::text, ''), true), set_config('app.company_ids', coalesce(p_company_id::text, ''), true),
+            set_config('transaction_read_only', 'on', true);
+    v_ok := core.workflow_condition(p_entity, p_entity_id, p_sql, p_payload);
+    raise exception using errcode = 'ERP0R';
+  exception
+    when sqlstate 'ERP0R' then null;
+    when others then
+      get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+      -- only compiling (no record) tells the error's text, which then names no data; evaluating tells the error's code alone
+      perform core.fail('invalid_condition', case when p_entity_id is null then v_msg else format('the condition failed (SQLSTATE %s)', v_state) end,
+                        'Write a boolean expression over the record alias r, e.g. r.gross_total > 1000.');
+  end;
+  return v_ok;
+end $$;
+comment on function core.workflow_sql_run(text, bigint, text, jsonb, bigint, bigint) is 'Evaluates a raw SQL condition read-only, with the rights of a user within one company (core.workflow_condition). Errors are invalid_condition; only those of compiling it (NULL p_entity_id) carry their text.';
+
+create function core.workflow_eval(p_entity text, p_entity_id bigint, p_filter jsonb, p_sql text, p_payload jsonb default '{}', p_workflow_id bigint default null) returns boolean
+language plpgsql as $$
+declare v_ok boolean; w core.workflow;
+begin
+  if p_filter is not null and p_filter <> 'null'::jsonb then
+    execute format('select exists (select 1 from %s r where r.id = $1 and (%s))', p_entity::regclass, core.filter_predicate(p_entity, p_filter))
+       into v_ok using p_entity_id;
+    if not v_ok then return false; end if;
+  end if;
+  if nullif(btrim(p_sql), '') is null then return true; end if;
+  -- the raw part: with the rights of the person whose request is running (with nobody signed in, a scheduled job, the
+  -- workflow's owner), within the workflow's company; with nobody to evaluate it for, it does not hold
+  select * into w from core.workflow where id = p_workflow_id;
+  if coalesce(core.uid(), w.owner_id) is null then return false; end if;
+  return core.workflow_sql_run(p_entity, p_entity_id, p_sql, p_payload, coalesce(core.uid(), w.owner_id), coalesce(w.company_id, core.company_id()));
+end $$;
+comment on function core.workflow_eval(text, bigint, jsonb, text, jsonb, bigint) is 'Evaluates a structured and/or raw condition on one record (alias r; the event payload as e.payload). The structured part is compiled (core.filter_predicate); the raw part runs read-only with the current user''s rights (with nobody signed in, the workflow''s owner''s) within the workflow''s company. No condition = true.';
 
 create function core.workflow_sql_check(p_entity text, p_sql text, p_field text) returns void language plpgsql as $$
--- raw predicates: core administrators only (unless copied by core.workflow_new_version), one expression, dry-run against the table
+-- raw predicates: core administrators only (unless copied by core.workflow_new_version), one expression, compiled with the API's rights
+declare v_msg text;
 begin
   if nullif(btrim(p_sql), '') is null then return; end if;
   if coalesce(current_setting('app.workflow_copy', true), '') <> 'on' and not (core.is_maintenance() or core.perm_scope('core', 'admin') is not null) then
@@ -298,9 +353,11 @@ begin
     perform core.fail('invalid_condition', format('%s must be a single boolean expression', p_field), 'No statements, data changes or configuration calls.', p_field);
   end if;
   begin
-    execute format('select 1 from %s r, (select ''{}''::jsonb as payload) e where false and (%s)', p_entity::regclass, p_sql);
-  exception when others then
-    perform core.fail('invalid_condition', format('%s does not compile: %s', p_field, sqlerrm), 'Write a boolean expression over the record alias r, e.g. r.gross_total > 1000.', p_field);
+    perform core.workflow_sql_run(p_entity, null, p_sql, '{}', core.uid(), core.company_id());
+  exception when sqlstate 'ERP01' then
+    get stacked diagnostics v_msg = message_text;
+    perform core.fail('invalid_condition', format('%s does not compile: %s', p_field, regexp_replace(v_msg, '^invalid_condition: ', '')),
+                      'Write a boolean expression over the record alias r, e.g. r.gross_total > 1000.', p_field);
   end;
 end $$;
 
@@ -560,7 +617,7 @@ begin
       update core.workflow_run set current_step_run_id = sr.id where id = r.id;
     end if;
     select * into s from core.workflow_step where id = sr.step_id;
-    if (s.skip_filter is not null or nullif(btrim(s.skip_sql), '') is not null) and core.workflow_eval(r.entity, r.entity_id, s.skip_filter, s.skip_sql) then
+    if (s.skip_filter is not null or nullif(btrim(s.skip_sql), '') is not null) and core.workflow_eval(r.entity, r.entity_id, s.skip_filter, s.skip_sql, '{}', w.id) then
       perform core.workflow_finish_step(sr.id, 'skipped', jsonb_build_object('actor', 'workflow'));
       continue;
     end if;
@@ -592,7 +649,7 @@ begin
         exit;
       end;
     elsif s.mode = 'wait' then
-      if core.workflow_eval(r.entity, r.entity_id, s.condition_filter, s.condition_sql) then
+      if core.workflow_eval(r.entity, r.entity_id, s.condition_filter, s.condition_sql, '{}', w.id) then
         perform core.workflow_finish_step(sr.id, 'done', jsonb_build_object('actor', 'workflow'));
         continue;
       end if;
@@ -658,11 +715,11 @@ begin
             where wf.active and wf.deleted_at is null and wf.trigger_topic = p_topic and wf.entity = p_entity and wf.company_id = p_company_id
               and not exists (select 1 from core.workflow_run r where r.workflow_id = wf.id and r.entity = p_entity and r.entity_id = p_entity_id and r.status in ('running', 'attention'))
             order by wf.id loop
-    if core.workflow_eval(p_entity, p_entity_id, w.trigger_filter, w.trigger_sql, p_payload) then
+    if core.workflow_eval(p_entity, p_entity_id, w.trigger_filter, w.trigger_sql, p_payload, w.id) then
       perform core.workflow_start_internal(w, p_entity_id, p_company_id, core.uid());
     end if;
   end loop;
-  for x in select sr.id as step_run_id, sr.run_id, s.condition_filter, s.condition_sql, r.entity as r_entity, r.entity_id as r_entity_id
+  for x in select sr.id as step_run_id, sr.run_id, s.condition_filter, s.condition_sql, r.entity as r_entity, r.entity_id as r_entity_id, r.workflow_id
              from core.workflow_step_run sr
              join core.workflow_step s on s.id = sr.step_id
              join core.workflow_run r on r.id = sr.run_id
@@ -671,7 +728,7 @@ begin
               and ((s.wait_topic is null and r.entity = p_entity and r.entity_id = p_entity_id) or s.wait_topic = p_topic)
               and not core.workflow_is_advancing(r.id)
             order by sr.id loop
-    if core.workflow_eval(x.r_entity, x.r_entity_id, x.condition_filter, x.condition_sql, p_payload) then
+    if core.workflow_eval(x.r_entity, x.r_entity_id, x.condition_filter, x.condition_sql, p_payload, x.workflow_id) then
       perform core.workflow_finish_step(x.step_run_id, 'done', jsonb_build_object('actor', 'workflow', 'topic', p_topic));
       perform core.workflow_advance(x.run_id);
     end if;
@@ -684,11 +741,11 @@ create function core.workflow_recheck(p_run_id bigint) returns void language plp
 -- re-evaluates the condition of the current wait or action step of a running run
 declare x record;
 begin
-  select sr.id as step_run_id, s.condition_filter, s.condition_sql, s.wait_topic, s.mode, r.entity, r.entity_id into x
+  select sr.id as step_run_id, s.condition_filter, s.condition_sql, s.wait_topic, s.mode, r.entity, r.entity_id, r.workflow_id into x
     from core.workflow_run r join core.workflow_step_run sr on sr.id = r.current_step_run_id join core.workflow_step s on s.id = sr.step_id
    where r.id = p_run_id and r.status = 'running' and sr.status = 'active' and s.mode in ('wait', 'action')
      and (s.condition_filter is not null or nullif(btrim(s.condition_sql), '') is not null);
-  if found and core.workflow_eval(x.entity, x.entity_id, x.condition_filter, x.condition_sql) then
+  if found and core.workflow_eval(x.entity, x.entity_id, x.condition_filter, x.condition_sql, '{}', x.workflow_id) then
     perform core.workflow_finish_step(x.step_run_id, 'done', jsonb_build_object('actor', 'workflow'));
     perform core.workflow_advance(p_run_id);
   end if;
@@ -746,6 +803,17 @@ begin
   return false;
 end $$;
 
+create function core.workflow_own_request(p_run core.workflow_run) returns boolean language plpgsql as $$
+-- the person who started the run, and the creator or owner of the record under approval, never approve it
+declare v_rec jsonb;
+begin
+  if core.is_maintenance() or core.is_trusted() or core.uid() is null then return false; end if;
+  if p_run.started_by = core.uid() then return true; end if;
+  v_rec := core.workflow_record(p_run.entity, p_run.entity_id);
+  return core.uid() in ((v_rec ->> 'created_by')::bigint, (v_rec ->> 'owner_id')::bigint, (v_rec ->> 'user_id')::bigint);
+end $$;
+comment on function core.workflow_own_request(core.workflow_run) is 'True when the current user started the run, or created, owns or is the user of its record: they never approve its approval steps, whoever holds the task.';
+
 create function core.workflow_step_complete(p_step_run_id bigint, p_outcome text default 'done', p_feedback text default null, p_captured jsonb default '{}') returns bigint
 language plpgsql set app.action = 'on' set app.workflow = 'on' as $$
 declare sr core.workflow_step_run; r core.workflow_run; s core.workflow_step; w core.workflow; v_goto int; v_val jsonb; v_result jsonb;
@@ -763,11 +831,15 @@ begin
   end if;
   if s.mode = 'approval' and sr.status = 'active' then
     if p_outcome not in ('approved', 'rejected') then perform core.fail('invalid_outcome', 'an approval ends with approved or rejected', null, 'outcome'); end if;
+    if p_outcome = 'approved' and core.workflow_own_request(r) then
+      raise exception using errcode = '42501', message = format('permission denied: you started this workflow or own its record, so "%s" is for someone else to approve', s.label),
+            hint = 'Ask the approver: holding the task does not change who may approve.';
+    end if;
     if p_outcome = 'rejected' and nullif(btrim(p_feedback), '') is null then perform core.fail('feedback_required', 'say why the step is rejected', null, 'feedback'); end if;
   elsif p_outcome <> 'done' then
     perform core.fail('invalid_outcome', format('a %s step ends with outcome done', s.mode), null, 'outcome');
   end if;
-  if s.mode = 'action' and sr.status = 'active' and not core.workflow_eval(r.entity, r.entity_id, s.condition_filter, s.condition_sql) then
+  if s.mode = 'action' and sr.status = 'active' and not core.workflow_eval(r.entity, r.entity_id, s.condition_filter, s.condition_sql, '{}', w.id) then
     perform core.fail('action_not_done', format('the result of "%s" is not there yet', s.label), 'Use the step''s Run button (core.workflow_run_action), or do the action first.');
   end if;
   perform core.workflow_check_capture(s.capture, p_captured);
@@ -816,7 +888,7 @@ begin
   perform core.workflow_advance(r.id);
   return r.id;
 end $$;
-comment on function core.workflow_step_complete(bigint, text, text, jsonb) is '@action Complete the active step of a run: outcome done for manual and action steps (the action step''s condition must hold), approved or rejected for approvals (feedback required on reject; the step''s action or reject_action then runs with your rights). A failed automated step is finished by hand with outcome done. p_captured holds the step''s capture fields. Returns the run id.';
+comment on function core.workflow_step_complete(bigint, text, text, jsonb) is '@action Complete the active step of a run: outcome done for manual and action steps (the action step''s condition must hold), approved or rejected for approvals (feedback required on reject; the step''s action or reject_action then runs with your rights; whoever started the run or created or owns the record cannot approve it). A failed automated step is finished by hand with outcome done. p_captured holds the step''s capture fields. Returns the run id.';
 
 create function core.workflow_run_action(p_step_run_id bigint, p_args jsonb default '{}') returns jsonb language plpgsql set app.action = 'on' set app.workflow = 'on' as $$
 declare sr core.workflow_step_run; r core.workflow_run; s core.workflow_step; w core.workflow; v_val jsonb;

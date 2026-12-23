@@ -76,7 +76,7 @@ insert into core.setting_definition (key, data_type, description) values
  ('lease_interest_account_id', 'accounting.account id', 'Default interest expense account of leases.');
 insert into core.setting_definition (key, level, data_type, description) values
  ('trash_retention_days', 'global', 'integer', 'Days a deleted row stays in the trash before core.purge_trash() removes it for good (default 30).'),
- ('activity_retention_days', 'global', 'integer', 'Days business events and audit entries are kept before core.purge_activity() deletes them (0 or unset: kept for ever).');
+ ('activity_retention_days', 'global', 'integer', 'Days business events and audit entries are kept before core.purge_activity() deletes them, at least 365 (a smaller number counts as 365; 0 or unset: kept for ever).');
 
 -- keys the application itself writes into extra
 insert into core.custom_field (entity, key, label, data_type, help) values
@@ -226,6 +226,7 @@ begin
     elsif v_read is not null then execute format('grant select (%s) on %s to erp_api', v_read, r.tbl); end if;
     if r.relkind = 'r' then
       execute format('revoke insert, update on %s from erp_api', r.tbl);
+      if coalesce(obj_description(r.oid), '') ~ '\| flags:.*\mappend-only\M' then v_write := null; end if;   -- written by the database alone
       if v_write = v_all then execute format('grant insert, update on %s to erp_api', r.tbl);
       elsif v_write is not null then execute format('grant insert (%2$s), update (%2$s) on %1$s to erp_api', r.tbl, v_write); end if;
     end if;
@@ -279,7 +280,8 @@ begin
   for c in select split_part(x, '.', 1) || '.' || split_part(x, '.', 2) as tbl, split_part(x, '.', 3) as col, 'SELECT' as priv from unnest(v_read) x
            union all
            select split_part(x, '.', 1) || '.' || split_part(x, '.', 2), split_part(x, '.', 3), p from unnest(v_write) x, unnest(array['INSERT', 'UPDATE']) p loop
-    if c.priv <> 'SELECT' and (select relkind from pg_class where oid = c.tbl::regclass) <> 'r' then continue; end if;
+    if c.priv <> 'SELECT' and ((select relkind from pg_class where oid = c.tbl::regclass) <> 'r'
+                               or coalesce(obj_description(c.tbl::regclass), '') ~ '\| flags:.*\mappend-only\M') then continue; end if;
     execute format('grant %s (%I) on %s to %I', c.priv, c.col, c.tbl::regclass, v_name);
   end loop;
   insert into core.request_profile (name) values (v_name) on conflict do nothing;
@@ -340,7 +342,14 @@ declare
         'core.setting_definition','core.sequence','core.job','core.webhook','core.automation','core.hook','core.custom_field','core.currency','core.country',
         'core.region','core.language','core.certificate','core.device','core.audit_log','core.event','core.report_template',
         'core.llm_price','core.llm_call','core.workflow_run','core.workflow_step_run','core.attachment_slot','core.webhook_delivery',
-        'core.notification_rule'];
+        'core.notification_rule','core.field_permission'];
+  -- tables every company shares (security, global configuration, reference data): platform administrators only
+  c_platform_write constant text[] := array['core.rls_rule','core.role','core.role_grant','core.setting','core.setting_definition','core.job',
+        'core.automation','core.hook','core.custom_field','core.currency','core.country','core.region','core.language','core.llm_price',
+        'core.attachment_slot','core.notification_rule','core.field_permission','core.lookup','core.stage','core.unit','core.search_field',
+        'core.bank','comms.blocklist','comms.activity_type','comms.alias','comms.chatbot_step'];
+  -- tables whose rows belong to a company or, without one, are shared: the shared rows are the platform administrators'
+  c_shared_rows constant text[] := array['core.tag','core.currency_rate'];
   c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential','core.webhook_delivery'];
   -- tables every signed-in user may read whatever their roles (reference data needed to use anything)
   c_public_read constant text[] := array['core.currency','core.country','core.region','core.language','core.unit','core.lookup','core.stage','core.tag',
@@ -348,7 +357,7 @@ declare
         'core.notification_rule'];
   r record; v_tbl text; v_cols text[]; v_flags text; v_dom text; v_parent record; v_own text; v_party text; v_company text;
   v_read text; v_write text; v_n int := 0; v_idx int := 0; v_sel text; v_lr text; v_lw text; v_default text; col record; v_missing text;
-  v_skip text; v_search text; v_internal text[] := '{}'; v_visible text;
+  v_skip text; v_search text; v_internal text[] := '{}'; v_visible text; v_company_write text;
 begin
   -- visibility of attached rows: for the main business tables (audited or searchable) a set-based test that the
   -- planner turns into one hashed or indexed lookup per query; any other target goes through core.can_see per row
@@ -457,6 +466,10 @@ begin
 
     v_company := case when 'company_id' = any(v_cols) and v_tbl <> 'core.user_company'
                       then '(company_id is null or company_id = any((select core.company_ids())::bigint[]))' else 'true' end;
+    -- administrators' tables: a row shared by every company (no company) is the platform administrators' to change
+    v_company_write := case when 'company_id' = any(v_cols) and (v_tbl = any(c_admin_write) or v_tbl = any(c_shared_rows)) and v_tbl <> 'core.user_company'
+                            then '(company_id = any((select core.company_ids())::bigint[]) or (company_id is null and (select core.is_platform_admin())))'
+                            else v_company end;
     -- a child table (NOT NULL, ON DELETE CASCADE foreign key to a parent) is visible when its parent is
     select format('%I.%I', pn.nspname, pc.relname) as parent, a.attname as col into v_parent
       from pg_constraint k join pg_class pc on pc.oid = k.confrelid join pg_namespace pn on pn.oid = pc.relnamespace
@@ -484,9 +497,33 @@ begin
       v_read  := format('%s and case (select core.perm_scope(%L, %L)) when ''all'' then true when ''own'' then %s when ''party'' then %s else false end',
                         v_company, v_dom, v_lr, v_own, v_party);
       v_write := format('%s and case (select core.perm_scope(%L, %L)) when ''all'' then true when ''own'' then %s when ''party'' then %s else false end',
-                        v_company, v_dom, v_lw, v_own, v_party);
+                        v_company_write, v_dom, v_lw, v_own, v_party);
+    end if;
+    if v_tbl = any(c_platform_write) then v_write := format('(%s) and (select core.is_platform_admin())', v_write); end if;
+    -- a child row (a company's exchange rate under its currency) still keeps to the companies of its company_id
+    if v_tbl = any(c_shared_rows) and v_parent.parent is not null then v_write := format('(%s) and %s', v_write, v_company_write); end if;
+    -- per-user rows: one's own; saved filters shared by everyone (no user) are read by all and kept by platform administrators
+    if v_tbl = 'core.idempotency_key' then
+      v_read := '(user_id = (select core.uid()))'; v_write := v_read;
+    elsif v_tbl = 'core.saved_filter' then
+      v_read  := '(select core.perm_scope(''core'', ''read'')) is not null and (user_id = (select core.uid()) or user_id is null)';
+      v_write := '(select core.perm_scope(''core'', ''write'')) is not null and (user_id = (select core.uid()) or (user_id is null and (select core.is_platform_admin())))';
+    -- message deliveries are read and written through their message
+    elsif v_tbl = 'comms.delivery' then
+      v_read  := format('(%s) and exists (select 1 from comms.message m where m.id = delivery.message_id)', v_read);
+      v_write := format('(%s) and exists (select 1 from comms.message m where m.id = delivery.message_id)', v_write);
+    end if;
+    -- a company's own row, and links of users to companies, are written within one's own companies only
+    if v_tbl = 'core.company' then v_write := format('(%s) and (id = any((select core.company_ids())::bigint[]) or (select core.is_platform_admin()))', v_write); end if;
+    if v_tbl = 'core.user_company' then v_write := format('(%s) and company_id = any((select core.company_ids())::bigint[])', v_write); end if;
+    -- sign-in factors and API keys: one's own, and an administrator's for the people of their companies
+    if v_tbl = 'core.credential' then
+      v_read  := '((select core.perm_scope(''core'', ''read'')) is not null and user_id = (select core.uid()))'
+                 || ' or ((select core.perm_scope(''core'', ''admin'')) is not null and core.user_manageable(user_id))';
+      v_write := format('(%s) and core.user_manageable(user_id)', v_write);
     end if;
     if v_tbl = any(c_public_read) then v_read := '(select core.uid()) is not null'; end if;
+    if v_tbl = 'core.tag' then v_read := '(select core.uid()) is not null and (company_id is null or company_id = any((select core.company_ids())::bigint[]))'; end if;
     -- one's own companies only: a signed-in user of one tenant never lists the others, nor their people
     if v_tbl = 'core.company' then v_read := '(select core.uid()) is not null and id = any((select core.company_ids())::bigint[])'; end if;
     if v_tbl = 'core.app_user' then v_read := '((select core.perm_scope(''core'', ''read'')) = ''all'' and (company_id is null or company_id = any((select core.company_ids())::bigint[]))) or id = (select core.uid())'; end if;
@@ -525,7 +562,9 @@ begin
     -- grants: everything except secret columns (comment says "never returned by the API")
     select string_agg(quote_ident(a.attname), ', ') into v_sel from pg_attribute a
      where a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped and coalesce(col_description(r.oid, a.attnum), '') not like '%never returned by the API%';
-    execute format('revoke all on %s from erp_api; grant insert, update, delete on %s to erp_api', v_tbl, v_tbl);
+    execute format('revoke all on %s from erp_api', v_tbl);
+    -- append-only tables are written by the database alone (triggers and definer functions)
+    if v_flags !~ '\mappend-only\M' then execute format('grant insert, update, delete on %s to erp_api', v_tbl); end if;
     v_n := v_n + 1;
   end loop;
   if v_missing is not null then raise exception 'tables without a comment: %', v_missing; end if;

@@ -781,6 +781,16 @@ class App:
             return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":
             return self.session_create(req)
+        return self.authenticated(req, parts, self.dispatch)
+
+    def api_call(self, req, parts, fn):
+        """An add-on's route as an authenticated API request: the same key or session token, rate limits, failed-key
+        counting, database role, read-only showroom seats and transaction as every other call. fn(cur, ident) runs as
+        the caller, after core.begin_request, and returns (status, body); a database refusal becomes its problem."""
+        return self.authenticated(req, parts, lambda conn, req, parts, key: fn(*self.begin(conn, req, parts, key)[:2]))
+
+    def authenticated(self, req, parts, work):
+        """The bearer key or session token, its rate limit, then work(conn, req, parts, key) in one transaction."""
         auth = req.headers.get("authorization", "")
         if not auth.lower().startswith("bearer "):
             raise Problem(401, "unauthorized", "send your API key (or a session token) as `Authorization: Bearer <key>`")
@@ -809,7 +819,7 @@ class App:
                 except PoolTimeout:
                     raise Problem(503, "busy", "every database connection is in use", "Retry in a moment.", headers=[("Retry-After", "2")])
                 try:
-                    status, body = self.dispatch(conn, req, parts, key)
+                    status, body = work(conn, req, parts, key)
                     conn.commit()
                 except psycopg.Error as e:
                     conn.rollback()
@@ -1023,7 +1033,8 @@ class App:
         return 200, raw, full, headers
 
     # --- request
-    def dispatch(self, conn, req, parts, key):
+    def begin(self, conn, req, parts, key):
+        """Authenticate the request and take on the caller: (cursor, identity, showroom seat?, company ids asked for)."""
         cur = conn.cursor()
         wanted = None
         hdr = req.headers.get("x-company-ids")
@@ -1051,6 +1062,10 @@ class App:
         if req.method != "GET":   # why what this request changes happened: the action, or the direct write (core.event.cause, core.audit_log.cause)
             cause = f"{parts[0]}.{parts[2]}" if len(parts) == 3 and parts[1] == "actions" else f"{req.method} /{'/'.join(parts)}"
             cur.execute(S.SQL("set local app.cause = {}").format(S.Literal(cause[:200])))
+        return cur, ident, showroom, wanted
+
+    def dispatch(self, conn, req, parts, key):
+        cur, ident, showroom, wanted = self.begin(conn, req, parts, key)
         if ident.get("schema_version") != self.catalog.version:
             self.reload(ident.get("schema_version"))
         acc = Access(ident.get("fields"))
@@ -1379,10 +1394,8 @@ class App:
                 key = f"{company or 'shared'}/{(entity or 'files').replace('.', '/')}/{rid}-{secrets.token_hex(8)}{storage_mod.EXTENSIONS.get(mime, '')}"
                 # the row first: the slot rules (type, size) refuse it before any byte leaves; the object second, so a
                 # bucket that fails rolls the row back; a replaced object is queued for deletion by the database
-                n = cur.execute("update core.attachment set content = null, storage_key = %s, storage_url = %s, size_bytes = %s, sha256 = %s, mime_type = %s where id = %s",
-                                (key, self.storage.public_address(key, public), len(data), digest, mime, int(rid))).rowcount
-                if not n:
-                    raise Problem(404, "not_found", "attachment not found or you may not change it")
+                cur.execute("select core.attachment_store(%s, %s, %s, %s, %s, %s)",
+                            (int(rid), key, self.storage.public_address(key, public), len(data), digest, mime))
                 try:
                     self.storage.put(key, data, mime, public)
                 except storage_mod.StorageError as e:
@@ -1451,7 +1464,8 @@ def inprocess_opener(app):
 def load_addons(gateway):
     """Private add-ons: every addons/<name>/addon.py, which this repository does not contain (server/bootstrap.py
     downloads them at start when SORLEAN_ADDONS is set). Its setup(gateway, api) returns an object with any of:
-    route(req, parts) -> (status, body, content type, headers) or None to pass; event(kind, actor, ok, detail);
+    route(req, parts) -> (status, body, content type, headers) or None to pass (gateway.api_call runs one as an
+    authenticated API request); event(kind, actor, ok, detail);
     head, the script URLs to add to every HTML page. addons/<name>/prepare.sql runs as the owner on every start."""
     out, base = [], os.path.join(ROOT, "addons")
     for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:

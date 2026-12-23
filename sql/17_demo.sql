@@ -114,8 +114,9 @@ end $$;
 create function demo.tag(p_scope text, p_name text, p_color int default 0) returns bigint language plpgsql as $$
 declare v bigint;
 begin
-  insert into core.tag (scope, name, color) values (p_scope, p_name, p_color) on conflict (scope, name) do nothing;
-  select id into v from core.tag where scope = p_scope and name = p_name; return v;
+  -- the demo's labels are shared by every demo company
+  insert into core.tag (scope, name, color, company_id) values (p_scope, p_name, p_color, null) on conflict (company_id, scope, name) do nothing;
+  select id into v from core.tag where scope = p_scope and name = p_name and company_id is null; return v;
 end $$;
 create function demo.tagging(p_scope text, p_name text, p_entity_id bigint) returns void language sql as $$
   insert into core.tagging (tag_id, entity, entity_id) select id, p_scope, p_entity_id from core.tag where scope = p_scope and name = p_name on conflict do nothing
@@ -2698,7 +2699,7 @@ end $$;
 
 create function demo.seed_workflows(p_company bigint, p_blueprint jsonb) returns jsonb language plpgsql as $$
 declare
-  v_admin bigint := demo.admin(p_company); v_mgr bigint := demo.sales_manager(p_company);
+  v_admin bigint := demo.admin(p_company); v_mgr bigint := demo.sales_manager(p_company); v_mgrs bigint[] := demo.user_ids_by_role(p_company, 'sales_manager');
   v_standalone boolean := (select parent_id is null from core.company where id = p_company);
   r_sales bigint := (select id from core.role where code = 'sales_manager'); r_acct bigint := (select id from core.role where code = 'accountant');
   r_hr bigint := (select id from core.role where code = 'hr_officer'); r_admin bigint := (select id from core.role where code = 'admin');
@@ -2782,11 +2783,13 @@ begin
   if not v_standalone then return jsonb_build_object('workflows', v_n_wf, 'runs', 0, 'tasks', 0); end if;
 
   -- live runs. The orders and employees were created before the definitions existed, so their runs are started by
-  -- hand as the person who would have (demo.as_user); one fresh expense goes through the event trigger itself.
+  -- hand as the person who would have (demo.as_user); one fresh expense goes through the event trigger itself. An
+  -- approval is never the requester's: the orders a sales manager owns or entered are left to other examples.
   if wf_order is not null then
     -- A: waiting for the sales manager since a week, overdue
-    select s.id, coalesce(s.owner_id, v_mgr) as initiator into o from sales.sales_order s
-     where s.company_id = p_company and s.state = 'confirmed' and s.gross_total > 10000 and s.invoicing_status = 'to_invoice'
+    select s.id, coalesce(s.owner_id, v_admin) as initiator into o from sales.sales_order s
+     where s.company_id = p_company and s.state = 'confirmed' and s.gross_total > 10000
+       and not coalesce(s.owner_id = any(v_mgrs) or s.created_by = any(v_mgrs), false) and s.invoicing_status = 'to_invoice'
        and not exists (select 1 from inventory.transfer t where t.group_key = 'sales.sales_order:' || s.id and t.state in ('draft', 'waiting'))
      order by (s.delivery_status = 'full'), s.id desc limit 1;
     if found then
@@ -2798,8 +2801,9 @@ begin
       perform demo.workflow_dated(v_run, current_date - 7, v_msg0); v_n_runs := v_n_runs + 1;
     end if;
     -- B: approved by the sales manager, invoice created by the workflow and posted by the accountant, waiting to be paid
-    select s.id, coalesce(s.owner_id, v_mgr) as initiator into o from sales.sales_order s
-     where s.company_id = p_company and s.state = 'confirmed' and s.gross_total > 10000 and s.invoicing_status = 'to_invoice' and s.delivery_status = 'full'
+    select s.id, coalesce(s.owner_id, v_admin) as initiator into o from sales.sales_order s
+     where s.company_id = p_company and s.state = 'confirmed' and s.gross_total > 10000
+       and not coalesce(s.owner_id = any(v_mgrs) or s.created_by = any(v_mgrs), false) and s.invoicing_status = 'to_invoice' and s.delivery_status = 'full'
        and s.id is distinct from v_order_a
        and not exists (select 1 from inventory.transfer t where t.group_key = 'sales.sales_order:' || s.id and t.state in ('draft', 'waiting'))
      order by s.id desc limit 1;
@@ -2816,8 +2820,9 @@ begin
       perform demo.workflow_dated(v_run, current_date - 4, v_msg0); v_n_runs := v_n_runs + 1;
     end if;
     -- C: on an order already invoiced: the automated "Create invoice" step fails and the run needs attention from the initiator
-    select s.id, coalesce(s.owner_id, v_mgr) as initiator into o from sales.sales_order s
-     where s.company_id = p_company and s.state = 'confirmed' and s.gross_total > 10000 and s.invoicing_status = 'invoiced' and s.id not in (coalesce(v_order_a, 0), coalesce(v_order_b, 0))
+    select s.id, coalesce(s.owner_id, v_admin) as initiator into o from sales.sales_order s
+     where s.company_id = p_company and s.state = 'confirmed' and s.gross_total > 10000
+       and not coalesce(s.owner_id = any(v_mgrs) or s.created_by = any(v_mgrs), false) and s.invoicing_status = 'invoiced' and s.id not in (coalesce(v_order_a, 0), coalesce(v_order_b, 0))
        and not exists (select 1 from inventory.transfer t where t.group_key = 'sales.sales_order:' || s.id and t.state in ('draft', 'waiting'))
      order by (s.owner_id = any(demo.user_ids_by_role(p_company, 'sales_user'))) desc nulls last, s.id desc limit 1;
     if found then
@@ -2854,12 +2859,13 @@ begin
       perform demo.as_user(v_admin); v_run := core.workflow_start(wf_expense, v_exp); perform demo.as_user(null);
       perform demo.workflow_dated(v_run, current_date - 3, v_msg0); v_n_runs := v_n_runs + 1;
     end if;
-    -- the largest claim still waiting for its manager
-    select xp.id into v_exp from hr.expense xp where xp.company_id = p_company and xp.state = 'submitted'
+    -- the largest claim still waiting for its manager, sent on its way by the employee who made it
+    select xp.id, coalesce(e.user_id, v_admin) as initiator into x from hr.expense xp join hr.employee e on e.id = xp.employee_id
+     where xp.company_id = p_company and xp.state = 'submitted'
        and not exists (select 1 from core.workflow_run r where r.entity = 'hr.expense' and r.entity_id = xp.id) order by xp.total desc, xp.id limit 1;
     if found then
-      v_msg0 := (select coalesce(max(id), 0) from comms.message);
-      perform demo.as_user(v_admin); v_run := core.workflow_start(wf_expense, v_exp); perform demo.as_user(null);
+      v_exp := x.id; v_msg0 := (select coalesce(max(id), 0) from comms.message);
+      perform demo.as_user(x.initiator); v_run := core.workflow_start(wf_expense, v_exp); perform demo.as_user(null);
       perform demo.workflow_dated(v_run, current_date - 1, v_msg0); v_n_runs := v_n_runs + 1;
     end if;
   end if;
@@ -2882,8 +2888,9 @@ begin
   end if;
 
   if wf_close is not null then
+    -- started for the month by the calendar, not by a person: the managing director, who signs it off, did not start it
     v_msg0 := (select coalesce(max(id), 0) from comms.message);
-    perform demo.as_user(v_admin); v_run := core.workflow_start(wf_close, p_company); perform demo.as_user(null);
+    v_run := core.workflow_start(wf_close, p_company);
     perform demo.workflow_dated(v_run, current_date - 1, v_msg0); v_n_runs := v_n_runs + 1;
   end if;
 

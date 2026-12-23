@@ -2,6 +2,14 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 23 December 2026 — stronger controls across modules
+
+- **Approvals by the right person.** Expenses, leave, overtime and leave allocations are approved by the employee's manager or HR, never by the requester; workflow approvals are never given by whoever started the request; agents do not approve vendor bills, and a bill's approval covers its vendor, currency and lines. See [Workflows](/docs/workflows) and [Vendor bill controls](/docs/accounting#vendor-bill-controls).
+- **Records that stay as they were confirmed.** Posted entries, payments, SEPA batches, depreciation schedules, filed VAT returns, confirmed purchase and sales orders, paid POS tickets and stock balances change only through their actions. Bank lines reconcile only against entries that add up to them. See [Upgrade safely](/docs/upgrades).
+- **Companies kept apart.** Administrators manage the users, keys and data of their own companies; data every company shares is managed by platform administrators. See [Security](/docs/security).
+- **Files and webhooks.** Files are public only in a public slot; webhooks are delivered to the public address that was checked. See [Files](/docs/files).
+- The API contract moves to 0.3.0: the fields above are now set by their actions (listed by `tools/contract_check.py`).
+
 ## 23 December 2026 — confirmed payee accounts
 
 - **Security fix: a second person confirms a vendor's bank account.** A credit transfer now pays only an account confirmed with `core.party_bank_account_trust`, by someone other than whoever entered or changed it, and never by an agent. Changing the account number, bank or party clears the confirmation, and bank accounts are now audited. `trusted` can no longer be written through the API (`PATCH /core/party_bank_accounts/{id}`); this break ships without a deprecation, as a security fix. After upgrading, review the accounts already marked trusted. See [SEPA payment files](/docs/accounting-collections#sepa-payment-files).

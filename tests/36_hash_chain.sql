@@ -5,6 +5,15 @@
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
 create or replace function pg_temp.eq(a anyelement, b anyelement, msg text) returns void language plpgsql as $$
 begin if a is distinct from b then raise exception 'ASSERT % : got %, expected %', msg, a, b; end if; raise notice 'ok  %', msg; end $$;
+create or replace function pg_temp.fails(p_sql text, p_code text, msg text) returns void language plpgsql as $$
+declare v_detail text;
+begin
+  begin execute p_sql; exception when sqlstate 'ERP01' then get stacked diagnostics v_detail = pg_exception_detail;
+    if v_detail = p_code then raise notice 'ok  %', msg; return; end if;
+    raise exception 'ASSERT % : failed with %, expected %', msg, v_detail, p_code;
+  end;
+  raise exception 'ASSERT % : did not fail (expected %)', msg, p_code;
+end $$;
 
 do $$
 declare gj bigint; sj bigint; a bigint; b bigint; c bigint; inv1 bigint; cn bigint; inv2 bigint; v_acc bigint; v_order text;
@@ -46,14 +55,19 @@ begin
                      'hash chain: the invoice after a credit note chains from the credit note');
   perform pg_temp.eq((select count(*) from accounting.integrity_check(sj)), 0::bigint, 'hash chain: invoices and credit notes verify as one chain');
 
-  -- a hash rewritten directly is found, and does not move the chain
+  -- a hash cannot be rewritten directly; rewritten behind the actions' back (triggers off) it is found, and does not move the chain
   v_order := (select integrity_hash from accounting.journal_entry where id = a);
+  perform pg_temp.fails(format('update accounting.journal_entry set integrity_hash = null where id = %s', a), 'action_only', 'hash chain: an entry''s hash is [action-only]');
+  perform set_config('session_replication_role', 'replica', true);
   update accounting.journal_entry set integrity_hash = 'forged' where id = a;
+  perform set_config('session_replication_role', 'origin', true);
   perform pg_temp.eq((select string_agg(problem, ',' order by problem) from accounting.integrity_check(gj)), 'broken_link,hash_mismatch',
                      'hash chain: integrity_check finds a rewritten hash, and the entry after it no longer chained from it');
   perform pg_temp.eq((select last_integrity_hash from accounting.journal where id = gj), (select integrity_hash from accounting.journal_entry where id = c),
                      'hash chain: the chain end stays with the last entry posted');
+  perform set_config('session_replication_role', 'replica', true);
   update accounting.journal_entry set integrity_hash = v_order where id = a;
+  perform set_config('session_replication_role', 'origin', true);
   begin
     update accounting.journal set last_integrity_hash = null, integrity_seq = 0 where id = gj;
     raise exception 'ASSERT hash chain: a journal''s chain end was reset directly';

@@ -13,10 +13,12 @@ create table marketing.contact (
   country_id bigint references core.country,
   party_id bigint references core.party on delete set null,
   bounce_count int not null default 0,
+  company_id bigint references core.company default core.company_id(),
   check (email is not null or phone is not null)
 );
-comment on table marketing.contact is 'A newsletter contact (need not be a party).';
-create unique index on marketing.contact (email) where email is not null;
+comment on table marketing.contact is 'A newsletter contact (need not be a party), of one company: each company keeps its own audience.';
+comment on column marketing.contact.company_id is 'Company whose audience the contact is (marketing.subscribe: the list''s company).';
+create unique index contact_company_email on marketing.contact (company_id, email) nulls not distinct where email is not null;
 
 create table marketing.mailing_list (
   like core._base including all,
@@ -218,14 +220,16 @@ comment on column sales.sales_order_line.event_ticket_id is 'Event ticket sold b
 -- =====================================================================
 create function marketing.subscribe(p_list_id bigint, p_email text, p_name text default null) returns bigint
 language plpgsql security definer set search_path = marketing, core, pg_temp as $$
-declare v_contact bigint; v_id bigint;
+declare v_contact bigint; v_id bigint; v_company bigint;
 begin
   if p_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then perform core.fail('email_invalid', 'not a valid e-mail address'); end if;
-  if not exists (select 1 from marketing.mailing_list where id = p_list_id and active and (is_public or core.perm_scope('marketing', 'write') is not null)) then
+  select company_id into v_company from marketing.mailing_list where id = p_list_id and active and (is_public or core.perm_scope('marketing', 'write') is not null);
+  if not found then
     perform core.fail('not_found', 'mailing list not found');
   end if;
-  insert into marketing.contact (email, name) values (p_email, p_name)
-  on conflict (email) where email is not null do update set name = coalesce(marketing.contact.name, excluded.name) returning id into v_contact;
+  -- the contact of the list's company: each company keeps its own audience
+  insert into marketing.contact (email, name, company_id) values (p_email, p_name, v_company)
+  on conflict (company_id, email) where email is not null do update set name = coalesce(marketing.contact.name, excluded.name) returning id into v_contact;
   insert into marketing.subscription (list_id, contact_id) values (p_list_id, v_contact)
   on conflict (list_id, contact_id) do update set opted_out_at = null, opt_out_reason = null returning id into v_id;
   return v_id;
@@ -238,8 +242,11 @@ declare n int;
 begin
   -- one's own address, or marketing staff: anyone else's subscriptions are not a caller's to close
   if p_email is distinct from (select p.email from core.party p where p.id = core.my_party_id()) then perform core.require('marketing', 'write'); end if;
+  -- staff close the subscriptions of their own companies' audiences; the person themselves, all of theirs
   update marketing.subscription s set opted_out_at = now(), opt_out_reason = p_reason
-    from marketing.contact c where c.id = s.contact_id and c.email = p_email and s.opted_out_at is null and (p_list_id is null or s.list_id = p_list_id);
+    from marketing.contact c where c.id = s.contact_id and c.email = p_email and s.opted_out_at is null and (p_list_id is null or s.list_id = p_list_id)
+     and (p_email is not distinct from (select p.email from core.party p where p.id = core.my_party_id()) or core.is_maintenance()
+          or c.company_id is null or c.company_id = any(core.company_ids()));
   get diagnostics n = row_count;
   if p_list_id is null then
     insert into comms.blocklist (channel, address, reason) values ('email', p_email, coalesce(p_reason, 'unsubscribed')) on conflict do nothing;

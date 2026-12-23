@@ -21,7 +21,19 @@ select pg_temp.denied($$update core.party set extra = '{"linkedin": 42}' where i
 update core.party set extra = '{"tier": "gold", "linkedin": "https://linkedin.example/globex"}' where id = 10;
 select pg_temp.eq((select extra ->> 'tier' from core.party where id = 10), 'gold', 'declared values accepted');
 select pg_temp.eq((select count(*) from pg_indexes where tablename = 'party' and indexdef like '%gin (extra jsonb_path_ops)%'), 1::bigint, 'first custom field adds a GIN index on extra');
+-- promoting adds a column every company shares: a platform administrator's call (one who works in every active company)
+insert into core.party (name, kind, company_id) values ('Tia Tenant', 'person', 1), ('Pia Platform', 'person', 1);
+insert into core.app_user (login, party_id, kind, company_id)
+select lower(replace(name, ' ', '.')), id, 'internal', 1 from core.party where name in ('Tia Tenant', 'Pia Platform');
+insert into core.user_role (user_id, role_id) select u.id, r.id from core.app_user u, core.role r where u.login in ('tia.tenant', 'pia.platform') and r.code = 'admin';
+insert into core.user_company (user_id, company_id) select u.id, c.id from core.app_user u, core.company c where u.login = 'pia.platform' and c.active and c.id <> 1;
+select set_config('app.user_id', (select id::text from core.app_user where login = 'tia.tenant'), false) \g /dev/null
+select pg_temp.eq(core.is_platform_admin(), false, 'an administrator of one company among several is not a platform administrator');
+select pg_temp.denied($$select core.custom_field_promote('core.party', 'tier')$$, '{42501}', 'and cannot promote a custom field');
+select set_config('app.user_id', (select id::text from core.app_user where login = 'pia.platform'), false) \g /dev/null
+select pg_temp.eq(core.is_platform_admin(), true, 'an administrator working in every active company is one');
 select pg_temp.eq((select (core.custom_field_promote('core.party', 'tier') ->> 'rows_migrated')::int), 1, 'custom field promoted to a column');
+select set_config('app.user_id', '1', false) \g /dev/null
 select pg_temp.eq((select tier from core.party where id = 10), 'gold', 'value moved into the new column');
 select pg_temp.eq((select extra ? 'tier' from core.party where id = 10), false, 'and removed from extra');
 select pg_temp.eq((select count(*) from core.custom_field where entity = 'core.party' and key = 'tier'), 0::bigint, 'declaration removed');
@@ -34,7 +46,9 @@ insert into core.party (name, email, additional_emails) values ('Good Mail', 'ok
 insert into core.custom_field (entity, key, label, data_type) values ('core.party', 'budget', 'Budget', 'number');
 update core.party set extra = jsonb_build_object('budget', id * 100) where id in (select id from core.party where deleted_at is null order by id limit 3);
 create temp table before_promote as select id, updated_at from core.party where extra ? 'budget';
+select set_config('app.user_id', (select id::text from core.app_user where login = 'pia.platform'), false) \g /dev/null
 select pg_temp.eq((select core.custom_field_promote('core.party', 'budget', 1) ->> 'status'), 'migrating', 'first batch moved, the rest is left to a job');
+select set_config('app.user_id', '1', false) \g /dev/null
 select pg_temp.eq((select count(*) from core.party where budget is not null), 1::bigint, 'one row moved so far');
 select pg_temp.eq((select active from core.job where name = 'core.promote:core.party.budget'), true, 'a job moves the rest');
 update core.party set name = name || '' where id = (select max(id) from before_promote);
@@ -237,12 +251,20 @@ select pg_temp.eq((select count(*) from core.audit_log where company_id = :lum_c
 select pg_temp.eq((select count(*) > 0 from crm.lead where company_id = 1), true, 'Acme''s rows untouched');
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
 
--- scheduled jobs: the API may pause a job or move it, never change what it runs (it runs as the owner); identity settings are the owner's
+-- scheduled jobs: the API may pause a job or move it, never change what it runs (it runs as the owner); identity settings are the owner's.
+-- Jobs run for every company: a platform administrator's to pause
+insert into core.user_company (user_id, company_id) select u.id, c.id from core.app_user u, core.company c where u.login = 'pia.platform' and c.active and c.id <> 1 on conflict do nothing;
+select set_config('app.user_id', (select id::text from core.app_user where login = 'pia.platform'), false) \g /dev/null
 set role erp_api;
 select pg_temp.denied($$update core.job set command = 'select 1' where name = 'core.purge_trash'$$, '{ERP01}', 'an API role cannot change a job''s command');
 select pg_temp.denied($$insert into core.job (name, command) values ('evil', 'alter role erp_gateway superuser')$$, '{ERP01}', 'nor schedule a new command');
 update core.job set next_run_at = now() + interval '1 hour', active = false where name = 'core.purge_trash';
 select pg_temp.eq((select active from core.job where name = 'core.purge_trash'), false, 'but may pause a job and move it');
+reset role;
+select set_config('app.user_id', (select id::text from core.app_user where login = 'tia.tenant'), false) \g /dev/null
+set role erp_api;
+update core.job set active = true where name = 'core.purge_trash';
+select pg_temp.eq((select active from core.job where name = 'core.purge_trash'), false, 'one company''s administrator does not pause or resume every company''s jobs');
 select pg_temp.denied($$select set_config('app.user_id', '2', true)$$, '{42501}', 'an API role cannot call set_config (no identity switch inside a SELECT)');
 reset role;
 select set_config('app.user_id','',false), set_config('app.company_ids','',false) \g /dev/null

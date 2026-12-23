@@ -175,9 +175,11 @@ create function crm.assign_leads(p_team_id bigint default null) returns int lang
 declare l record; v_user bigint; n int := 0;
 begin
   perform core.require('crm', 'write');
+  if p_team_id is not null then perform core.require_row('crm.team', p_team_id, 'write'); end if;
   for l in select id, team_id from crm.lead
             where owner_id is null and status = 'open' and active and team_id is not null
-              and (p_team_id is null or team_id = p_team_id) order by priority desc, created_at for update skip locked loop
+              and (p_team_id is null or team_id = p_team_id)
+              and (core.is_maintenance() or core.is_trusted() or company_id is null or company_id = any(core.company_ids())) order by priority desc, created_at for update skip locked loop
     select tm.user_id into v_user
       from crm.team_member tm join crm.team t on t.id = tm.team_id and t.auto_assigns
      where tm.team_id = l.team_id and tm.active
@@ -190,4 +192,4 @@ begin
   end loop;
   return n;
 end $$;
-comment on function crm.assign_leads(bigint) is '@action Distribute unassigned open leads to team members, least-loaded first, within each member''s 30-day capacity. Returns the number of leads assigned.';
+comment on function crm.assign_leads(bigint) is '@action Distribute the unassigned open leads of the request''s companies to team members, least-loaded first, within each member''s 30-day capacity. Returns the number of leads assigned.';

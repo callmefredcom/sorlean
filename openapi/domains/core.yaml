@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — core
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -516,11 +516,11 @@ paths:
       operationId: core_api_key_create
       tags:
       - core
-      summary: Create an API key for a user (yourself, or anyone if you are an administrator)
-      description: 'Create an API key for a user (yourself, or anyone if you are an administrator). The key is returned once
-        and only its hash is stored — keep it safe. Use a dedicated user of kind agent with narrow roles for each AI agent.
-        p_scope narrows the key below its user''s roles: "domain:level" pairs such as "sales:write inventory:read" (write
-        implies read, * means every domain); a key with a scope can only create keys within it.
+      summary: Create an API key for a user (yourself, or, if you are an administrator, a user of one of your companies)
+      description: 'Create an API key for a user (yourself, or, if you are an administrator, a user of one of your companies).
+        The key is returned once and only its hash is stored — keep it safe. Use a dedicated user of kind agent with narrow
+        roles for each AI agent. p_scope narrows the key below its user''s roles: "domain:level" pairs such as "sales:write
+        inventory:read" (write implies read, * means every domain); a key with a scope can only create keys within it.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -718,8 +718,8 @@ paths:
       - core
       summary: Create a company (legal entity) in a country
       description: 'Create a company (legal entity) in a country: creates its party record, sets its currency (default: the
-        country''s) and gives the calling user access to it. Next: load a localisation pack with accounting.load_pack and
-        create a warehouse. Returns the company id.
+        country''s) and gives the calling user, and the platform administrators, access to it (in a maintenance session, nobody).
+        Next: load a localisation pack with accounting.load_pack and create a warehouse. Returns the company id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -790,8 +790,8 @@ paths:
       summary: Turn a custom field into a real column of its table
       description: 'Turn a custom field into a real column of its table: the column is created with the matching type and
         values move out of extra — up to p_batch rows at once, the rest in batches by a job (status migrating; rows written
-        meanwhile move by themselves). Use it when a custom field is filtered, sorted or joined on often. Administrators only;
-        the API picks the new column up immediately.
+        meanwhile move by themselves). Use it when a custom field is filtered, sorted or joined on often. Platform administrators
+        only (the column is every company''s); the API picks the new column up immediately.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -1432,8 +1432,9 @@ paths:
       - core
       summary: Store exchange rates valid from a date
       description: 'Store exchange rates valid from a date: p_rates = {"USD": 1.0842, "GBP": 0.8571} as units of each currency
-        per 1 unit of the company (base) currency. p_company_id null = shared by all companies with that base currency. Returns
-        the number of rates stored. Feed it daily from your rate source (e.g. the ECB reference rates).
+        per 1 unit of the company (base) currency. p_company_id null = shared by all companies with that base currency (needs
+        core admin rights). Returns the number of rates stored. Feed it daily from your rate source (e.g. the ECB reference
+        rates).
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -2242,8 +2243,8 @@ paths:
       summary: Complete the active step of a run
       description: 'Complete the active step of a run: outcome done for manual and action steps (the action step''s condition
         must hold), approved or rejected for approvals (feedback required on reject; the step''s action or reject_action then
-        runs with your rights). A failed automated step is finished by hand with outcome done. p_captured holds the step''s
-        capture fields. Returns the run id.
+        runs with your rights; whoever started the run or created or owns the record cannot approve it). A failed automated
+        step is finished by hand with outcome done. p_captured holds the step''s capture fields. Returns the run id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -2928,7 +2929,8 @@ paths:
       - core
       summary: List audit logs
       description: 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column:
-        [old, new]}.
+        [old, new]}. Nobody writes it through the API; only core.purge_activity removes entries, once they are older than
+        the retention period.
 
 
         Returns a page of core.audit_log rows (table), filtered by the query parameters, restricted to what the user may see.'
@@ -9559,6 +9561,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where parent_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -12599,7 +12608,8 @@ components:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret that opens the file without signing in; never returned by the API.
+          writeOnly: true
         sequence:
           type: integer
           description: 'Order within its record and slot: the lowest comes first (a product''s main image). core.attachments_reorder
@@ -12679,7 +12689,8 @@ components:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret that opens the file without signing in; never returned by the API.
+          writeOnly: true
         sequence:
           type: integer
           description: 'Order within its record and slot: the lowest comes first (a product''s main image). core.attachments_reorder
@@ -12777,7 +12788,8 @@ components:
     CoreAuditLog:
       type: object
       description: 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column:
-        [old, new]}.'
+        [old, new]}. Nobody writes it through the API; only core.purge_activity removes entries, once they are older than
+        the retention period.'
       properties:
         id:
           type: integer
@@ -16179,6 +16191,14 @@ components:
           format: int64
           x-references: core.tag
           description: Id of a core.tag row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CoreTagInput:
       type: object
       description: Writable fields of core.tag.
@@ -16202,6 +16222,14 @@ components:
           format: int64
           x-references: core.tag
           description: Id of a core.tag row.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CoreTagging:
       type: object
       description: Attaches a tag to any row (polymorphic).

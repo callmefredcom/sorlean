@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — sales
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -194,7 +194,7 @@ paths:
       - sales
       summary: Confirm a quotation into a sales order
       description: 'Confirm a quotation into a sales order: checks credit limit and signature, creates and reserves the delivery
-        for goods, marks the linked opportunity won. Returns the order number.
+        for goods, locks the order, marks the linked opportunity won. Returns the order number.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -504,14 +504,18 @@ paths:
       operationId: sales_order_set_locked
       tags:
       - sales
-      summary: Lock a confirmed order against changes, or unlock it
-      description: 'Lock a confirmed order against changes, or unlock it.
+      summary: Lock a confirmed order against changes, or unlock it (sales admin rights) to edit its header and line details
+      description: 'Lock a confirmed order against changes, or unlock it (sales admin rights) to edit its header and line
+        details. Products, quantities and prices of a confirmed order stay as confirmed either way.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
         it.'
       x-read-only: false
       x-sql-function: sales.order_set_locked
+      x-when:
+        state:
+        - confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2513,7 +2517,9 @@ paths:
         the server.
 
 
-        `state` cannot be set here: draft -> sent -> confirmed, or cancelled. Use sales.order_confirm / order_cancel / order_send.'
+        `state` cannot be set here: draft -> sent -> confirmed, or cancelled. Use sales.order_confirm / order_cancel / order_send.
+        `is_locked` cannot be set here: A locked order cannot be changed. Confirming locks it; sales.order_set_locked locks
+        or unlocks it (unlocking needs sales admin rights).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -3812,8 +3818,10 @@ components:
           x-changed-by: action
         is_locked:
           type: boolean
-          description: Locked orders cannot be modified.
-          default: false
+          description: A locked order cannot be changed. Confirming locks it; sales.order_set_locked locks or unlocks it (unlocking
+            needs sales admin rights).
+          readOnly: true
+          x-changed-by: action
         party_id:
           type: integer
           format: int64
@@ -4058,10 +4066,6 @@ components:
           - string
           - 'null'
           description: Order number, assigned on creation.
-        is_locked:
-          type: boolean
-          description: Locked orders cannot be modified.
-          default: false
         party_id:
           type: integer
           format: int64

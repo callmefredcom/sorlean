@@ -25,7 +25,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-284 tables · 28 views · 4,304 columns · 252 business actions · 1,108 row-level security policies · 1,593 API operations
+285 tables · 28 views · 4,322 columns · 257 business actions · 1,112 row-level security policies · 1,603 API operations
 
 ---
 
@@ -280,9 +280,9 @@ server/storage.py                  attachment bytes in Cloudflare R2 or another 
 server/bootstrap.py                start on a hosted platform: schema or migrations, gateway password, company, gunicorn
 server/worker.py                   sends what the database queued: webhooks (signed, retried) and e-mail
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (828 paths, 1,593 operations), generated
+openapi/sorlean.yaml               the whole API (835 paths, 1,603 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
-openapi/ACTIONS.md                 one-line index of the 252 business actions
+openapi/ACTIONS.md                 one-line index of the 257 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
 storefront/, site.sh               the public storefront: a second, script-free head on the same API
 client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website editor's rich text mode: vendored, its

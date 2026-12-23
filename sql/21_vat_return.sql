@@ -144,6 +144,16 @@ comment on function core.guard_set_by_action() is 'Trigger: refuses a direct ins
 create trigger vat_filing_guard before insert or update on accounting.vat_filing for each row
   execute function core.guard_set_by_action('name', 'country_code', 'date_from', 'date_to', 'amends_filing_id', 'prepared_at', 'submitted_at', 'accepted_at', 'reference');
 
+-- a return filed with the tax authority stays on record; only a draft can be deleted
+create function accounting.vat_filing_before_delete() returns trigger language plpgsql as $$
+begin
+  if old.state <> 'draft' and not core.is_maintenance() then
+    perform core.fail('filing_not_draft', format('the return is %s: a filed return is kept', old.state), 'Prepare an amendment (p_amendment) to correct it.');
+  end if;
+  return old;
+end $$;
+create trigger vat_filing_before_delete before delete on accounting.vat_filing for each row execute function accounting.vat_filing_before_delete();
+
 -- ---------------------------------------------------------------------
 -- VIES verification of parties (set by core.party_vat_verify only)
 -- ---------------------------------------------------------------------

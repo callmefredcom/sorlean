@@ -387,6 +387,7 @@ begin
        and m.reversed_entry_id is null
        and not exists (select 1 from accounting.journal_entry rv where rv.reversed_entry_id = m.id and rv.state = 'posted')
        and not exists (select 1 from accounting.bank_statement_line b where b.journal_entry_id = m.id)
+       and not exists (select 1 from accounting.bank_statement_link k where k.journal_entry_id = m.id)
   loop
     continue when round(r.amt, v_dec) <> s.amount;
     v_score := 50; v_why := array[format('Amount equals the payment %s', coalesce(r.pay_name, r.name))];
@@ -640,6 +641,7 @@ begin
   end if;
   perform core.trust_begin(); perform accounting.journal_entry_post(v_entry); perform core.trust_end();
   update accounting.bank_statement_line set is_reconciled = true, journal_entry_id = v_entry where id = s.id;
+  insert into accounting.bank_statement_link (company_id, statement_line_id, journal_entry_id) values (s.company_id, s.id, v_entry);
   perform core.emit('accounting.bank_statement_line.reconciled', 'accounting.bank_statement_line', s.id,
                     jsonb_build_object('journal_entry_id', v_entry, 'rule_id', mr.id, 'kind', 'rule'), s.company_id);
   return v_entry;
@@ -741,6 +743,7 @@ begin
     v_mode := 'unlinked';
   end if;
   update accounting.bank_statement_line set is_reconciled = false, journal_entry_id = null where id = s.id;
+  delete from accounting.bank_statement_link where statement_line_id = s.id;
   perform core.emit('accounting.bank_statement_line.unreconciled', 'accounting.bank_statement_line', s.id,
                     jsonb_build_object('journal_entry_id', m.id, 'mode', v_mode), s.company_id);
   return v_mode;

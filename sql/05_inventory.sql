@@ -164,8 +164,8 @@ create table inventory.stock_level (
   unique nulls not distinct (variant_id, location_id, lot_id, package_id, owner_id)
 );
 comment on table inventory.stock_level is 'Current stock balance: quantity of a variant at a location (per lot/package/owner), in the product''s unit. Maintained by stock movements — never write quantity directly; use inventory.adjust to correct a count.';
-comment on column inventory.stock_level.quantity is 'On-hand quantity (server maintained).';
-comment on column inventory.stock_level.reserved_qty is 'Part of quantity reserved for confirmed stock movements (server maintained).';
+comment on column inventory.stock_level.quantity is '[action-only] On-hand quantity, maintained by stock movements (inventory.adjust to correct a count).';
+comment on column inventory.stock_level.reserved_qty is '[action-only] Part of quantity reserved for confirmed stock movements (server maintained).';
 comment on column inventory.stock_level.owner_id is 'Party owning the goods when held in consignment; NULL = the company.';
 comment on column inventory.stock_level.counted_qty is 'Quantity entered during a stock count, applied by inventory.apply_count.';
 create index on inventory.stock_level (location_id);
@@ -518,6 +518,23 @@ begin
   on conflict (variant_id, location_id, lot_id, package_id, owner_id)
   do update set quantity = q.quantity + p_qty, reserved_qty = greatest(q.reserved_qty + p_reserved_delta, 0);
 end $$;
+
+-- a balance is what the stock movements made it: outside actions only its count can be entered, and only an empty
+-- balance can go
+create function inventory.stock_level_guard() returns trigger language plpgsql as $$
+begin
+  if core.in_action() then return coalesce(new, old); end if;
+  if tg_op = 'DELETE' then
+    if old.quantity <> 0 or old.reserved_qty <> 0 then
+      perform core.fail('stock_level_locked', 'a stock balance holding stock cannot be deleted', 'Move or adjust the stock to zero first (inventory.adjust).');
+    end if;
+  elsif (new.company_id, new.variant_id, new.location_id, new.lot_id, new.package_id, new.owner_id)
+        is distinct from (old.company_id, old.variant_id, old.location_id, old.lot_id, old.package_id, old.owner_id) then
+    perform core.fail('stock_level_locked', 'a stock balance stays on its product, location, lot, package and owner', 'Move stock with a transfer.');
+  end if;
+  return coalesce(new, old);
+end $$;
+create trigger stock_level_guard before update or delete on inventory.stock_level for each row execute function inventory.stock_level_guard();
 
 create function inventory.available(p_variant_id bigint, p_location_id bigint default null, p_lot_id bigint default null)
 returns table (on_hand numeric, reserved numeric, available numeric, incoming numeric, outgoing numeric, forecast numeric)
@@ -1053,6 +1070,8 @@ returns bigint language plpgsql set app.action = 'on' as $$
 declare v_cur numeric; v_diff numeric; v_company bigint; v_loss bigint; v_movement bigint; v_unit bigint;
 begin
   perform core.require('inventory', 'write');
+  perform core.require_row('inventory.location', p_location_id, 'write');
+  perform core.require_row('catalog.variant', p_variant_id, 'read');
   select company_id into v_company from inventory.location where id = p_location_id and kind = 'internal';
   if not found then perform core.fail('location_invalid', 'adjustments are only possible on internal locations'); end if;
   v_company := coalesce(v_company, core.company_id());
@@ -1081,6 +1100,8 @@ returns bigint language plpgsql set app.action = 'on' as $$
 declare v_company bigint; v_scrap bigint; v_movement bigint; v_unit bigint;
 begin
   perform core.require('inventory', 'write');
+  perform core.require_row('inventory.location', p_location_id, 'write');
+  perform core.require_row('catalog.variant', p_variant_id, 'read');
   select coalesce(company_id, core.company_id()) into v_company from inventory.location where id = p_location_id;
   select id into v_scrap from inventory.location where is_scrap and company_id is not distinct from v_company limit 1;
   if v_scrap is null then

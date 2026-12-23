@@ -186,6 +186,7 @@ language plpgsql set app.action = 'on' as $$
 declare loc inventory.location; f jsonb; v_lot bigint; v_counted numeric; v_onhand numeric;
 begin
   perform core.require('inventory', 'write');
+  perform core.require_row('inventory.location', p_location_id, 'write');
   if p_quantity is null or p_quantity = 0 then perform core.fail('invalid_quantity', 'scan a quantity', null, 'quantity'); end if;
   select * into loc from inventory.location where id = p_location_id;
   if not found or loc.kind <> 'internal' then perform core.fail('location_invalid', 'stock is counted in internal locations only'); end if;
@@ -209,6 +210,7 @@ create function inventory.apply_count(p_location_id bigint) returns int language
 declare q record; v_n int := 0;
 begin
   perform core.require('inventory', 'write');
+  perform core.require_row('inventory.location', p_location_id, 'write');
   for q in select distinct s.variant_id, s.location_id, s.lot_id, sum(s.counted_qty) over (partition by s.variant_id, s.location_id, s.lot_id) as counted
              from inventory.stock_level s where s.location_id in (select inventory.location_tree(p_location_id)) and s.counted_qty is not null loop
     perform core.trust_begin(); perform inventory.adjust(q.variant_id, q.location_id, q.counted, q.lot_id, 'Stock count'); perform core.trust_end();
@@ -222,6 +224,7 @@ create function inventory.clear_count(p_location_id bigint) returns int language
 declare v_n int;
 begin
   perform core.require('inventory', 'write');
+  perform core.require_row('inventory.location', p_location_id, 'write');
   update inventory.stock_level set counted_qty = null, count_user_id = null where location_id in (select inventory.location_tree(p_location_id)) and counted_qty is not null;
   get diagnostics v_n = row_count;
   return v_n;

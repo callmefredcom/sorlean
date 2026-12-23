@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — hr
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -414,14 +414,75 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /hr/actions/attendance_overtime_approve:
+    post:
+      operationId: hr_attendance_overtime_approve
+      tags:
+      - hr
+      summary: Approve the overtime of an attendance, or refuse it with p_approve = false (the employee's manager or an…
+      description: 'Approve the overtime of an attendance, or refuse it with p_approve = false (the employee''s manager or
+        an HR officer; never one''s own). Returns the new status.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: hr.attendance_overtime_approve
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                attendance_id:
+                  type: integer
+                  format: int64
+                  description: Id of the attendance.
+                  x-references: hr.attendance
+                approve:
+                  type: boolean
+                  default: true
+                  description: Approve.
+              required:
+              - attendance_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /hr/actions/attendance_toggle:
     post:
       operationId: hr_attendance_toggle
       tags:
       - hr
       summary: Clock in if the employee is out, clock out if in (default
-      description: 'Clock in if the employee is out, clock out if in (default: the current user''s employee). Computes the
-        day''s overtime on check-out. Returns the attendance id.
+      description: 'Clock in if the employee is out, clock out if in (default: the current user''s employee; someone else''s
+        needs write access to that employee). Computes the day''s overtime on check-out. Returns the attendance id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -551,8 +612,9 @@ paths:
       operationId: hr_expense_approve
       tags:
       - hr
-      summary: Approve a submitted expense (manager, designated approver or HR)
-      description: 'Approve a submitted expense (manager, designated approver or HR).
+      summary: Approve a submitted expense (the employee's manager or designated approver, or an HR officer; never one's own)
+      description: 'Approve a submitted expense (the employee''s manager or designated approver, or an HR officer; never one''s
+        own).
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -784,14 +846,79 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /hr/actions/leave_allocation_approve:
+    post:
+      operationId: hr_leave_allocation_approve
+      tags:
+      - hr
+      summary: Approve a requested time-off allocation (HR officers, never for themselves), or refuse it with p_approve =…
+      description: 'Approve a requested time-off allocation (HR officers, never for themselves), or refuse it with p_approve
+        = false. Only approved allocations count in the balance. Returns the new state.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: hr.leave_allocation_approve
+      x-when:
+        state:
+        - draft
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                allocation_id:
+                  type: integer
+                  format: int64
+                  description: Id of the allocation.
+                  x-references: hr.leave_allocation
+                approve:
+                  type: boolean
+                  default: true
+                  description: Approve.
+              required:
+              - allocation_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /hr/actions/leave_approve:
     post:
       operationId: hr_leave_approve
       tags:
       - hr
-      summary: Approve a time-off request (manager, designated approver or HR)
-      description: 'Approve a time-off request (manager, designated approver or HR). Types with double validation need two
-        calls. On final approval the absence is written to the employee''s calendar. Returns the new state.
+      summary: Approve a time-off request (the employee's manager or designated approver, or an HR officer; never one's own)
+      description: 'Approve a time-off request (the employee''s manager or designated approver, or an HR officer; never one''s
+        own). Types with double validation need two calls. On final approval the absence is written to the employee''s calendar.
+        Returns the new state.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -850,9 +977,9 @@ paths:
       operationId: hr_leave_refuse
       tags:
       - hr
-      summary: Refuse a time-off request (HR/manager), or with p_cancel cancel it (the employee themself before it…
-      description: 'Refuse a time-off request (HR/manager), or with p_cancel cancel it (the employee themself before it starts,
-        or HR). Frees the calendar and the balance.
+      summary: Refuse a time-off request (the employee's manager or designated approver, or an HR officer), or with…
+      description: 'Refuse a time-off request (the employee''s manager or designated approver, or an HR officer), or with
+        p_cancel cancel it (the employee themself before it starts, or HR). Frees the calendar and the balance.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -1253,6 +1380,13 @@ paths:
           - technical
           - auto
         description: Only rows where check_out_method equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -2506,7 +2640,8 @@ paths:
 
 
         `state` cannot be set here: draft -> submitted -> approved -> posted -> paid, or refused. Use hr.expense_submit /
-        expense_approve / expense_refuse / expense_post.'
+        expense_approve / expense_refuse / expense_post. `approved_by` cannot be set here: Who approved the expense (hr.expense_approve).
+        `journal_entry_id` cannot be set here: The bill the expense was posted as (hr.expense_post).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -2885,7 +3020,9 @@ paths:
       tags:
       - hr
       summary: List leave allocations
-      description: 'Entitlement: days of a leave type granted to an employee for a period.
+      description: 'Entitlement: days of a leave type granted to an employee for a period. An HR officer''s allocation for
+        someone else is approved at once; any other is a request an HR officer approves (hr.leave_allocation_approve). An
+        approved allocation is changed by HR officers only.
 
 
         Returns a page of hr.leave_allocation rows (table), filtered by the query parameters, restricted to what the user
@@ -2929,6 +3066,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where accrual_plan_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -2972,8 +3116,12 @@ paths:
       tags:
       - hr
       summary: Create a leave allocation
-      description: Creates a hr.leave_allocation row. Omitted fields take their defaults; read-only fields are computed by
+      description: 'Creates a hr.leave_allocation row. Omitted fields take their defaults; read-only fields are computed by
         the server.
+
+
+        `state` cannot be set here: draft -> approved (hr.leave_allocation_approve) or refused (hr.leave_allocation_refuse).
+        Only approved allocations count in the balance.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -3527,7 +3675,8 @@ paths:
 
 
         `state` cannot be set here: requested -> (approved_once ->) approved, or refused / cancelled. Use hr.leave_approve
-        / leave_refuse / leave_cancel.'
+        / leave_refuse / leave_cancel. `approved_by` cannot be set here: Who gave the (first) approval (hr.leave_approve).
+        `second_approved_by` cannot be set here: Who gave the second approval of a double-validation type (hr.leave_approve).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -4693,6 +4842,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where skill_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -4916,6 +5072,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where course_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -6544,7 +6707,7 @@ components:
           - to_approve
           - approved
           - refused
-          description: Overtime status.
+          description: to_approve -> approved or refused, decided by the employee's manager or an HR officer with hr.attendance_overtime_approve.
           default: to_approve
         check_in_method:
           type: string
@@ -6569,6 +6732,12 @@ components:
           description: Check out method.
         location:
           description: Location.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Company of the employee (server set). Id of a core.company row.
+          readOnly: true
     HrAttendanceInput:
       type: object
       description: Writable fields of hr.attendance.
@@ -6596,7 +6765,7 @@ components:
           - to_approve
           - approved
           - refused
-          description: Overtime status.
+          description: to_approve -> approved or refused, decided by the employee's manager or an HR officer with hr.attendance_overtime_approve.
           default: to_approve
         check_in_method:
           type: string
@@ -7600,7 +7769,9 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Who approved the expense (hr.expense_approve). Id of a core.app_user row.
+          readOnly: true
+          x-changed-by: action
         refuse_reason:
           type:
           - string
@@ -7619,7 +7790,9 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: The bill the expense was posted as (hr.expense_post). Id of a accounting.journal_entry row.
+          readOnly: true
+          x-changed-by: action
         analytic_distribution:
           description: Analytic distribution.
         reinvoice_sales_order_id:
@@ -7690,13 +7863,6 @@ components:
           - company
           description: Paid by.
           default: employee
-        approved_by:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          x-references: core.app_user
-          description: Id of a core.app_user row.
         refuse_reason:
           type:
           - string
@@ -7709,13 +7875,6 @@ components:
           format: int64
           x-references: accounting.account
           description: Id of a accounting.account row.
-        journal_entry_id:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
         analytic_distribution:
           description: Analytic distribution.
         reinvoice_sales_order_id:
@@ -7999,14 +8158,19 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Who gave the (first) approval (hr.leave_approve). Id of a core.app_user row.
+          readOnly: true
+          x-changed-by: action
         second_approved_by:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Who gave the second approval of a double-validation type (hr.leave_approve). Id of a core.app_user
+            row.
+          readOnly: true
+          x-changed-by: action
         time_off_id:
           type:
           - integer
@@ -8016,7 +8180,9 @@ components:
           description: Id of a core.time_off row.
     HrLeaveAllocation:
       type: object
-      description: 'Entitlement: days of a leave type granted to an employee for a period.'
+      description: 'Entitlement: days of a leave type granted to an employee for a period. An HR officer''s allocation for
+        someone else is approved at once; any other is a request an HR officer approves (hr.leave_allocation_approve). An
+        approved allocation is changed by HR officers only.'
       properties:
         id:
           type: integer
@@ -8084,8 +8250,10 @@ components:
           - draft
           - approved
           - refused
-          description: Life-cycle state.
-          default: approved
+          description: draft -> approved (hr.leave_allocation_approve) or refused (hr.leave_allocation_refuse). Only approved
+            allocations count in the balance.
+          readOnly: true
+          x-changed-by: action
         accrual_plan_id:
           type:
           - integer
@@ -8104,6 +8272,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Company of the employee (server set). Id of a core.company row.
+          readOnly: true
     HrLeaveAllocationInput:
       type: object
       description: Writable fields of hr.leave_allocation.
@@ -8137,14 +8311,6 @@ components:
               - string
               - 'null'
               format: date
-        state:
-          type: string
-          enum:
-          - draft
-          - approved
-          - refused
-          description: Life-cycle state.
-          default: approved
         accrual_plan_id:
           type:
           - integer
@@ -8252,20 +8418,6 @@ components:
           - string
           - 'null'
           description: Reason.
-        approved_by:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          x-references: core.app_user
-          description: Id of a core.app_user row.
-        second_approved_by:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          x-references: core.app_user
-          description: Id of a core.app_user row.
         time_off_id:
           type:
           - integer
@@ -9018,6 +9170,14 @@ components:
               - string
               - 'null'
               format: date
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company of the employee or applicant (server set). Id of a core.company row.
+          readOnly: true
     HrPersonSkillInput:
       type: object
       description: Writable fields of hr.person_skill.
@@ -9143,6 +9303,12 @@ components:
           format: int64
           x-references: web.course
           description: Id of a web.course row.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Company of the employee (server set). Id of a core.company row.
+          readOnly: true
     HrResumeLineInput:
       type: object
       description: Writable fields of hr.resume_line.

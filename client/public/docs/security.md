@@ -17,7 +17,9 @@ Everyone and everything that signs in is a row of `core.app_user`, with a `kind`
 | `agent` | An AI agent acting through an API key |
 | `system` | The system itself (full access) |
 
-A user belongs to a home company and may work in others listed in `core.user_company`. Each request runs for one or several of those companies; asking for a company you are not a member of is refused.
+A user's kind is chosen when the user is created and never changes through the API (and no one makes a user `system` through it); their person is one of the administrator's own contacts. A user belongs to a home company and may work in others listed in `core.user_company`. Each request runs for one or several of those companies; asking for a company you are not a member of is refused. An administrator links people to their own companies only.
+
+A **platform administrator** is an administrator who works in every active company: on a single-company installation, every administrator. Only platform administrators change what all companies share: roles and grants, field permissions, hooks, global settings, custom field definitions, notification rules, pipeline stages, value lists, units, banks, activity types, the mailing blocklist and reference data such as countries and currencies. Labels (tags) and exchange rates belong to a company; the shared ones are the platform administrators' too. The administrator of one company among several manages that company: its people, their roles, its settings and its own configuration rows.
 
 ## Roles and grants
 
@@ -38,7 +40,7 @@ SORlean seeds these roles: `admin`, `employee`, `sales_user`, `sales_manager`, `
 - **Company scoping.** A row with a `company_id` is visible only in the request's companies; rows without one are shared.
 - **Child rows** (order lines, journal lines…) are visible when their parent is.
 - **Attached rows.** Messages, attachments, tags, activities, audit entries and events hang on a record through `(entity, entity_id)` and are visible only through that record. A note on a contract is as private as the contract. An activity is the one exception: its owner always sees it, so a task can go to someone the record is hidden from.
-- **Configuration and security tables** (users, roles, grants, companies, settings, jobs, webhooks…) are written at admin level only.
+- **Configuration and security tables** (users, roles, grants, companies, settings, jobs, webhooks…) are written at admin level only, and those every company shares (roles, grants, field permissions, hooks, global settings, reference data) by platform administrators only.
 - **Reference data** (countries, currencies, units, stages, tags, custom field definitions…) is readable by every signed-in user.
 
 Each table's generated predicates are stored in `core.rls_rule`, and the schema explorer (`/app/schema`) shows them per table as "READ predicate" and "WRITE predicate".
@@ -60,7 +62,7 @@ The restriction is enforced by PostgreSQL. The API role holds no privilege on a 
 - win probability readable but not settable by salespeople;
 - who created, changed or handles a row (staff references) hidden from portal users and visitors.
 
-Secret columns (password and key hashes, private keys, mail server and payment provider secrets, PINs) are never granted to the API role at all and never enter the audit log. Your account menu in the client lists the field restrictions that apply to you.
+Secret columns (password and key hashes, private keys, mail server and payment provider secrets, PINs, visitor, survey and file access tokens) are never granted to the API role at all and never enter the audit log. A flow that needs a token gets it from its action: `web.survey_invite` returns a participant's token once, `web.survey_link` gives a survey's link to those who may change the survey. Your account menu in the client lists the field restrictions that apply to you.
 
 ## Actions run with the caller's rights
 
@@ -76,7 +78,7 @@ When an action calls another action, it brackets the call with `core.trust_begin
 
 Every API call authenticates with a key in `Authorization: Bearer sor_xxxxxxxx`. Keys belong to one user and act exactly as that user.
 
-- `core.api_key_create` (`POST /core/actions/api_key_create`) creates a key for yourself, or for anyone if you are an administrator. The key is shown once; only its SHA-256 hash is stored, with an optional name and expiry.
+- `core.api_key_create` (`POST /core/actions/api_key_create`) creates a key for yourself, or, if you are an administrator, for the people and agents of your companies. Administrators list and revoke (`DELETE /core/credentials/{id}`) the keys of those people too, and nobody else's. The key is shown once; only its SHA-256 hash is stored, with an optional name and expiry.
 - An unknown, expired or disabled key, or a key of an inactive user, gets 401.
 - A key may carry a **scope**: `domain:level` pairs such as `"sales:write catalog:read"` (`write` includes `read`, `*` means every domain). The key can then do at most that, and never more than its user's roles: a salesperson's key scoped `sales:admin` still sees only their own orders. The scope applies in the database, to row-level security and to every action's check, and `GET /me` reports it with the permissions it leaves (`key_scope`). A scoped key can only create keys within its own scope. Give each integration its own user and a scoped key; see [API compatibility](/docs/api-compatibility#scope-a-key-to-what-an-integration-needs).
 
@@ -93,6 +95,7 @@ People sign in with a **magic link**: a single-use, 15-minute token mailed to th
 - **Secrets at rest:** API keys and sign-in tokens are stored as SHA-256 hashes; the key behind a browser session is encrypted with `SORLEAN_SECRET_KEY`. Nothing secret is ever logged or returned by the API.
 - **Rate limits** cover sign-ins, failed authentications, magic-link requests, the assistant and the demo (see [Rate limits](/docs/api#rate-limits)); the magic-link caps are also enforced in the database, so they survive restarts and are shared by replicas. A server-wide daily allowance (`SORLEAN_RATE_AI_DAILY`) caps all AI requests together.
 - **Scheduled jobs run fixed commands.** `core.job.command` can only be set by a maintenance session (the SQL files, an operator in psql) or by schema code in a trust bracket; through the API an administrator can pause a job or move its next run, never change what it runs, since jobs run with the owner's privileges.
+- **Workflow SQL conditions read with the user's rights.** An administrator's raw SQL condition runs read-only, as a role holding only the API's rights, for the person whose request is running and within the workflow's company; its errors give a code, never a value.
 - **Identity settings are the owner's.** `set_config` is revoked from the API roles: every function that sets `app.user_id` or `app.company_ids` runs as definer, so no SELECT run on a caller's behalf (the assistant's read-only sandbox included) can switch identity.
 - **One's own companies only.** Whatever their read level, a user lists only the companies they belong to and the people of those companies; the catalogue's supplier prices are a supplier's own to see.
 - **Strict transport.** With a public `https://` base address the gateway and the storefront send `Strict-Transport-Security`; authenticated answers are `no-store`; a public address with no mail provider refuses to pretend a sign-in link was sent.
@@ -113,4 +116,4 @@ The assistant built into the client is not a separate identity: its SQL runs as 
 
 ## The audit log
 
-Tables flagged *audited* (parties, companies, users, journal entries, orders, workflows and others) get a trigger that writes every insert, update and delete to `core.audit_log`: who (and, for an agent, its principal), with which API key, when, which row, and each changed field as `[old, new]`. Secret and `[no-audit]` columns are left out. The log is append-only and read-only over the API; administrators read all of it, and everyone else reads the entries of the records they can see, on the record's *History* tab. The history never shows a field its reader may not see: a change to a restricted field (an employee's hourly cost, say) is recorded in an entry of its own that only people allowed to read that field see, and restricting a field later also hides what the history already holds of it.
+Tables flagged *audited* (parties, companies, users, journal entries, orders, workflows and others) get a trigger that writes every insert, update and delete to `core.audit_log`: who (and, for an agent, its principal), with which API key, when, which row, and each changed field as `[old, new]`. Secret and `[no-audit]` columns are left out. The log is append-only: no one inserts, changes or deletes entries over the API, a trigger refuses changes from anywhere else, and only `core.purge_activity` removes entries once they are older than the retention period, which is never less than 365 days; administrators read all of it, and everyone else reads the entries of the records they can see, on the record's *History* tab. The history never shows a field its reader may not see: a change to a restricted field (an employee's hourly cost, say) is recorded in an entry of its own that only people allowed to read that field see, and restricting a field later also hides what the history already holds of it.

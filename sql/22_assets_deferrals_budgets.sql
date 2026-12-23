@@ -145,6 +145,22 @@ comment on column accounting.asset.disposed_on is 'Date of disposal or sale (ser
 comment on column accounting.asset.sale_amount is 'Sale price booked on disposal (server set).';
 comment on column accounting.asset.disposal_entry_id is 'Entry removing the asset from the books (server set).';
 create unique index asset_journal_line_uq on accounting.asset (journal_line_id) where journal_line_id is not null;
+
+-- an asset in service keeps what its schedule and entries are built from: outside an action only its name, note, vendor
+-- and analytic split change (a new value goes through accounting.asset_revalue or asset_split), and it is not deleted
+create function accounting.asset_before() returns trigger language plpgsql as $$
+declare v_free constant text[] := '{name,note,party_id,analytic_distribution,extra,updated_at,updated_by,search_vector}';
+begin
+  if old.state = 'draft' or core.in_action() or core.is_maintenance() then return coalesce(new, old); end if;
+  if tg_op = 'DELETE' then
+    perform core.fail('asset_not_draft', format('a %s asset stays in the register', old.state), 'Dispose of it or sell it instead.');
+  elsif (to_jsonb(new) - v_free) is distinct from (to_jsonb(old) - v_free) then
+    perform core.fail('asset_not_draft', format('a %s asset keeps its value, dates, depreciation settings and accounts', old.state),
+                      'Use accounting.asset_revalue or asset_split, or dispose of it.');
+  end if;
+  return new;
+end $$;
+create trigger asset_before before update or delete on accounting.asset for each row execute function accounting.asset_before();
 create index on accounting.asset (company_id, state);
 
 create table accounting.asset_depreciation (
@@ -160,12 +176,14 @@ create table accounting.asset_depreciation (
   kind       text not null default 'depreciation' check (kind in ('depreciation','impairment'))
 );
 comment on column accounting.asset_depreciation.kind is 'depreciation: a scheduled charge; impairment: a write-down to a lower value (accounting.asset_revalue).';
-comment on table accounting.asset_depreciation is 'One line of an asset''s depreciation schedule, built by accounting.asset_confirm and posted by accounting.asset_post_depreciation.';
+comment on table accounting.asset_depreciation is 'One line of an asset''s depreciation schedule, built by accounting.asset_confirm and posted by accounting.asset_post_depreciation. Written by the asset actions only.';
 comment on column accounting.asset_depreciation.date is 'Scheduled date: the end of the month or year the charge belongs to.';
 comment on column accounting.asset_depreciation.cumulated_amount is 'Depreciation cumulated up to and including this line (server computed).';
 comment on column accounting.asset_depreciation.book_value is 'Net book value after this line: gross value minus cumulated depreciation (server computed).';
 comment on column accounting.asset_depreciation.journal_entry_id is 'Posted depreciation entry; NULL = not posted yet (server set).';
 create index on accounting.asset_depreciation (date) where journal_entry_id is null;
+create trigger asset_depreciation_written_by_actions before insert or update or delete on accounting.asset_depreciation for each row
+  execute function accounting.written_by_actions('The schedule is built by accounting.asset_confirm and posted by accounting.asset_post_depreciation; change it with the asset actions.');
 
 insert into core.search_field (entity, field, weight, position) values
   ('accounting.asset', 'name', 'A', 1), ('accounting.asset', 'note', 'D', 2),
@@ -448,6 +466,7 @@ create function accounting.asset_dispose(p_asset_id bigint, p_date date default 
 returns bigint language plpgsql set app.action = 'on' as $$
 begin
   perform core.require_row('accounting.asset', p_asset_id, 'write');
+  if p_buyer_party_id is not null then perform core.require_row('core.party', p_buyer_party_id, 'read'); end if;
   return accounting.asset_remove(p_asset_id, p_date, p_sale_amount, p_buyer_party_id);
 end $$;
 comment on function accounting.asset_dispose(bigint, date, numeric, bigint) is '@action Dispose of or sell a running (or paused) asset on a date: posts the depreciation due (the running period charged by days up to the date), then one entry removing the gross value and the accumulated depreciation, booking the sale price on the buyer''s receivable and the gain or loss on the category accounts. To sell it with VAT, use accounting.asset_sell. Returns the disposal entry id. [when state in (running, paused)]';
@@ -461,6 +480,10 @@ begin
   if a.state not in ('running', 'paused') then perform core.fail('asset_not_running', format('asset is %s, only running or paused assets can be sold', a.state)); end if;
   if coalesce(p_price, 0) <= 0 then perform core.fail('sale_amount_negative', 'a sale needs a positive price', 'Use accounting.asset_dispose to scrap an asset.', 'price'); end if;
   if p_buyer_party_id is null then perform core.fail('party_required', 'the sale needs a buyer', null, 'buyer_party_id'); end if;
+  perform core.require_row('core.party', p_buyer_party_id, 'read');
+  if exists (select 1 from unnest(p_tax_ids) x where not exists (select 1 from accounting.tax t where t.id = x and t.company_id = a.company_id and t.usage in ('sale', 'none'))) then
+    perform core.fail('not_found', 'some taxes are not sales taxes of the asset''s company', null, 'tax_ids');
+  end if;
   select * into c from accounting.asset_category where id = a.category_id;
   -- the invoice books the price on the gain account; the disposal takes it back from there, leaving only the gain or loss
   v_acc := coalesce(c.gain_account_id, c.loss_account_id);
@@ -674,10 +697,24 @@ create table accounting.deferral_line (
   journal_entry_id bigint references accounting.journal_entry,
   unique (deferral_id, sequence)
 );
-comment on table accounting.deferral_line is 'One month of a deferral''s recognition, posted by accounting.deferral_post.';
+comment on table accounting.deferral_line is 'One month of a deferral''s recognition, posted by accounting.deferral_post. Written by the deferral actions only.';
 comment on column accounting.deferral_line.date is 'Recognition date: the end of the month, or the deferral end date in its last month.';
 comment on column accounting.deferral_line.journal_entry_id is 'Posted recognition entry; NULL = not posted yet (server set).';
 create index on accounting.deferral_line (date) where journal_entry_id is null;
+create trigger deferral_line_written_by_actions before insert or update or delete on accounting.deferral_line for each row
+  execute function accounting.written_by_actions('Recognition lines are scheduled by accounting.deferral_from_line and posted by accounting.deferral_post.');
+
+-- a running deferral keeps what its entries are built from: outside an action only its name and analytic split change
+create function accounting.deferral_before_update() returns trigger language plpgsql as $$
+declare v_free constant text[] := '{name,analytic_distribution,extra,updated_at,updated_by,search_vector}';
+begin
+  if old.state <> 'draft' and not core.in_action() and not core.is_maintenance()
+     and (to_jsonb(new) - v_free) is distinct from (to_jsonb(old) - v_free) then
+    perform core.fail('deferral_running', format('a %s deferral keeps its amount, accounts and period', old.state), 'Only its name and analytic split change.');
+  end if;
+  return new;
+end $$;
+create trigger deferral_before_update before update on accounting.deferral for each row execute function accounting.deferral_before_update();
 
 insert into core.search_field (entity, field, weight, position) values ('accounting.deferral', 'name', 'A', 1);
 
@@ -826,7 +863,9 @@ create table accounting.lease_line (
   journal_entry_id bigint references accounting.journal_entry,
   unique (lease_id, sequence)
 );
-comment on table accounting.lease_line is 'One month of a lease: the payment, the interest accrued on the liability and the principal repaid, posted by accounting.lease_post.';
+comment on table accounting.lease_line is 'One month of a lease: the payment, the interest accrued on the liability and the principal repaid, posted by accounting.lease_post. Written by the lease actions only.';
+create trigger lease_line_written_by_actions before insert or update or delete on accounting.lease_line for each row
+  execute function accounting.written_by_actions('The schedule is built by accounting.lease_confirm and posted by accounting.lease_post.');
 
 create function accounting.lease_confirm(p_lease_id bigint) returns int language plpgsql set app.action = 'on' as $$
 declare l accounting.lease; c accounting.asset_category; r numeric; v_pv numeric := 0; v_liab numeric; v_int numeric; v_prin numeric; k int;
@@ -951,7 +990,9 @@ create table accounting.provision_movement (
   journal_entry_id bigint references accounting.journal_entry,
   note       text
 );
-comment on table accounting.provision_movement is 'A change in a provision: recognised, increased, released (no longer needed) or used (the obligation paid), with its entry.';
+comment on table accounting.provision_movement is 'A change in a provision: recognised, increased, released (no longer needed) or used (the obligation paid), with its entry. Written by the provision actions only.';
+create trigger provision_movement_written_by_actions before insert or update or delete on accounting.provision_movement for each row
+  execute function accounting.written_by_actions('Use accounting.provision_recognise, provision_adjust or provision_use.');
 
 create function accounting.provision_book(p_provision_id bigint, p_kind text, p_amount numeric, p_date date, p_counter_account_id bigint, p_note text)
 returns bigint language plpgsql set app.action = 'on' as $$
@@ -990,6 +1031,10 @@ begin
   if v_liab is null or v_exp is null then
     perform core.fail('missing_account', 'the provision''s accounts are not given or configured',
                       'Pass the liability and expense accounts, or set the company settings provision_liability_account_id and provision_expense_account_id.');
+  end if;
+  if not exists (select 1 from accounting.account where id = v_liab and company_id = p_company_id)
+     or not exists (select 1 from accounting.account where id = v_exp and company_id = p_company_id) then
+    perform core.fail('not_found', 'the provision''s accounts are not accounts of the company', null, 'liability_account_id');
   end if;
   insert into accounting.provision (company_id, name, kind, party_id, liability_account_id, expense_account_id, expected_on)
   values (p_company_id, p_name, p_kind, p_party_id, v_liab, v_exp, p_expected_on) returning id into v_id;

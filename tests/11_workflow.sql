@@ -47,6 +47,27 @@ select pg_temp.code($$select core.filter_predicate('sales.sales_order', '{"or": 
 select pg_temp.eq(core.workflow_eval('sales.sales_order', 1001, '{"gross_total": {"gt": 10000}, "state": {"in": ["confirmed","done"]}}', null), true, 'workflow_eval: structured condition true on the record');
 select pg_temp.eq(core.workflow_eval('sales.sales_order', 1002, '{"gross_total": {"gt": 10000}}', null), false, 'workflow_eval: false when it does not hold');
 select pg_temp.eq(core.workflow_eval('sales.sales_order', 1002, '{"gross_total": {"lt": 1000}}', 'r.state = e.payload ->> ''state''', '{"state": "confirmed"}'), true, 'workflow_eval: raw SQL sees the record and the event payload');
+-- a raw condition runs read-only with the API's rights, for the current user, within the workflow's company
+select pg_temp.eq(core.workflow_eval('sales.sales_order', 1001, null, 'exists (select 1 from core.company c where c.id = 1)'), true, 'workflow_eval: raw SQL reads the workflow''s company');
+select pg_temp.eq(core.workflow_eval('sales.sales_order', 1001, null, 'exists (select 1 from core.company c where c.id = 2)'), false, 'workflow_eval: and no other company');
+select pg_temp.code($$select core.workflow_eval('sales.sales_order', 1001, null, 'exists (select 1 from core.credential c where c.secret_hash is not null)')$$, 'invalid_condition', 'workflow_eval: secret columns are out of its reach');
+select pg_temp.code($$select core.workflow_eval('sales.sales_order', 1001, null, 'core.notification_mute(''sales.%'') is not null')$$, 'invalid_condition', 'workflow_eval: raw SQL writes nothing');
+select pg_temp.eq((select preferences #> '{notifications,muted}' from core.app_user where id = 1), null::jsonb, 'workflow_eval: the write it tried is not there');
+do $$
+declare v_msg text;
+begin
+  begin
+    perform core.workflow_eval('sales.sales_order', 1001, null, '(select c.name from core.company c where c.id = 1)::int > 0');
+  exception when others then v_msg := sqlerrm;
+  end;
+  perform pg_temp.eq(v_msg like '%SQLSTATE 22P02%' and v_msg not like '%Acme%', true, 'workflow_eval: a failing condition gives its SQLSTATE, never a value it read');
+  perform set_config('app.company_ids', '1,2', true);
+  perform core.trust_begin();
+  perform core.workflow_eval('sales.sales_order', 1001, null, 'r.id > 0');
+  perform pg_temp.eq(core.uid() || '/' || current_setting('app.company_ids') || '/' || current_setting('transaction_read_only') || '/' || core.is_trusted(), '1/1,2/off/true',
+                     'workflow_eval: afterwards the identity, the read-write mode and the trust are the caller''s again');
+  perform core.trust_end();
+end $$;
 
 -- working days: Friday + 1 = Monday; a public holiday is skipped; no calendar = Mon-Fri
 select pg_temp.eq(core.add_work_days(1001, '2026-12-18', 1), '2026-12-21'::date, 'add_work_days: Friday + 1 working day = Monday');
@@ -114,6 +135,8 @@ select set_config('app.user_id','1',false), set_config('app.company_ids','1',fal
 set role :"role_admin";
 select pg_temp.code($$insert into core.workflow_step (workflow_id, sequence, label, mode, condition_sql) values ($$ || :wf_a || $$, 40, 'Paid', 'wait', 'r.nope = 1')$$, 'invalid_condition', 'raw SQL is dry-run: a bad predicate is refused');
 select pg_temp.code($$insert into core.workflow_step (workflow_id, sequence, label, mode, condition_sql) values ($$ || :wf_a || $$, 40, 'Paid', 'wait', 'true; delete from core.event')$$, 'invalid_condition', 'and so is anything but one expression');
+select pg_temp.code($$insert into core.workflow_step (workflow_id, sequence, label, mode, condition_sql) values ($$ || :wf_a || $$, 40, 'Paid', 'wait', '(select string_agg(secret_hash, '','') from core.credential)::int > 0')$$,
+                    'invalid_condition', 'raw SQL is compiled with the API''s rights: no secret column');
 insert into core.workflow_step (workflow_id, sequence, label, mode, condition_sql, wait_topic, due_days, escalate)
 values (:wf_a, 40, 'Paid', 'wait', $$exists (select 1 from accounting.journal_entry m join accounting.journal_line ml on ml.journal_entry_id = m.id join sales.sales_order_line sl on sl.id = ml.sales_order_line_id where sl.order_id = r.id and m.state = 'posted' and m.payment_status = 'paid')$$, 'accounting.journal_entry.paid', 30, true) returning id as a40 \gset
 insert into core.workflow_step (workflow_id, sequence, label, mode, action, action_args)
@@ -171,7 +194,7 @@ select pg_temp.eq((select core.workflow_args(s, r, 'hr.expense_refuse', '{"p_rea
                   format($$p_expense_id => '%s'::bigint, p_reason => 'too high'::text$$, :o_big1), 'workflow_args: the record id for the first *_id parameter, $feedback mapped');
 select pg_temp.eq((select core.workflow_args(s, r, 'sales.order_create_invoice', '{"p_downpayment_percent": 30, "p_post": "$record.is_locked"}', '{}')
                      from core.workflow_step s, core.workflow_run r where s.id = :a10 and r.id = :run1),
-                  format($$p_order_id => '%s'::bigint, p_downpayment_percent => '30'::numeric, p_post => 'false'::boolean$$, :o_big1), 'workflow_args: literals and $record.<column>');
+                  format($$p_order_id => '%s'::bigint, p_downpayment_percent => '30'::numeric, p_post => 'true'::boolean$$, :o_big1), 'workflow_args: literals and $record.<column>');
 
 -- ---------------------------------------------------------------------
 -- approval: reject ends the run and runs the reject action; approve runs the rest (trusted) up to the wait
@@ -202,6 +225,10 @@ select id as run2 from core.workflow_run where entity = 'sales.sales_order' and 
 select (sr.result ->> 'value')::bigint as inv2 from core.workflow_step_run sr where run_id = :run2 and step_id = :a10 \gset
 select id as sr2_20 from core.workflow_step_run where run_id = :run2 and step_id = :a20 \gset
 select pg_temp.denied($$select core.workflow_step_complete($$ || :sr2_20 || $$, 'approved')$$, '{42501}', 'the salesperson cannot approve the manager''s step');
+update comms.activity set owner_id = 501 where id = (select activity_id from core.workflow_step_run where id = :sr2_20);
+select pg_temp.eq((select owner_id from comms.activity where id = (select activity_id from core.workflow_step_run where id = :sr2_20)), 501::bigint, 'a task can be reassigned freely, even to the person who started the run');
+select pg_temp.denied($$select core.workflow_step_complete($$ || :sr2_20 || $$, 'approved')$$, '{42501}', 'who started the run cannot approve it, even holding the task');
+update comms.activity set owner_id = 601 where id = (select activity_id from core.workflow_step_run where id = :sr2_20);
 select pg_temp.denied($$select accounting.journal_entry_post($$ || :inv2 || $$)$$, '{42501,ERP01}', 'nor post the invoice himself');
 set role :"role_maria";
 reset role;   -- identity settings are the owner's: switch the way the gateway does

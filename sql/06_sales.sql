@@ -68,7 +68,7 @@ comment on column sales.sales_order.tax_total is 'Total tax (server computed).';
 comment on column sales.sales_order.gross_total is 'Total including tax (server computed).';
 comment on column sales.sales_order.invoicing_status is 'Server computed: nothing, to_invoice, invoiced, upsell (delivered more than ordered).';
 comment on column sales.sales_order.delivery_status is 'Server computed: nothing, pending, partial, full.';
-comment on column sales.sales_order.is_locked is 'Locked orders cannot be modified.';
+comment on column sales.sales_order.is_locked is '[action-only] A locked order cannot be changed. Confirming locks it; sales.order_set_locked locks or unlocks it (unlocking needs sales admin rights).';
 create index on sales.sales_order (company_id, state, ordered_at desc);
 create index on sales.sales_order (party_id);
 
@@ -203,8 +203,15 @@ create function sales.line_before() returns trigger language plpgsql as $$
 declare o sales.sales_order; p record; v_tax jsonb;
 begin
   select * into o from sales.sales_order where id = new.order_id;
-  if o.is_locked and not core.in_action() then perform core.fail('order_locked', 'the order is locked'); end if;
+  -- (what other records maintain on a line, such as hours delivered from timesheets, arrives through their triggers)
+  if o.is_locked and not core.in_action() and not core.is_maintenance() and pg_trigger_depth() = 1 then perform core.fail('order_locked', 'the order is locked'); end if;
   if o.state = 'cancelled' and not core.in_action() then perform core.fail('order_cancelled', 'the order is cancelled'); end if;
+  -- a confirmed order is what the customer agreed to: its products, quantities and prices change only through actions
+  if o.state = 'confirmed' and not core.in_action() and not core.is_maintenance() and pg_trigger_depth() = 1
+     and (tg_op = 'INSERT' or (new.order_id, new.kind, new.variant_id, new.quantity, new.unit_id, new.unit_price, new.discount, new.tax_ids)
+                              is distinct from (old.order_id, old.kind, old.variant_id, old.quantity, old.unit_id, old.unit_price, old.discount, old.tax_ids)) then
+    perform core.fail('order_confirmed', 'the lines of a confirmed order cannot be changed', 'Cancel the order and confirm a corrected one.');
+  end if;
   if new.kind <> 'product' then
     new.net_amount := 0; new.tax_amount := 0; new.gross_amount := 0; new.quantity := 0; return new;
   end if;
@@ -236,6 +243,17 @@ begin
 end $$;
 create trigger line_before before insert or update on sales.sales_order_line
   for each row execute function sales.line_before();
+
+create function sales.line_delete_guard() returns trigger language plpgsql as $$
+begin
+  if not core.in_action() and not core.is_maintenance() and pg_trigger_depth() = 1
+     and exists (select 1 from sales.sales_order where id = old.order_id and (state = 'confirmed' or is_locked)) then
+    perform core.fail('order_confirmed', 'the lines of a confirmed or locked order cannot be deleted', 'Cancel the order and confirm a corrected one.');
+  end if;
+  return old;
+end $$;
+create trigger line_delete_guard before delete on sales.sales_order_line
+  for each row execute function sales.line_delete_guard();
 
 create function sales.refresh_order(p_order_id bigint) returns void language plpgsql set app.action = 'on' as $$
 begin
@@ -309,8 +327,8 @@ begin
     new.warehouse_id := coalesce(new.warehouse_id, (select id from inventory.warehouse where company_id = new.company_id and active order by sequence, id limit 1));
     new.team_id := coalesce(new.team_id, (select team_id from crm.team_member where user_id = new.owner_id and active order by id limit 1));
     new.name := coalesce(new.name, core.next_number('sales.order', new.company_id, current_date, 'S'));
-  elsif old.is_locked and new.is_locked and not core.in_action() then
-    perform core.fail('order_locked', 'the order is locked', 'Call sales.order_unlock first.');
+  elsif old.is_locked and new.is_locked and not core.in_action() and not core.is_maintenance() then
+    perform core.fail('order_locked', 'the order is locked', 'Unlock it first (sales.order_set_locked).');
   end if;
   return new;
 end $$;
@@ -397,7 +415,7 @@ begin
       perform core.fail('credit_limit', format('customer credit limit of %s would be exceeded', v_limit), 'Collect outstanding invoices or raise accounting.party_terms.credit_limit.');
     end if;
   end if;
-  update sales.sales_order set state = 'confirmed', ordered_at = now() where id = o.id;
+  update sales.sales_order set state = 'confirmed', is_locked = true, ordered_at = now() where id = o.id;
 
   -- deliveries for goods (stock rules decide the path; consumables are moved without reservation)
   v_dest := inventory.virtual_location('customer', o.company_id);
@@ -422,7 +440,7 @@ begin
   perform core.emit('sales.sales_order.confirmed', 'sales.sales_order', o.id, jsonb_build_object('name', o.name, 'party_id', o.party_id, 'gross_total', o.gross_total), o.company_id);
   return o.name;
 end $$;
-comment on function sales.order_confirm(bigint) is '@action Confirm a quotation into a sales order: checks credit limit and signature, creates and reserves the delivery for goods, marks the linked opportunity won. Returns the order number. [when state in (draft, sent)]';
+comment on function sales.order_confirm(bigint) is '@action Confirm a quotation into a sales order: checks credit limit and signature, creates and reserves the delivery for goods, locks the order, marks the linked opportunity won. Returns the order number. [when state in (draft, sent)]';
 
 create function sales.order_cancel(p_order_id bigint) returns void language plpgsql set app.action = 'on' as $$
 declare o sales.sales_order;
@@ -457,9 +475,11 @@ comment on function sales.order_reset_to_draft(bigint) is '@action Turn a cancel
 create function sales.order_set_locked(p_order_id bigint, p_locked boolean default true) returns void language plpgsql set app.action = 'on' as $$
 begin
   perform core.require_row('sales.sales_order', p_order_id, 'write');
-  update sales.sales_order set is_locked = p_locked where id = p_order_id;
+  if not p_locked then perform core.require('sales', 'admin'); end if;
+  update sales.sales_order set is_locked = p_locked where id = p_order_id and state = 'confirmed';
+  if not found then perform core.fail('order_not_confirmed', 'only confirmed orders are locked or unlocked'); end if;
 end $$;
-comment on function sales.order_set_locked(bigint, boolean) is '@action Lock a confirmed order against changes, or unlock it.';
+comment on function sales.order_set_locked(bigint, boolean) is '@action Lock a confirmed order against changes, or unlock it (sales admin rights) to edit its header and line details. Products, quantities and prices of a confirmed order stay as confirmed either way. [when state in (confirmed)]';
 
 create function sales.order_create_invoice(p_order_id bigint, p_downpayment_percent numeric default null, p_post boolean default false)
 returns bigint language plpgsql set app.action = 'on' as $$

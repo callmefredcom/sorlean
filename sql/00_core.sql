@@ -181,9 +181,11 @@ create table core.tag (
   name   text not null,
   color  smallint not null default 0,
   parent_id bigint references core.tag on delete cascade,
-  unique (scope, name)
+  company_id bigint default core.company_id(),
+  unique nulls not distinct (company_id, scope, name)
 );
 comment on table core.tag is 'Free-form label, discriminated by scope (entity name).';
+comment on column core.tag.company_id is 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table core.tagging (
   tag_id    bigint not null references core.tag on delete cascade,
@@ -295,6 +297,7 @@ comment on table core.company is 'A legal entity that keeps its own books. Branc
 comment on column core.company.settings is 'Per-company options and default accounts/journals, keyed by setting code.';
 comment on column core.company.books_locked_until is 'No journal entry may be posted or changed on or before this date.';
 alter table core.party add foreign key (company_id) references core.company;
+alter table core.tag add foreign key (company_id) references core.company;
 
 create table core.app_user (
   like core._base including all,
@@ -432,6 +435,16 @@ begin
   end if;
 end $$;
 comment on function core.require(text, text) is 'Raises 42501 unless the current user holds the given level in the domain. Called at the top of action functions.';
+
+create function core.is_platform_admin() returns boolean language sql stable security definer set search_path = core, pg_temp as $$
+  select core.is_maintenance() or core.is_trusted()
+      or (core.perm_scope('core', 'admin') is not null
+          and not exists (select 1 from core.company c
+                           where c.active
+                             and not exists (select 1 from core.app_user u where u.id = core.uid() and u.company_id = c.id)
+                             and not exists (select 1 from core.user_company uc where uc.user_id = core.uid() and uc.company_id = c.id)))
+$$;
+comment on function core.is_platform_admin() is 'True for a core administrator who works in every active company (on a single-company installation, its administrators), and for maintenance sessions and trusted calls. Only they change what every company shares: roles and grants, field permissions, hooks, global settings, reference data.';
 
 create table core.rls_rule (
   entity     text primary key,
@@ -639,6 +652,9 @@ set app.action = 'on' set lock_timeout = '2s' as $$
 declare f core.custom_field; v_tbl regclass := to_regclass(p_entity); v_type text; n bigint; v_left boolean;
 begin
   perform core.require('core', 'admin');
+  if not core.is_platform_admin() then
+    raise exception using errcode = '42501', message = 'permission denied: a column is added for every company, so only a platform administrator promotes a custom field';
+  end if;
   select * into f from core.custom_field where entity = p_entity and key = p_key;
   if not found or v_tbl is null then
     perform core.fail('not_found', format('no custom field %s on %s', p_key, p_entity));
@@ -669,7 +685,7 @@ begin
   perform core.emit('core.custom_field.promoted', 'core.custom_field', f.id, jsonb_build_object('entity', p_entity, 'column', p_key, 'type', v_type));
   return jsonb_build_object('entity', p_entity, 'column', p_key, 'type', v_type, 'rows_migrated', n, 'status', case when v_left then 'migrating' else 'done' end);
 end $$;
-comment on function core.custom_field_promote(text, text, integer) is '@action Turn a custom field into a real column of its table: the column is created with the matching type and values move out of extra — up to p_batch rows at once, the rest in batches by a job (status migrating; rows written meanwhile move by themselves). Use it when a custom field is filtered, sorted or joined on often. Administrators only; the API picks the new column up immediately.';
+comment on function core.custom_field_promote(text, text, integer) is '@action Turn a custom field into a real column of its table: the column is created with the matching type and values move out of extra — up to p_batch rows at once, the rest in batches by a job (status migrating; rows written meanwhile move by themselves). Use it when a custom field is filtered, sorted or joined on often. Platform administrators only (the column is every company''s); the API picks the new column up immediately.';
 
 create function core.schema_version() returns text language sql stable security definer set search_path = core, pg_temp as
 $$ select value #>> '{}' from core.setting where key = 'schema_version' $$;
@@ -787,6 +803,7 @@ comment on column core.attachment.storage_key is 'Key of the object in the serve
 comment on column core.attachment.storage_url is 'Public address of the file: set by the upload endpoint for public files when the server has a public bucket, or a link to a file stored elsewhere.';
 comment on column core.attachment.is_public is 'Anyone may fetch the file without signing in (product images on the online shop). Defaults from the slot; fixed once the content is uploaded.';
 comment on column core.attachment.sequence is 'Order within its record and slot: the lowest comes first (a product''s main image). core.attachments_reorder sets it.';
+comment on column core.attachment.access_token is 'Secret that opens the file without signing in; never returned by the API.';
 comment on column core.attachment.alt_text is 'Text alternative for an image, read aloud by screen readers and shown when the image cannot load.';
 create index on core.attachment (entity, entity_id);
 
@@ -804,7 +821,7 @@ create table core.audit_log (
   credential_id bigint default core.credential_id(),
   principal_id bigint default core.principal_id()
 );
-comment on table core.audit_log is 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column: [old, new]}.';
+comment on table core.audit_log is 'Append-only field-level change history written by triggers on tables flagged "audited". changes = {column: [old, new]}. Nobody writes it through the API; only core.purge_activity removes entries, once they are older than the retention period. | flags: append-only';
 comment on column core.audit_log.company_id is 'Company of the changed row (the company itself for core.company), so the history is filtered by company like the rows it describes and leaves with a purged company.';
 create index on core.audit_log (entity, entity_id, at desc);
 create index on core.audit_log (company_id, id);
@@ -863,6 +880,16 @@ create function core.audit_readable(p_entity text, p_changes jsonb) returns bool
                       where not has_column_privilege(a.attrelid, a.attnum, 'SELECT'))
 $$;
 comment on function core.audit_readable(text, jsonb) is 'Internal: whether the current database role may read every field an audit entry records (the read policy of core.audit_log), so a record''s history never shows a value its fields hide from the reader.';
+
+create function core.audit_log_guard() returns trigger language plpgsql as $$
+begin
+  if core.is_maintenance() or coalesce(current_setting('app.activity_purge', true), '') = 'on' then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  perform core.fail('audit_log_append_only', 'audit entries are never changed or deleted',
+                    'Entries leave only through core.purge_activity, after the activity_retention_days setting.');
+end $$;
+create trigger audit_log_guard before update or delete on core.audit_log for each row execute function core.audit_log_guard();
 
 create table core.event (
   id          bigint generated always as identity primary key,
@@ -978,18 +1005,19 @@ begin
 end $$;
 comment on function core.notification_mute(text, boolean) is '@action Stop (or, with p_muted false, resume) notifications of one event topic or pattern for yourself only. Your roles'' rules stay as they are; the list is in your preferences (notifications.muted).';
 
-create function core.purge_activity() returns jsonb language plpgsql as $$
+create function core.purge_activity() returns jsonb language plpgsql set app.activity_purge = 'on' as $$
 declare v_days int := coalesce((select (value #>> '{}')::int from core.setting where key = 'activity_retention_days'), 0); v_events bigint; v_audit bigint;
 begin
   perform core.require('core', 'admin');
   if v_days <= 0 then return jsonb_build_object('retention_days', 0, 'events', 0, 'audit_logs', 0); end if;
+  v_days := greatest(v_days, 365);   -- history is kept at least a year, whatever the setting says
   delete from core.event where occurred_at < now() - make_interval(days => v_days);
   get diagnostics v_events = row_count;
   delete from core.audit_log where at < now() - make_interval(days => v_days);
   get diagnostics v_audit = row_count;
   return jsonb_build_object('retention_days', v_days, 'events', v_events, 'audit_logs', v_audit);
 end $$;
-comment on function core.purge_activity() is 'Deletes business events and audit entries older than the activity_retention_days setting (0 or unset: keep everything). Run daily by core.job core.purge_activity.';
+comment on function core.purge_activity() is 'Deletes business events and audit entries older than the activity_retention_days setting, at least 365 days (0 or unset: keep everything). Run daily by core.job core.purge_activity.';
 
 create table core.webhook (
   like core._base including all,

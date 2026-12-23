@@ -132,3 +132,41 @@ begin
   perform pg_temp.eq((select answer #>> '{}' from marketing.registration_answer where registration_id = v_reg and question_key = 'diet'),
                      'vegetarian', 'answers unpivot one row per question');
 end $$;
+
+-- ── one company's site and audience are not another's: pages, visitors and newsletter contacts belong to a company
+begin;
+insert into web.site (company_id, name) values (2, 'Other Web') returning id as other_site \gset
+insert into web.page (site_id, url, name, content, password_hash) values (:other_site, '/members', 'Members', 'other company draft', crypt('pw', gen_salt('bf'))) returning id as other_page \gset
+select web.visit(:other_site, '/members') as other_tok \gset
+insert into marketing.mailing_list (name, company_id) values ('Other news', 2) returning id as other_list \gset
+insert into marketing.mailing_list (name, company_id) values ('Acme news', 1) returning id as acme_list \gset
+select marketing.subscribe(:other_list, 'shared.reader@news.example', 'Shared Reader') \g /dev/null
+select marketing.subscribe(:acme_list, 'shared.reader@news.example', 'Shared Reader') \g /dev/null
+select pg_temp.eq((select array_agg(company_id order by company_id) from marketing.contact where email = 'shared.reader@news.example'), '{1,2}'::bigint[],
+                  'subscribing to two companies'' lists makes one contact in each company''s audience');
+select pg_temp.eq((select company_id from web.page where id = :other_page) || '/' || (select company_id from web.visitor where token = :'other_tok'), '2/2',
+                  'a page and a visitor take the company of their site');
+insert into core.party (name, kind, company_id) values ('Mia Marketer', 'person', 1) returning id as mia_party \gset
+insert into core.app_user (login, party_id, kind, company_id) values ('mia.marketer', :mia_party, 'internal', 1) returning id as mia \gset
+insert into core.user_role (user_id, role_id) select :mia, id from core.role where code in ('employee', 'marketing_user');
+select set_config('app.user_id', :'mia', false), set_config('app.company_ids', '1', false) \g /dev/null
+set role erp_api;
+select pg_temp.eq((select count(*) from web.page where id = :other_page), 0::bigint, 'a marketer of Acme does not see another company''s pages');
+select pg_temp.eq((select count(*) from web.visitor where company_id = 2), 0::bigint, 'nor its visitors');
+select pg_temp.eq((select count(*) from marketing.contact where email = 'shared.reader@news.example'), 1::bigint, 'nor its newsletter contacts, only Acme''s own');
+select pg_temp.eq((select count(*) from web.page p join web.site s on s.id = p.site_id where s.company_id = 1) > 0, true, 'Acme''s pages stay in sight');
+reset role;
+select pg_temp.eq(has_column_privilege('erp_api', 'web.page', 'password_hash', 'select') or has_column_privilege('erp_api', 'web.visitor', 'token', 'select')
+                  or has_column_privilege('erp_api', 'web.survey', 'access_token', 'select') or has_column_privilege('erp_api', 'web.survey_response', 'token', 'select')
+                  or has_column_privilege('erp_api', 'core.attachment', 'access_token', 'select'), false,
+                  'page password hashes and visitor, survey, response and file tokens are never returned by the API');
+-- the tokens a flow needs are handed over by its action
+insert into web.survey (title, company_id, access) values ('Acme feedback', 1, 'token') returning id as acme_survey \gset
+select set_config('app.user_id', :'mia', false), set_config('app.company_ids', '1', false) \g /dev/null
+set role erp_api;
+select web.survey_invite(:acme_survey, 'participant@feedback.example') as invite \gset
+select pg_temp.eq(length(:'invite'::jsonb ->> 'token') > 10 and web.survey_link(:acme_survey) is not null, true, 'an invitation gives its response token once, and the survey''s link to those who may change it');
+select pg_temp.eq((web.survey_submit(:'invite'::jsonb ->> 'token', '{}') ->> 'passed'), null::text, 'the participant answers with that token');
+reset role;
+rollback;
+select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null

@@ -50,7 +50,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 | `SORLEAN_ADMIN_KEY` | Generated, readable | API key of the first administrator. Read it once, then create personal keys with `api_key_create` and revoke this one |
 | `SORLEAN_COMPANY_NAME`, `SORLEAN_COUNTRY` | `My Company`, `BE` | The first company and its localisation pack (chart of accounts, taxes, tax regimes) |
 
-`SORLEAN_TRUST_PROXY` needs no entry: the bootstrap sets it to `1`, so rate limits count the address Railway's proxy saw. Railway's edge rewrites `X-Forwarded-For` as *the address it saw, then its own internal hop*, so on Railway the gateway reads the second entry from the end (`SORLEAN_PROXY_HOPS`, 2 there by default, 1 elsewhere).
+`SORLEAN_TRUST_PROXY` needs no entry on Railway: the bootstrap sets it to `1` when `RAILWAY_ENVIRONMENT_ID` is present, so rate limits count the address Railway's proxy saw. Anywhere else it defaults to `0`, because a client can write `X-Forwarded-For` itself: set it to `1` only when a proxy that sets the header stands in front of the gateway. An explicit value always wins. Railway's edge rewrites `X-Forwarded-For` as *the address it saw, then its own internal hop*, so on Railway the gateway reads the second entry from the end (`SORLEAN_PROXY_HOPS`, 2 there by default, 1 elsewhere).
 
 Variables the file leaves alone are yours to set in the dashboard:
 
@@ -76,7 +76,7 @@ SORLEAN_SECRET_KEY=<openssl rand -hex 32>                   # encrypts the API k
 SORLEAN_ADMIN_KEY=<openssl rand -hex 24>                    # first administrator's API key, registered on first start (32+ chars)
 SORLEAN_COMPANY_NAME=My Company                             # first company, read on first start only
 SORLEAN_COUNTRY=BE                                          # its localisation pack: BE, FR, GB, LU or NL
-SORLEAN_TRUST_PROXY=1                                       # behind a proxy that sets X-Forwarded-For (Railway: yes)
+SORLEAN_TRUST_PROXY=1                                       # behind a proxy that sets X-Forwarded-For (default: 1 on Railway, 0 elsewhere)
 # SORLEAN_TRUST_CLOUDFLARE=1                               # behind Cloudflare's proxy (orange cloud): visitors' addresses from CF-Connecting-IP
 
 # ── Magic-link sign-in (recommended; without it, people sign in with API keys) ─

@@ -49,8 +49,21 @@ begin
     perform core.fail('attachment_public_fixed', 'a stored file cannot change between public and private',
                       'Upload it again as a new attachment with the visibility it needs.', 'is_public');
   end if;
-  if new.field is null or new.entity is null then return new; end if;
-  select * into s from core.attachment_slot where entity = new.entity and field = new.field;
+  if new.field is not null and new.entity is not null then
+    select * into s from core.attachment_slot where entity = new.entity and field = new.field;
+  end if;
+  -- a file is public when its slot is (a product's images); publishing any other file takes the right to publish on the
+  -- website and the right to change the record it is attached to
+  if new.is_public and not coalesce(s.is_public, false) and core.uid() is not null
+     and (tg_op = 'INSERT' or not old.is_public or (new.entity, new.entity_id, new.field) is distinct from (old.entity, old.entity_id, old.field)) then
+    if core.perm_scope('web', 'write') is null then
+      perform core.fail('attachment_not_public', 'only files of a public slot (such as product images) are public',
+                        'Leave is_public false: signed-in users with access to the record fetch the file.', 'is_public');
+    end if;
+    if new.entity is not null then
+      perform core.require_row(new.entity, new.entity_id, 'write');
+    end if;
+  end if;
   if s.entity is null then return new; end if;
   -- a slot's files belong to the record: changing them needs the right to change that record
   if core.uid() is not null then
@@ -79,6 +92,34 @@ begin
 end $$;
 create trigger ab_slot before insert or update of entity, entity_id, field, mime_type, size_bytes, is_public on core.attachment
   for each row execute function core.attachment_slot_check();
+
+-- where the bytes are is the upload's business: the object key and a public file's address are written by the upload
+-- endpoint (core.attachment_store); a private file may still point to a file kept elsewhere (storage_url)
+create function core.attachment_storage_guard() returns trigger language plpgsql as $$
+begin
+  if core.in_action() or core.uid() is null then return new; end if;
+  if new.storage_key is not null and (tg_op = 'INSERT' or new.storage_key is distinct from old.storage_key) then
+    perform core.fail('attachment_storage', 'the object key is set by uploading the file', 'PUT the bytes to /core/attachments/{id}/content.', 'storage_key');
+  end if;
+  if new.storage_url is not null and (tg_op = 'INSERT' or new.storage_url is distinct from old.storage_url or new.is_public is distinct from old.is_public)
+     and (new.is_public or new.storage_key is not null) then
+    perform core.fail('attachment_storage', 'a public file''s address is set by uploading it', 'Upload the file; only a private file links to a file kept elsewhere.', 'storage_url');
+  end if;
+  return new;
+end $$;
+create trigger ac_storage before insert or update of storage_key, storage_url, is_public on core.attachment
+  for each row execute function core.attachment_storage_guard();
+
+create function core.attachment_store(p_attachment_id bigint, p_storage_key text, p_storage_url text, p_size_bytes bigint, p_sha256 text, p_mime_type text)
+returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('core.attachment', p_attachment_id, 'write');
+  update core.attachment set content = null, storage_key = p_storage_key, storage_url = p_storage_url, size_bytes = p_size_bytes, sha256 = p_sha256, mime_type = p_mime_type
+   where id = p_attachment_id;
+end $$;
+comment on function core.attachment_store(bigint, text, text, bigint, text, text) is 'Gateway use (PUT /core/attachments/{id}/content): records where an uploaded file was stored in object storage, its public address, size, digest and type, for a caller who may change the attachment.';
+revoke all on function core.attachment_store(bigint, text, text, bigint, text, text) from public;
+grant execute on function core.attachment_store(bigint, text, text, bigint, text, text) to erp_api;
 
 -- objects no row uses any more: the gateway deletes them from the bucket (job ticker) and then the row here
 create table core.storage_purge (

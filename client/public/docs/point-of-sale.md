@@ -36,7 +36,9 @@ A customer goes back for one more thing: **Park** keeps the ticket (unpaid) and 
 
 ### Refund
 
-**Tickets → Paid → Open** shows a ticket with its lines and payments. **Refund** asks which items come back (all of them, or some) and how the money goes back (cash or card). The goods return to stock, and the refund is a ticket of its own with a negative total, so the session's books stay right.
+**Tickets → Paid → Open** shows a ticket with its lines and payments. **Refund** asks which items come back (all of them, or some) and how the money goes back (cash or card). The goods return to stock, and the refund is a ticket of its own with a negative total, so the session's books stay right. A line is never refunded beyond what it sold: what earlier refunds took back is deducted, and a refund line keeps the price the item was sold at (`refund_exceeds`, `nothing_to_refund`). Goods come back only this way: a ticket line with a negative quantity is a refund line of a paid ticket (`quantity_negative` otherwise).
+
+The opening and closing counts are written by opening and closing the session, and a paid ticket's payments and amounts do not change afterwards: the cash the drawer should hold always follows from what was really taken.
 
 ## The overview
 

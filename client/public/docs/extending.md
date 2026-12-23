@@ -127,7 +127,7 @@ Outside the database, consumers poll `GET /core/events`; see [Using the API](/do
 
 Code you keep out of this repository (your own dashboards, integrations or reports) can run inside the gateway as an add-on: a folder `addons/<name>/` with an `addon.py` whose `setup(gateway, api)` returns an object with any of:
 
-- `route(req, parts)`: answer a request, as `(status, body, content type, headers)`, or return `None` to let the gateway carry on. It sees every request first, so it should return `None` quickly for paths that are not its own.
+- `route(req, parts)`: answer a request, as `(status, body, content type, headers)`, or return `None` to let the gateway carry on. It sees every request first, so it should return `None` quickly for paths that are not its own. A route that reads or writes business data answers through `gateway.api_call(req, parts, fn)`: the gateway authenticates the caller's API key or session token, counts its rate limits and failed keys, takes on the caller's database role (read-only for the demo's showroom seats), then runs `fn(cur, ident)` in the request's transaction as that caller; `fn` returns `(status, body)`, and a database refusal becomes the usual problem response. Never call `core.begin_request` or switch roles yourself.
 - `event(kind, actor, ok, detail)`: platform events as they happen: `signin` (who, by key or e-mail link, a demo seat or not), `proposal` (a setup-wizard proposal, with the description the visitor typed), `provision` (a company created or failed) and `ai` (one language-model call, with tokens). A failing add-on is logged and never breaks the request.
 - `head`: script URLs the gateway adds to every HTML page it serves.
 

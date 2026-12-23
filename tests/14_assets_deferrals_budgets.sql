@@ -193,3 +193,60 @@ end $$;
 
 select pg_temp.eq((select count(*) from core.job where name in ('accounting.asset_depreciation', 'accounting.deferral_recognition') and schedule = '1 month'), 2::bigint, 'monthly jobs registered');
 select pg_temp.eq((select sum(debit) - sum(credit) from accounting.trial_balance(1, '2025-01-01', '2027-12-31')), 0.00, 'ledger still balanced');
+
+-- schedules are written by their actions only: a posted depreciation or recognition line stays posted, so nothing is booked twice
+create or replace function pg_temp.fails(p_sql text, p_code text, msg text) returns void language plpgsql as $$
+declare v_detail text;
+begin
+  begin execute p_sql; exception when sqlstate 'ERP01' then get stacked diagnostics v_detail = pg_exception_detail;
+    if v_detail = p_code then raise notice 'ok  %', msg; return; end if;
+    raise exception 'ASSERT % : failed with %, expected %', msg, v_detail, p_code;
+  end;
+  raise exception 'ASSERT % : did not fail (expected %)', msg, p_code;
+end $$;
+insert into accounting.account (company_id, code, name, type) values
+ (1,'C231000','Test tools - cost','fixed_asset'), (1,'C231900','Test tools - accumulated depreciation','fixed_asset'), (1,'C631000','Test tools depreciation','depreciation'),
+ (1,'C491000','Test prepaid licences','prepaid_expense'), (1,'C611000','Test licences','expense');
+insert into core.party (name, kind, company_id) values ('Schedule Accountant', 'person', 1) returning id as sched_p \gset
+insert into core.app_user (login, party_id, kind, company_id) values ('schedule.accountant', :sched_p, 'internal', 1) returning id as sched_acct \gset
+insert into core.user_role (user_id, role_id) select :sched_acct, id from core.role where code = 'accountant';
+insert into core.user_company (user_id, company_id) values (:sched_acct, 1) on conflict do nothing;
+select set_config('app.user_id', :'sched_acct', false) \g /dev/null
+insert into accounting.asset_category (company_id, name, asset_account_id, accumulated_account_id, expense_account_id, method, duration_months, period, uses_prorata)
+values (1, 'Test tools', pg_temp.acc('C231000'), pg_temp.acc('C231900'), pg_temp.acc('C631000'), 'linear', 12, 'monthly', false) returning id as tools \gset
+insert into accounting.asset (company_id, name, category_id, acquired_on, value) values (1, 'Test lathe', :tools, '2029-01-01', 1200) returning id as lathe \gset
+select accounting.asset_confirm(:lathe) \g /dev/null
+select accounting.asset_post_depreciation(1, '2029-01-31') \g /dev/null
+select pg_temp.eq((select count(*) from accounting.asset_depreciation where asset_id = :lathe and journal_entry_id is not null), 1::bigint, 'schedules: January depreciation posted');
+select id as jan from accounting.asset_depreciation where asset_id = :lathe and sequence = 1 \gset
+select pg_temp.fails(format('update accounting.asset_depreciation set journal_entry_id = null where id = %s', :jan), 'written_by_actions', 'schedules: a posted depreciation line keeps its entry');
+select pg_temp.fails(format('update accounting.asset_depreciation set amount = 1, date = %L where asset_id = %s and sequence = 2', '2029-01-31', :lathe), 'written_by_actions', 'schedules: nor can a later line be changed');
+select pg_temp.fails(format('delete from accounting.asset_depreciation where asset_id = %s and sequence = 12', :lathe), 'written_by_actions', 'schedules: or dropped');
+select pg_temp.fails(format('insert into accounting.asset_depreciation (asset_id, sequence, date, amount, cumulated_amount, book_value) values (%s, 13, %L, 500, 1700, -500)', :lathe, '2029-01-31'),
+                     'written_by_actions', 'schedules: or added');
+select accounting.asset_post_depreciation(1, '2029-02-28') \g /dev/null
+select pg_temp.eq((select count(distinct journal_entry_id) from accounting.asset_depreciation where asset_id = :lathe), 2::bigint, 'schedules: February follows, January is not booked again');
+select pg_temp.eq(pg_temp.bal('C631000'), 200.00, 'schedules: two months of depreciation, no more');
+-- an asset in service keeps its value, settings and accounts; it is sold with the company's own sales taxes
+select pg_temp.fails(format('update accounting.asset set value = 2400 where id = %s', :lathe), 'asset_not_draft', 'assets: a running asset keeps its value');
+select pg_temp.fails(format('update accounting.asset set duration_months = 6, acquired_on = %L where id = %s', '2028-01-01', :lathe), 'asset_not_draft', 'assets: and its life and dates');
+select pg_temp.fails(format('update accounting.asset set category_id = %s where id = %s', (select min(id) from accounting.asset_category), :lathe), 'asset_not_draft', 'assets: and its category');
+select pg_temp.fails(format('delete from accounting.asset where id = %s', :lathe), 'asset_not_draft', 'assets: and stays in the register');
+update accounting.asset set name = 'Test lathe (workshop 2)', note = 'Moved' where id = :lathe;
+select pg_temp.eq((select name from accounting.asset where id = :lathe), 'Test lathe (workshop 2)', 'assets: its name and note still change');
+select pg_temp.fails(format('select accounting.asset_sell(%s, 10, 900, %L, %L)', :lathe, '2029-03-15', '{2}'), 'not_found', 'assets: a sale takes sales taxes only');
+select pg_temp.fails(format('select accounting.asset_sell(%s, 9999999, 900, %L)', :lathe, '2029-03-15'), 'not_found', 'assets: and a buyer the seller can see');
+
+insert into accounting.journal_entry (journal_id, type, party_id, invoiced_on, date, currency_id) values (2, 'vendor_bill', 11, '2029-01-05', '2029-01-05', 1) returning id as licence_bill \gset
+insert into accounting.journal_line (journal_entry_id, kind, name, quantity, unit_price, tax_ids, account_id) values (:licence_bill, 'product', 'Test licences 2029', 1, 1200, '{}', pg_temp.acc('C611000')) returning id as licence_line \gset
+select accounting.journal_entry_post(:licence_bill) \g /dev/null
+select accounting.deferral_from_line(:licence_line, '2029-01-01', '2029-12-31', pg_temp.acc('C491000'), 'months') as licences \gset
+select accounting.deferral_post(1, '2029-01-31') \g /dev/null
+select pg_temp.eq((select count(journal_entry_id) from accounting.deferral_line where deferral_id = :licences), 1::bigint, 'schedules: January recognised');
+select pg_temp.fails(format('update accounting.deferral_line set journal_entry_id = null where deferral_id = %s and sequence = 1', :licences), 'written_by_actions', 'schedules: a recognised month keeps its entry');
+select pg_temp.fails(format('update accounting.deferral set amount = 2400, recognition_account_id = %s where id = %s', pg_temp.acc('C631000'), :licences), 'deferral_running', 'schedules: a running deferral keeps its amount and accounts');
+update accounting.deferral set name = 'Test licences (renamed)' where id = :licences;
+select accounting.deferral_post(1, '2029-02-28') \g /dev/null
+select pg_temp.eq((select count(distinct journal_entry_id) from accounting.deferral_line where deferral_id = :licences), 2::bigint, 'schedules: February recognised, January not again');
+select pg_temp.eq(pg_temp.bal('C611000') || '/' || pg_temp.bal('C491000'), '200.00/1000.00', 'schedules: two months recognised, the rest still prepaid');
+select set_config('app.user_id', '1', false) \g /dev/null

@@ -63,7 +63,7 @@ A filed return is an `accounting.vat_filing`. Its amounts are frozen when you pr
    {"vat_filing_id": 18, "reference": "INTERVAT-2027-000123"}
    ```
 
-4. When the authority confirms it, record the acceptance with `accounting.vat_filing_mark_accepted` (`{"vat_filing_id": 18}`, optionally with a final `reference`).
+4. When the authority confirms it, record the acceptance with `accounting.vat_filing_mark_accepted` (`{"vat_filing_id": 18}`, optionally with a final `reference`). A submitted or accepted return stays on record: only a draft can be deleted.
 
 Submitting a return refuses to go ahead when an error check failed (`vat_checks_failed`). It also moves the company's `tax_locked_until` to the end of the period: from then on, an entry carrying VAT tags dated on or before that day can no longer be posted or reset to draft (`tax_period_locked`). Untaxed entries are not affected.
 

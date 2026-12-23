@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — crm
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -66,9 +66,9 @@ paths:
       operationId: crm_assign_leads
       tags:
       - crm
-      summary: Distribute unassigned open leads to team members, least-loaded first, within each member's 30-day capacity
-      description: 'Distribute unassigned open leads to team members, least-loaded first, within each member''s 30-day capacity.
-        Returns the number of leads assigned.
+      summary: Distribute the unassigned open leads of the request's companies to team members, least-loaded first,…
+      description: 'Distribute the unassigned open leads of the request''s companies to team members, least-loaded first,
+        within each member''s 30-day capacity. Returns the number of leads assigned.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat

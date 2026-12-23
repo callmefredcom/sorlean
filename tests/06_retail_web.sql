@@ -95,3 +95,59 @@ begin
   perform pg_temp.eq(web.forum_vote(post, 1), 1, 'forum upvote');
   perform pg_temp.eq((select karma from web.user_karma where user_id = (select id from core.app_user where login='ada')), 10, 'author gains karma');
 end $$;
+
+-- ---------------------------------------------------------------------
+-- As a cashier (API user): the drawer's counts and a paid ticket's payments change only through actions, and a ticket
+-- is never refunded beyond what it sold
+-- ---------------------------------------------------------------------
+create or replace function pg_temp.fails(p_sql text, p_code text, msg text) returns void language plpgsql as $$
+declare v_detail text; v_state text;
+begin
+  begin execute p_sql; exception when others then get stacked diagnostics v_detail = pg_exception_detail, v_state = returned_sqlstate; end;
+  if coalesce(case when v_state = 'ERP01' then v_detail else v_state end, 'success') <> p_code then
+    raise exception 'ASSERT % : expected %, got %', msg, p_code, coalesce(case when v_state = 'ERP01' then v_detail else v_state end, 'success');
+  end if;
+  raise notice 'ok  %', msg;
+end $$;
+insert into core.party (id, name, kind) overriding system value values (9301, 'Elsewhere Holdings', 'company') on conflict (id) do nothing;
+insert into core.company (id, name, party_id, currency_id, country_id) overriding system value values (9301, 'Elsewhere Holdings', 9301, 1, 1) on conflict (id) do nothing;
+insert into core.party (name, kind) values ('Cleo Cashier', 'person') returning id as p_cashier \gset
+insert into core.app_user (login, party_id, company_id) values ('cleo.cashier', :p_cashier, 1) returning id as u_cashier \gset
+insert into core.user_role select :u_cashier, id from core.role where code = 'pos_user';
+select id as w from catalog.variant where product_id = 1 \gset
+select id as pm_cash from pos.payment_method where name = 'Cash' order by id limit 1 \gset
+select id as pm_card from pos.payment_method where name = 'Card' order by id limit 1 \gset
+insert into pos.register (name, warehouse_id, payment_method_ids) values ('Second counter', (select id from inventory.warehouse where code = 'WH'), array[:pm_cash, :pm_card]::bigint[]) returning id as reg \gset
+insert into pos.register (name, company_id) values ('Elsewhere till', 9301) returning id as reg_x \gset
+select set_config('app.user_id', :'u_cashier', false) \g /dev/null
+select core.request_role() as r_cashier \gset
+set role :"r_cashier";
+select pos.session_open(:reg, 100) as ses \gset
+select pg_temp.fails(format('update pos.session set cash_opening = 1000 where id = %s', :ses), 'action_only', 'the opening count is not raised afterwards');
+select pg_temp.fails(format('update pos.session set cash_closing_counted = 0 where id = %s', :ses), 'action_only', 'nor is the closing count written directly');
+select pg_temp.fails(format('select pos.session_open(%s)', :reg_x), 'not_found', 'another company''s register cannot be opened');
+select pos.sale_sync(:ses, jsonb_build_object('uuid', gen_random_uuid(), 'lines', jsonb_build_array(jsonb_build_object('variant_id', :w, 'quantity', 2)),
+                                              'payments', jsonb_build_array(jsonb_build_object('payment_method_id', :pm_cash, 'amount', 250)))) as o \gset
+select id as l1 from pos.sale_line where sale_id = :o \gset
+select pg_temp.fails(format('select pos.sale_sync(%s, %L)', :ses, jsonb_build_object('uuid', gen_random_uuid(), 'lines', jsonb_build_array(jsonb_build_object('variant_id', :w, 'quantity', -3)),
+                            'payments', jsonb_build_array(jsonb_build_object('payment_method_id', :pm_cash, 'amount', -363)))), 'quantity_negative', 'goods come back only against the ticket that sold them');
+select pg_temp.fails(format('update pos.payment set payment_method_id = %s where sale_id = %s', :pm_card, :o), 'sale_paid', 'a paid cash payment does not become a card payment');
+select pg_temp.fails(format('delete from pos.payment where sale_id = %s', :o), 'sale_paid', 'nor disappear');
+select pg_temp.fails(format('insert into pos.payment (sale_id, payment_method_id, amount) values (%s, %s, -100)', :o, :pm_cash), 'sale_paid', 'nor is a payment added to a paid ticket');
+select pg_temp.fails(format('update pos.sale set tip_amount = 50 where id = %s', :o), 'order_not_draft', 'nor a tip');
+select pos.sale_refund(:o) as r1 \gset
+select pg_temp.eq((select sum(quantity) from pos.sale_line where sale_id = :r1), -2::numeric, 'a refund takes back what was sold');
+select pg_temp.fails(format('select pos.sale_refund(%s)', :o), 'nothing_to_refund', 'a second refund of the whole ticket finds nothing left');
+select pg_temp.fails(format('select pos.sale_refund(%s, %L)', :o, jsonb_build_object(:l1::text, 1)), 'refund_exceeds', 'nor any line of it');
+select pg_temp.fails(format('update pos.sale_line set quantity = -5 where sale_id = %s', :r1), 'refund_exceeds', 'a refund line takes back no more than was sold');
+update pos.sale_line set unit_price = 999 where sale_id = :r1;
+select pg_temp.eq((select unit_price from pos.sale_line where sale_id = :r1), (select unit_price from pos.sale_line where id = :l1), 'and at the price it was sold at');
+select pos.sale_cancel(:r1) \g /dev/null
+select pos.sale_refund(:o, jsonb_build_object(:l1::text, 1)) as r2 \gset
+select pos.sale_pay(:r2, jsonb_build_array(jsonb_build_object('payment_method_id', :pm_cash, 'amount', (select gross_total from pos.sale where id = :r2)))) \g /dev/null
+select pg_temp.eq((select state from pos.sale where id = :r2), 'paid', 'once the first refund is cancelled, one item is refunded in cash');
+select pos.session_close(:ses, 221) \g /dev/null
+select pg_temp.eq((select cash_opening || '/' || cash_closing_expected || '/' || cash_closing_counted from pos.session where id = :ses), '100/221.00/221',
+                  'the drawer expects the opening count plus the cash taken (242) less the cash refunded (121)');
+reset role;
+select set_config('app.user_id', '1', false) \g /dev/null

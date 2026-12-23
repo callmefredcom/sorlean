@@ -67,6 +67,10 @@ create table pos.session (
 );
 comment on table pos.session is 'A cashier shift on a register, from opening count to closing; closing posts one summarised journal entry.';
 comment on column pos.session.state is '[action-only] open -> closed. Use pos.session_open / pos.session_close.';
+comment on column pos.session.cash_opening is '[action-only] Cash counted in the drawer at opening (pos.session_open).';
+comment on column pos.session.cash_closing_counted is '[action-only] Cash counted in the drawer at closing (pos.session_close).';
+comment on column pos.session.cash_closing_expected is '[action-only] Cash the drawer should hold at closing: the opening count plus the cash payments (pos.session_close).';
+comment on column pos.session.journal_entry_id is '[action-only] The entry that posted the session (pos.session_close).';
 create unique index session_one_open on pos.session (register_id) where state <> 'closed';
 
 create table pos.floor (
@@ -145,7 +149,7 @@ create table pos.sale_line (
   prep_state text not null default 'none' check (prep_state in ('none','to_prepare','preparing','ready','served','cancelled')),
   is_reward  boolean not null default false
 );
-comment on table pos.sale_line is 'Line of a POS ticket. unit_price and tax_ids default from the register''s price list and the product. prep_state drives kitchen/bar displays.';
+comment on table pos.sale_line is 'Line of a POS ticket. unit_price and tax_ids default from the register''s price list and the product. prep_state drives kitchen/bar displays. A negative quantity only refunds a line of a paid ticket (refund_of_line_id, pos.sale_refund).';
 comment on column pos.sale_line.is_reward is 'The line was added by a loyalty or promotion reward. [label: Reward line]';
 comment on column pos.sale_line.net_amount is 'Amount before tax (server computed).';
 comment on column pos.sale_line.gross_amount is 'Amount including tax (server computed).';
@@ -161,15 +165,36 @@ create table pos.payment (
   transaction_ref text,
   card_info  jsonb
 );
-comment on table pos.payment is 'A payment on a POS ticket (negative amount with is_change = cash returned).';
+comment on table pos.payment is 'A payment on a POS ticket (negative amount with is_change = cash returned). The payments of a paid ticket change only through actions.';
 comment on column pos.payment.is_change is 'Cash handed back to the customer (a negative amount). [label: Change given]';
 
 -- =====================================================================
+create function pos.refunded_qty(p_line_id bigint, p_except_line_id bigint default null) returns numeric language sql stable as $$
+  select coalesce(sum(-l.quantity), 0) from pos.sale_line l join pos.sale s on s.id = l.sale_id
+   where l.refund_of_line_id = p_line_id and s.state <> 'cancelled' and l.id is distinct from p_except_line_id
+$$;
+comment on function pos.refunded_qty(bigint, bigint) is 'Quantity of a ticket line already taken back by refund tickets that are not cancelled (leaving one refund line out).';
+
 create function pos.line_before() returns trigger language plpgsql as $$
-declare o pos.sale; v_tax jsonb; p record;
+declare o pos.sale; v_tax jsonb; p record; r pos.sale_line;
 begin
   select * into o from pos.sale where id = new.sale_id;
   if o.state <> 'draft' and not core.in_action() then perform core.fail('order_not_draft', 'a paid ticket cannot be changed', 'Refund it with pos.sale_refund.'); end if;
+  -- a refund line takes back what the refunded line sold, at its price, and never more than is left of it
+  if new.refund_of_line_id is not null then
+    select * into r from pos.sale_line where id = new.refund_of_line_id for update;
+    if not found or not exists (select 1 from pos.sale where id = r.sale_id and state in ('paid','done')) then
+      perform core.fail('not_found', 'the refunded line is not on a paid ticket', null, 'refund_of_line_id');
+    end if;
+    new.variant_id := r.variant_id; new.unit_price := r.unit_price; new.discount := r.discount; new.tax_ids := r.tax_ids;
+    if new.quantity > 0 or -new.quantity > r.quantity - pos.refunded_qty(r.id, new.id) then
+      perform core.fail('refund_exceeds', format('%s: %s left to refund, %s asked', r.name, trim_scale(r.quantity - pos.refunded_qty(r.id, new.id)), trim_scale(-new.quantity)),
+                        'Refund at most what was sold less what was already refunded.', 'quantity');
+    end if;
+  elsif new.quantity < 0 then
+    -- goods come back against the ticket that sold them
+    perform core.fail('quantity_negative', 'a negative quantity is a refund', 'Refund the paid ticket with pos.sale_refund.', 'quantity');
+  end if;
   select pr.name, pr.unit_id into p from catalog.variant v join catalog.product pr on pr.id = v.product_id where v.id = new.variant_id;
   new.name := coalesce(new.name, p.name);
   new.unit_price := coalesce(new.unit_price, catalog.price(new.variant_id, abs(new.quantity), o.price_list_id, o.ordered_at::date));
@@ -200,6 +225,31 @@ create trigger line_after_ins after insert on pos.sale_line referencing new tabl
 create trigger line_after_upd after update on pos.sale_line referencing new table as changed for each statement execute function pos.line_after();
 create trigger line_after_del after delete on pos.sale_line referencing old table as changed for each statement execute function pos.line_after();
 create trigger payment_after_ins after insert on pos.payment referencing new table as changed for each statement execute function pos.line_after();
+create trigger payment_after_upd after update on pos.payment referencing new table as changed for each statement execute function pos.line_after();
+create trigger payment_after_del after delete on pos.payment referencing old table as changed for each statement execute function pos.line_after();
+
+-- the money of a paid ticket is settled: its payments (and what the session close sums from them) change only through actions
+create function pos.payment_guard() returns trigger language plpgsql as $$
+begin
+  if not core.in_action() and exists (select 1 from pos.sale where id in (old.sale_id, new.sale_id) and state <> 'draft') then
+    perform core.fail('sale_paid', 'the payments of a paid ticket cannot be changed', 'Refund the ticket with pos.sale_refund.');
+  end if;
+  return coalesce(new, old);
+end $$;
+create trigger payment_guard before insert or update or delete on pos.payment for each row execute function pos.payment_guard();
+
+create function pos.sale_guard() returns trigger language plpgsql as $$
+begin
+  if old.state <> 'draft' and not core.in_action()
+     and (new.session_id, new.company_id, new.party_id, new.currency_id, new.price_list_id, new.tax_regime_id, new.net_total, new.tax_total, new.gross_total,
+          new.paid_amount, new.tip_amount, new.to_invoice, new.invoice_id, new.refund_of_id, new.transfer_id)
+         is distinct from (old.session_id, old.company_id, old.party_id, old.currency_id, old.price_list_id, old.tax_regime_id, old.net_total, old.tax_total, old.gross_total,
+          old.paid_amount, old.tip_amount, old.to_invoice, old.invoice_id, old.refund_of_id, old.transfer_id) then
+    perform core.fail('order_not_draft', 'a paid ticket cannot be changed', 'Refund it with pos.sale_refund.');
+  end if;
+  return new;
+end $$;
+create trigger sale_guard before update on pos.sale for each row execute function pos.sale_guard();
 
 create function pos.sale_before() returns trigger language plpgsql as $$
 declare s pos.session; c pos.register;
@@ -221,6 +271,7 @@ language plpgsql set app.action = 'on' as $$
 declare v_id bigint; c pos.register;
 begin
   perform core.require('pos', 'write');
+  perform core.require_row('pos.register', p_register_id, 'read');
   select * into c from pos.register where id = p_register_id and active;
   if not found then perform core.fail('not_found', 'register not found'); end if;
   select id into v_id from pos.session where register_id = p_register_id and state <> 'closed';
@@ -312,7 +363,7 @@ comment on function pos.sale_pay(bigint, jsonb) is '@action Pay a POS ticket. p_
 create function pos.sale_sync(p_session_id bigint, p_order jsonb) returns bigint language plpgsql set app.action = 'on' as $$
 declare v_id bigint;
 begin
-  perform core.require('pos', 'write');
+  perform core.require_row('pos.session', p_session_id, 'write');
   select id into v_id from pos.sale where uuid = (p_order ->> 'uuid')::uuid;
   if v_id is not null then return v_id; end if;
   insert into pos.sale (session_id, uuid, party_id, employee_id, table_id, guests, service, source, note, to_invoice, tip_amount, ordered_at)
@@ -331,23 +382,32 @@ end $$;
 comment on function pos.sale_sync(bigint, jsonb) is '@action Push a complete ticket from an (offline) POS client in one call: {uuid, party_id?, table_id?, service?, to_invoice?, lines:[{variant_id, quantity, unit_price?, discount?, note?, lot_names?}], payments?:[{payment_method_id, amount}]}. Idempotent on uuid. Returns the ticket id.';
 
 create function pos.sale_refund(p_sale_id bigint, p_quantities jsonb default null) returns bigint language plpgsql set app.action = 'on' as $$
-declare o pos.sale; v_new bigint; v_session bigint;
+declare o pos.sale; v_new bigint; v_session bigint; l record; v_qty numeric;
 begin
   perform core.require_row('pos.sale', p_sale_id, 'write');
-  select * into o from pos.sale where id = p_sale_id;
+  select * into o from pos.sale where id = p_sale_id for update;
   if o.state not in ('paid','done') then perform core.fail('order_not_paid', 'only paid tickets can be refunded'); end if;
   select id into v_session from pos.session where register_id = (select register_id from pos.session where id = o.session_id) and state = 'open';
   if v_session is null then perform core.fail('session_closed', 'open a session on this register first'); end if;
-  insert into pos.sale (session_id, party_id, refund_of_id, to_invoice, price_list_id, tax_regime_id)
-  values (v_session, o.party_id, o.id, o.to_invoice, o.price_list_id, o.tax_regime_id) returning id into v_new;
-  insert into pos.sale_line (sale_id, variant_id, name, quantity, unit_price, discount, tax_ids, refund_of_line_id)
-  select v_new, l.variant_id, l.name, -coalesce((p_quantities ->> l.id::text)::numeric, case when p_quantities is null then l.quantity else 0 end),
-         l.unit_price, l.discount, l.tax_ids, l.id
-    from pos.sale_line l where l.sale_id = o.id
-     and coalesce((p_quantities ->> l.id::text)::numeric, case when p_quantities is null then l.quantity else 0 end) > 0;
+  -- each line gives back at most what it sold less what earlier refunds (not cancelled) took back
+  for l in select sl.*, sl.quantity - pos.refunded_qty(sl.id) as refundable from pos.sale_line sl where sl.sale_id = o.id and sl.quantity > 0 order by sl.id loop
+    v_qty := coalesce((p_quantities ->> l.id::text)::numeric, case when p_quantities is null then l.refundable else 0 end);
+    continue when v_qty <= 0;
+    if v_qty > l.refundable then
+      perform core.fail('refund_exceeds', format('%s: %s left to refund, %s asked', l.name, trim_scale(l.refundable), trim_scale(v_qty)),
+                        'Refund at most what was sold less what was already refunded.', 'quantities');
+    end if;
+    if v_new is null then
+      insert into pos.sale (session_id, party_id, refund_of_id, to_invoice, price_list_id, tax_regime_id)
+      values (v_session, o.party_id, o.id, o.to_invoice, o.price_list_id, o.tax_regime_id) returning id into v_new;
+    end if;
+    insert into pos.sale_line (sale_id, variant_id, name, quantity, unit_price, discount, tax_ids, refund_of_line_id)
+    values (v_new, l.variant_id, l.name, -v_qty, l.unit_price, l.discount, l.tax_ids, l.id);
+  end loop;
+  if v_new is null then perform core.fail('nothing_to_refund', 'nothing is left to refund on this ticket', 'Its lines were already refunded.'); end if;
   return v_new;
 end $$;
-comment on function pos.sale_refund(bigint, jsonb) is '@action Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>": qty}). Pay it with pos.sale_pay using negative amounts to return the money and restock the goods. Returns the refund ticket id. [when state in (paid, done)]';
+comment on function pos.sale_refund(bigint, jsonb) is '@action Create a draft refund ticket for a paid ticket (what is left to refund of all lines, or p_quantities = {"<line_id>": qty}); a line is never refunded beyond what it sold. Pay it with pos.sale_pay using negative amounts to return the money and restock the goods. Returns the refund ticket id. [when state in (paid, done)]';
 
 create function pos.sale_cancel(p_sale_id bigint, p_reason text default null) returns text language plpgsql set app.action = 'on' as $$
 declare o pos.sale;

@@ -177,6 +177,8 @@ create table accounting.book_closing (
   unique (book_id, fiscal_year_id)
 );
 comment on table accounting.book_closing is 'The closing of a fiscal year in an adjustment book (accounting.book_close_year): the entry moving the book''s results of the year to equity.';
+create trigger book_closing_written_by_actions before insert or update or delete on accounting.book_closing for each row
+  execute function accounting.written_by_actions('A book''s year is closed with accounting.book_close_year.');
 
 create function accounting.is_closing_entry(p_journal_entry_id bigint) returns boolean language sql stable as $$
   select exists (select 1 from accounting.fiscal_year f where f.closing_entry_id = p_journal_entry_id)

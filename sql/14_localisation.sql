@@ -122,22 +122,28 @@ comment on function accounting.map_account(bigint, bigint) is 'Applies a tax reg
 -- ---------------------------------------------------------------------
 create function core.company_open(p_name text, p_country_code text, p_currency_code text default null, p_vat text default null, p_parent_id bigint default null)
 returns bigint language plpgsql set app.action = 'on' as $$
-declare v_country core.country; v_cur bigint; v_party bigint; v_id bigint;
+declare v_country core.country; v_cur bigint; v_party bigint; v_id bigint; v_platform bigint[];
 begin
   perform core.require('core', 'admin');
+  -- opened through the API, the platform administrators (core admins working in every active company) stay so: they get
+  -- the new company too; a maintenance session (the setup wizard, the first install) links whom it decides itself
+  select coalesce(array_agg(u.id), '{}') into v_platform from core.app_user u
+   where core.uid() is not null and u.active
+     and exists (select 1 from core.user_role ur join core.role_grant g using (role_id) where ur.user_id = u.id and g.domain in ('core', '*') and g.level = 'admin')
+     and not exists (select 1 from core.company c where c.active and c.id <> u.company_id
+                        and not exists (select 1 from core.user_company uc where uc.user_id = u.id and uc.company_id = c.id));
   select * into v_country from core.country where code = upper(p_country_code);
   if not found then perform core.fail('unknown_country', format('no country with ISO code %s', p_country_code)); end if;
   select id into v_cur from core.currency where code = upper(coalesce(p_currency_code, (select code from core.currency where id = v_country.currency_id)));
   if v_cur is null then perform core.fail('unknown_currency', 'currency not found'); end if;
   insert into core.party (name, kind, country_id, vat) values (p_name, 'company', v_country.id, p_vat) returning id into v_party;
   insert into core.company (name, party_id, currency_id, country_id, parent_id) values (p_name, v_party, v_cur, v_country.id, p_parent_id) returning id into v_id;
-  if core.uid() is not null then
-    insert into core.user_company (user_id, company_id) values (core.uid(), v_id) on conflict do nothing;
-  end if;
+  insert into core.user_company (user_id, company_id)
+  select x, v_id from unnest(v_platform || core.uid()) x where x is not null on conflict do nothing;
   perform core.emit('core.company.created', 'core.company', v_id, jsonb_build_object('country', v_country.code), v_id);
   return v_id;
 end $$;
-comment on function core.company_open(text, text, text, text, bigint) is '@action Create a company (legal entity) in a country: creates its party record, sets its currency (default: the country''s) and gives the calling user access to it. Next: load a localisation pack with accounting.load_pack and create a warehouse. Returns the company id.';
+comment on function core.company_open(text, text, text, text, bigint) is '@action Create a company (legal entity) in a country: creates its party record, sets its currency (default: the country''s) and gives the calling user, and the platform administrators, access to it (in a maintenance session, nobody). Next: load a localisation pack with accounting.load_pack and create a warehouse. Returns the company id.';
 
 create function accounting.load_pack(p_company_id bigint, p_pack jsonb) returns jsonb language plpgsql set app.action = 'on' as $$
 declare
@@ -146,7 +152,13 @@ declare
   v_inv bigint; v_bill bigint; v_misc bigint; v_exch bigint; v_bnk bigint; v_csh bigint; v_na int; v_nt int; v_nf int;
 begin
   perform core.require('accounting', 'admin');
-  if not exists (select 1 from core.company where id = p_company_id) then perform core.fail('not_found', 'company not found'); end if;
+  -- one of the companies the caller works in
+  if not exists (select 1 from core.company c where c.id = p_company_id
+                    and (core.is_maintenance() or core.is_trusted() or c.id = any(core.company_ids())
+                         or exists (select 1 from core.app_user u where u.id = core.uid() and u.company_id = c.id)
+                         or exists (select 1 from core.user_company uc where uc.user_id = core.uid() and uc.company_id = c.id))) then
+    perform core.fail('not_found', 'company not found');
+  end if;
   if (select settings ? 'localisation_pack' from core.company where id = p_company_id) then
     perform core.fail('pack_loaded', format('company already uses pack %s', (select settings ->> 'localisation_pack' from core.company where id = p_company_id)),
                       'A company keeps one chart of accounts; create another company for another country.');
@@ -352,7 +364,10 @@ create function core.api_key_create(p_user_id bigint default core.uid(), p_name 
 returns text language plpgsql set app.action = 'on' as $$
 declare v_key text := 'sor_' || encode(gen_random_bytes(24), 'hex'); v_mine text := nullif(current_setting('app.key_scope', true), ''); t text;
 begin
-  if p_user_id is distinct from core.uid() then perform core.require('core', 'admin'); end if;
+  if p_user_id is distinct from core.uid() then
+    perform core.require('core', 'admin');
+    if not (core.is_maintenance() or core.is_trusted()) then perform core.manageable_user(p_user_id); end if;   -- the people of one's own companies
+  end if;
   if not exists (select 1 from core.app_user where id = p_user_id and active) then perform core.fail('not_found', 'user not found'); end if;
   p_scope := nullif(btrim(p_scope), '');
   for t in select x from regexp_split_to_table(coalesce(p_scope, ''), '[\s,]+') x where x <> '' loop
@@ -371,7 +386,7 @@ begin
   values (p_user_id, 'api_key', p_name, encode(digest(v_key, 'sha256'), 'hex'), p_scope, p_expires_at);
   return v_key;
 end $$;
-comment on function core.api_key_create(bigint, text, timestamptz, text) is '@action Create an API key for a user (yourself, or anyone if you are an administrator). The key is returned once and only its hash is stored — keep it safe. Use a dedicated user of kind agent with narrow roles for each AI agent. p_scope narrows the key below its user''s roles: "domain:level" pairs such as "sales:write inventory:read" (write implies read, * means every domain); a key with a scope can only create keys within it.';
+comment on function core.api_key_create(bigint, text, timestamptz, text) is '@action Create an API key for a user (yourself, or, if you are an administrator, a user of one of your companies). The key is returned once and only its hash is stored — keep it safe. Use a dedicated user of kind agent with narrow roles for each AI agent. p_scope narrows the key below its user''s roles: "domain:level" pairs such as "sales:write inventory:read" (write implies read, * means every domain); a key with a scope can only create keys within it.';
 
 create function core.authenticate(p_key text) returns jsonb language plpgsql as $$
 declare c core.credential; u core.app_user;

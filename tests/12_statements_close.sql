@@ -187,3 +187,25 @@ do $$ declare v_code text; begin
   exception when others then get stacked diagnostics v_code = pg_exception_detail; end;
   perform pg_temp.eq(v_code, 'not_found', 'no fiscal year is created in a company outside the request''s');
 end $$;
+
+-- a book's closing is recorded by accounting.book_close_year only: a row made directly would hide an entry from profit and loss
+create or replace function pg_temp.fails(p_sql text, p_code text, msg text) returns void language plpgsql as $$
+declare v_detail text;
+begin
+  begin execute p_sql; exception when sqlstate 'ERP01' then get stacked diagnostics v_detail = pg_exception_detail;
+    if v_detail = p_code then raise notice 'ok  %', msg; return; end if;
+    raise exception 'ASSERT % : failed with %, expected %', msg, v_detail, p_code;
+  end;
+  raise exception 'ASSERT % : did not fail (expected %)', msg, p_code;
+end $$;
+do $$
+declare gb bigint := (select id from stco where code = 'gb'); bk bigint; fy bigint; e bigint;
+begin
+  perform set_config('app.company_ids', gb::text, true);
+  insert into accounting.book (company_id, code, name) values (gb, 'MGMT', 'Management adjustments') returning id into bk;
+  fy := accounting.fiscal_year_ensure(gb, '2026-06-30');
+  e := pg_temp.je(gb, '2026-11-30', '[["800000", 10, 0], ["223000", 0, 10]]');
+  perform pg_temp.fails(format('insert into accounting.book_closing (book_id, fiscal_year_id, journal_entry_id) values (%s, %s, %s)', bk, fy, e),
+                        'written_by_actions', 'a book closing cannot be recorded directly');
+  perform pg_temp.eq(accounting.is_closing_entry(e), false, 'so the entry still counts in profit and loss');
+end $$;

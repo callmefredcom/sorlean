@@ -41,9 +41,16 @@ reset role;
 select set_config('app.user_id', :'a1', false), set_config('app.company_ids','1',false) \g /dev/null
 set role erp_api;
 select pg_temp.eq((select count(*) from core.audit_log where entity = 'core.party' and entity_id = :ao), 1::bigint, 'Acme''s administrator reads Acme''s history');
-select pg_temp.eq(pg_temp.err($$insert into core.notification_rule (role_id, topic_pattern) select id, 'pos.%' from core.role where code = 'pos_user'$$), 'success',
-                  'an administrator adds a notification rule');
+select pg_temp.eq(pg_temp.err($$insert into core.notification_rule (role_id, topic_pattern) select id, 'pos.%' from core.role where code = 'pos_user'$$), '42501',
+                  'one company''s administrator does not change the notification rules every company shares');
 reset role;
+-- a platform administrator (working in every active company) does
+insert into core.user_company (user_id, company_id) select :a1, id from core.company where active and id <> 1 on conflict do nothing;
+set role erp_api;
+select pg_temp.eq(pg_temp.err($$insert into core.notification_rule (role_id, topic_pattern) select id, 'pos.%' from core.role where code = 'pos_user'$$), 'success',
+                  'a platform administrator adds a notification rule');
+reset role;
+delete from core.user_company where user_id = :a1 and company_id <> 1;
 
 -- notifications: what the salesperson's roles cover, on records they may see, minus their mutes
 insert into sales.sales_order (party_id, currency_id, owner_id) values (10, 1, :s) returning id as mine \gset
@@ -80,12 +87,24 @@ select pg_temp.eq((select preferences #> '{notifications,muted}' from core.app_u
 
 -- retention: nothing goes unless the operator sets a number of days
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
-insert into core.event (topic, entity, entity_id, company_id, occurred_at) values ('test.old', 'core.party', :ao, 1, now() - interval '10 days') returning id as old_ev \gset
-insert into core.audit_log (entity, entity_id, operation, changes, company_id, at) values ('core.party', :ao, 'update', '{}', 1, now() - interval '10 days') returning id as old_au \gset
+insert into core.event (topic, entity, entity_id, company_id, occurred_at) values ('test.old', 'core.party', :ao, 1, now() - interval '400 days') returning id as old_ev \gset
+insert into core.audit_log (entity, entity_id, operation, changes, company_id, at) values ('core.party', :ao, 'update', '{}', 1, now() - interval '400 days') returning id as old_au \gset
+insert into core.audit_log (entity, entity_id, operation, changes, company_id, at) values ('core.party', :ao, 'update', '{}', 1, now() - interval '10 days') returning id as recent_au \gset
 select pg_temp.eq(core.purge_activity() ->> 'events', '0', 'with no retention set, history is kept');
 insert into core.setting (key, value) values ('activity_retention_days', '7');
-select pg_temp.eq((core.purge_activity() ->> 'events')::int >= 1, true, 'past the retention, old events are deleted');
-select pg_temp.eq((select count(*) from core.event where id = :old_ev) + (select count(*) from core.audit_log where id = :old_au), 0::bigint, 'with their audit entries');
+select pg_temp.eq((core.purge_activity() ->> 'retention_days')::int, 365, 'a retention below a year counts as a year');
+select pg_temp.eq((select count(*) from core.event where id = :old_ev) + (select count(*) from core.audit_log where id = :old_au), 0::bigint, 'past it, old events are deleted with their audit entries');
+select pg_temp.eq((select count(*) from core.audit_log where id = :recent_au), 1::bigint, 'the last year of history stays');
+select pg_temp.eq(pg_temp.err(format('update core.audit_log set changes = ''{}'' where id = %s', :recent_au)), 'audit_log_append_only', 'an audit entry is never changed');
+select pg_temp.eq(pg_temp.err(format('delete from core.audit_log where id = %s', :recent_au)), 'audit_log_append_only', 'nor deleted, outside the retention purge');
+select set_config('app.user_id', :'a1', false) \g /dev/null
+set role erp_api;
+select pg_temp.eq(pg_temp.err(format('update core.audit_log set changes = ''{}'' where id = %s', :recent_au)), '42501', 'an administrator does not edit the history over the API');
+select pg_temp.eq(pg_temp.err(format('delete from core.audit_log where id = %s', :recent_au)), '42501', 'nor delete it');
+select pg_temp.eq(pg_temp.err(format($$insert into core.audit_log (entity, entity_id, operation, changes, company_id) values ('core.party', %s, 'update', '{}', 1)$$, :ao)), '42501', 'nor write entries of their own');
+select pg_temp.eq(pg_temp.err($$delete from core.llm_call$$) || '/' || pg_temp.err($$update core.llm_call set cost = 0$$), '42501/42501', 'nor delete or change the language-model usage log');
+reset role;
+select set_config('app.user_id', '1', false) \g /dev/null
 select pg_temp.eq((select count(*) > 0 from core.audit_log where entity = 'core.party' and entity_id = :ao), true, 'recent history stays');
 delete from core.setting where key = 'activity_retention_days';
 select pg_temp.eq((select active from core.job where name = 'core.purge_activity'), true, 'a daily job applies the retention');

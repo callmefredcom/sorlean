@@ -18,7 +18,7 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 | [/app/api](/app/api) | The API playground: run any request as the signed-in user. |
 | [/app/schema](/app/schema) | The schema explorer: every table, column, relation and row-security policy, rendered from `/openapi.json`. |
 
-The contract covers 828 paths and 1,593 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
+The contract covers 835 paths and 1,603 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
 
 ## Authentication
 
@@ -197,7 +197,7 @@ curl -X POST "$BASE/sales/actions/order_confirm" -H "Authorization: Bearer $KEY"
 # {"result": "S00116"}
 ```
 
-Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 252 actions is in `openapi/ACTIONS.md`.
+Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 257 actions is in `openapi/ACTIONS.md`.
 
 ## Companies, idempotency and events
 
@@ -252,6 +252,6 @@ The gateway counts requests in fixed windows. The counters live in Redis when `R
 | `provision`: provisioning a visitor company | 5 per hour | address |
 | `ai_daily`: assistant calls and setup-wizard proposals, all callers together | practically unlimited (1,000 per day in a public demo) | server |
 
-Limits are checked before any database work, so a limited client costs nothing. Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `SORLEAN_RATE_<NAME>=<count>/<seconds>`, for example `SORLEAN_RATE_API=1200/60`. Behind a proxy (Railway, a load balancer), set `SORLEAN_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`. Behind Cloudflare's proxy as well, add `SORLEAN_TRUST_CLOUDFLARE=1`: the address then comes from `CF-Connecting-IP`, trusted only on requests from Cloudflare's own address ranges.
+Limits are checked before any database work, so a limited client costs nothing. Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `SORLEAN_RATE_<NAME>=<count>/<seconds>`, for example `SORLEAN_RATE_API=1200/60`. Behind a proxy (a load balancer, a reverse proxy), set `SORLEAN_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`; on Railway the bootstrap sets it for you, and elsewhere it stays off unless you set it, since without a proxy in front a client could write that header itself. Behind Cloudflare's proxy as well, add `SORLEAN_TRUST_CLOUDFLARE=1`: the address then comes from `CF-Connecting-IP`, trusted only on requests from Cloudflare's own address ranges.
 
 If Redis cannot be reached, requests still go through. Limits fail open and caches miss, and the server logs the problem once a minute. `GET /health` reports the backend: `{"status": "ok", "kv": {"backend": "redis", "ok": true}}`.

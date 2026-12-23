@@ -13,7 +13,7 @@ Open a product: the **Images** card shows its images in order, the first marked 
 
 In lists, a record with an image slot shows its main image beside its name in the **Table** view: click it to see all the record's images in a lightbox (‹ › or the arrow keys between them, Escape to close). The Products **Catalog** view shows the main image on each card, in three sizes: **Small**, **Medium** or **Large**, remembered by your browser.
 
-Product images are **public**: anyone can see them on the shop, without signing in. Everything else stays behind sign-in and follows the record it is attached to: you see a contract's file only if you can see the contract.
+Product images are **public**: anyone can see them on the shop, without signing in. Everything else stays behind sign-in and follows the record it is attached to: you see a contract's file only if you can see the contract. A file outside a public slot is published only by someone who may edit the website and change the record it is attached to.
 
 Adding, ordering or deleting a product's images needs the right to change that product. Someone who can only read products sees the images but no buttons.
 
@@ -35,6 +35,8 @@ The rules are rows of `core.attachment_slot`, which administrators can change: a
 | `attachment_slot_full` | The record already holds the slot's maximum |
 | `content_mismatch` | The file is not what it claims to be: a page renamed `.png`, say. The server reads the first bytes of every upload |
 | `attachment_public_fixed` | A stored file cannot change between public and private: upload it again |
+| `attachment_not_public` | Only files of a public slot are public, unless you may edit the website and the record |
+| `attachment_storage` | Where a file is stored is set by uploading it; only a private file links to a file kept elsewhere (`storage_url`) |
 
 Files outside a slot (the **Attachments** tab of any record) take any type, up to 20 MB.
 

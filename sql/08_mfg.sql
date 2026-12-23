@@ -484,6 +484,8 @@ returns bigint language plpgsql set app.action = 'on' as $$
 declare v_bom bigint; v_company bigint; v_prod bigint; v_mo bigint; c record; v_movement bigint; b mfg.bom; v_unit bigint;
 begin
   perform core.require('mfg', 'write');
+  perform core.require_row('inventory.location', p_location_id, 'write');
+  perform core.require_row('catalog.variant', p_variant_id, 'read');
   select coalesce(company_id, core.company_id()) into v_company from inventory.location where id = p_location_id;
   v_bom := coalesce(p_bom_id, mfg.find_bom(p_variant_id, v_company));
   if v_bom is null then perform core.fail('no_bom', 'no bill of materials found to unbuild this product'); end if;
@@ -562,9 +564,12 @@ create function inventory.replenish(p_company_id bigint default null) returns in
 declare r record; f record; v_qty numeric; n int := 0;
 begin
   perform core.require('inventory', 'write');
+  if p_company_id is not null then perform accounting.require_company_access(p_company_id); end if;
+  -- the scheduled job runs every company's rules; a user runs those of the request's companies
   for r in select rr.*, p.unit_id from inventory.reorder_rule rr join catalog.variant v on v.id = rr.variant_id join catalog.product p on p.id = v.product_id
             where rr.active and rr.trigger = 'auto' and (rr.snoozed_until is null or rr.snoozed_until < current_date)
-              and (p_company_id is null or rr.company_id = p_company_id) loop
+              and (p_company_id is null or rr.company_id = p_company_id)
+              and (core.is_maintenance() or core.is_trusted() or rr.company_id = any(core.company_ids())) loop
     select * into f from inventory.available(r.variant_id, r.location_id);
     -- include quantities already requested on draft purchase orders
     f.forecast := f.forecast + coalesce((select sum(core.unit_convert(pl.quantity, pl.unit_id, r.unit_id)) from purchasing.purchase_order_line pl
@@ -576,7 +581,9 @@ begin
                               case when r.route_id is not null then array[r.route_id] else '{}'::bigint[] end);
     n := n + 1;
   end loop;
-  perform core.trust_begin(); perform inventory.transfer_confirm(t.id) from inventory.transfer t where t.state = 'draft' and t.origin = 'Reorder rule'; perform core.trust_end();
+  perform core.trust_begin(); perform inventory.transfer_confirm(t.id) from inventory.transfer t where t.state = 'draft' and t.origin = 'Reorder rule'
+                                and (p_company_id is null or t.company_id = p_company_id)
+                                and (core.is_maintenance() or core.is_trusted() or t.company_id = any(core.company_ids())); perform core.trust_end();
   return n;
 end $$;
-comment on function inventory.replenish(bigint) is '@action Run the min/max reorder rules: for every variant whose forecast is below its minimum, replenish up to the maximum through its supply route (purchase, manufacture or internal transfer). Returns the number of rules triggered. Schedule it with core.job.';
+comment on function inventory.replenish(bigint) is '@action Run the min/max reorder rules of the request''s companies (or of p_company_id): for every variant whose forecast is below its minimum, replenish up to the maximum through its supply route (purchase, manufacture or internal transfer). Returns the number of rules triggered. Schedule it with core.job.';

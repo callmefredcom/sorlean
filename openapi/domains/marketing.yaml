@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — marketing
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -953,7 +953,7 @@ paths:
       tags:
       - marketing
       summary: List contacts
-      description: 'A newsletter contact (need not be a party).
+      description: 'A newsletter contact (need not be a party), of one company: each company keeps its own audience.
 
 
         Returns a page of marketing.contact rows (table), filtered by the query parameters, restricted to what the user may
@@ -992,6 +992,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where party_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -4381,7 +4388,7 @@ components:
           readOnly: true
     MarketingContact:
       type: object
-      description: A newsletter contact (need not be a party).
+      description: 'A newsletter contact (need not be a party), of one company: each company keeps its own audience.'
       properties:
         id:
           type: integer
@@ -4454,6 +4461,14 @@ components:
           type: integer
           description: Bounce count.
           default: 0
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose audience the contact is (marketing.subscribe: the list''s company). Id of a core.company
+            row.'
     MarketingContactInput:
       type: object
       description: Writable fields of marketing.contact.
@@ -4498,6 +4513,14 @@ components:
           type: integer
           description: Bounce count.
           default: 0
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose audience the contact is (marketing.subscribe: the list''s company). Id of a core.company
+            row.'
     MarketingEvent:
       type: object
       description: A conference, training, webinar or other gathering. max_seats NULL = unlimited. questions = [{key, title,

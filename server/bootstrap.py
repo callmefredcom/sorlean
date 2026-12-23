@@ -33,6 +33,8 @@ Environment:
     SORLEAN_RATE_AI_DAILY      AI requests per day for the whole server, e.g. 1000/86400 (default for a public demo: 1000/86400)
     WEB_CONCURRENCY            gunicorn workers (default 2; always 1 for a public demo, whose wizard jobs live in memory)
     PORT                       port to listen on (Railway sets it)
+    SORLEAN_TRUST_PROXY        1 to take the client address from X-Forwarded-For (rate limits); default 1 on Railway
+                               (RAILWAY_ENVIRONMENT_ID is set), 0 elsewhere. An explicit value always wins.
     SORLEAN_ADDONS             private add-ons to install at start, owner/repo[@ref],... (see fetch_addons)
     SORLEAN_ADDONS_TOKEN       a GitHub token that may read those repositories
 """
@@ -667,7 +669,10 @@ def serve():
     fetch_addons()
     install_addon_requirements()
     gateway_dsn, owner, keys_path, site_key = prepare()
-    env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=os.environ.get("SORLEAN_TRUST_PROXY", "1"),
+    # X-Forwarded-For is believed by default only on Railway, whose edge always writes it; elsewhere a client could
+    # write it itself, so it takes SORLEAN_TRUST_PROXY=1 (a proxy that sets it is in front)
+    trust_proxy = os.environ.get("SORLEAN_TRUST_PROXY") or ("1" if os.environ.get("RAILWAY_ENVIRONMENT_ID") else "0")
+    env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=trust_proxy,
                SORLEAN_JOBS_DSN=owner)   # the job ticker (scheduled work) runs on the owner connection, nothing else does
     workers = os.environ.get("WEB_CONCURRENCY", "2")
     if site_key:

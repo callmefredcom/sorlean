@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — pos
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -319,9 +319,10 @@ paths:
       operationId: pos_sale_refund
       tags:
       - pos
-      summary: Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>"
-      description: 'Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>": qty}). Pay
-        it with pos.sale_pay using negative amounts to return the money and restock the goods. Returns the refund ticket id.
+      summary: Create a draft refund ticket for a paid ticket (what is left to refund of all lines, or p_quantities =…
+      description: 'Create a draft refund ticket for a paid ticket (what is left to refund of all lines, or p_quantities =
+        {"<line_id>": qty}); a line is never refunded beyond what it sold. Pay it with pos.sale_pay using negative amounts
+        to return the money and restock the goods. Returns the refund ticket id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -1492,7 +1493,8 @@ paths:
       tags:
       - pos
       summary: List payments
-      description: 'A payment on a POS ticket (negative amount with is_change = cash returned).
+      description: 'A payment on a POS ticket (negative amount with is_change = cash returned). The payments of a paid ticket
+        change only through actions.
 
 
         Returns a page of pos.payment rows (table), filtered by the query parameters, restricted to what the user may see.'
@@ -2029,7 +2031,8 @@ paths:
       - pos
       summary: List sale lines
       description: 'Line of a POS ticket. unit_price and tax_ids default from the register''s price list and the product.
-        prep_state drives kitchen/bar displays.
+        prep_state drives kitchen/bar displays. A negative quantity only refunds a line of a paid ticket (refund_of_line_id,
+        pos.sale_refund).
 
 
         Returns a page of pos.sale_line rows (table), filtered by the query parameters, restricted to what the user may see.'
@@ -2699,7 +2702,11 @@ paths:
       description: 'Creates a pos.session row. Omitted fields take their defaults; read-only fields are computed by the server.
 
 
-        `state` cannot be set here: open -> closed. Use pos.session_open / pos.session_close.'
+        `state` cannot be set here: open -> closed. Use pos.session_open / pos.session_close. `cash_opening` cannot be set
+        here: Cash counted in the drawer at opening (pos.session_open). `cash_closing_counted` cannot be set here: Cash counted
+        in the drawer at closing (pos.session_close). `cash_closing_expected` cannot be set here: Cash the drawer should hold
+        at closing: the opening count plus the cash payments (pos.session_close). `journal_entry_id` cannot be set here: The
+        entry that posted the session (pos.session_close).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -3173,7 +3180,8 @@ components:
           description: Background.
     PosPayment:
       type: object
-      description: A payment on a POS ticket (negative amount with is_change = cash returned).
+      description: A payment on a POS ticket (negative amount with is_change = cash returned). The payments of a paid ticket
+        change only through actions.
       properties:
         id:
           type: integer
@@ -4093,7 +4101,7 @@ components:
     PosSaleLine:
       type: object
       description: Line of a POS ticket. unit_price and tax_ids default from the register's price list and the product. prep_state
-        drives kitchen/bar displays.
+        drives kitchen/bar displays. A negative quantity only refunds a line of a paid ticket (refund_of_line_id, pos.sale_refund).
       properties:
         id:
           type: integer
@@ -4382,18 +4390,23 @@ components:
           description: When it was closed.
         cash_opening:
           type: number
-          description: Cash opening.
-          default: 0
+          description: Cash counted in the drawer at opening (pos.session_open).
+          readOnly: true
+          x-changed-by: action
         cash_closing_counted:
           type:
           - number
           - 'null'
-          description: Cash closing counted.
+          description: Cash counted in the drawer at closing (pos.session_close).
+          readOnly: true
+          x-changed-by: action
         cash_closing_expected:
           type:
           - number
           - 'null'
-          description: Cash closing expected.
+          description: 'Cash the drawer should hold at closing: the opening count plus the cash payments (pos.session_close).'
+          readOnly: true
+          x-changed-by: action
         opening_note:
           type:
           - string
@@ -4410,7 +4423,9 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: The entry that posted the session (pos.session_close). Id of a accounting.journal_entry row.
+          readOnly: true
+          x-changed-by: action
     PosSessionInput:
       type: object
       description: Writable fields of pos.session.
@@ -4447,20 +4462,6 @@ components:
           - 'null'
           format: date-time
           description: When it was closed.
-        cash_opening:
-          type: number
-          description: Cash opening.
-          default: 0
-        cash_closing_counted:
-          type:
-          - number
-          - 'null'
-          description: Cash closing counted.
-        cash_closing_expected:
-          type:
-          - number
-          - 'null'
-          description: Cash closing expected.
         opening_note:
           type:
           - string
@@ -4471,13 +4472,6 @@ components:
           - string
           - 'null'
           description: Closing note.
-        journal_entry_id:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
   parameters:
     Id:
       name: id

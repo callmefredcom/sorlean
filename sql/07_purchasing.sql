@@ -50,7 +50,10 @@ create table purchasing.purchase_order (
 );
 comment on table purchasing.purchase_order is 'Request for quotation (draft/sent) that becomes a purchase order when confirmed; confirmation creates the receipt. | flags: audited';
 comment on column purchasing.purchase_order.state is '[action-only] draft -> sent -> confirmed, or cancelled. Use purchasing.order_confirm / order_cancel.';
+comment on column purchasing.purchase_order.is_locked is '[action-only] A locked order cannot be changed. Confirming locks it; purchasing.order_set_locked locks or unlocks it (unlocking needs purchasing admin rights).';
 comment on column purchasing.purchase_order.owner_id is 'Buyer.';
+comment on column purchasing.purchase_order.approved_by is '[action-only] Who confirmed the order (purchasing.order_confirm).';
+comment on column purchasing.purchase_order.approved_at is '[action-only] When the order was confirmed (purchasing.order_confirm).';
 comment on column purchasing.purchase_order.net_total is 'Total before tax (server computed).';
 comment on column purchasing.purchase_order.tax_total is 'Total tax (server computed).';
 comment on column purchasing.purchase_order.gross_total is 'Total including tax (server computed).';
@@ -114,6 +117,12 @@ declare o purchasing.purchase_order; p record; sp catalog.supplier_price; v_tax 
 begin
   select * into o from purchasing.purchase_order where id = new.order_id;
   if o.is_locked and not core.in_action() then perform core.fail('order_locked', 'the order is locked'); end if;
+  -- a confirmed order is what the vendor agreed to: its products, quantities and prices change only through actions
+  if o.state in ('confirmed','cancelled') and not core.in_action()
+     and (tg_op = 'INSERT' or (new.order_id, new.kind, new.variant_id, new.quantity, new.unit_id, new.unit_price, new.discount, new.tax_ids)
+                              is distinct from (old.order_id, old.kind, old.variant_id, old.quantity, old.unit_id, old.unit_price, old.discount, old.tax_ids)) then
+    perform core.fail('order_confirmed', format('the lines of a %s order cannot be changed', o.state), 'Cancel the order and confirm a corrected one.');
+  end if;
   if new.kind <> 'product' then
     new.net_amount := 0; new.tax_amount := 0; new.gross_amount := 0; new.quantity := 0; return new;
   end if;
@@ -139,6 +148,16 @@ begin
 end $$;
 create trigger line_before before insert or update on purchasing.purchase_order_line
   for each row execute function purchasing.line_before();
+
+create function purchasing.line_delete_guard() returns trigger language plpgsql as $$
+begin
+  if not core.in_action() and exists (select 1 from purchasing.purchase_order where id = old.order_id and (state in ('confirmed','cancelled') or is_locked)) then
+    perform core.fail('order_confirmed', 'the lines of a confirmed or locked order cannot be deleted', 'Cancel the order and confirm a corrected one.');
+  end if;
+  return old;
+end $$;
+create trigger line_delete_guard before delete on purchasing.purchase_order_line
+  for each row execute function purchasing.line_delete_guard();
 
 create function purchasing.refresh_order(p_order_id bigint) returns void language plpgsql set app.action = 'on' as $$
 begin
@@ -339,7 +358,7 @@ begin
   if not exists (select 1 from purchasing.purchase_order_line where order_id = o.id and kind = 'product') then
     perform core.fail('order_empty', 'the RFQ has no product line');
   end if;
-  update purchasing.purchase_order set state = 'confirmed', approved_by = core.uid(), approved_at = now() where id = o.id;
+  update purchasing.purchase_order set state = 'confirmed', is_locked = true, approved_by = core.uid(), approved_at = now() where id = o.id;
   select * into ot from inventory.transfer_type where id = o.transfer_type_id;
   if ot.id is not null and exists (select 1 from purchasing.purchase_order_line pl join catalog.variant v on v.id = pl.variant_id join catalog.product p on p.id = v.product_id
                                     where pl.order_id = o.id and p.kind = 'goods') then
@@ -371,7 +390,16 @@ begin
   perform core.emit('purchasing.purchase_order.confirmed', 'purchasing.purchase_order', o.id, jsonb_build_object('name', o.name, 'party_id', o.party_id, 'gross_total', o.gross_total), o.company_id);
   return o.name;
 end $$;
-comment on function purchasing.order_confirm(bigint) is '@action Confirm an RFQ into a purchase order and create the incoming receipt for its goods. Returns the order number. [when state in (draft, sent)]';
+comment on function purchasing.order_confirm(bigint) is '@action Confirm an RFQ into a purchase order, lock it and create the incoming receipt for its goods. Returns the order number. [when state in (draft, sent)]';
+
+create function purchasing.order_set_locked(p_order_id bigint, p_locked boolean default true) returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('purchasing.purchase_order', p_order_id, 'write');
+  if not p_locked then perform core.require('purchasing', 'admin'); end if;
+  update purchasing.purchase_order set is_locked = p_locked where id = p_order_id and state = 'confirmed';
+  if not found then perform core.fail('order_not_confirmed', 'only confirmed purchase orders are locked or unlocked'); end if;
+end $$;
+comment on function purchasing.order_set_locked(bigint, boolean) is '@action Lock a confirmed purchase order against changes, or unlock it (purchasing admin rights) to edit its header and line details. Products, quantities and prices of a confirmed order stay as confirmed either way. [when state in (confirmed)]';
 
 create function purchasing.order_cancel(p_order_id bigint) returns void language plpgsql set app.action = 'on' as $$
 declare o purchasing.purchase_order;

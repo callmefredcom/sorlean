@@ -253,6 +253,7 @@ create table accounting.journal_entry (
   previous_hash text,
   posted_by  bigint references core.app_user,
   posted_principal_id bigint references core.app_user,
+  approved_fingerprint text,
   constraint journal_entry_reverse_on_check check (reverse_on is null or (type = 'entry' and reverse_on > date))
 );
 comment on column accounting.journal_entry.posted_at is '[action-only] When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it is put back to draft.';
@@ -262,14 +263,15 @@ comment on column accounting.journal_entry.posting_schedule is 'Post a draft aut
 comment on column accounting.journal_entry.reverse_on is 'Accrual: posting the entry also posts its reversal on this date (after the entry''s own date; manual entries only). [label: Reverse on]';
 comment on column accounting.journal_entry.approved_by is '[action-only] Who approved the vendor bill for posting (accounting.journal_entry_approve), needed above the company''s bill_approval_threshold.';
 comment on column accounting.journal_entry.approved_at is '[action-only] When the vendor bill was approved.';
-comment on column accounting.journal_entry.integrity_hash is 'SHA-256 of the previous entry''s hash, the number, the date and every line (account:debit:credit), set when posted in a hash-chained journal.';
+comment on column accounting.journal_entry.integrity_hash is '[action-only] SHA-256 of the previous entry''s hash, the number, the date and every line (account:debit:credit), set when posted in a hash-chained journal.';
 comment on column accounting.journal_entry.integrity_seq is '[action-only] Position of the entry in its journal''s hash chain (1 for the first), in posting order.';
 comment on column accounting.journal_entry.previous_hash is '[action-only] Hash of the entry this one chains from (empty for the first of the chain).';
 comment on column accounting.journal_entry.approved_total is '[action-only] The total the approval covers: a bill changed afterwards needs approving again.';
+comment on column accounting.journal_entry.approved_fingerprint is '[action-only] What the approval covers (accounting.bill_fingerprint: party, currency, total and product lines): a bill changed afterwards needs approving again.';
 comment on column accounting.journal_entry.intercompany_entry_id is 'The customer invoice or credit note of another company of the group this vendor bill or credit note mirrors (accounting.intercompany_mirror). [label: Intercompany invoice]';
 comment on table accounting.journal_entry is 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt = sales side (prefix customer_*); vendor_bill, vendor_credit_note, vendor_receipt = purchase side (prefix vendor_*). For invoices you write only the product lines: tax lines, the receivable/payable lines and all totals are derived. | flags: audited';
 comment on column accounting.journal_entry.state is '[action-only] draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft.';
-comment on column accounting.journal_entry.name is 'Document number, assigned from the journal sequence when posted.';
+comment on column accounting.journal_entry.name is '[action-only] Document number, assigned from the journal sequence when posted; an entry put back to draft keeps it.';
 comment on column accounting.journal_entry.currency_rate is 'Units of document currency per 1 unit of company currency, frozen on the document.';
 comment on column accounting.journal_entry.net_total is 'Total before tax in document currency (server computed).';
 comment on column accounting.journal_entry.tax_total is 'Total tax in document currency (server computed).';
@@ -384,7 +386,7 @@ create table accounting.payment (
   transaction_id bigint
 );
 comment on table accounting.payment is 'Money received from (inbound) or sent to (outbound) a party, with its own journal entry. Normally created by accounting.register_payment. | flags: audited';
-comment on column accounting.payment.state is '[action-only] draft -> posted (accounting.payment_post) -> cancelled.';
+comment on column accounting.payment.state is '[action-only] draft -> posted (accounting.payment_post) -> cancelled. Once posted, only the memo and the check number change.';
 
 create table accounting.bank_statement_line (
   like core._base including all,
@@ -408,6 +410,17 @@ create table accounting.bank_statement_line (
 );
 comment on table accounting.bank_statement_line is 'One transaction of a bank or cash account as imported from the bank; matched to invoices/payments with accounting.statement_line_reconcile. statement_ref groups lines of one statement.';
 comment on column accounting.bank_statement_line.is_reconciled is '[action-only] Set when the line has been matched.';
+comment on column accounting.bank_statement_line.journal_entry_id is '[action-only] Entry the line is reconciled with (accounting.statement_line_reconcile, matching_rule_apply; cleared by bank_line_unreconcile).';
+
+create table accounting.bank_statement_link (
+  like core._base including all,
+  company_id bigint not null references core.company,
+  statement_line_id bigint not null references accounting.bank_statement_line on delete cascade,
+  journal_entry_id bigint not null references accounting.journal_entry,
+  unique (statement_line_id, journal_entry_id)
+);
+comment on table accounting.bank_statement_link is 'Every entry a reconciled bank statement line stands for: the payments it links (one bank debit can settle several) or the entry booked for it. An entry belongs to one statement line. Written by the reconciliation actions only.';
+create index on accounting.bank_statement_link (journal_entry_id);
 
 create table accounting.matching_rule (
   like core._base including all,
@@ -682,12 +695,21 @@ begin
     if found and m.state = 'posted' then perform core.fail('entry_posted', 'lines of a posted entry cannot be deleted', 'Reset the entry to draft or reverse it.'); end if;
     return old;
   end if;
+  if tg_op = 'INSERT' and core.uid() is not null then new.created_by := core.uid(); end if;
+  if tg_op = 'UPDATE' and not core.is_maintenance() then
+    if new.journal_entry_id is distinct from old.journal_entry_id then
+      perform core.fail('line_entry_fixed', 'a journal line stays on the entry it was created on', 'Delete the line and add it to the other entry.', 'journal_entry_id');
+    end if;
+    new.created_by := old.created_by;
+  end if;
   select * into m from accounting.journal_entry where id = new.journal_entry_id;
   if m.state = 'posted' and tg_op = 'UPDATE' then
-    if (to_jsonb(new) - '{balance_due,foreign_balance_due,matching_ref,updated_at,updated_by,analytic_distribution,due_on,date,cash_basis_line_id,tax_distribution_id}'::text[])
+    -- outside an action only the label, the analytic split and the due date of a posted line change; a cash-basis line
+    -- whose source line is deleted loses its link
+    if (to_jsonb(new) - '{name,analytic_distribution,due_on,cash_basis_line_id,balance,extra,updated_at,updated_by}'::text[])
        is distinct from
-       (to_jsonb(old) - '{balance_due,foreign_balance_due,matching_ref,updated_at,updated_by,analytic_distribution,due_on,date,cash_basis_line_id,tax_distribution_id}'::text[])
-       and not core.in_action() then
+       (to_jsonb(old) - '{name,analytic_distribution,due_on,cash_basis_line_id,balance,extra,updated_at,updated_by}'::text[])
+       and not core.in_action() and not core.is_maintenance() then
       perform core.fail('entry_posted', 'a posted journal line cannot be modified', 'Reset the entry to draft or reverse it.');
     end if;
     return new;
@@ -887,6 +909,8 @@ create trigger move_line_after_del after delete on accounting.journal_line refer
   for each statement execute function accounting.journal_line_after();
 
 create function accounting.journal_entry_before() returns trigger language plpgsql as $$
+-- what a posted or cancelled entry still takes outside an action: descriptive fields that change no amount, account or date
+declare v_free constant text[] := '{ref,terms_note,incoterm,owner_id,origin,sent_at,delivered_on,due_on,party_bank_account_id,extra,updated_at,updated_by,search_vector}';
 begin
   if tg_op = 'DELETE' then
     if old.state = 'posted' or old.name is not null then
@@ -895,6 +919,8 @@ begin
     return old;
   end if;
   if tg_op = 'INSERT' then
+    -- the author is whoever creates the entry (the bill approval relies on it)
+    if core.uid() is not null then new.created_by := core.uid(); end if;
     if new.currency_id is null then select currency_id into new.currency_id from core.company where id = new.company_id; end if;
     if new.type <> 'entry' and new.party_id is not null and new.payment_term_id is null then
       select case when new.type like 'customer_%' then customer_payment_term_id else supplier_payment_term_id end, coalesce(new.tax_regime_id, tax_regime_id)
@@ -907,7 +933,16 @@ begin
       new.tax_regime_id := accounting.detect_tax_regime(new.company_id, new.party_id, new.shipping_party_id);
     end if;
     new.currency_rate := core.rate(new.currency_id, new.company_id, coalesce(new.invoiced_on, new.date));
-  elsif new.state = 'draft' and (new.currency_id, coalesce(new.invoiced_on, new.date)) is distinct from (old.currency_id, coalesce(old.invoiced_on, old.date)) then
+    return new;
+  end if;
+  if not core.is_maintenance() then
+    new.created_by := old.created_by;
+    if old.state <> 'draft' and not core.in_action() and (to_jsonb(new) - v_free) is distinct from (to_jsonb(old) - v_free) then
+      perform core.fail('entry_posted', format('a %s entry only takes changes to its reference, notes and other descriptive fields', old.state),
+                        'Reset it to draft or reverse it to change amounts, dates, party or totals.');
+    end if;
+  end if;
+  if new.state = 'draft' and (new.currency_id, coalesce(new.invoiced_on, new.date)) is distinct from (old.currency_id, coalesce(old.invoiced_on, old.date)) then
     new.currency_rate := core.rate(new.currency_id, new.company_id, coalesce(new.invoiced_on, new.date));
   elsif old.state = 'posted' and new.state = 'posted'
         and (new.date, new.journal_id, new.party_id, new.currency_id, new.type, new.name, new.company_id)
@@ -932,19 +967,79 @@ end $$;
 create trigger journal_entry_after_update after update on accounting.journal_entry
   for each row execute function accounting.journal_entry_after_update();
 
--- balanced-entry guarantee, checked at commit for every posted entry touched
+-- balanced-entry guarantee, checked at commit for every posted entry touched: the entry a line was on and the one it is on
 create function accounting.check_balanced() returns trigger language plpgsql as $$
-declare v_entry bigint := coalesce(new.journal_entry_id, old.journal_entry_id); v_diff numeric;
+declare v_entry bigint; v_diff numeric;
 begin
-  select sum(l.debit - l.credit) into v_diff from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id
-   where l.journal_entry_id = v_entry and m.state = 'posted';
-  if coalesce(v_diff, 0) <> 0 then
-    perform core.fail('entry_unbalanced', format('entry %s is not balanced (difference %s)', v_entry, v_diff));
-  end if;
+  for v_entry in select distinct x from unnest(array[old.journal_entry_id, new.journal_entry_id]) x where x is not null loop
+    select sum(l.debit - l.credit) into v_diff from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id
+     where l.journal_entry_id = v_entry and m.state = 'posted';
+    if coalesce(v_diff, 0) <> 0 then
+      perform core.fail('entry_unbalanced', format('entry %s is not balanced (difference %s)', v_entry, v_diff));
+    end if;
+  end loop;
   return null;
 end $$;
 create constraint trigger journal_line_balanced after insert or update or delete on accounting.journal_line
   deferrable initially deferred for each row execute function accounting.check_balanced();
+
+-- tables whose rows only actions write (matches, schedules, batch lines ...); a row removed or unlinked by a cascade
+-- from its parent (a trigger-made write, pg_trigger_depth() > 1) follows it. tg_argv[0] is the hint.
+create function accounting.written_by_actions() returns trigger language plpgsql as $$
+begin
+  if core.in_action() or core.is_maintenance() or (tg_op <> 'INSERT' and pg_trigger_depth() > 1) then
+    return coalesce(new, old);
+  end if;
+  perform core.fail('written_by_actions', format('%s.%s is written by its actions only', tg_table_schema, tg_table_name), tg_argv[0]);
+  return null;
+end $$;
+comment on function accounting.written_by_actions() is 'Trigger: refuses a direct insert, update or delete outside an action (a cascade from the parent row excepted).';
+create trigger reconciliation_written_by_actions before insert or update or delete on accounting.reconciliation for each row
+  execute function accounting.written_by_actions('Match lines with accounting.reconcile and undo a match with accounting.unreconcile.');
+create trigger bank_statement_link_written_by_actions before insert or update or delete on accounting.bank_statement_link for each row
+  execute function accounting.written_by_actions('Reconcile a statement line with accounting.statement_line_reconcile and undo it with bank_line_unreconcile.');
+
+-- a tax distribution booked on a posted or cancelled entry stays: the tax report and the cash-basis entries read it
+create function accounting.tax_distribution_before_delete() returns trigger language plpgsql as $$
+begin
+  if not core.is_maintenance() and exists (select 1 from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id
+                                            where l.tax_distribution_id = old.id and m.state <> 'draft') then
+    perform core.fail('tax_distribution_used', 'this tax distribution is booked on posted entries', 'Add a new distribution row and change the tax instead of deleting this one.');
+  end if;
+  return old;
+end $$;
+create trigger tax_distribution_before_delete before delete on accounting.tax_distribution for each row execute function accounting.tax_distribution_before_delete();
+
+-- a payment that is no longer a draft keeps its accounting fields: only its memo and check number change outside an action;
+-- its journal belongs to its company and the bank account it pays to belongs to its party
+create function accounting.payment_before() returns trigger language plpgsql as $$
+declare v_free constant text[] := '{memo,check_number,extra,updated_at,updated_by,search_vector}';
+begin
+  if tg_op = 'DELETE' then
+    if old.state <> 'draft' and not core.in_action() and not core.is_maintenance() then
+      perform core.fail('payment_not_draft', format('a %s payment cannot be deleted', old.state), 'Reverse its journal entry instead.');
+    end if;
+    return old;
+  end if;
+  if tg_op = 'UPDATE' and old.state <> 'draft' and not core.in_action() and not core.is_maintenance()
+     and (to_jsonb(new) - v_free) is distinct from (to_jsonb(old) - v_free) then
+    perform core.fail('payment_not_draft', format('a %s payment keeps its amount, party, accounts and dates', old.state),
+                      'Only the memo and the check number change; reverse its journal entry to correct it.');
+  end if;
+  if tg_op = 'INSERT' or new.journal_id is distinct from old.journal_id or new.company_id is distinct from old.company_id then
+    if not exists (select 1 from accounting.journal where id = new.journal_id and company_id = new.company_id) then
+      perform core.fail('not_found', format('journal %s not found in the company of the payment', new.journal_id), null, 'journal_id');
+    end if;
+  end if;
+  if new.party_bank_account_id is not null
+     and (tg_op = 'INSERT' or new.party_bank_account_id is distinct from old.party_bank_account_id or new.party_id is distinct from old.party_id)
+     and not exists (select 1 from core.party_bank_account ba where ba.id = new.party_bank_account_id
+                       and core.account_holder(ba.party_id) = core.account_holder(new.party_id)) then
+    perform core.fail('bank_account_party', 'the bank account belongs to another party', 'Use an account of the payee or of its company.', 'party_bank_account_id');
+  end if;
+  return new;
+end $$;
+create trigger payment_before before insert or update or delete on accounting.payment for each row execute function accounting.payment_before();
 
 -- =====================================================================
 -- Actions: posting, reversing, reconciling, paying
@@ -964,6 +1059,15 @@ begin
   end if;
 end $$;
 
+create function accounting.bill_fingerprint(p_journal_entry_id bigint) returns text language sql stable as $$
+  select md5(concat_ws('|', m.party_id, m.currency_id, round(m.gross_total, 6),
+             (select string_agg(concat_ws(':', l.account_id, l.variant_id, l.unit_id, round(l.quantity, 6), round(l.unit_price, 6), round(l.discount, 6), l.tax_ids::text),
+                                ';' order by l.id)
+                from accounting.journal_line l where l.journal_entry_id = m.id and l.kind = 'product')))
+    from accounting.journal_entry m where m.id = p_journal_entry_id
+$$;
+comment on function accounting.bill_fingerprint(bigint) is 'Fingerprint of what a bill approval covers: party, currency, total and every product line (account, product, unit, quantity, price, discount, taxes).';
+
 -- Vendor bill controls (company settings): approval above bill_approval_threshold, a supplier invoice number used twice,
 -- and the three-way match of bill lines with their purchase order (bill_price_tolerance_percent, bill_quantity_tolerance_percent)
 create function accounting.bill_control_blockers(p_journal_entry_ids bigint[])
@@ -978,7 +1082,7 @@ begin
    where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type in ('vendor_bill', 'vendor_receipt')
      and accounting.setting_text(m.company_id, 'bill_approval_threshold') is not null
      and m.gross_total / m.currency_rate >= accounting.setting_text(m.company_id, 'bill_approval_threshold')::numeric
-     and m.approved_total is distinct from m.gross_total;
+     and (m.approved_total is distinct from m.gross_total or m.approved_fingerprint is distinct from accounting.bill_fingerprint(m.id));
   return query
   select m.id, 8, 'duplicate_bill', format('%s already has invoice %s from this vendor', d.name, m.ref),
          'Check it is not the same invoice; if the vendor really reused the number, add a suffix to the reference.', 'ref'
@@ -1033,9 +1137,11 @@ returns table (journal_entry_id bigint, code text, message text, hint text, fiel
     select m.id, 2, 'negative_total', 'an invoice total cannot be negative', 'Create a credit note instead.', 'gross_total'
       from accounting.journal_entry m where m.id = any(p_journal_entry_ids) and m.state = 'draft' and m.type <> 'entry' and m.gross_total < 0
     union all
-    select m.id, 3, 'move_empty', 'the entry has no lines', 'Add at least one line.', 'lines'
+    select m.id, 3, 'move_empty', case when m.type = 'entry' then 'the entry has no lines' else 'the invoice has no product line' end,
+           'Add at least one line.', 'lines'
       from accounting.journal_entry m where m.id = any(p_journal_entry_ids) and m.state = 'draft'
-       and not exists (select 1 from accounting.journal_line l where l.journal_entry_id = m.id and l.kind not in ('section','note'))
+       and not exists (select 1 from accounting.journal_line l where l.journal_entry_id = m.id
+                          and case when m.type = 'entry' then l.kind not in ('section','note') else l.kind = 'product' end)
     union all
     select m.id, 4, 'period_locked', format('the accounting period containing %s is locked', m.date),
            format('Use a date after %s, or ask an accountant to change the lock date.', accounting.lock_date(m.company_id, j.type)), 'date'
@@ -1054,7 +1160,7 @@ returns table (journal_entry_id bigint, code text, message text, hint text, fiel
     select b.journal_entry_id, b.rank, b.code, b.message, b.hint, b.field from accounting.bill_control_blockers(p_journal_entry_ids) b
   ) x order by x.id, x.rank
 $$;
-comment on function accounting.journal_entry_blockers(bigint[]) is '@action Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party, a negative total, no line, a locked period, unbalanced lines, an archived account, and the vendor bill controls (approval, a duplicate invoice number, the three-way match with the purchase order). The same checks, in the same order, as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.';
+comment on function accounting.journal_entry_blockers(bigint[]) is '@action Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party, a negative total, no line (no product line on an invoice), a locked period, unbalanced lines, an archived account, and the vendor bill controls (approval, a duplicate invoice number, the three-way match with the purchase order). The same checks, in the same order, as accounting_journal_entry_post. One row per problem; none means the entry can be posted. Read-only.';
 
 create function accounting.integrity_hash(p_journal_entry_id bigint, p_previous text, p_name text, p_date date) returns text language sql stable as $$
   select encode(digest(coalesce(p_previous, '') || p_name || p_date::text ||
@@ -1192,15 +1298,24 @@ begin
   if m.state <> 'draft' or m.type not in ('vendor_bill', 'vendor_receipt') then
     perform core.fail('not_approvable', 'only draft vendor bills are approved');
   end if;
-  -- segregation of duties: the person who keyed the bill in does not approve it (agents and the system excepted)
+  -- segregation of duties: a person approves, and not a bill they or one of their agents entered (the system user excepted)
   select kind into v_kind from core.app_user where id = core.uid();
-  if m.created_by = core.uid() and coalesce(v_kind, 'internal') = 'internal' then
-    perform core.fail('approver_is_author', 'you entered this bill, so someone else approves it', 'Ask another approver.');
+  if v_kind = 'agent' then
+    perform core.fail('approver_agent', 'an agent cannot approve a bill', 'A member of staff with accounting admin rights approves it.');
   end if;
-  update accounting.journal_entry set approved_by = core.uid(), approved_at = now(), approved_total = m.gross_total where id = m.id;
+  if core.uid() is not null and v_kind is distinct from 'system'
+     and (exists (select 1 from core.app_user a
+                   where a.id in (select m.created_by union select l.created_by from accounting.journal_line l where l.journal_entry_id = m.id and l.kind = 'product')
+                     and (a.id = core.uid() or (a.kind = 'agent' and a.principal_id = core.uid())))
+          or exists (select 1 from core.audit_log g where g.entity = 'accounting.journal_entry' and g.entity_id = m.id and g.operation = 'insert'
+                       and g.principal_id = core.uid())) then
+    perform core.fail('approver_is_author', 'you or your agent entered this bill, so someone else approves it', 'Ask another approver.');
+  end if;
+  update accounting.journal_entry set approved_by = core.uid(), approved_at = now(), approved_total = m.gross_total,
+         approved_fingerprint = accounting.bill_fingerprint(m.id) where id = m.id;
   perform core.emit('accounting.journal_entry.approved', 'accounting.journal_entry', m.id, jsonb_build_object('name', m.ref, 'gross_total', m.gross_total), m.company_id);
 end $$;
-comment on function accounting.journal_entry_approve(bigint) is '@action Approve a draft vendor bill for posting (needed above the company''s bill_approval_threshold). Someone other than who entered it, with accounting admin rights; a bill whose total changes afterwards needs approving again. [when state in (draft)]';
+comment on function accounting.journal_entry_approve(bigint) is '@action Approve a draft vendor bill for posting (needed above the company''s bill_approval_threshold). A person with accounting admin rights who did not enter the bill or its lines, directly or through one of their agents; agents do not approve. The approval covers the party, currency, total and product lines: a bill changed in any of them needs approving again. [when state in (draft)]';
 
 create function accounting.refresh_payment_state(p_journal_entry_id bigint) returns void language plpgsql set app.action = 'on' as $$
 declare v_res numeric; m accounting.journal_entry;
@@ -1315,6 +1430,7 @@ declare d record; c record; v_amt numeric; v_dc numeric; v_cc numeric; v_ref tex
         v_on date; v_dval numeric; v_cval numeric; v_rec bigint;
 begin
   perform core.require('accounting', 'write');
+  perform core.require_row('accounting.journal_line', x, 'write') from unnest(p_line_ids) x;
   select count(distinct l.account_id), min(l.company_id) into v_cnt, v_company
     from accounting.journal_line l where l.id = any(p_line_ids);
   if v_cnt is distinct from 1 then perform core.fail('reconcile_accounts', 'lines to reconcile must all be on the same account'); end if;
@@ -1394,6 +1510,7 @@ create function accounting.unreconcile(p_line_ids bigint[]) returns int language
 declare r accounting.reconciliation; n int := 0; v_entry bigint; v_all bigint[] := p_line_ids;
 begin
   perform core.require('accounting', 'write');
+  perform core.require_row('accounting.journal_line', x, 'write') from unnest(p_line_ids) x;
   for r in select * from accounting.reconciliation where debit_line_id = any(p_line_ids) or credit_line_id = any(p_line_ids) for update loop
     update accounting.journal_line set balance_due = balance_due + r.amount + greatest(r.exchange_difference, 0),
            foreign_balance_due = foreign_balance_due + r.debit_amount_currency, matching_ref = null where id = r.debit_line_id;
@@ -1530,6 +1647,12 @@ begin
   if v.n > 1 then perform core.fail('payment_mixed', 'invoices paid together must share company, party, currency and direction'); end if;
   if not v.all_posted then perform core.fail('entry_not_posted', 'only posted invoices can be paid'); end if;
   if v.due = 0 then perform core.fail('nothing_to_pay', 'the invoices are already fully paid'); end if;
+  if not exists (select 1 from accounting.journal where id = p_journal_id and company_id = v.company_id) then
+    perform core.fail('not_found', format('journal %s not found in the company of the invoices', p_journal_id), null, 'journal_id');
+  end if;
+  if p_payment_method_id is not null and not exists (select 1 from accounting.payment_method where id = p_payment_method_id and journal_id = p_journal_id) then
+    perform core.fail('not_found', format('payment method %s not found on the journal', p_payment_method_id), null, 'payment_method_id');
+  end if;
   select array_agg(l.id), min(l.account_id) into v_lines, v_acc
     from accounting.journal_line l where l.journal_entry_id = any(p_journal_entry_ids) and l.kind = 'payment_term' and l.balance_due <> 0;
   v_cur := coalesce(p_currency_id, v.currency_id);
@@ -1566,23 +1689,52 @@ comment on function accounting.register_payment(bigint[], bigint, numeric, date,
 create function accounting.statement_line_reconcile(p_line_id bigint, p_journal_line_ids bigint[] default '{}', p_writeoff_account_id bigint default null)
 returns bigint language plpgsql set app.action = 'on' as $$
 declare s accounting.bank_statement_line; j accounting.journal; v_entry bigint; v_rest numeric; l record; v_use numeric; v_new bigint; v_pairs bigint[][] := '{}';
-        v_ccy bigint; v_scur bigint; v_foreign boolean; v_avail numeric; v_bal numeric;
+        v_ccy bigint; v_scur bigint; v_foreign boolean; v_avail numeric; v_bal numeric; v_sum numeric;
 begin
   perform core.require_row('accounting.bank_statement_line', p_line_id, 'write');
   select * into s from accounting.bank_statement_line where id = p_line_id for update;
   if s.is_reconciled then perform core.fail('already_reconciled', 'statement line is already reconciled'); end if;
   select * into j from accounting.journal where id = s.journal_id;
-  -- case 1: the money movement is already booked on the bank account (a posted payment): just link it
+  if exists (select 1 from unnest(p_journal_line_ids) x
+              where not exists (select 1 from accounting.journal_line jl where jl.id = x and jl.company_id = s.company_id)) then
+    perform core.fail('not_found', 'some journal lines do not exist in the company of the statement line', null, 'journal_line_ids');
+  end if;
+  select currency_id into v_ccy from core.company where id = s.company_id;
+  v_scur := coalesce(s.currency_id, j.currency_id, v_ccy);
+  v_foreign := v_scur <> v_ccy;
+  -- case 1: the money movement is already booked on the bank account (posted payments): link it when the bank lines add up
+  -- to the statement line and no other statement line holds them
   if exists (select 1 from accounting.journal_line where id = any(p_journal_line_ids) and account_id = j.default_account_id) then
+    if exists (select 1 from accounting.journal_line jl join accounting.journal_entry m on m.id = jl.journal_entry_id
+                where jl.id = any(p_journal_line_ids) and (jl.account_id <> j.default_account_id or m.state <> 'posted')) then
+      perform core.fail('link_invalid', 'a statement line links to posted lines on its journal''s bank account only',
+                        'Pass the bank lines of the payments it settles, or the open invoice lines to book it against.', 'journal_line_ids');
+    end if;
+    select sum(case when jl.currency_id = v_scur then jl.foreign_amount when v_scur = v_ccy then jl.debit - jl.credit end) into v_sum
+      from accounting.journal_line jl where jl.id = any(p_journal_line_ids);
+    if v_sum is distinct from s.amount then
+      perform core.fail('link_amount', format('the linked lines add up to %s, the statement line is %s', coalesce(v_sum::text, 'an amount in another currency'), s.amount),
+                        'Pass the bank lines whose amounts add up to the statement line.', 'journal_line_ids');
+    end if;
+    if exists (select 1 from accounting.journal_line jl
+                where jl.id = any(p_journal_line_ids)
+                  and (exists (select 1 from accounting.bank_statement_link k where k.journal_entry_id = jl.journal_entry_id and k.statement_line_id <> s.id)
+                       or exists (select 1 from accounting.bank_statement_line o where o.journal_entry_id = jl.journal_entry_id and o.id <> s.id and o.is_reconciled))) then
+      perform core.fail('link_used', 'a linked line is already reconciled with another statement line', 'Undo that reconciliation first (bank_line_unreconcile).', 'journal_line_ids');
+    end if;
     select journal_entry_id into v_entry from accounting.journal_line where id = p_journal_line_ids[1];
     update accounting.bank_statement_line set is_reconciled = true, journal_entry_id = v_entry where id = s.id;
+    insert into accounting.bank_statement_link (company_id, statement_line_id, journal_entry_id)
+    select distinct s.company_id, s.id, journal_entry_id from accounting.journal_line where id = any(p_journal_line_ids);
     return v_entry;
   end if;
   -- case 2: book the bank entry against open receivable/payable items (or a write-off account).
   -- Amounts are allocated in the statement currency; company-currency values use the rate of the statement date.
-  select currency_id into v_ccy from core.company where id = s.company_id;
-  v_scur := coalesce(s.currency_id, j.currency_id, v_ccy);
-  v_foreign := v_scur <> v_ccy;
+  if p_writeoff_account_id is not null and not exists (select 1 from accounting.account a where a.id = p_writeoff_account_id and a.company_id = s.company_id
+                                                          and a.active and a.type not in ('liquidity', 'credit_card')) then
+    perform core.fail('writeoff_account_invalid', format('account %s is not an active account of the company that takes a write-off', p_writeoff_account_id),
+                      'Pick an active expense, income or suspense account of the company.', 'writeoff_account_id');
+  end if;
   insert into accounting.journal_entry (company_id, journal_id, type, date, party_id, currency_id, ref)
   values (s.company_id, s.journal_id, 'entry', s.date, s.party_id, v_scur, s.label) returning id into v_entry;
   v_bal := core.convert(s.amount, v_scur, v_ccy, s.company_id, s.date);
@@ -1618,14 +1770,16 @@ begin
     perform core.trust_begin(); perform accounting.reconcile(array[v_pairs[i][1], v_pairs[i][2]]); perform core.trust_end();
   end loop;
   update accounting.bank_statement_line set is_reconciled = true, journal_entry_id = v_entry where id = s.id;
+  insert into accounting.bank_statement_link (company_id, statement_line_id, journal_entry_id) values (s.company_id, s.id, v_entry);
   return v_entry;
 end $$;
-comment on function accounting.statement_line_reconcile(bigint, bigint[], bigint) is '@action Reconcile a bank statement line: either link it to an already-posted payment (pass that payment''s bank journal line), or book it against open invoice/bill lines (pass their receivable/payable journal lines), sending any remainder to a write-off account. Works for foreign-currency bank accounts and foreign-currency invoices; exchange differences are posted automatically. Returns the journal entry id.';
+comment on function accounting.statement_line_reconcile(bigint, bigint[], bigint) is '@action Reconcile a bank statement line: either link it to already-posted payments (pass their bank journal lines: they must add up to the statement line and not be reconciled with another one), or book it against open invoice/bill lines (pass their receivable/payable journal lines), sending any remainder to a write-off account. Works for foreign-currency bank accounts and foreign-currency invoices; exchange differences are posted automatically. Returns the journal entry id.';
 
 create function accounting.transaction_done(p_transaction_id bigint, p_provider_ref text default null) returns bigint language plpgsql set app.action = 'on' as $$
 declare t accounting.payment_transaction; pr accounting.payment_provider; v_pay bigint; v_inv bigint[];
 begin
   perform core.require('accounting', 'write');
+  perform core.require_row('accounting.payment_transaction', p_transaction_id, 'write');
   select * into t from accounting.payment_transaction where id = p_transaction_id for update;
   if t.state = 'done' then return t.payment_id; end if;
   select * into pr from accounting.payment_provider where id = t.provider_id;
@@ -1651,6 +1805,7 @@ returns bigint language plpgsql set app.action = 'on' as $$
 declare v_ccy bigint; v_dec int; v_journal bigint; v_gain bigint; v_loss bigint; v_entry bigint; r record; v_total numeric := 0; v_rev bigint;
 begin
   perform core.require('accounting', 'write');
+  perform accounting.require_company(p_company_id);
   select co.currency_id, cu.decimals into v_ccy, v_dec from core.company co join core.currency cu on cu.id = co.currency_id where co.id = p_company_id;
   v_journal := coalesce(accounting.setting_id(p_company_id, 'exchange_journal_id'), accounting.setting_id(p_company_id, 'misc_journal_id'));
   v_gain := accounting.setting_id(p_company_id, 'exchange_gain_account_id'); v_loss := accounting.setting_id(p_company_id, 'exchange_loss_account_id');
@@ -1704,6 +1859,8 @@ language plpgsql set app.action = 'on' as $$
 declare n int;
 begin
   perform core.require('accounting', 'write');
+  -- rates of one company need access to it; rates shared by every company are platform data
+  if p_company_id is null then perform core.require('core', 'admin'); else perform accounting.require_company(p_company_id); end if;
   if exists (select 1 from jsonb_each_text(p_rates) e where not exists (select 1 from core.currency c where c.code = e.key)) then
     perform core.fail('unknown_currency', format('unknown currency code(s): %s',
         (select string_agg(e.key, ', ') from jsonb_each_text(p_rates) e where not exists (select 1 from core.currency c where c.code = e.key))));
@@ -1714,7 +1871,7 @@ begin
   get diagnostics n = row_count;
   return n;
 end $$;
-comment on function core.set_rates(jsonb, date, bigint) is '@action Store exchange rates valid from a date: p_rates = {"USD": 1.0842, "GBP": 0.8571} as units of each currency per 1 unit of the company (base) currency. p_company_id null = shared by all companies with that base currency. Returns the number of rates stored. Feed it daily from your rate source (e.g. the ECB reference rates).';
+comment on function core.set_rates(jsonb, date, bigint) is '@action Store exchange rates valid from a date: p_rates = {"USD": 1.0842, "GBP": 0.8571} as units of each currency per 1 unit of the company (base) currency. p_company_id null = shared by all companies with that base currency (needs core admin rights). Returns the number of rates stored. Feed it daily from your rate source (e.g. the ECB reference rates).';
 
 -- =====================================================================
 -- Reporting (report functions and SQL views)

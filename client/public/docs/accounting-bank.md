@@ -181,7 +181,7 @@ What raises the score:
 
 A payment scores 50 for the amount, 25 for the party, 15 when booked within 3 days of the bank date (8 within 10 days) and 20 when the label mentions it. A combination of open items scores 55, plus 40 when the label names all of them. Rules score 95 (`auto_validate`), 75 (`auto_suggest`) or 50 (`manual`). Candidates below 30 are left out, and a reconciled line has no suggestions.
 
-To reconcile with a suggestion, pass its `journal_line_ids` to `statement_line_reconcile`, or its `rule_id` to `matching_rule_apply`:
+To reconcile with a suggestion, pass its `journal_line_ids` to `statement_line_reconcile`, or its `rule_id` to `matching_rule_apply`. Bank lines of posted payments are linked only when they add up to the statement line (`link_amount`) and no other statement line holds them (`link_used`). One bank credit can link several payments: `accounting.bank_statement_link` records every entry a statement line stands for; a write-off goes to an active account of the company that is not a bank account.
 
 ```http
 POST /accounting/actions/statement_line_reconcile

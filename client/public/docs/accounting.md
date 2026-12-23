@@ -4,7 +4,7 @@ SORlean keeps a complete double-entry ledger in PostgreSQL: invoices and bills d
 
 ## What the ledger does
 
-- **Journal entries and lines.** Every entry balances by constraint. Posting numbers it, seals it with an integrity hash and freezes its lines; corrections go through reversal or a credit note, and lock dates protect closed periods.
+- **Journal entries and lines.** Every entry balances by constraint. Posting numbers it from the journal's sequence (a number cannot be typed in), seals it with an integrity hash and freezes it: a line stays on the entry it was created on, and a posted entry only takes changes to descriptive fields such as its reference and notes, never to amounts, dates, totals or its payment state. Corrections go through reversal or a credit note, and lock dates protect closed periods. Matches between lines (`accounting.reconciliation`) are made and undone by `accounting.reconcile` and `accounting.unreconcile` only, and a posted payment keeps its amount, party and accounts.
 - **Invoices and bills.** You write the product lines of a customer invoice, credit note, receipt or vendor bill; tax lines, the receivable or payable lines, totals and instalments from the payment terms are derived. Types read plainly: `customer_invoice`, `customer_credit_note`, `vendor_bill`, `vendor_credit_note`, `customer_receipt`, `vendor_receipt`.
 - **Taxes and tax regimes.** Taxes carry the tags of the VAT return boxes they feed; a party's tax regime (domestic, intra-Community, EU consumer, outside the EU) maps the default taxes and accounts automatically. See [Countries, taxes and currencies](/docs/localisation).
 - **Payments and matching.** Payments, bank statement lines and matching rules reconcile open items; exchange differences are booked when currencies move between invoice and payment.
@@ -36,7 +36,7 @@ The costs gathered on one analytic account (IT, the building, management) are sp
 
 Three checks stop a vendor bill from being posted until they are met. They are blockers, so a screen or an agent sees what is missing before anyone posts (`accounting.journal_entry_blockers`):
 
-- **Approval.** With the company setting `bill_approval_threshold`, a bill from that total (with tax, in company currency) needs `accounting.journal_entry_approve` by someone with accounting admin rights who did not enter it. A bill whose total changes afterwards needs approving again.
+- **Approval.** With the company setting `bill_approval_threshold`, a bill from that total (with tax, in company currency) needs `accounting.journal_entry_approve` by a person with accounting admin rights who did not enter the bill or its lines, either directly or through one of their agents. Agents never approve. The approval covers the vendor, the currency, the product lines and the total: a bill changed in any of them needs approving again.
 - **The same invoice twice.** A vendor's invoice number (ignoring spaces, case and punctuation) already used on another of its bills is stopped. Always on.
 - **Three-way match.** With `bill_quantity_tolerance_percent`, a purchase order line cannot be billed for more than was received (or ordered, for products billed on order) plus the tolerance; with `bill_price_tolerance_percent`, a bill line cannot be priced above the order price plus the tolerance.
 

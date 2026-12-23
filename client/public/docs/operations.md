@@ -14,7 +14,7 @@ The database queues work; a worker sends it. `server/bootstrap.py serve` starts 
 
 To run the worker as its own service instead, set `SORLEAN_WORKER_EVERY=0` on the gateway and start `python server/worker.py` with `DATABASE_URL`. `python server/worker.py once` runs one round and exits (for cron).
 
-Webhook endpoints on private, loopback or link-local addresses are refused, so a webhook cannot reach the database, the cloud metadata service or an internal panel. `SORLEAN_WEBHOOK_ALLOW_PRIVATE=1` lifts this for a receiver on your own network.
+Webhook endpoints are called only on the public internet: a host name that resolves to any private, loopback, link-local, shared (`100.64.0.0/10`), unique local IPv6 (`fc00::/7`) or otherwise reserved address is refused, so a webhook cannot reach the database, the cloud metadata service, a private service on the same network or an internal panel. The name is resolved once per delivery and the request goes to the address that was checked; the `Host` header and the TLS certificate check still use the name. `SORLEAN_WEBHOOK_ALLOW_PRIVATE=1` lifts this for a receiver on your own network.
 
 E-mails to reserved domains (`.example`, `.test`, `.invalid`, `.localhost`, which the demo uses) are cancelled, never sent. SMS, push and post deliveries stay queued: no transport is included. Exchange rates are entered with `core.set_rates`; no rate feed is included.
 
@@ -43,10 +43,10 @@ On the server, `python server/worker.py status` prints the same for every compan
 
 ## Keep the history to a size
 
-Business events and the audit trail grow with every change. By default they are kept for ever. To keep a bounded window, set the global setting `activity_retention_days`; the daily job `core.purge_activity` then deletes events and audit entries older than that:
+Business events and the audit trail grow with every change. By default they are kept for ever. To keep a bounded window, set the global setting `activity_retention_days`; the daily job `core.purge_activity` then deletes events and audit entries older than that. The window is at least 365 days: a smaller number counts as 365, so the history of the last year is always there.
 
 ```sql
-insert into core.setting (key, value) values ('activity_retention_days', '90')
+insert into core.setting (key, value) values ('activity_retention_days', '400')
 on conflict (key) do update set value = excluded.value;
 ```
 

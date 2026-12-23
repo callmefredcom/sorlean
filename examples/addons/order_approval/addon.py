@@ -5,9 +5,11 @@ server/bootstrap.py applies migrations/ after SORlean's own, and the gateway cal
 
     POST /approval/orders/{id}/approve      a sales manager approves an order over the threshold (204)
 
-The route authenticates like any API call (core.begin_request with the caller's key) and only calls the add-on's
-function: no rule here.
+The route is an API call like any other: gateway.api_call authenticates the caller's key or session token, counts its
+rate limits and failed keys, takes on the caller's database role (read-only for the demo's showroom seats) and runs
+the add-on's function in the request's transaction. No rule here.
 """
+import hashlib
 
 
 def setup(gateway, api):
@@ -23,14 +25,38 @@ class Approval:
             return None
         if not parts[2].isdigit():
             raise self.api.Problem(404, "not_found", "no such order")
+        order_id = int(parts[2])
+
+        def approve(cur, ident):
+            cur.execute("select approval.order_approve(%s)", (order_id,))
+            return 204, None
+        if hasattr(self.gateway, "api_call"):
+            return self.gateway.api_call(req, parts, approve)
+        return self.as_caller(req, approve)
+
+    def as_caller(self, req, fn):
+        """A gateway without api_call (a release before it): the same steps through what every release has."""
+        g, api = self.gateway, self.api
         key = req.headers.get("authorization", "")[7:].strip()
-        with self.gateway.pool.connection() as conn:
+        session = None
+        if key.startswith(g.kv.TOKEN_PREFIX):   # a browser session: the key it stands for is kept server-side
+            found = g.kv.session_resolve(key)
+            if not found:
+                g.auth_failed(req, "your session has ended (signed out, expired or revoked)")
+            key, session = found
+        g.limit(req, "api", session.get("user_id") if session else "k:" + hashlib.sha256(key.encode()).hexdigest()[:24])
+        with g.pool.connection() as conn:
             try:
                 with conn.transaction():
-                    if not conn.execute("select core.begin_request(%s, null)", (key,)).fetchone()[0]:
-                        raise self.api.Problem(401, "unauthorized", "unknown, expired or disabled API key")
-                    conn.execute("set local role erp_api")
-                    conn.execute("select approval.order_approve(%s)", (int(parts[2]),))
-            except self.api.psycopg.Error as e:
-                raise self.api.problem_from_db(e) or e
-        return 204, None, None, [("Cache-Control", "no-store")]
+                    cur = conn.cursor()
+                    ident = cur.execute("select core.begin_request(%s, null)", (key,)).fetchone()[0]
+                    if not ident:
+                        g.auth_failed(req, "unknown, expired or disabled API key")
+                    cur.execute(api.S.SQL("set local role {}").format(api.S.Identifier(ident.get("db_role", "erp_api"))))
+                    alive = getattr(g, "alive", None)
+                    if ident.get("login") in g.showroom or (alive is not None and alive.is_seat(ident.get("login"))):
+                        cur.execute("set transaction read only")
+                    status, body = fn(cur, ident)
+            except api.psycopg.Error as e:
+                raise api.problem_from_db(e) or e
+        return status, body, None, [("Cache-Control", "no-store")]

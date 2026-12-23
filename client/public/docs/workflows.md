@@ -54,13 +54,13 @@ Trigger, wait, action and skip conditions are **structured filters** in the API'
 
 Operators are `eq ne gt gte lt lte in like ilike is_null contains overlaps`, combined with `and`, `or` and `not`. The database compiles them to SQL (`core.filter_predicate`), checking every column against the table, so a typo is refused when the step is saved, with an error naming the field.
 
-Core administrators may also write a **raw SQL predicate** over the record alias `r` (and the event payload `e.payload`), ANDed with the filter. It must be one boolean expression: statements, data changes and configuration calls are refused, and it is dry-run against the table before it is accepted.
+Core administrators may also write a **raw SQL predicate** over the record alias `r` (and the event payload `e.payload`), ANDed with the filter. It must be one boolean expression: statements, data changes and configuration calls are refused, and it is compiled with the API's rights before it is accepted. It is evaluated read-only, with the rights of the person whose request is running (for a scheduled job, the workflow's owner), within the workflow's company: it reads what that person may read through the API, and nothing else. When it fails, the error gives its SQLSTATE, never a value.
 
 ## Approvals, captures and task facts
 
 ### Approve or reject
 
-An approval step shows **Approve** and **Reject**. Approving runs the step's `action`, if any, with the approver's rights. Rejecting needs a comment, runs the `reject_action` (for example `sales.order_cancel` or `hr.expense_refuse`, with `$feedback` carrying the comment), and then either ends the run with status *rejected* or goes back to an earlier step, chosen in the designer, and redoes the steps from there.
+An approval step shows **Approve** and **Reject**. Approving runs the step's `action`, if any, with the approver's rights. An approval is always someone else's: the person who started the run and the person who created or owns the record under approval cannot approve it, even when the task has been reassigned to them. Rejecting needs a comment, runs the `reject_action` (for example `sales.order_cancel` or `hr.expense_refuse`, with `$feedback` carrying the comment), and then either ends the run with status *rejected* or goes back to an earlier step, chosen in the designer, and redoes the steps from there.
 
 ### Capture fields and show fields
 
@@ -78,7 +78,7 @@ When an automated step raises, only that step is rolled back. The run goes to **
 - **My work** (`/app/work`) lists your planned activities and workflow tasks by due date, each task with its workflow, step and progress. Opening one shows the step's instructions, the facts copied into it and its single button.
 - **The Workflow panel** on a record shows each run as a vertical stepper, with the current step's affordance: *Mark done* (with capture fields), *Approve / Reject*, *Run <action>*, *Check now* for waits, *Retry* or *Complete manually* for a failed step, and *Cancel run…* in the run menu. *Start workflow* appears on the record when a workflow can be started there.
 
-A workflow task changes state only through the workflow actions (`core.workflow_step_complete`, `core.workflow_run_action`, `core.workflow_retry`, `core.workflow_check`, `core.workflow_run_cancel`); reassigning it stays free. You see a run when you can see its record, or when you started it or hold one of its tasks.
+A workflow task changes state only through the workflow actions (`core.workflow_step_complete`, `core.workflow_run_action`, `core.workflow_retry`, `core.workflow_check`, `core.workflow_run_cancel`); reassigning it stays free, and changes nothing about who may approve. You see a run when you can see its record, or when you started it or hold one of its tasks.
 
 ## Designing workflows
 

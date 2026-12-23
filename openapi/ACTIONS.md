@@ -6,7 +6,7 @@ Every business operation of the API: `POST /{domain}/actions/{name}`. Generated 
 
 Kernel: parties, companies, users and roles, reference data, attachments, events, settings.
 
-- `core_api_key_create` — Create an API key for a user (yourself, or anyone if you are an administrator)
+- `core_api_key_create` — Create an API key for a user (yourself, or, if you are an administrator, a user of one of your companies)
 - `core_attachments_reorder` — Put the files of one record's slot in a new order
 - `core_check_invariants` *(read)* — Check the invariants no business state may break
 - `core_company_open` — Create a company (legal entity) in a country
@@ -61,7 +61,7 @@ Products, variants, attributes, price lists, vendor prices.
 
 Sales teams, leads and opportunities.
 
-- `crm_assign_leads` — Distribute unassigned open leads to team members, least-loaded first, within each member's 30-day capacity
+- `crm_assign_leads` — Distribute the unassigned open leads of the request's companies to team members, least-loaded first,…
 - `crm_lead_convert` — Qualify a lead into an opportunity
 - `crm_lead_lost` — Mark an open lead/opportunity as lost with a reason code (core.lookup scope crm.lost_reason) and archive it
 - `crm_lead_reopen` — Restore a won or lost lead to the open pipeline
@@ -78,7 +78,7 @@ Quotations, sales orders, invoicing from orders, loyalty and coupons.
 - `sales_order_reset_to_draft` — Turn a cancelled or sent quotation back into a draft
 - `sales_order_send` — Mark a quotation as sent and e-mail it to the customer using a message template (if the template exists)
 - `sales_order_set_delivery` — Choose the shipping method of an order
-- `sales_order_set_locked` — Lock a confirmed order against changes, or unlock it
+- `sales_order_set_locked` — Lock a confirmed order against changes, or unlock it (sales admin rights) to edit its header and line details
 
 ## accounting
 
@@ -204,7 +204,7 @@ Warehouses, locations, transfers, stock movements, stock levels, lots, supply ro
 - `inventory_clear_count` — Throw away the counted quantities of a location (and the locations inside it) without changing stock, to…
 - `inventory_count_scan` — Count stock by scanning
 - `inventory_landed_cost_validate` — Allocate the landed-cost lines over the done stock movements of the listed transfers (by value, quantity,…
-- `inventory_replenish` — Run the min/max reorder rules
+- `inventory_replenish` — Run the min/max reorder rules of the request's companies (or of p_company_id)
 - `inventory_scrap` — Scrap a quantity of a variant from a location (damaged, expired)
 - `inventory_transfer_cancel` — Cancel a transfer that is not done and release its reservations
 - `inventory_transfer_confirm` — Confirm a transfer and try to reserve stock for it ("check availability"; safe to call again)
@@ -217,8 +217,9 @@ Warehouses, locations, transfers, stock movements, stock levels, lots, supply ro
 Requests for quotation, purchase orders, vendor bills, agreements.
 
 - `purchasing_order_cancel` — Cancel an RFQ or purchase order and its pending receipt
-- `purchasing_order_confirm` — Confirm an RFQ into a purchase order and create the incoming receipt for its goods
+- `purchasing_order_confirm` — Confirm an RFQ into a purchase order, lock it and create the incoming receipt for its goods
 - `purchasing_order_create_bill` — Create the vendor bill for everything currently billable on a confirmed purchase order (received or…
+- `purchasing_order_set_locked` — Lock a confirmed purchase order against changes, or unlock it (purchasing admin rights) to edit its header…
 
 ## mfg
 
@@ -247,14 +248,16 @@ Employees, contracts, skills, attendance, time off, expenses, recruitment, fleet
 
 - `hr_applicant_hire` — Hire an applicant
 - `hr_applicant_refuse` — Refuse an applicant with a reason code (core.lookup scope hr.refuse_reason), optionally e-mailing a template
+- `hr_attendance_overtime_approve` — Approve the overtime of an attendance, or refuse it with p_approve = false (the employee's manager or an…
 - `hr_attendance_toggle` — Clock in if the employee is out, clock out if in (default
 - `hr_employee_depart` — Register an employee's departure
-- `hr_expense_approve` — Approve a submitted expense (manager, designated approver or HR)
+- `hr_expense_approve` — Approve a submitted expense (the employee's manager or designated approver, or an HR officer; never one's own)
 - `hr_expense_post` — Post an approved expense to accounting as a bill payable to the employee (taxes backed out of the…
 - `hr_expense_refuse` — Refuse a submitted or approved expense with a reason
 - `hr_expense_submit` — Submit a draft expense to the approver
-- `hr_leave_approve` — Approve a time-off request (manager, designated approver or HR)
-- `hr_leave_refuse` — Refuse a time-off request (HR/manager), or with p_cancel cancel it (the employee themself before it…
+- `hr_leave_allocation_approve` — Approve a requested time-off allocation (HR officers, never for themselves), or refuse it with p_approve =…
+- `hr_leave_approve` — Approve a time-off request (the employee's manager or designated approver, or an HR officer; never one's own)
+- `hr_leave_refuse` — Refuse a time-off request (the employee's manager or designated approver, or an HR officer), or with…
 
 ## project
 
@@ -272,7 +275,7 @@ Point of sale: registers, sessions, tickets, payments, restaurant floors.
 - `pos_product_set_till` — Put products on the till or take them off (p_available), and/or set their POS categories (p_category_ids…
 - `pos_sale_cancel` — Cancel an unpaid (draft) ticket, e.g
 - `pos_sale_pay` — Pay a POS ticket
-- `pos_sale_refund` — Create a draft refund ticket for a paid ticket (all lines, or p_quantities = {"<line_id>"
+- `pos_sale_refund` — Create a draft refund ticket for a paid ticket (what is left to refund of all lines, or p_quantities =…
 - `pos_sale_sync` — Push a complete ticket from an (offline) POS client in one call
 - `pos_session_close` — Close a POS session
 - `pos_session_open` — Open a session on a register with the counted opening cash (returns the already-open session if there is one)
@@ -306,6 +309,8 @@ Websites, pages, e-commerce, blog, forum, e-learning, surveys, gamification.
 - `web_shop_image` *(read)* — True when the attachment is a public image of a product the site sells
 - `web_shop_product_detail` *(read)* — One published product of a site by its web slug (or id)
 - `web_storefront` *(read)* — Everything a public site needs around its pages
+- `web_survey_invite` — Open a response to a survey for one participant (an e-mail address, a party, optionally linked to a record…
+- `web_survey_link` — The access token of a survey, for the link of a survey with access token
 - `web_survey_submit` — Submit the answers of a survey response identified by its token
 - `web_visit` — Record one page view (tracked with consent)
 

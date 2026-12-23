@@ -52,7 +52,7 @@ Roles add up, and the widest access wins. Without any role a person can sign in 
 | **Administrator** | Everything, including configuration, security and this screen |
 | **Portal customer** | Outside contacts only: their own company's documents |
 
-A typical salesperson is **Employee + Salesperson**; a finance lead **Employee + Accountant**. When none fits, an administrator can define a role of their own with grants per domain, level and scope: see [Roles and grants](/docs/security#roles-and-grants).
+A typical salesperson is **Employee + Salesperson**; a finance lead **Employee + Accountant**. When none fits, a platform administrator (one who works in every company; on a single-company installation, any administrator) can define a role of their own with grants per domain, level and scope: see [Roles and grants](/docs/security#roles-and-grants). Roles are shared by every company, so the administrator of one company among several uses the existing ones.
 
 ## Change roles, resend a link, deactivate
 
@@ -62,7 +62,7 @@ Each person's **⋯** menu offers:
 - **Send sign-in link.** Mails a fresh link, for someone whose invitation expired or who lost it.
 - **Deactivate.** Their API keys stop working at once, their open sessions end on their next click, and pending sign-in links are cancelled. Their records, messages and history stay where they are, and **Reactivate** gives access back.
 
-To protect you from locking yourself out, you cannot remove your own Administrator role or deactivate yourself: ask another administrator.
+To protect you from locking yourself out, you cannot remove your own Administrator role or deactivate yourself, through this screen or the API: ask another administrator.
 
 ## Who can do this
 
@@ -78,7 +78,7 @@ Name the person who answers for each agent with the `user_set_principal` action.
 
 Business events pop up top right, for the people whose work they concern: a confirmed order for sales, a posted bill for accounting, a hire for HR. They come from the events of records each person may see, never someone else's company, and never what they did themselves. A click opens the record.
 
-Which events go to whom is set per role. In **Users & access**, **Notifications** shows every role against every domain: a cell says *All* (every event of the domain), a number (that many kinds), or nothing. Administrators click a cell to choose the kinds. Each role starts with the events of its own work; change them freely.
+Which events go to whom is set per role. In **Users & access**, **Notifications** shows every role against every domain: a cell says *All* (every event of the domain), a number (that many kinds), or nothing. Platform administrators click a cell to choose the kinds (roles are shared by every company, and so are their rules). Each role starts with the events of its own work; change them freely.
 
 Anyone can mute a kind for themselves: **Mute this kind** on a notification, or **My notifications** in the account menu, where muted kinds can be turned back on. Their colleagues keep theirs.
 
@@ -92,7 +92,7 @@ It shows only what you may read: events and changes of records your roles let yo
 
 **Why?** on a line says what caused it: the action someone ran (with its description), a direct write through the API, a scheduled job, or a step of the living company's team. It also lists everything else that happened in the same database transaction (the delivery created when the order was confirmed, the lead marked won, the workflow started), so you see an action's full effect. Over the API every event and audit entry carries `cause` and `txid`: filter `/core/events` and `/core/audit_logs` on `txid` for what happened together.
 
-How long it is kept is the `activity_retention_days` setting: see [Run it in production](/docs/operations).
+How long it is kept is the `activity_retention_days` setting, never less than a year: see [Run it in production](/docs/operations).
 
 ## The same over the API
 

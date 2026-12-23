@@ -55,6 +55,102 @@ insert into core.app_user (login, party_id, kind, company_id) values ('far.away'
 set role erp_api;
 select pg_temp.denied(format('select core.user_set_roles(%s, ''{admin}'')', :far), 'not_found', 'an administrator cannot touch a user of another company');
 
+-- API keys: an administrator's own people only, through the action or directly (as the gateway runs it: through the
+-- administrator's profile role, which reads and writes user ids)
+reset role;
+select core.request_role() as role_ada \gset
+set role :"role_ada";
+select pg_temp.denied(format('select core.api_key_create(%s, ''borrowed'')', :far), 'not_found', 'an administrator mints keys only for the people of their own companies');
+select pg_temp.denied(format('insert into core.credential (user_id, kind, name, secret_hash) values (%s, ''api_key'', ''planted'', ''00'')', :far), '42501',
+                      'nor plants a key hash for someone of another company');
+select id as pat from core.app_user where login = 'pat' \gset
+select pg_temp.eq(core.api_key_create(:pat, 'pat''s key') like 'sor_%', true, 'and creates one for someone of their own company');
+insert into core.credential (user_id, kind, name, secret_hash) values (:pat, 'api_key', 'pat''s second key', '01');
+reset role;
+select pg_temp.eq((select count(*) from core.credential where user_id = :pat), 2::bigint, 'directly too');
+insert into core.credential (user_id, kind, name, secret_hash) values (:far, 'api_key', 'far''s key', encode(digest('far-key', 'sha256'), 'hex')) returning id as far_key \gset
+set role :"role_ada";
+select pg_temp.eq((select count(*) from core.credential where id = :far_key), 0::bigint, 'another company''s keys are not listed');
+delete from core.credential where id = :far_key;
+reset role;
+select pg_temp.eq((select count(*) from core.credential where id = :far_key), 1::bigint, 'nor revoked');
+set role :"role_ada";
+select pg_temp.eq((select count(*) from core.credential where user_id = :pat), 2::bigint, 'their own people''s keys are');
+
+-- a company's letterhead (VAT, e-mail, phone) is printed for the companies of the request only
+select pg_temp.eq(core.report_company(1) ->> 'name', 'Acme BV', 'the letterhead of one''s own company is there for printing');
+select pg_temp.eq(core.report_company(:other_co), null::jsonb, 'another company''s is not');
+
+-- companies: an administrator links people to their own companies only
+select pg_temp.denied(format('insert into core.user_company (user_id, company_id) values (%s, %s)', :ada, :other_co), '42501',
+                      'an administrator cannot give themselves another company');
+insert into core.user_company (user_id, company_id) values (:pat, 1);
+select pg_temp.eq((select count(*) from core.user_company where user_id = :pat and company_id = 1), 1::bigint, 'but links people to their own');
+
+-- what every company shares is the platform administrators' (core admins working in every active company)
+select pg_temp.eq(core.is_platform_admin(), false, 'the administrator of one company among several is not a platform administrator');
+select pg_temp.denied($$insert into core.role_grant (role_id, domain, level, scope) select id, 'hr', 'admin', 'all' from core.role where code = 'employee'$$, '42501',
+                      'so they cannot grant a role more rights in every company');
+select pg_temp.denied($$insert into core.hook (topic, handler) values ('sales.sales_order.confirmed', 'core.purge_trash')$$, '42501', 'nor add a hook to every company''s events');
+select pg_temp.denied($$insert into core.role (code, name) values ('tenant_role', 'Tenant role')$$, '42501', 'nor define a role');
+delete from core.field_permission where entity = 'hr.employee' and field = 'hourly_cost';
+reset role;
+select pg_temp.eq((select count(*) from core.field_permission where entity = 'hr.employee' and field = 'hourly_cost'), 1::bigint, 'nor lift a field restriction');
+insert into core.party (name, kind, company_id) values ('Paul Platform', 'person', 1) returning id as paul_party \gset
+insert into core.app_user (login, party_id, kind, company_id) values ('paul.platform', :paul_party, 'internal', 1) returning id as paul \gset
+insert into core.user_role (user_id, role_id) select :paul, id from core.role where code = 'admin';
+insert into core.user_company (user_id, company_id) select :paul, id from core.company where active and id <> 1;
+select set_config('app.user_id', :'paul', false) \g /dev/null
+select core.request_role() as role_paul \gset
+set role :"role_paul";
+select pg_temp.eq(core.is_platform_admin(), true, 'an administrator working in every active company is a platform administrator');
+insert into core.role (code, name) values ('platform_role', 'Platform role');
+insert into core.role_grant (role_id, domain, level, scope) select id, 'hr', 'read', 'all' from core.role where code = 'platform_role';
+select pg_temp.eq((select count(*) from core.role_grant g join core.role r on r.id = g.role_id where r.code = 'platform_role'), 1::bigint, 'who defines roles and their grants');
+reset role;
+select set_config('app.user_id', :'ada', false) \g /dev/null
+set role :"role_ada";
+
+-- one's own access, whichever way it is changed
+select pg_temp.denied(format('delete from core.user_role where user_id = %s and role_id = (select id from core.role where code = ''admin'')', :ada), 'own_admin_role',
+                      'an administrator cannot delete their own administrator role directly');
+select pg_temp.denied(format('update core.app_user set active = false where id = %s', :ada), 'own_account', 'nor deactivate themselves directly');
+delete from core.user_role where user_id = :pat;
+select pg_temp.eq((select count(*) from core.user_role where user_id = :pat), 0::bigint, 'someone else''s roles are removed directly as before');
+
+-- what a user is stays as created; their person is one of the administrator's contacts
+select pg_temp.denied(format('update core.app_user set kind = ''system'' where id = %s', :pat), 'user_kind_fixed', 'nobody turns a user into the system user');
+select pg_temp.denied(format('update core.app_user set kind = ''internal'' where id = %s', :pat), 'user_kind_fixed', 'nor changes a user''s kind');
+select pg_temp.denied(format('update core.app_user set party_id = %s where id = %s', :far_party, :pat), 'party_not_found', 'nor gives a user another company''s person');
+update core.app_user set lang = 'fr' where id = :pat;
+reset role;
+select pg_temp.eq((select lang from core.app_user where id = :pat), 'fr', 'the rest of a user stays the administrator''s to change');
+insert into core.tag (scope, name, company_id) values ('core.party', 'Shared label', null) returning id as shared_tag \gset
+insert into core.tag (scope, name, company_id) values ('core.party', 'Elsewhere label', :other_co) returning id as far_tag \gset
+insert into core.saved_filter (user_id, entity, name, query) values (:pat, 'core.party', 'Pat''s view', '{}') returning id as pat_filter \gset
+set role :"role_ada";
+
+-- what every company shares, an administrator of one company does not change; a company's own labels it does
+select pg_temp.denied($$insert into core.stage (scope, name) values ('crm.lead', 'Tenant stage')$$, '42501', 'pipeline stages are shared: not one company''s administrator''s');
+select pg_temp.denied($$insert into core.unit (name) values ('Tenant unit')$$, '42501', 'nor units of measure');
+select pg_temp.denied($$insert into core.lookup (scope, code, name) values ('party.industry', 'tenant', 'Tenant')$$, '42501', 'nor value lists');
+select pg_temp.denied($$insert into comms.blocklist (channel, address) values ('email', 'anyone@else.example')$$, '42501', 'nor the blocklist every company mails by');
+select pg_temp.denied($$insert into core.search_field (entity, field) values ('core.party', 'note')$$, '42501', 'nor what search reads');
+insert into core.tag (scope, name) values ('core.party', 'Acme label');
+select pg_temp.eq((select company_id from core.tag where name = 'Acme label'), 1::bigint, 'a new label is the company''s own');
+update core.tag set name = 'Renamed' where id = :shared_tag;
+select pg_temp.eq((select count(*) from core.tag where id = :far_tag), 0::bigint, 'another company''s labels are not listed');
+select pg_temp.eq((select count(*) from core.saved_filter where id = :pat_filter), 0::bigint, 'nor someone else''s saved views');
+reset role;
+select pg_temp.eq((select name from core.tag where id = :shared_tag), 'Shared label', 'a shared label is not renamed by one company');
+select set_config('app.user_id', :'paul', false) \g /dev/null
+set role :"role_paul";
+insert into core.stage (scope, name) values ('crm.lead', 'Platform stage');
+select pg_temp.eq((select count(*) from core.stage where name = 'Platform stage'), 1::bigint, 'a platform administrator adds a stage');
+reset role;
+select set_config('app.user_id', :'ada', false) \g /dev/null
+set role :"role_ada";
+
 -- and a non-administrator cannot invite at all
 reset role;
 select set_config('app.user_id', :'grace', false) \g /dev/null

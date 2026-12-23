@@ -39,12 +39,15 @@ create table web.page (
   lang       text,
   translation_of_id bigint references web.page on delete set null,
   published_version_id bigint,
+  company_id bigint references core.company,
   unique nulls not distinct (site_id, url, lang)
 );
 comment on table web.page is 'A web page, layout or reusable block. `content` is the DRAFT the editors work on; what visitors see is the version web.page_publish froze (published_version_id), so edits never leak before publishing. seo = {title, description, keywords, og_image}; lang + translation_of_id tie the locales of one page together.';
 comment on column web.page.is_published is '[action-only] Set by web.page_publish / web.page_unpublish.';
 comment on column web.page.published_version_id is 'The frozen version visitors see (server set; see web.live_page).';
 comment on column web.page.lang is 'Locale of this page, e.g. fr; NULL = the site''s default language.';
+comment on column web.page.password_hash is 'crypt() hash of the password of a page with visibility password; never returned by the API.';
+comment on column web.page.company_id is 'Company of the page''s site (server set): the page is seen within that company only.';
 
 create table web.page_version (
   like core._base including all,
@@ -92,9 +95,21 @@ create table web.visitor (
   tz         text,
   first_seen_at timestamptz not null default now(),
   last_seen_at  timestamptz not null default now(),
-  visit_count int not null default 1
+  visit_count int not null default 1,
+  company_id bigint references core.company
 );
 comment on table web.visitor is 'An anonymous or identified browser visiting a site (tracked with consent).';
+comment on column web.visitor.token is 'Secret the visitor''s browser keeps: it proves the cart and the visits are theirs; never returned by the API.';
+comment on column web.visitor.company_id is 'Company of the visitor''s site (server set): the visitor is seen within that company only.';
+
+create function web.site_company() returns trigger language plpgsql as $$
+begin
+  new.company_id := coalesce((select s.company_id from web.site s where s.id = new.site_id), new.company_id, core.company_id());
+  return new;
+end $$;
+comment on function web.site_company() is 'Trigger: a page or visitor belongs to the company of its site.';
+create trigger site_company before insert or update of site_id, company_id on web.page for each row execute function web.site_company();
+create trigger site_company before insert or update of site_id, company_id on web.visitor for each row execute function web.site_company();
 
 create table web.page_view (
   id         bigint generated always as identity primary key,
@@ -289,6 +304,7 @@ create table web.survey (
   active   boolean not null default true
 );
 comment on table web.survey is 'Questionnaire: survey, scored assessment / certification or live quiz.';
+comment on column web.survey.access_token is 'Secret of the link of a survey with access token; never returned by the API (web.survey_link gives it to those who may change the survey).';
 
 create table web.survey_question (
   like core._base including all,
@@ -325,6 +341,7 @@ create table web.survey_response (
 );
 comment on table web.survey_response is 'One participant''s answers: answers = {"<question_id>": value | [option keys] | {row: option}}. Scored on submission. entity links the response to e.g. an applicant or an event registration.';
 comment on column web.survey_response.state is '[action-only] new -> in_progress -> done (web.survey_submit).';
+comment on column web.survey_response.token is 'Secret the participant answers with (web.survey_submit); never returned by the API (web.survey_invite returns it once).';
 
 create view web.survey_answer with (security_invoker = true) as
   select r.id as response_id, r.survey_id, q.id as question_id, q.title as question, q.kind, r.party_id, a.value as answer
@@ -584,6 +601,23 @@ begin
   return jsonb_build_object('score_percent', r.score_percent, 'passed', r.passed);
 end $$;
 comment on function web.survey_submit(text, jsonb) is '@action Submit the answers of a survey response identified by its token: answers = {"<question_id>": value | [option keys]}. Validates required questions and the time limit, computes the score and pass/fail for scored surveys. Returns {score_percent, passed}.';
+
+create function web.survey_invite(p_survey_id bigint, p_email text default null, p_party_id bigint default null, p_entity text default null, p_entity_id bigint default null)
+returns jsonb language plpgsql set app.action = 'on' as $$
+declare r web.survey_response;
+begin
+  perform core.require_row('web.survey', p_survey_id, 'write');
+  insert into web.survey_response (survey_id, email, party_id, entity, entity_id) values (p_survey_id, p_email, p_party_id, p_entity, p_entity_id) returning * into r;
+  return jsonb_build_object('response_id', r.id, 'token', r.token);
+end $$;
+comment on function web.survey_invite(bigint, text, bigint, text, bigint) is '@action Open a response to a survey for one participant (an e-mail address, a party, optionally linked to a record such as an applicant). Returns {response_id, token}: the token, which the participant answers with (web.survey_submit), is given here only.';
+
+create function web.survey_link(p_survey_id bigint) returns text language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('web.survey', p_survey_id, 'write');
+  return (select access_token from web.survey where id = p_survey_id);
+end $$;
+comment on function web.survey_link(bigint) is '@action The access token of a survey, for the link of a survey with access token. For those who may change the survey.';
 
 -- content lifecycle --------------------------------------------------------
 create function web.page_publish(p_page_id bigint, p_at timestamptz default null, p_note text default null) returns bigint

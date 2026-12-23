@@ -130,8 +130,10 @@ create table hr.person_skill (
   skill_id   bigint not null references hr.skill on delete cascade,
   progress   smallint not null check (progress between 0 and 100),
   valid      daterange not null default daterange(current_date, null),
+  company_id bigint default core.company_id() references core.company,
   check (num_nonnulls(employee_id, applicant_id) = 1)
 );
+comment on column hr.person_skill.company_id is 'Company of the employee or applicant (server set).';
 comment on table hr.person_skill is 'Proficiency of an employee or an applicant in a skill over a period (history kept by closing valid).';
 
 create table hr.resume_line (
@@ -141,9 +143,11 @@ create table hr.resume_line (
   name       text not null,
   period     daterange,
   description text,
-  course_id  bigint
+  course_id  bigint,
+  company_id bigint not null default core.company_id() references core.company
 );
 comment on table hr.resume_line is 'Entry of an employee''s résumé.';
+comment on column hr.resume_line.company_id is 'Company of the employee (server set).';
 
 create table hr.attendance (
   like core._base including all,
@@ -156,10 +160,13 @@ create table hr.attendance (
   check_in_method    text not null default 'manual' check (check_in_method in ('kiosk','systray','manual','technical')),
   check_out_method   text check (check_out_method in ('kiosk','systray','manual','technical','auto')),
   location   jsonb,
+  company_id bigint not null default core.company_id() references core.company,
   check (checked_out_at is null or checked_out_at >= checked_in_at)
 );
 comment on table hr.attendance is 'One presence period of an employee (check-in to check-out). Use hr.attendance_toggle to clock in/out.';
+comment on column hr.attendance.company_id is 'Company of the employee (server set).';
 comment on column hr.attendance.overtime_hours is 'Hours beyond the scheduled working time that day (server computed at check-out).';
+comment on column hr.attendance.overtime_status is 'to_approve -> approved or refused, decided by the employee''s manager or an HR officer with hr.attendance_overtime_approve.';
 create index on hr.attendance (employee_id, checked_in_at desc);
 create unique index attendance_one_open on hr.attendance (employee_id) where checked_out_at is null;
 
@@ -196,12 +203,15 @@ create table hr.leave_allocation (
   leave_type_id bigint not null references hr.leave_type,
   days       numeric not null check (days >= 0),
   valid      daterange not null default daterange(date_trunc('year', current_date)::date, null),
-  state      text not null default 'approved' check (state in ('draft','approved','refused')),
+  state      text not null default 'draft' check (state in ('draft','approved','refused')),
   accrual_plan_id bigint references hr.accrual_plan,
   last_accrual_on date,
-  note       text
+  note       text,
+  company_id bigint not null default core.company_id() references core.company
 );
-comment on table hr.leave_allocation is 'Entitlement: days of a leave type granted to an employee for a period.';
+comment on table hr.leave_allocation is 'Entitlement: days of a leave type granted to an employee for a period. An HR officer''s allocation for someone else is approved at once; any other is a request an HR officer approves (hr.leave_allocation_approve). An approved allocation is changed by HR officers only.';
+comment on column hr.leave_allocation.state is '[action-only] draft -> approved (hr.leave_allocation_approve) or refused (hr.leave_allocation_refuse). Only approved allocations count in the balance.';
+comment on column hr.leave_allocation.company_id is 'Company of the employee (server set).';
 
 create table hr.leave (
   like core._base including all,
@@ -222,6 +232,8 @@ comment on table hr.leave is 'Time-off request of an employee. days/hours are co
 comment on column hr.leave.state is '[action-only] requested -> (approved_once ->) approved, or refused / cancelled. Use hr.leave_approve / leave_refuse / leave_cancel.';
 comment on column hr.leave.days is 'Working days in the period per the employee schedule (server computed).';
 comment on column hr.leave.hours is 'Working hours in the period (server computed).';
+comment on column hr.leave.approved_by is '[action-only] Who gave the (first) approval (hr.leave_approve).';
+comment on column hr.leave.second_approved_by is '[action-only] Who gave the second approval of a double-validation type (hr.leave_approve).';
 
 create table hr.expense (
   like core._base including all,
@@ -246,6 +258,8 @@ create table hr.expense (
 );
 comment on table hr.expense is 'Expense claim of an employee (total is tax-included). Receipts are core.attachment rows on the expense. Approved expenses are posted to accounting and reimbursed. | flags: audited';
 comment on column hr.expense.state is '[action-only] draft -> submitted -> approved -> posted -> paid, or refused. Use hr.expense_submit / expense_approve / expense_refuse / expense_post.';
+comment on column hr.expense.approved_by is '[action-only] Who approved the expense (hr.expense_approve).';
+comment on column hr.expense.journal_entry_id is '[action-only] The bill the expense was posted as (hr.expense_post).';
 
 create table hr.applicant (
   like core._base including all,
@@ -417,6 +431,45 @@ create function hr.my_employee_id() returns bigint language sql stable as
 $$ select id from hr.employee where user_id = core.uid() and active order by id limit 1 $$;
 comment on function hr.my_employee_id() is 'Employee record of the current user.';
 
+-- an employee's attendances and résumé belong to the employee's company
+create function hr.employee_company() returns trigger language plpgsql as $$
+begin
+  new.company_id := (select company_id from hr.employee where id = new.employee_id);
+  return new;
+end $$;
+create trigger employee_company before insert or update of employee_id, company_id on hr.attendance for each row execute function hr.employee_company();
+create trigger employee_company before insert or update of employee_id, company_id on hr.resume_line for each row execute function hr.employee_company();
+
+create function hr.person_skill_company() returns trigger language plpgsql as $$
+begin
+  new.company_id := coalesce((select company_id from hr.employee where id = new.employee_id), (select company_id from hr.applicant where id = new.applicant_id), new.company_id);
+  return new;
+end $$;
+create trigger person_skill_company before insert or update of employee_id, applicant_id, company_id on hr.person_skill for each row execute function hr.person_skill_company();
+
+-- who decides on an employee's time off or expense: their manager or designated approver, else an HR officer who may
+-- change that row; never the employee themself
+create function hr.require_approver(p_kind text, p_id bigint, p_employee_id bigint, p_company_id bigint) returns void language plpgsql stable as $$
+declare e hr.employee;
+begin
+  select * into e from hr.employee where id = p_employee_id;
+  if core.uid() is not null and e.user_id = core.uid() then
+    perform core.fail(p_kind || '_self_approval', format('you cannot decide on your own %s', case p_kind when 'leave' then 'time off' else p_kind end),
+                      'Your manager, your designated approver or HR decides on it.');
+  end if;
+  if core.is_maintenance() or core.is_trusted() then return; end if;
+  if not (p_company_id = any(core.company_ids())) then
+    perform core.fail('not_found', format('hr.%s %s not found or not accessible', p_kind, p_id));
+  end if;
+  if core.uid() is not null and core.uid() in (case p_kind when 'leave' then e.leave_approver_id when 'expense' then e.expense_approver_id end,
+                                               (select user_id from hr.employee where id = e.manager_id)) then
+    return;
+  end if;
+  perform core.require('hr', 'admin');
+  perform core.require_row('hr.' || p_kind, p_id, 'write');
+end $$;
+comment on function hr.require_approver(text, bigint, bigint, bigint) is 'Raises unless the current user may approve or refuse an employee''s leave, expense or attendance overtime (p_kind): the employee''s manager or designated approver, or an HR officer (hr admin) with write access to the row. Nobody decides on their own request.';
+
 create domain hr.check_in_method as text check (value in ('kiosk', 'systray', 'manual', 'technical'));
 comment on domain hr.check_in_method is 'How an attendance was clocked.';
 
@@ -425,7 +478,7 @@ language plpgsql set app.action = 'on' as $$
 declare v_emp bigint := coalesce(p_employee_id, hr.my_employee_id()); a hr.attendance; v_sched numeric; v_cal bigint; v_day numeric;
 begin
   if v_emp is null then perform core.fail('no_employee', 'no employee is linked to the current user'); end if;
-  if v_emp is distinct from hr.my_employee_id() then perform core.require('hr', 'write'); end if;
+  if v_emp is distinct from hr.my_employee_id() then perform core.require_row('hr.employee', v_emp, 'write'); end if;
   select * into a from hr.attendance where employee_id = v_emp and checked_out_at is null for update;
   if not found then
     insert into hr.attendance (employee_id, check_in_method) values (v_emp, p_mode) returning * into a;
@@ -443,7 +496,7 @@ begin
   end if;
   return a.id;
 end $$;
-comment on function hr.attendance_toggle(bigint, hr.check_in_method) is '@action Clock in if the employee is out, clock out if in (default: the current user''s employee). Computes the day''s overtime on check-out. Returns the attendance id.';
+comment on function hr.attendance_toggle(bigint, hr.check_in_method) is '@action Clock in if the employee is out, clock out if in (default: the current user''s employee; someone else''s needs write access to that employee). Computes the day''s overtime on check-out. Returns the attendance id.';
 
 create function hr.leave_before() returns trigger language plpgsql as $$
 declare v_cal bigint; e hr.employee; t hr.leave_type; v_bal numeric;
@@ -497,15 +550,9 @@ begin
   select * into l from hr.leave where id = p_leave_id for update;
   if not found then perform core.fail('not_found', 'time-off request not found'); end if;
   if l.state not in ('requested','approved_once') then perform core.fail('leave_state', format('request is %s', l.state)); end if;
+  perform hr.require_approver('leave', l.id, l.employee_id, l.company_id);
   select * into t from hr.leave_type where id = l.leave_type_id;
   select * into e from hr.employee where id = l.employee_id;
-  if e.user_id = core.uid() and core.perm_scope('hr', 'admin') is null then
-    perform core.fail('leave_self_approval', 'you cannot approve your own time off');
-  end if;
-  if not (core.uid() is not distinct from e.leave_approver_id
-          or core.uid() is not distinct from (select user_id from hr.employee where id = e.manager_id)) then
-    perform core.require('hr', 'write');
-  end if;
   v_new := case when t.approval = 'both' and l.state = 'requested' then 'approved_once' else 'approved' end;
   if v_new = 'approved' then
     insert into core.time_off (resource_id, company_id, name, kind, period) values (e.resource_id, l.company_id, t.name, 'leave', l.period) returning id into v_off;
@@ -517,7 +564,7 @@ begin
   perform core.emit('hr.leave.' || v_new, 'hr.leave', l.id, jsonb_build_object('employee_id', l.employee_id, 'days', l.days), l.company_id);
   return v_new;
 end $$;
-comment on function hr.leave_approve(bigint) is '@action Approve a time-off request (manager, designated approver or HR). Types with double validation need two calls. On final approval the absence is written to the employee''s calendar. Returns the new state. [when state in (requested, approved_once)]';
+comment on function hr.leave_approve(bigint) is '@action Approve a time-off request (the employee''s manager or designated approver, or an HR officer; never one''s own). Types with double validation need two calls. On final approval the absence is written to the employee''s calendar. Returns the new state. [when state in (requested, approved_once)]';
 
 create function hr.leave_refuse(p_leave_id bigint, p_reason text default null, p_cancel boolean default false) returns void
 language plpgsql set app.action = 'on' as $$
@@ -526,18 +573,90 @@ begin
   select * into l from hr.leave where id = p_leave_id for update;
   if not found then perform core.fail('not_found', 'time-off request not found'); end if;
   if p_cancel then
-    if l.employee_id is distinct from hr.my_employee_id() then perform core.require('hr', 'write'); end if;
-    if l.state = 'approved' and lower(l.period) < now() and core.perm_scope('hr', 'write') is null then
+    if l.employee_id is distinct from hr.my_employee_id() then
+      perform core.require('hr', 'admin'); perform core.require_row('hr.leave', l.id, 'write');
+    end if;
+    if l.state = 'approved' and lower(l.period) < now() and core.perm_scope('hr', 'admin') is null and not core.is_maintenance() then
       perform core.fail('leave_started', 'time off that already started can only be cancelled by HR');
     end if;
   else
-    perform core.require('hr', 'write');
+    perform hr.require_approver('leave', l.id, l.employee_id, l.company_id);
   end if;
   if l.state in ('refused','cancelled') then perform core.fail('leave_state', format('request is already %s', l.state)); end if;
   delete from core.time_off where id = l.time_off_id;
   update hr.leave set state = case when p_cancel then 'cancelled' else 'refused' end, reason = coalesce(p_reason, reason) where id = l.id;
 end $$;
-comment on function hr.leave_refuse(bigint, text, boolean) is '@action Refuse a time-off request (HR/manager), or with p_cancel cancel it (the employee themself before it starts, or HR). Frees the calendar and the balance. [when state in (requested, approved_once, approved)]';
+comment on function hr.leave_refuse(bigint, text, boolean) is '@action Refuse a time-off request (the employee''s manager or designated approver, or an HR officer), or with p_cancel cancel it (the employee themself before it starts, or HR). Frees the calendar and the balance. [when state in (requested, approved_once, approved)]';
+
+-- overtime is decided by the employee's manager or HR, through hr.attendance_overtime_approve
+create function hr.attendance_overtime_guard() returns trigger language plpgsql as $$
+begin
+  if core.in_action() or core.is_maintenance() then return new; end if;
+  if (tg_op = 'INSERT' and new.overtime_status <> 'to_approve') or (tg_op = 'UPDATE' and new.overtime_status is distinct from old.overtime_status) then
+    perform core.fail('overtime_decision', 'overtime is approved or refused by the employee''s manager or HR', 'Call hr.attendance_overtime_approve.', 'overtime_status');
+  end if;
+  return new;
+end $$;
+create trigger attendance_overtime_guard before insert or update of overtime_status on hr.attendance for each row execute function hr.attendance_overtime_guard();
+
+create function hr.attendance_overtime_approve(p_attendance_id bigint, p_approve boolean default true) returns text language plpgsql set app.action = 'on' as $$
+declare a hr.attendance;
+begin
+  select * into a from hr.attendance where id = p_attendance_id for update;
+  if not found then perform core.fail('not_found', 'attendance not found'); end if;
+  perform hr.require_approver('attendance', a.id, a.employee_id, a.company_id);
+  update hr.attendance set overtime_status = case when p_approve then 'approved' else 'refused' end where id = a.id;
+  return case when p_approve then 'approved' else 'refused' end;
+end $$;
+comment on function hr.attendance_overtime_approve(bigint, boolean) is '@action Approve the overtime of an attendance, or refuse it with p_approve = false (the employee''s manager or an HR officer; never one''s own). Returns the new status.';
+
+-- entitlements: an HR officer grants them to others at once; anyone else's allocation waits for an HR officer's approval
+create function hr.leave_allocation_before() returns trigger language plpgsql as $$
+declare v_user bigint; v_officer boolean;
+begin
+  select company_id, user_id into new.company_id, v_user from hr.employee where id = new.employee_id;
+  if core.in_action() then return new; end if;
+  v_officer := core.is_maintenance() or (core.perm_scope('hr', 'admin') = 'all' and v_user is distinct from core.uid());
+  if tg_op = 'INSERT' then
+    if v_officer then new.state := 'approved'; end if;
+  elsif old.state <> 'draft' and not v_officer then
+    perform core.fail('allocation_decided', format('an %s allocation is changed by an HR officer', old.state), 'Request a new allocation instead.');
+  end if;
+  return new;
+end $$;
+create trigger leave_allocation_before before insert or update on hr.leave_allocation for each row execute function hr.leave_allocation_before();
+
+create function hr.leave_allocation_approve(p_allocation_id bigint, p_approve boolean default true) returns text language plpgsql set app.action = 'on' as $$
+declare a hr.leave_allocation;
+begin
+  perform core.require('hr', 'admin');
+  perform core.require_row('hr.leave_allocation', p_allocation_id, 'write');
+  select * into a from hr.leave_allocation where id = p_allocation_id for update;
+  if not found then perform core.fail('not_found', 'allocation not found'); end if;
+  if a.state <> 'draft' then perform core.fail('allocation_state', format('the allocation is already %s', a.state)); end if;
+  if core.uid() is not null and (select user_id from hr.employee where id = a.employee_id) = core.uid() then
+    perform core.fail('allocation_self_approval', 'you cannot decide on your own allocation', 'Another HR officer decides on it.');
+  end if;
+  update hr.leave_allocation set state = case when p_approve then 'approved' else 'refused' end where id = a.id;
+  perform core.emit('hr.leave_allocation.' || case when p_approve then 'approved' else 'refused' end, 'hr.leave_allocation', a.id,
+                    jsonb_build_object('employee_id', a.employee_id, 'days', a.days), a.company_id);
+  return case when p_approve then 'approved' else 'refused' end;
+end $$;
+comment on function hr.leave_allocation_approve(bigint, boolean) is '@action Approve a requested time-off allocation (HR officers, never for themselves), or refuse it with p_approve = false. Only approved allocations count in the balance. Returns the new state. [when state in (draft)]';
+
+-- what was submitted is what is approved and posted: from submission on, the amount and its booking change only through actions
+create function hr.expense_before() returns trigger language plpgsql as $$
+begin
+  if old.state in ('submitted','approved','posted','paid') and not core.in_action()
+     and (new.employee_id, new.company_id, new.name, new.date, new.variant_id, new.quantity, new.total, new.currency_id, new.tax_ids, new.paid_by,
+          new.account_id, new.analytic_distribution, new.reinvoice_sales_order_id)
+         is distinct from (old.employee_id, old.company_id, old.name, old.date, old.variant_id, old.quantity, old.total, old.currency_id, old.tax_ids, old.paid_by,
+          old.account_id, old.analytic_distribution, old.reinvoice_sales_order_id) then
+    perform core.fail('expense_submitted', format('a %s expense cannot be changed', old.state), 'Refuse it to send it back to the employee, who corrects it and submits it again.');
+  end if;
+  return new;
+end $$;
+create trigger expense_before before update on hr.expense for each row execute function hr.expense_before();
 
 create function hr.accrue_leaves(p_on date default current_date) returns int language plpgsql as $$
 declare a record; lv jsonb; v_months int; v_add numeric; n int := 0; v_due boolean;
@@ -573,19 +692,16 @@ end $$;
 comment on function hr.expense_submit(bigint) is '@action Submit a draft expense to the approver. [when state in (draft, refused)]';
 
 create function hr.expense_approve(p_expense_id bigint) returns void language plpgsql set app.action = 'on' as $$
-declare x hr.expense; e hr.employee;
+declare x hr.expense;
 begin
   select * into x from hr.expense where id = p_expense_id for update;
+  if not found then perform core.fail('not_found', 'expense not found'); end if;
+  perform hr.require_approver('expense', x.id, x.employee_id, x.company_id);
   if x.state is distinct from 'submitted' then perform core.fail('expense_state', 'only submitted expenses can be approved'); end if;
-  select * into e from hr.employee where id = x.employee_id;
-  if e.user_id = core.uid() and core.perm_scope('hr', 'admin') is null then perform core.fail('expense_self_approval', 'you cannot approve your own expense'); end if;
-  if not (core.uid() is not distinct from e.expense_approver_id or core.uid() is not distinct from (select user_id from hr.employee where id = e.manager_id)) then
-    perform core.require('hr', 'write');
-  end if;
   update hr.expense set state = 'approved', approved_by = core.uid() where id = x.id;
   perform core.emit('hr.expense.approved', 'hr.expense', x.id, '{}', x.company_id);
 end $$;
-comment on function hr.expense_approve(bigint) is '@action Approve a submitted expense (manager, designated approver or HR). [when state in (submitted)]';
+comment on function hr.expense_approve(bigint) is '@action Approve a submitted expense (the employee''s manager or designated approver, or an HR officer; never one''s own). [when state in (submitted)]';
 
 create function hr.expense_refuse(p_expense_id bigint, p_reason text) returns void language plpgsql set app.action = 'on' as $$
 begin
@@ -601,6 +717,8 @@ declare x hr.expense; e hr.employee; v_entry bigint; v_journal bigint; v_acc big
 begin
   perform core.require('accounting', 'write');
   select * into x from hr.expense where id = p_expense_id for update;
+  if not found then perform core.fail('not_found', 'expense not found'); end if;
+  perform accounting.require_company_access(x.company_id);
   if x.state is distinct from 'approved' then perform core.fail('expense_state', 'only approved expenses can be posted'); end if;
   select * into e from hr.employee where id = x.employee_id;
   v_journal := coalesce(accounting.setting_id(x.company_id, 'expense_journal_id'), accounting.setting_id(x.company_id, 'purchase_journal_id'));

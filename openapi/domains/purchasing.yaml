@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — purchasing
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -125,9 +125,9 @@ paths:
       operationId: purchasing_order_confirm
       tags:
       - purchasing
-      summary: Confirm an RFQ into a purchase order and create the incoming receipt for its goods
-      description: 'Confirm an RFQ into a purchase order and create the incoming receipt for its goods. Returns the order
-        number.
+      summary: Confirm an RFQ into a purchase order, lock it and create the incoming receipt for its goods
+      description: 'Confirm an RFQ into a purchase order, lock it and create the incoming receipt for its goods. Returns the
+        order number.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -239,6 +239,68 @@ paths:
                     - integer
                     - 'null'
                     format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /purchasing/actions/order_set_locked:
+    post:
+      operationId: purchasing_order_set_locked
+      tags:
+      - purchasing
+      summary: Lock a confirmed purchase order against changes, or unlock it (purchasing admin rights) to edit its header…
+      description: 'Lock a confirmed purchase order against changes, or unlock it (purchasing admin rights) to edit its header
+        and line details. Products, quantities and prices of a confirmed order stay as confirmed either way.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: purchasing.order_set_locked
+      x-when:
+        state:
+        - confirmed
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order_id:
+                  type: integer
+                  format: int64
+                  description: Id of the order.
+                  x-references: purchasing.purchase_order
+                locked:
+                  type: boolean
+                  default: true
+                  description: Locked.
+              required:
+              - order_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -986,7 +1048,10 @@ paths:
         by the server.
 
 
-        `state` cannot be set here: draft -> sent -> confirmed, or cancelled. Use purchasing.order_confirm / order_cancel.'
+        `state` cannot be set here: draft -> sent -> confirmed, or cancelled. Use purchasing.order_confirm / order_cancel.
+        `is_locked` cannot be set here: A locked order cannot be changed. Confirming locks it; purchasing.order_set_locked
+        locks or unlocks it (unlocking needs purchasing admin rights). `approved_by` cannot be set here: Who confirmed the
+        order (purchasing.order_confirm). `approved_at` cannot be set here: When the order was confirmed (purchasing.order_confirm).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -1590,8 +1655,10 @@ components:
           x-changed-by: action
         is_locked:
           type: boolean
-          description: True when locked.
-          default: false
+          description: A locked order cannot be changed. Confirming locks it; purchasing.order_set_locked locks or unlocks
+            it (unlocking needs purchasing admin rights).
+          readOnly: true
+          x-changed-by: action
         party_id:
           type: integer
           format: int64
@@ -1720,13 +1787,17 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Who confirmed the order (purchasing.order_confirm). Id of a core.app_user row.
+          readOnly: true
+          x-changed-by: action
         approved_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Approved timestamp.
+          description: When the order was confirmed (purchasing.order_confirm).
+          readOnly: true
+          x-changed-by: action
     PurchasingPurchaseOrderInput:
       type: object
       description: Writable fields of purchasing.purchase_order.
@@ -1743,10 +1814,6 @@ components:
           - string
           - 'null'
           description: Display name / title.
-        is_locked:
-          type: boolean
-          description: True when locked.
-          default: false
         party_id:
           type: integer
           format: int64
@@ -1840,19 +1907,6 @@ components:
           - string
           - 'null'
           description: Internal note.
-        approved_by:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          x-references: core.app_user
-          description: Id of a core.app_user row.
-        approved_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: Approved timestamp.
     PurchasingPurchaseOrderLine:
       type: object
       description: Line of an RFQ / purchase order. Give variant_id and quantity; name, unit_id, unit_price (from the vendor

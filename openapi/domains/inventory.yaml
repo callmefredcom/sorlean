@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — inventory
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -532,10 +532,10 @@ paths:
       operationId: inventory_replenish
       tags:
       - inventory
-      summary: Run the min/max reorder rules
-      description: 'Run the min/max reorder rules: for every variant whose forecast is below its minimum, replenish up to
-        the maximum through its supply route (purchase, manufacture or internal transfer). Returns the number of rules triggered.
-        Schedule it with core.job.
+      summary: Run the min/max reorder rules of the request's companies (or of p_company_id)
+      description: 'Run the min/max reorder rules of the request''s companies (or of p_company_id): for every variant whose
+        forecast is below its minimum, replenish up to the maximum through its supply route (purchase, manufacture or internal
+        transfer). Returns the number of rules triggered. Schedule it with core.job.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -9652,12 +9652,14 @@ components:
           description: Party owning the goods when held in consignment; NULL = the company. Id of a core.party row.
         quantity:
           type: number
-          description: On-hand quantity (server maintained).
+          description: On-hand quantity, maintained by stock movements (inventory.adjust to correct a count).
           readOnly: true
+          x-changed-by: action
         reserved_qty:
           type: number
           description: Part of quantity reserved for confirmed stock movements (server maintained).
           readOnly: true
+          x-changed-by: action
         received_at:
           type: string
           format: date-time

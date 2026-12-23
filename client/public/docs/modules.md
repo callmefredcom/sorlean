@@ -43,7 +43,9 @@ Confirming a sales order linked to an opportunity marks the opportunity won.
 Quotations, sales orders, invoicing from orders, loyalty programmes, coupons and gift cards.
 
 - **Key tables:** `sales.sales_order`, `sales.sales_order_line`, `sales.quote_template`, `sales.loyalty_program`, `sales.loyalty_card`, `sales.loyalty_reward`.
-- **Key actions:** `sales.order_send`, `sales.order_confirm` (checks credit limit and signature, creates and reserves the delivery), `sales.order_create_invoice` (everything invoiceable, by ordered or delivered quantities, with down payments deducted), `sales.order_cancel`, `sales.order_set_locked`, `sales.order_set_delivery`, `sales.apply_code`.
+- **Key actions:** `sales.order_send`, `sales.order_confirm` (checks credit limit and signature, creates and reserves the delivery), `sales.order_create_invoice` (everything invoiceable, by ordered or delivered quantities, with down payments deducted), `sales.order_cancel`, `sales.order_set_locked` (confirming locks an order; unlocking needs sales admin rights), `sales.order_set_delivery`, `sales.apply_code`.
+
+A confirmed sales order is what the customer agreed to: its lines keep their products, quantities and prices; cancel it and confirm a corrected one to change them.
 
 An order's `state` is action-only, and `delivered_qty`, `invoiced_qty`, the totals and the invoicing and delivery statuses are kept up to date by the database.
 
@@ -52,7 +54,9 @@ An order's `state` is action-only, and `delivered_qty`, `invoiced_qty`, the tota
 Requests for quotation, purchase orders, vendor bills from orders, and purchase agreements.
 
 - **Key tables:** `purchasing.purchase_order`, `purchasing.purchase_order_line`, `purchasing.agreement`.
-- **Key actions:** `purchasing.order_confirm` (creates the incoming receipt), `purchasing.order_create_bill` (the vendor bill for everything billable), `purchasing.order_cancel`.
+- **Key actions:** `purchasing.order_confirm` (creates the incoming receipt and locks the order), `purchasing.order_create_bill` (the vendor bill for everything billable), `purchasing.order_cancel`, `purchasing.order_set_locked` (unlocking needs purchasing admin rights).
+
+A confirmed order is what the vendor agreed to: its lines keep their products, quantities and prices (cancel it and confirm a corrected one to change them), and only who confirmed it and when are recorded, by the confirmation itself.
 
 ## Inventory
 
@@ -60,7 +64,7 @@ Warehouses, locations, transfers, the stock ledger, lots, supply routes, reorder
 
 The **Inventory** screen gathers the day's work: open receipts, deliveries and transfers (each with a scan box), stock per product and warehouse with what is short, out or low (`inventory.stock_status`), and stock counts. See [Barcodes and scanning](/docs/barcodes).
 
-- **Key tables:** `inventory.warehouse`, `inventory.location`, `inventory.transfer`, `inventory.transfer_type`, `inventory.movement` (the stock ledger), `inventory.movement_line`, `inventory.stock_level` (derived, never written directly), `inventory.lot`, `inventory.supply_route`, `inventory.supply_rule`, `inventory.reorder_rule`, `inventory.carrier`, `inventory.landed_cost`.
+- **Key tables:** `inventory.warehouse`, `inventory.location`, `inventory.transfer`, `inventory.transfer_type`, `inventory.movement` (the stock ledger), `inventory.movement_line`, `inventory.stock_level` (derived: its quantities change only with stock movements, and only its count is entered by hand), `inventory.lot`, `inventory.supply_route`, `inventory.supply_rule`, `inventory.reorder_rule`, `inventory.carrier`, `inventory.landed_cost`.
 - **Key actions:** `inventory.transfer_confirm` (reserve stock), `inventory.transfer_validate` (execute it; leftovers go to a backorder), `inventory.transfer_return`, `inventory.transfer_cancel`, `inventory.adjust` (set a counted quantity), `inventory.scrap`, `inventory.available`, `inventory.replenish` (run the min/max rules), `inventory.landed_cost_validate`.
 
 Quantities only change by moving stock between locations, so every change has a stock movement behind it.
@@ -86,9 +90,11 @@ On an invoice you write only the product lines: tax lines, the receivable or pay
 Employees and contracts, skills, attendance, time off, expenses, recruitment, fleet and lunch.
 
 - **Key tables:** `hr.employee` (the directory part), `hr.employee_private` (confidential details), `hr.department`, `hr.contract`, `hr.attendance`, `hr.leave`, `hr.leave_allocation`, `hr.expense`, `hr.applicant`, `hr.vehicle`.
-- **Key actions:** `hr.expense_submit`, `hr.expense_approve`, `hr.expense_refuse`, `hr.expense_post` (a bill payable to the employee), `hr.leave_approve`, `hr.leave_refuse`, `hr.attendance_toggle`, `hr.applicant_hire`, `hr.applicant_refuse`, `hr.employee_depart`.
+- **Key actions:** `hr.expense_submit`, `hr.expense_approve`, `hr.expense_refuse`, `hr.expense_post` (a bill payable to the employee), `hr.leave_approve`, `hr.leave_refuse`, `hr.leave_allocation_approve`, `hr.attendance_toggle`, `hr.applicant_hire`, `hr.applicant_refuse`, `hr.employee_depart`.
 
-Contracts, expenses, leave, attendance and applicants are private tables: by default people see only their own.
+Contracts, expenses, leave, attendance and applicants are private tables: by default people see only their own, and only within the request's companies.
+
+Time off and expenses are decided by the employee's manager or designated approver, or by an HR officer; nobody approves their own. From submission on, an expense keeps its amount, employee and booking. A time-off allocation an HR officer enters for someone else counts at once; any other allocation (an employee asking for days, an HR officer for themself) is a request another HR officer approves with `hr.leave_allocation_approve`, and an approved allocation is changed by HR officers only. Overtime on an attendance is approved or refused by the employee's manager or an HR officer with `hr.attendance_overtime_approve`.
 
 ## Projects
 

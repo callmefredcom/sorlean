@@ -28,8 +28,9 @@ security definer set search_path = core, accounting, pg_temp as $$
     left join core.party p on p.id = co.party_id
     left join core.country c on c.id = p.country_id
    where co.id = p_company_id
+     and (co.id = any(core.company_ids()) or core.is_maintenance())   -- the companies of the request only
 $$;
-comment on function core.report_company(bigint) is 'Letterhead block of a company for printable documents: name, formatted address, VAT and registry numbers — the parts of it the caller may see.';
+comment on function core.report_company(bigint) is 'Letterhead block of a company for printable documents: name, formatted address, VAT and registry numbers — the parts of it the caller may see, for the companies of the current request only (NULL otherwise).';
 
 create function core.report_party(p_party_id bigint) returns jsonb language sql stable as $$
   select jsonb_build_object('name', p.name, 'address', core.format_address(p.id, true), 'vat', p.vat)

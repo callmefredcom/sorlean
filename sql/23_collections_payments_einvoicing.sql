@@ -193,6 +193,8 @@ comment on column accounting.dunning_entry.amount_due is 'Overdue amount of the 
 comment on column accounting.dunning_entry.fee_entry_id is 'Journal entry of the reminder fee charged with this letter (set on one entry per letter).';
 comment on column accounting.dunning_entry.message_id is 'The letter posted on the party (comms.message).';
 create index on accounting.dunning_entry (dunning_id, run_on);
+create trigger dunning_entry_written_by_actions before insert or update or delete on accounting.dunning_entry for each row
+  execute function accounting.written_by_actions('Dunning history is written by accounting.dunning_run.');
 
 -- default letter when a level has no template
 create function accounting.dunning_default_body(p_seq int) returns text language sql immutable as $$
@@ -221,6 +223,7 @@ declare
   v_by_level jsonb := '{}';
 begin
   perform core.require('accounting', 'write');
+  perform accounting.require_company(p_company_id);
   if not exists (select 1 from accounting.dunning_level where company_id = p_company_id and active) then
     perform core.fail('dunning_not_configured', 'the company has no active dunning level',
                       'Create accounting.dunning_level rows (days overdue, fee, template) first.');
@@ -355,7 +358,7 @@ declare c bigint; n int := 0;
 begin
   for c in select distinct company_id from accounting.dunning_level where active order by 1 loop
     begin
-      perform accounting.dunning_run(c, current_date);
+      perform core.trust_begin(); perform accounting.dunning_run(c, current_date); perform core.trust_end();
       n := n + 1;
     exception when others then
       raise warning 'dunning run failed for company %: %', c, sqlerrm;
@@ -675,6 +678,48 @@ comment on column accounting.payment_batch_line.end_to_end_id is 'End-to-end ide
 comment on column accounting.payment_batch_line.iban is 'Creditor IBAN (credit transfer) or debtor IBAN (direct debit).';
 comment on column accounting.payment_batch_line.remittance is 'Unstructured remittance information, at most 140 characters (RmtInf/Ustrd).';
 create unique index on accounting.payment_batch_line (payment_id);
+create trigger payment_batch_line_written_by_actions before insert or update or delete on accounting.payment_batch_line for each row
+  execute function accounting.written_by_actions('Batch lines are frozen by accounting.payment_batch_generate; cancel the batch (payment_batch_cancel) and generate a new one.');
+
+-- a batch is created by accounting.payment_batch_generate; outside an action only a draft's execution date changes, and
+-- only a draft or cancelled batch can be deleted
+create function accounting.payment_batch_before() returns trigger language plpgsql as $$
+declare v_free constant text[] := '{execution_on,extra,updated_at,updated_by,search_vector}';
+begin
+  if core.in_action() or core.is_maintenance() then return coalesce(new, old); end if;
+  if tg_op = 'INSERT' then
+    perform core.fail('written_by_actions', 'a SEPA batch is created by accounting.payment_batch_generate', 'Call accounting.payment_batch_generate with the payments.');
+  elsif tg_op = 'DELETE' then
+    if old.state not in ('draft', 'cancelled') then
+      perform core.fail('batch_not_deletable', format('the batch is %s and stays on record', old.state), 'Cancel an exported batch first (payment_batch_cancel).');
+    end if;
+    return old;
+  elsif (to_jsonb(new) - v_free) is distinct from (to_jsonb(old) - v_free)
+        or (new.execution_on is distinct from old.execution_on and old.state <> 'draft') then
+    perform core.fail('written_by_actions', 'a SEPA batch is changed by its actions only (its execution date while draft excepted)', 'Cancel the batch and generate a new one.');
+  end if;
+  return new;
+end $$;
+create trigger payment_batch_before before insert or update or delete on accounting.payment_batch for each row execute function accounting.payment_batch_before();
+
+-- the frozen lines still add up to the batch totals and match their payments (amount, EUR, not cancelled)
+create function accounting.payment_batch_verify(p_batch_id bigint) returns void language plpgsql stable as $$
+declare b accounting.payment_batch; v_sum numeric; v_n int;
+begin
+  select * into b from accounting.payment_batch where id = p_batch_id;
+  select coalesce(sum(amount), 0), count(*) into v_sum, v_n from accounting.payment_batch_line where batch_id = p_batch_id;
+  if v_sum <> b.control_sum or v_n <> b.payment_count then
+    perform core.fail('batch_altered', format('the batch lines add up to %s in %s payments, the batch says %s in %s', v_sum, v_n, b.control_sum, b.payment_count),
+                      'Cancel the batch and generate a new one.');
+  end if;
+  if exists (select 1 from accounting.payment_batch_line l join accounting.payment p on p.id = l.payment_id
+              where l.batch_id = p_batch_id
+                and (p.amount <> l.amount or p.currency_id <> (select id from core.currency where code = 'EUR') or p.state = 'cancelled'
+                     or p.company_id <> b.company_id)) then
+    perform core.fail('batch_altered', 'a payment of the batch changed or was cancelled after the batch was made', 'Cancel the batch and generate a new one.');
+  end if;
+end $$;
+comment on function accounting.payment_batch_verify(bigint) is 'Raises batch_altered unless the lines of a SEPA batch add up to its control sum and count and every payment still has the amount on its line, in EUR, not cancelled.';
 
 create function accounting.payment_batch_generate(p_company_id bigint, p_journal_id bigint, p_payment_ids bigint[]) returns bigint
 language plpgsql set app.action = 'on' as $$
@@ -682,6 +727,8 @@ declare j accounting.journal; v_iban text; v_dir text; v_kind text; v_eur bigint
         v_batch bigint; v_name text; p record; v_acc record; v_mandate accounting.sepa_mandate; v_n int; v_dirs int;
 begin
   perform core.require('accounting', 'write');
+  perform accounting.require_company(p_company_id);
+  perform core.require_row('accounting.payment', x, 'write') from unnest(p_payment_ids) x;
   if coalesce(cardinality(p_payment_ids), 0) = 0 then perform core.fail('batch_empty', 'give at least one payment', null, 'payment_ids'); end if;
   select * into j from accounting.journal where id = p_journal_id and company_id = p_company_id;
   if not found or j.type <> 'bank' then
@@ -719,9 +766,15 @@ begin
     v_mandate := null;
     if v_kind = 'credit_transfer' then
       -- the vendor's account: the one on the payment, else its confirmed active account; an unconfirmed account is refused
+      if p.party_bank_account_id is not null
+         and not exists (select 1 from core.party_bank_account ba where ba.id = p.party_bank_account_id
+                           and core.account_holder(ba.party_id) = core.account_holder(p.party_id)) then
+        perform core.fail('bank_account_party', format('the bank account of the payment to %s belongs to another party', (select name from core.party where id = p.party_id)),
+                          'Use an account of the payee or of its company.', 'payment_ids');
+      end if;
       select ba.id, ba.account_number, b.bic, coalesce(ba.holder_name, pa.name) as holder, ba.trusted into v_acc
         from core.party_bank_account ba join core.party pa on pa.id = core.account_holder(p.party_id) left join core.bank b on b.id = ba.bank_id
-       where (ba.id = p.party_bank_account_id or (p.party_bank_account_id is null and core.account_holder(ba.party_id) = pa.id and ba.active))
+       where core.account_holder(ba.party_id) = pa.id and (ba.id = p.party_bank_account_id or (p.party_bank_account_id is null and ba.active))
        order by (ba.id = p.party_bank_account_id) desc, ba.trusted desc, ba.id desc limit 1;
     else
       select * into v_mandate from accounting.sepa_mandate
@@ -852,6 +905,7 @@ begin
     perform core.fail('batch_not_exportable', format('the batch is %s', b.state), 'Only draft or exported batches can be (re-)exported; the message id stays the same so a bank refuses a duplicate upload.');
   end if;
   if b.payment_count = 0 then perform core.fail('batch_empty', 'the batch has no payments'); end if;
+  perform accounting.payment_batch_verify(b.id);
   v_xml := accounting.payment_batch_xml(b.id);
   v_bytes := convert_to(v_xml, 'UTF8');
   v_file := b.message_id || case b.kind when 'credit_transfer' then '.pain001.xml' else '.pain008.xml' end;
@@ -864,7 +918,7 @@ begin
                     jsonb_build_object('name', b.name, 'file_name', v_file, 'control_sum', b.control_sum, 'count', b.payment_count), b.company_id);
   return jsonb_build_object('filename', v_file, 'content_type', 'application/xml', 'content', v_xml, 'attachment_id', v_att);
 end $$;
-comment on function accounting.payment_batch_export(bigint) is '@action Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit), store it as an attachment of the batch and mark it exported. Returns {filename, content_type, content, attachment_id}; upload the content to your bank. [when state in (draft, exported)]';
+comment on function accounting.payment_batch_export(bigint) is '@action Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit), store it as an attachment of the batch and mark it exported. Refused (batch_altered) when the lines no longer add up to the control sum or a payment changed since the batch was made. Returns {filename, content_type, content, attachment_id}; upload the content to your bank. [when state in (draft, exported)]';
 
 create function accounting.payment_batch_mark_sent(p_batch_id bigint) returns void language plpgsql set app.action = 'on' as $$
 begin
@@ -880,6 +934,7 @@ begin
   perform core.require_row('accounting.payment_batch', p_batch_id, 'write');
   select * into b from accounting.payment_batch where id = p_batch_id for update;
   if b.state not in ('exported','sent') then perform core.fail('batch_not_sent', 'only an exported or sent batch can be marked as done'); end if;
+  perform accounting.payment_batch_verify(b.id);
   -- payments still in draft are booked now, with the batch's execution date
   for v_id in select p.id from accounting.payment_batch_line l join accounting.payment p on p.id = l.payment_id where l.batch_id = b.id and p.state = 'draft' loop
     update accounting.payment set date = b.execution_on where id = v_id;
@@ -895,7 +950,7 @@ begin
   perform core.emit('accounting.payment_batch.done', 'accounting.payment_batch', b.id, jsonb_build_object('name', b.name, 'posted', n), b.company_id);
   return n;
 end $$;
-comment on function accounting.payment_batch_done(bigint) is '@action Confirm that the bank executed the batch: draft payments of the batch are posted at the execution date, and mandates move on (FRST becomes RCUR; OOFF and FNAL mandates are used up). Returns the number of payments posted. [when state in (exported, sent)]';
+comment on function accounting.payment_batch_done(bigint) is '@action Confirm that the bank executed the batch: draft payments of the batch are posted at the execution date (after the same check as the export), and mandates move on (FRST becomes RCUR; OOFF and FNAL mandates are used up). Returns the number of payments posted. [when state in (exported, sent)]';
 
 create function accounting.payment_batch_cancel(p_batch_id bigint) returns void language plpgsql set app.action = 'on' as $$
 begin

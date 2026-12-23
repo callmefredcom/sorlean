@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — accounting
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -5000,8 +5000,10 @@ paths:
       tags:
       - accounting
       summary: Approve a draft vendor bill for posting (needed above the company's bill_approval_threshold)
-      description: 'Approve a draft vendor bill for posting (needed above the company''s bill_approval_threshold). Someone
-        other than who entered it, with accounting admin rights; a bill whose total changes afterwards needs approving again.
+      description: 'Approve a draft vendor bill for posting (needed above the company''s bill_approval_threshold). A person
+        with accounting admin rights who did not enter the bill or its lines, directly or through one of their agents; agents
+        do not approve. The approval covers the party, currency, total and product lines: a bill changed in any of them needs
+        approving again.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -5059,9 +5061,10 @@ paths:
       - accounting
       summary: Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how
       description: 'Why draft entries, invoices or bills cannot be posted yet, each with the field to fix and how: no party,
-        a negative total, no line, a locked period, unbalanced lines, an archived account, and the vendor bill controls (approval,
-        a duplicate invoice number, the three-way match with the purchase order). The same checks, in the same order, as accounting_journal_entry_post.
-        One row per problem; none means the entry can be posted. Read-only.
+        a negative total, no line (no product line on an invoice), a locked period, unbalanced lines, an archived account,
+        and the vendor bill controls (approval, a duplicate invoice number, the three-way match with the purchase order).
+        The same checks, in the same order, as accounting_journal_entry_post. One row per problem; none means the entry can
+        be posted. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -6055,8 +6058,9 @@ paths:
       tags:
       - accounting
       summary: Confirm that the bank executed the batch
-      description: 'Confirm that the bank executed the batch: draft payments of the batch are posted at the execution date,
-        and mandates move on (FRST becomes RCUR; OOFF and FNAL mandates are used up). Returns the number of payments posted.
+      description: 'Confirm that the bank executed the batch: draft payments of the batch are posted at the execution date
+        (after the same check as the export), and mandates move on (FRST becomes RCUR; OOFF and FNAL mandates are used up).
+        Returns the number of payments posted.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -6117,7 +6121,8 @@ paths:
       - accounting
       summary: Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit),…
       description: 'Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit),
-        store it as an attachment of the batch and mark it exported. Returns {filename, content_type, content, attachment_id};
+        store it as an attachment of the batch and mark it exported. Refused (batch_altered) when the lines no longer add
+        up to the control sum or a payment changed since the batch was made. Returns {filename, content_type, content, attachment_id};
         upload the content to your bank.
 
 
@@ -7453,10 +7458,11 @@ paths:
       tags:
       - accounting
       summary: Reconcile a bank statement line
-      description: 'Reconcile a bank statement line: either link it to an already-posted payment (pass that payment''s bank
-        journal line), or book it against open invoice/bill lines (pass their receivable/payable journal lines), sending any
-        remainder to a write-off account. Works for foreign-currency bank accounts and foreign-currency invoices; exchange
-        differences are posted automatically. Returns the journal entry id.
+      description: 'Reconcile a bank statement line: either link it to already-posted payments (pass their bank journal lines:
+        they must add up to the statement line and not be reconciled with another one), or book it against open invoice/bill
+        lines (pass their receivable/payable journal lines), sending any remainder to a write-off account. Works for foreign-currency
+        bank accounts and foreign-currency invoices; exchange differences are posted automatically. Returns the journal entry
+        id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -7488,6 +7494,7 @@ paths:
                   type: integer
                   format: int64
                   description: Optional.
+                  x-references: accounting.account
               required:
               - line_id
       responses:
@@ -9978,6 +9985,7 @@ paths:
       - accounting
       summary: List asset depreciations
       description: 'One line of an asset''s depreciation schedule, built by accounting.asset_confirm and posted by accounting.asset_post_depreciation.
+        Written by the asset actions only.
 
 
         Returns a page of accounting.asset_depreciation rows (table), filtered by the query parameters, restricted to what
@@ -10993,7 +11001,8 @@ paths:
         computed by the server.
 
 
-        `is_reconciled` cannot be set here: Set when the line has been matched.'
+        `journal_entry_id` cannot be set here: Entry the line is reconciled with (accounting.statement_line_reconcile, matching_rule_apply;
+        cleared by bank_line_unreconcile). `is_reconciled` cannot be set here: Set when the line has been matched.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -11103,6 +11112,222 @@ paths:
       - accounting
       summary: Delete a bank statement line
       description: Deletes a accounting.bank_statement_line row. Refused with 409 while other rows reference it; documents
+        with history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/bank_statement_links:
+    get:
+      operationId: accounting_bank_statement_link_list
+      tags:
+      - accounting
+      summary: List bank statement links
+      description: 'Every entry a reconciled bank statement line stands for: the payments it links (one bank debit can settle
+        several) or the entry booked for it. An entry belongs to one statement line. Written by the reconciliation actions
+        only.
+
+
+        Returns a page of accounting.bank_statement_link rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: statement_line_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where statement_line_id equals this value.
+      - name: journal_entry_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where journal_entry_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountingBankStatementLink'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: accounting_bank_statement_link_create
+      tags:
+      - accounting
+      summary: Create a bank statement link
+      description: Creates a accounting.bank_statement_link row. Omitted fields take their defaults; read-only fields are
+        computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AccountingBankStatementLinkInput'
+              - type: object
+                required:
+                - company_id
+                - statement_line_id
+                - journal_entry_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBankStatementLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /accounting/bank_statement_links/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: accounting_bank_statement_link_get
+      tags:
+      - accounting
+      summary: Get a bank statement link
+      description: Returns one accounting.bank_statement_link row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBankStatementLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: accounting_bank_statement_link_update
+      tags:
+      - accounting
+      summary: Update a bank statement link
+      description: Changes the given fields of a accounting.bank_statement_link row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingBankStatementLinkInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingBankStatementLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: accounting_bank_statement_link_delete
+      tags:
+      - accounting
+      summary: Delete a bank statement link
+      description: Deletes a accounting.bank_statement_link row. Refused with 409 while other rows reference it; documents
         with history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -12533,7 +12758,8 @@ paths:
       tags:
       - accounting
       summary: List deferral lines
-      description: 'One month of a deferral''s recognition, posted by accounting.deferral_post.
+      description: 'One month of a deferral''s recognition, posted by accounting.deferral_post. Written by the deferral actions
+        only.
 
 
         Returns a page of accounting.deferral_line rows (table), filtered by the query parameters, restricted to what the
@@ -14782,16 +15008,21 @@ paths:
         by the server.
 
 
-        `state` cannot be set here: draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft. `posted_at`
-        cannot be set here: When the entry was posted (validated): the ValidDate of the French audit file. Cleared when it
-        is put back to draft. `approved_by` cannot be set here: Who approved the vendor bill for posting (accounting.journal_entry_approve),
-        needed above the company''s bill_approval_threshold. `approved_at` cannot be set here: When the vendor bill was approved.
-        `approved_total` cannot be set here: The total the approval covers: a bill changed afterwards needs approving again.
-        `integrity_seq` cannot be set here: Position of the entry in its journal''s hash chain (1 for the first), in posting
-        order. `previous_hash` cannot be set here: Hash of the entry this one chains from (empty for the first of the chain).
-        `posted_by` cannot be set here: User who posted the entry, a person or an agent (empty when a job posted it). Cleared
-        when it is put back to draft. `posted_principal_id` cannot be set here: When an agent posted the entry, the person
-        who answered for it at the time (core.app_user.principal_id). Cleared when it is put back to draft.'
+        `state` cannot be set here: draft -> posted (accounting.journal_entry_post) -> cancelled or back to draft. `name`
+        cannot be set here: Document number, assigned from the journal sequence when posted; an entry put back to draft keeps
+        it. `integrity_hash` cannot be set here: SHA-256 of the previous entry''s hash, the number, the date and every line
+        (account:debit:credit), set when posted in a hash-chained journal. `posted_at` cannot be set here: When the entry
+        was posted (validated): the ValidDate of the French audit file. Cleared when it is put back to draft. `approved_by`
+        cannot be set here: Who approved the vendor bill for posting (accounting.journal_entry_approve), needed above the
+        company''s bill_approval_threshold. `approved_at` cannot be set here: When the vendor bill was approved. `approved_total`
+        cannot be set here: The total the approval covers: a bill changed afterwards needs approving again. `integrity_seq`
+        cannot be set here: Position of the entry in its journal''s hash chain (1 for the first), in posting order. `previous_hash`
+        cannot be set here: Hash of the entry this one chains from (empty for the first of the chain). `posted_by` cannot
+        be set here: User who posted the entry, a person or an agent (empty when a job posted it). Cleared when it is put
+        back to draft. `posted_principal_id` cannot be set here: When an agent posted the entry, the person who answered for
+        it at the time (core.app_user.principal_id). Cleared when it is put back to draft. `approved_fingerprint` cannot be
+        set here: What the approval covers (accounting.bill_fingerprint: party, currency, total and product lines): a bill
+        changed afterwards needs approving again.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -15563,7 +15794,7 @@ paths:
       - accounting
       summary: List lease lines
       description: 'One month of a lease: the payment, the interest accrued on the liability and the principal repaid, posted
-        by accounting.lease_post.
+        by accounting.lease_post. Written by the lease actions only.
 
 
         Returns a page of accounting.lease_line rows (table), filtered by the query parameters, restricted to what the user
@@ -18853,7 +19084,8 @@ paths:
         the server.
 
 
-        `state` cannot be set here: draft -> posted (accounting.payment_post) -> cancelled.'
+        `state` cannot be set here: draft -> posted (accounting.payment_post) -> cancelled. Once posted, only the memo and
+        the check number change.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -19585,7 +19817,7 @@ paths:
       - accounting
       summary: List provision movements
       description: 'A change in a provision: recognised, increased, released (no longer needed) or used (the obligation paid),
-        with its entry.
+        with its entry. Written by the provision actions only.
 
 
         Returns a page of accounting.provision_movement rows (table), filtered by the query parameters, restricted to what
@@ -24124,6 +24356,7 @@ components:
     AccountingAssetDepreciation:
       type: object
       description: One line of an asset's depreciation schedule, built by accounting.asset_confirm and posted by accounting.asset_post_depreciation.
+        Written by the asset actions only.
       properties:
         id:
           type: integer
@@ -24836,7 +25069,10 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: Entry the line is reconciled with (accounting.statement_line_reconcile, matching_rule_apply; cleared
+            by bank_line_unreconcile). Id of a accounting.journal_entry row.
+          readOnly: true
+          x-changed-by: action
         is_reconciled:
           type: boolean
           description: Set when the line has been matched.
@@ -24932,13 +25168,6 @@ components:
             none; unique per journal, so a file imported twice adds nothing.
         details:
           description: Details.
-        journal_entry_id:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
         statement_id:
           type:
           - integer
@@ -24954,6 +25183,81 @@ components:
           description: 'Structured payment reference found on the transaction: a Belgian structured communication (OGM/VCS)
             as its 12 digits, or an ISO 11649 creditor reference (RF...) compact and upper-case. Both are checked (mod 97)
             before they are stored.'
+    AccountingBankStatementLink:
+      type: object
+      description: 'Every entry a reconciled bank statement line stands for: the payments it links (one bank debit can settle
+        several) or the entry booked for it. An entry belongs to one statement line. Written by the reconciliation actions
+        only.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        statement_line_id:
+          type: integer
+          format: int64
+          x-references: accounting.bank_statement_line
+          description: Id of a accounting.bank_statement_line row.
+        journal_entry_id:
+          type: integer
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
+    AccountingBankStatementLinkInput:
+      type: object
+      description: Writable fields of accounting.bank_statement_link.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        company_id:
+          type: integer
+          format: int64
+          x-references: core.company
+          description: Id of a core.company row.
+        statement_line_id:
+          type: integer
+          format: int64
+          x-references: accounting.bank_statement_line
+          description: Id of a accounting.bank_statement_line row.
+        journal_entry_id:
+          type: integer
+          format: int64
+          x-references: accounting.journal_entry
+          description: Id of a accounting.journal_entry row.
     AccountingBook:
       type: object
       description: 'An adjustment book (e.g. IFRS): its journals (accounting.journal.book_id) hold the adjustments that turn
@@ -25731,7 +26035,8 @@ components:
           default: days
     AccountingDeferralLine:
       type: object
-      description: One month of a deferral's recognition, posted by accounting.deferral_post.
+      description: One month of a deferral's recognition, posted by accounting.deferral_post. Written by the deferral actions
+        only.
       properties:
         id:
           type: integer
@@ -27002,7 +27307,9 @@ components:
           type:
           - string
           - 'null'
-          description: Document number, assigned from the journal sequence when posted.
+          description: Document number, assigned from the journal sequence when posted; an entry put back to draft keeps it.
+          readOnly: true
+          x-changed-by: action
         ref:
           type:
           - string
@@ -27171,6 +27478,8 @@ components:
           - 'null'
           description: SHA-256 of the previous entry's hash, the number, the date and every line (account:debit:credit), set
             when posted in a hash-chained journal.
+          readOnly: true
+          x-changed-by: action
         posted_at:
           type:
           - string
@@ -27257,6 +27566,14 @@ components:
             Cleared when it is put back to draft. Id of a core.app_user row.
           readOnly: true
           x-changed-by: action
+        approved_fingerprint:
+          type:
+          - string
+          - 'null'
+          description: 'What the approval covers (accounting.bill_fingerprint: party, currency, total and product lines):
+            a bill changed afterwards needs approving again.'
+          readOnly: true
+          x-changed-by: action
     AccountingJournalEntryInput:
       type: object
       description: Writable fields of accounting.journal_entry.
@@ -27285,11 +27602,6 @@ components:
           - vendor_receipt
           description: Type; see the allowed values.
           default: entry
-        name:
-          type:
-          - string
-          - 'null'
-          description: Document number, assigned from the journal sequence when posted.
         ref:
           type:
           - string
@@ -27413,12 +27725,6 @@ components:
           - 'null'
           format: date-time
           description: When it was sent.
-        integrity_hash:
-          type:
-          - string
-          - 'null'
-          description: SHA-256 of the previous entry's hash, the number, the date and every line (account:debit:credit), set
-            when posted in a hash-chained journal.
         reverse_on:
           type:
           - string
@@ -28123,7 +28429,7 @@ components:
     AccountingLeaseLine:
       type: object
       description: 'One month of a lease: the payment, the interest accrued on the liability and the principal repaid, posted
-        by accounting.lease_post.'
+        by accounting.lease_post. Written by the lease actions only.'
       properties:
         id:
           type: integer
@@ -28782,7 +29088,8 @@ components:
           - draft
           - posted
           - cancelled
-          description: draft -> posted (accounting.payment_post) -> cancelled.
+          description: draft -> posted (accounting.payment_post) -> cancelled. Once posted, only the memo and the check number
+            change.
           readOnly: true
           x-changed-by: action
         journal_entry_id:
@@ -30456,7 +30763,7 @@ components:
     AccountingProvisionMovement:
       type: object
       description: 'A change in a provision: recognised, increased, released (no longer needed) or used (the obligation paid),
-        with its entry.'
+        with its entry. Written by the provision actions only.'
       properties:
         id:
           type: integer

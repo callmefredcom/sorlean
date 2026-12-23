@@ -54,7 +54,7 @@ create table core.llm_call (
   error_code     text,
   cost           numeric
 );
-comment on table core.llm_call is 'Append-only log of the AI assistant''s language-model calls, one row per HTTP call to a provider (retries included): which feature asked, model, provider-reported token usage, latency, outcome and cost. Written only by the gateway through core.llm_log; users read their own calls, administrators everyone''s.';
+comment on table core.llm_call is 'Append-only log of the AI assistant''s language-model calls, one row per HTTP call to a provider (retries included): which feature asked, model, provider-reported token usage, latency, outcome and cost. Written only by the gateway through core.llm_log; users read their own calls, administrators everyone''s. | flags: append-only';
 comment on column core.llm_call.user_id is 'User whose request made the call (server set from the authenticated request).';
 comment on column core.llm_call.feature is 'assistant.sql = question to SQL, assistant.answer = summary of the result rows, assistant.ingest = reading a receipt or bill image, assistant.workflow = drafting a workflow from a sentence.';
 comment on column core.llm_call.provider is 'groq, huggingface, or huggingface/<provider> when the router names the provider it used.';

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — web
-  version: 0.2.0
+  version: 0.3.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -1538,6 +1538,133 @@ paths:
                 type: object
                 properties:
                   result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/survey_invite:
+    post:
+      operationId: web_survey_invite
+      tags:
+      - web
+      summary: Open a response to a survey for one participant (an e-mail address, a party, optionally linked to a record…
+      description: 'Open a response to a survey for one participant (an e-mail address, a party, optionally linked to a record
+        such as an applicant). Returns {response_id, token}: the token, which the participant answers with (web.survey_submit),
+        is given here only.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.survey_invite
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                survey_id:
+                  type: integer
+                  format: int64
+                  description: Id of the survey.
+                  x-references: web.survey
+                email:
+                  type: string
+                  description: Optional.
+                party_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.party
+                entity:
+                  type: string
+                  description: Optional.
+                entity_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+              required:
+              - survey_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /web/actions/survey_link:
+    post:
+      operationId: web_survey_link
+      tags:
+      - web
+      summary: The access token of a survey, for the link of a survey with access token
+      description: 'The access token of a survey, for the link of a survey with access token. For those who may change the
+        survey.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: web.survey_link
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                survey_id:
+                  type: integer
+                  format: int64
+                  description: Id of the survey.
+                  x-references: web.survey
+              required:
+              - survey_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type:
+                    - string
+                    - 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5292,6 +5419,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where published_version_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -7186,6 +7320,13 @@ paths:
           type: integer
           format: int64
         description: Only rows where country_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/Order'
       - $ref: '#/components/parameters/Limit'
@@ -9495,7 +9636,8 @@ components:
           type:
           - string
           - 'null'
-          description: Password hash.
+          description: crypt() hash of the password of a page with visibility password; never returned by the API.
+          writeOnly: true
         is_published:
           type: boolean
           description: Set by web.page_publish / web.page_unpublish.
@@ -9537,6 +9679,15 @@ components:
           format: int64
           x-references: web.page_version
           description: The frozen version visitors see (server set; see web.live_page). Id of a web.page_version row.
+          readOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company of the page''s site (server set): the page is seen within that company only. Id of a core.company
+            row.'
           readOnly: true
     WebPageInput:
       type: object
@@ -9588,7 +9739,8 @@ components:
           type:
           - string
           - 'null'
-          description: Password hash.
+          description: crypt() hash of the password of a page with visibility password; never returned by the API.
+          writeOnly: true
         publish_at:
           type:
           - string
@@ -10299,7 +10451,9 @@ components:
           description: Certification template.
         access_token:
           type: string
-          description: Secret token giving link-based access to this row.
+          description: Secret of the link of a survey with access token; never returned by the API (web.survey_link gives
+            it to those who may change the survey).
+          writeOnly: true
         owner_id:
           type:
           - integer
@@ -10432,7 +10586,9 @@ components:
           description: Certification template.
         access_token:
           type: string
-          description: Secret token giving link-based access to this row.
+          description: Secret of the link of a survey with access token; never returned by the API (web.survey_link gives
+            it to those who may change the survey).
+          writeOnly: true
         owner_id:
           type:
           - integer
@@ -10662,7 +10818,9 @@ components:
           description: E-mail address.
         token:
           type: string
-          description: Token.
+          description: Secret the participant answers with (web.survey_submit); never returned by the API (web.survey_invite
+            returns it once).
+          writeOnly: true
         state:
           type: string
           enum:
@@ -10732,7 +10890,9 @@ components:
           description: E-mail address.
         token:
           type: string
-          description: Token.
+          description: Secret the participant answers with (web.survey_submit); never returned by the API (web.survey_invite
+            returns it once).
+          writeOnly: true
         answers:
           description: Answers.
         score_percent:
@@ -10831,7 +10991,9 @@ components:
           description: Id of a web.site row.
         token:
           type: string
-          description: Token.
+          description: 'Secret the visitor''s browser keeps: it proves the cart and the visits are theirs; never returned
+            by the API.'
+          writeOnly: true
         party_id:
           type:
           - integer
@@ -10868,6 +11030,15 @@ components:
           type: integer
           description: Visit count.
           default: 1
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company of the visitor''s site (server set): the visitor is seen within that company only. Id of a
+            core.company row.'
+          readOnly: true
     WebVisitorInput:
       type: object
       description: Writable fields of web.visitor.
@@ -10883,7 +11054,9 @@ components:
           description: Id of a web.site row.
         token:
           type: string
-          description: Token.
+          description: 'Secret the visitor''s browser keeps: it proves the cart and the visits are theirs; never returned
+            by the API.'
+          writeOnly: true
         party_id:
           type:
           - integer

@@ -125,12 +125,19 @@ grant execute on function core.signin_start(text, text), core.signin_consume(tex
 -- work in. The gateway then mails the first sign-in link (POST /auth/invitations). Administrators act within their own
 -- companies only: they invite into them, and manage users who belong to them.
 
+create function core.user_manageable(p_user_id bigint) returns boolean language sql stable security definer set search_path = core, pg_temp as $$
+  select exists (select 1 from core.app_user u
+                  where u.id = p_user_id and u.kind not in ('system', 'public')
+                    and (u.company_id = any(core.company_ids())
+                         or exists (select 1 from core.user_company uc where uc.user_id = u.id and uc.company_id = any(core.company_ids()))))
+$$;
+comment on function core.user_manageable(bigint) is 'True when the user belongs to one of the current request''s companies (home company or a company they work in) and is a person or an agent, never the system or public user: whom an administrator may manage.';
+
 create function core.manageable_user(p_user_id bigint) returns core.app_user language plpgsql stable as $$
-declare u core.app_user; v_mine bigint[] := core.company_ids();
+declare u core.app_user;
 begin
   select * into u from core.app_user where id = p_user_id;
-  if not found or u.kind in ('system', 'public')
-     or not (u.company_id = any(v_mine) or exists (select 1 from core.user_company uc where uc.user_id = u.id and uc.company_id = any(v_mine))) then
+  if not found or not core.user_manageable(p_user_id) then
     perform core.fail('not_found', 'user not found', null, 'user_id');
   end if;
   return u;
@@ -235,3 +242,46 @@ begin
   return p_principal_id;
 end $$;
 comment on function core.user_set_principal(bigint, bigint) is '@action Set the person who answers for an agent (administrators, for users of their own companies): an active member of staff, or null to clear it. From the agent''s next request, every change it makes records them in core.audit_log.principal_id next to the agent (user_id) and the key (credential_id). The agent keeps its own roles.';
+
+-- The same rules hold for direct writes (DELETE /core/user_roles, PATCH /core/app_users): nobody removes their own
+-- administrator role or deactivates themselves; the actions above check it too, and say so first.
+create function core.own_access_guard() returns trigger language plpgsql as $$
+begin
+  if core.in_action() or core.is_maintenance() or core.is_trusted() or core.uid() is null then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_table_name = 'user_role' then
+    if old.user_id = core.uid() and exists (select 1 from core.role r where r.id = old.role_id and r.code = 'admin')
+       and (tg_op = 'DELETE' or new.user_id is distinct from old.user_id or new.role_id is distinct from old.role_id) then
+      perform core.fail('own_admin_role', 'you cannot remove your own administrator role', 'Ask another administrator to do it.', 'role_id');
+    end if;
+  elsif old.id = core.uid() and old.active and (tg_op = 'DELETE' or not new.active) then
+    perform core.fail('own_account', 'you cannot deactivate yourself', 'Ask another administrator to do it.', 'active');
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+comment on function core.own_access_guard() is 'Trigger: refuses removing one''s own administrator role (core.user_role) and deactivating or deleting oneself (core.app_user), outside the actions that check it themselves.';
+create trigger own_access_guard before update or delete on core.user_role for each row execute function core.own_access_guard();
+create trigger own_access_guard before update of active or delete on core.app_user for each row execute function core.own_access_guard();
+
+-- What a user is (kind) is set when the user is created, never 'system' through the API, and a user is a person of the
+-- caller's own contacts. Declared stable so it runs as the writer: the API's roles (erp_api and its profile roles)
+-- are held to it, the schema's own code and the owner's sessions are not.
+create function core.app_user_guard() returns trigger language plpgsql stable as $$
+begin
+  if core.in_action() or core.is_trusted() or not pg_has_role(current_user, 'erp_api', 'member')
+     or (select rolsuper or rolbypassrls from pg_roles where rolname = current_user) then
+    return new;
+  end if;
+  if (tg_op = 'INSERT' and new.kind = 'system') or (tg_op = 'UPDATE' and new.kind is distinct from old.kind) then
+    perform core.fail('user_kind_fixed', 'a user''s kind is chosen when the user is created, and is never system',
+                      'Create a new user of the kind needed.', 'kind');
+  end if;
+  if (tg_op = 'INSERT' or new.party_id is distinct from old.party_id)
+     and not exists (select 1 from core.party p where p.id = new.party_id) then   -- read with the writer's rights
+    perform core.fail('party_not_found', 'the user''s person must be one of your contacts', null, 'party_id');
+  end if;
+  return new;
+end $$;
+comment on function core.app_user_guard() is 'Trigger: through the API, a user''s kind is set at creation and never to system, and their person (party_id) is a contact the writer can see.';
+create trigger app_user_guard before insert or update of kind, party_id on core.app_user for each row execute function core.app_user_guard();

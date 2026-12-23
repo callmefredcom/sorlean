@@ -27,7 +27,7 @@ class Req:
 
 
 app = object.__new__(g.App)   # client_ip needs no database
-app.trust_proxy, app.trust_cloudflare = True, True
+app.trust_proxy, app.trust_cloudflare, app.proxy_hops = True, True, 1
 ip = lambda req: g.App.client_ip(app, req)
 
 ok(ip(Req("203.0.113.7, 172.70.1.2", "203.0.113.7")) == "203.0.113.7", "a visitor behind Cloudflare is known by CF-Connecting-IP")

@@ -158,6 +158,42 @@ begin
 end $$;
 update core.party_bank_account set holder_name = 'Good Supplier B.V.' where id = :nl_acc;
 select pg_temp.eq((select trusted from core.party_bank_account where id = :nl_acc), true, 'sepa: renaming the holder keeps the confirmation');
+
+-- batch lines are frozen by payment_batch_generate: the file is built from them and checked against the batch and its payments
+insert into accounting.payment (id, direction, counterparty_kind, party_id, amount, currency_id, journal_id, memo) overriding system value values
+  (914, 'outbound', 'supplier', 902, 410, 1, 3, 'Bill 2026/0044');
+select set_config('app.user_id', :'acct', false) \g /dev/null
+select accounting.payment_batch_generate(1, 3, '{914}') as frozen_batch \gset
+select pg_temp.fails(format('update accounting.payment_batch_line set iban = %L where batch_id = %s', 'BE68539007547034', :frozen_batch), 'written_by_actions', 'sepa: a batch line''s IBAN cannot be changed');
+select pg_temp.fails(format('update accounting.payment_batch_line set amount = 1 where batch_id = %s', :frozen_batch), 'written_by_actions', 'sepa: nor its amount');
+select pg_temp.fails(format('delete from accounting.payment_batch_line where batch_id = %s', :frozen_batch), 'written_by_actions', 'sepa: nor a line removed');
+select pg_temp.fails(format('update accounting.payment_batch set control_sum = 1 where id = %s', :frozen_batch), 'written_by_actions', 'sepa: nor the control sum');
+update accounting.payment set amount = 4100 where id = 914;
+select pg_temp.fails(format('select accounting.payment_batch_export(%s)', :frozen_batch), 'batch_altered', 'sepa: a payment changed after batching is not exported');
+update accounting.payment set amount = 410 where id = 914;
+update accounting.payment_batch set execution_on = current_date + 3 where id = :frozen_batch;
+select pg_temp.eq((select accounting.payment_batch_export(:frozen_batch) ->> 'filename') like '%.pain001.xml', true, 'sepa: as batched, it exports, a draft''s execution date moved');
+select pg_temp.fails(format('delete from accounting.payment_batch where id = %s', :frozen_batch), 'batch_not_deletable', 'sepa: an exported batch is kept');
+select accounting.payment_batch_cancel(:frozen_batch) \g /dev/null
+select pg_temp.eq((select count(*) from accounting.payment_batch_line where batch_id = :frozen_batch), 0::bigint, 'sepa: cancelling the batch releases its payments');
+select set_config('app.user_id', '1', false) \g /dev/null
+
+-- another company's accountant reaches none of this company's ledger, batches, dunning or rates
+insert into core.party (name, kind, company_id) values ('Other Accountant', 'person', 2) returning id as other_p \gset
+insert into core.app_user (login, party_id, kind, company_id) values ('other.accountant', :other_p, 'internal', 2) returning id as other_acct \gset
+insert into core.user_role (user_id, role_id) select :other_acct, id from core.role where code = 'accountant';
+insert into core.user_company (user_id, company_id) values (:other_acct, 2) on conflict do nothing;
+select array_agg(id) as acme_lines from (select l.id from accounting.journal_line l join accounting.journal_entry m on m.id = l.journal_entry_id
+                                          where l.company_id = 1 and m.state = 'posted' and l.account_id = 1 order by l.id limit 2) x \gset
+select set_config('app.user_id', :'other_acct', false), set_config('app.company_ids', '2', false) \g /dev/null
+select pg_temp.fails(format('select accounting.reconcile(%L)', :'acme_lines'), 'not_found', 'companies: lines of another company are not reconciled');
+select pg_temp.fails(format('select accounting.unreconcile(%L)', :'acme_lines'), 'not_found', 'companies: nor unreconciled');
+select pg_temp.fails($$select accounting.payment_batch_generate(1, 3, '{914}')$$, 'not_found', 'companies: nor batched');
+select pg_temp.fails($$select accounting.dunning_run(1, '2026-10-21')$$, 'not_found', 'companies: nor dunned');
+select pg_temp.fails($$select core.set_rates('{"USD": 9}', '2026-10-21', 1)$$, 'not_found', 'companies: nor given exchange rates');
+select pg_temp.fails($$select accounting.revalue_open_items(1, '2026-10-21')$$, 'not_found', 'companies: nor revalued');
+select pg_temp.fails($$select accounting.transaction_done(1001)$$, 'not_found', 'companies: nor their online payments confirmed');
+select set_config('app.user_id', '1', false), set_config('app.company_ids', '1', false) \g /dev/null
 update core.party_bank_account set account_number = 'BE68539007547034' where id = :nl_acc;
 select pg_temp.eq((select trusted from core.party_bank_account where id = :nl_acc), false, 'sepa: a changed IBAN must be confirmed again');
 

@@ -17,11 +17,13 @@ Webhooks (core.webhook_delivery): POST the event as JSON with
     X-Sorlean-Timestamp   unix seconds
     X-Sorlean-Signature   sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" with the webhook's secret>
 Any 2xx is a success; anything else (redirects included) or no answer within 10 seconds is a failed attempt. Endpoints
-on private, loopback or link-local addresses are refused unless SORLEAN_WEBHOOK_ALLOW_PRIVATE=1.
+that resolve to any address not on the public internet (private, loopback, link-local, shared 100.64.0.0/10, unique local
+IPv6...) are refused unless SORLEAN_WEBHOOK_ALLOW_PRIVATE=1. The host name is resolved once per delivery and the request
+goes to the address that was checked, with the Host header and the TLS certificate check still on the name.
 
 E-mail (comms.delivery, channel email): through server/mailer.py (SORLEAN_EMAIL_PROVIDER). Not retried automatically.
 """
-import hashlib, hmac, html, ipaddress, json, os, socket, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import hashlib, hmac, html, http.client, ipaddress, json, os, socket, ssl, sys, threading, time, urllib.parse
 
 try:
     from . import mailer as mailer_mod
@@ -36,39 +38,92 @@ def log(msg):
     print(f"[worker] {msg}", file=sys.stderr, flush=True)
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **kw):   # a redirect is an answer, not a delivery
-        return None
-
-
-def _opener():
-    return urllib.request.build_opener(NoRedirect).open
+def resolve_endpoint(url, env=os.environ):
+    """(addresses, None) when the URL may be called, else (None, why): http(s) only, and every address the name
+    resolves to is on the public internet (not private, loopback, link-local, shared 100.64.0.0/10, unique local
+    fc00::/7, reserved...: the cloud metadata service, the database, a private service on the same network) unless
+    SORLEAN_WEBHOOK_ALLOW_PRIVATE=1. The name is resolved once: deliver() connects to these very addresses."""
+    u = urllib.parse.urlsplit(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        return None, "only http and https endpoints are called"
+    try:
+        port = u.port or (443 if u.scheme == "https" else 80)
+        infos = socket.getaddrinfo(u.hostname, port, proto=socket.IPPROTO_TCP)
+    except (OSError, ValueError):
+        return None, f"{u.hostname} does not resolve"
+    addrs = list(dict.fromkeys(a[4][0].split("%")[0] for a in infos))
+    if not addrs:
+        return None, f"{u.hostname} does not resolve"
+    if env.get("SORLEAN_WEBHOOK_ALLOW_PRIVATE") != "1":
+        for a in addrs:
+            ip = ipaddress.ip_address(a)
+            ip = getattr(ip, "ipv4_mapped", None) or ip
+            if not ip.is_global or ip.is_multicast:
+                return None, f"{u.hostname} resolves to a non-public address"
+    return addrs, None
 
 
 def public_endpoint(url, env=os.environ):
-    """None when the URL may be called, else why not: http(s) only, and no private, loopback or link-local address
-    (the cloud metadata service, the database, an admin panel on the same network) unless explicitly allowed."""
+    """None when the URL may be called, else why not (resolve_endpoint)."""
+    return resolve_endpoint(url, env)[1]
+
+
+class Pinned:
+    """An http.client connection to addresses already checked: the Host header, TLS SNI and certificate check still
+    use the URL's host name, but the socket goes to one of these addresses and the name is never resolved again."""
+    def __init__(self, host, port=None, addresses=(), **kw):
+        super().__init__(host, port, **kw)
+        self.addresses = addresses
+        self._create_connection = self.pinned_connection
+
+    def pinned_connection(self, address, timeout=None, source_address=None):
+        error = None
+        for a in self.addresses:
+            try:
+                return socket.create_connection((a, address[1]), timeout, source_address)
+            except OSError as e:
+                error = e
+        raise error or OSError(f"no address for {address[0]}")
+
+
+class PinnedHTTP(Pinned, http.client.HTTPConnection):
+    pass
+
+
+class PinnedHTTPS(Pinned, http.client.HTTPSConnection):
+    pass
+
+
+def deliver(url, body, headers, env=os.environ, context=None):
+    """POST body to url, connecting only to the addresses resolve_endpoint checked. Returns (status, error): any
+    answer that is not 2xx (a redirect is an answer, not a delivery: it is never followed) carries its body or reason
+    as the error; no answer at all has no status."""
+    addrs, error = resolve_endpoint(url, env)
+    if error:
+        return None, error
     u = urllib.parse.urlsplit(url)
-    if u.scheme not in ("http", "https") or not u.hostname:
-        return "only http and https endpoints are called"
-    if env.get("SORLEAN_WEBHOOK_ALLOW_PRIVATE") == "1":
-        return None
+    path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+    if u.scheme == "https":
+        conn = PinnedHTTPS(u.hostname, u.port, addresses=addrs, timeout=TIMEOUT, context=context or ssl.create_default_context())
+    else:
+        conn = PinnedHTTP(u.hostname, u.port, addresses=addrs, timeout=TIMEOUT)
     try:
-        addrs = {a[4][0] for a in socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80), proto=socket.IPPROTO_TCP)}
-    except OSError:
-        return f"{u.hostname} does not resolve"
-    for a in addrs:
-        ip = ipaddress.ip_address(a.split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
-            return f"{u.hostname} resolves to a non-public address"
-    return None
+        conn.request("POST", path, body=body, headers=headers)
+        r = conn.getresponse()
+        if 200 <= r.status < 300:
+            return r.status, None
+        return r.status, (r.read(300) or b"").decode("utf-8", "replace") or r.reason
+    except Exception as e:   # unreachable, refused, timed out, a certificate that does not match: no status
+        return None, f"{type(e).__name__}: {str(e)[:200]}"
+    finally:
+        conn.close()
 
 
 def sign(secret, timestamp, body):
     return "sha256=" + hmac.new((secret or "").encode(), f"{timestamp}.".encode() + body, hashlib.sha256).hexdigest()
 
 
-def deliver_webhooks(conn, limit=20, opener=None, env=os.environ):
+def deliver_webhooks(conn, limit=20, env=os.environ, post=deliver):
     """One round of webhook deliveries. Returns (delivered, failed)."""
     rows = conn.execute("select delivery_id, url, secret, headers, attempt, body from core.webhook_claim(%s)", (limit,)).fetchall()
     done = failed = 0
@@ -79,15 +134,8 @@ def deliver_webhooks(conn, limit=20, opener=None, env=os.environ):
         hdrs.update({"Content-Type": "application/json", "User-Agent": "SORlean-Webhooks/1", "X-Sorlean-Event": event["topic"],
                      "X-Sorlean-Event-Id": str(event["id"]), "X-Sorlean-Delivery": str(delivery_id), "X-Sorlean-Timestamp": ts,
                      "X-Sorlean-Signature": sign(secret, ts, body)})
-        code, error, t0 = None, public_endpoint(url, env), time.monotonic()
-        if error is None:
-            try:
-                with (opener or _opener())(urllib.request.Request(url, data=body, method="POST", headers=hdrs), timeout=TIMEOUT) as r:
-                    code = r.status
-            except urllib.error.HTTPError as e:
-                code, error = e.code, (e.read(300) or b"").decode("utf-8", "replace") or e.reason
-            except Exception as e:   # unreachable, refused, timed out: no status
-                error = f"{type(e).__name__}: {str(e)[:200]}"
+        t0 = time.monotonic()
+        code, error = post(url, body, hdrs, env)
         ms = int((time.monotonic() - t0) * 1000)
         status = conn.execute("select core.webhook_result(%s, %s, %s, %s)", (delivery_id, code, error, ms)).fetchone()[0]
         if status == "delivered":

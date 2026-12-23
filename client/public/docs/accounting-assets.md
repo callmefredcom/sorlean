@@ -39,7 +39,7 @@ POST /accounting/actions/asset_confirm
 {"asset_id": 57}
 ```
 
-Confirmation builds the depreciation schedule in `accounting.asset_depreciation`: one line per month or year with its `date`, `amount`, `cumulated_amount` and `book_value`. If the bill line was booked on an expense account rather than the category's asset account, confirmation also posts the entry moving the amount to the asset account.
+Confirmation builds the depreciation schedule in `accounting.asset_depreciation`: one line per month or year with its `date`, `amount`, `cumulated_amount` and `book_value`. Only the asset actions write the schedule, so a posted line keeps its entry and is never booked twice. Once confirmed, an asset keeps its value, dates, depreciation settings and category; its name, note, vendor and analytic split still change, and a new value goes through `accounting.asset_revalue` or `accounting.asset_split`. Deferral and lease schedules work the same way. If the bill line was booked on an expense account rather than the category's asset account, confirmation also posts the entry moving the amount to the asset account.
 
 You can also create an asset directly (`POST /accounting/assets`) for equipment bought outside a vendor bill, then confirm it the same way.
 

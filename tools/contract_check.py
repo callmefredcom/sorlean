@@ -31,6 +31,38 @@ Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 SECURITY_FIXES = {
     "PATCH /core/party_bank_accounts/{id} body.trusted: removed":
         "only core.party_bank_account_trust confirms a payee account, by someone other than who entered it (migration 0015)",
+    "PATCH /accounting/bank_statement_lines/{id} body.journal_entry_id: removed":
+        "set by statement_line_reconcile and the matching rules (migration 0017)",
+    "PATCH /accounting/journal_entries/{id} body.integrity_hash: removed":
+        "computed when the entry is posted (migration 0017)",
+    "PATCH /accounting/journal_entries/{id} body.name: removed":
+        "assigned from the journal sequence when posted (migration 0017)",
+    "PATCH /hr/expenses/{id} body.approved_by: removed":
+        "recorded by hr.expense_approve (migration 0017)",
+    "PATCH /hr/expenses/{id} body.journal_entry_id: removed":
+        "set by hr.expense_post (migration 0017)",
+    "PATCH /hr/leave_allocations/{id} body.state: removed":
+        "moved by hr.leave_allocation_approve (migration 0017)",
+    "PATCH /hr/leaves/{id} body.approved_by: removed":
+        "recorded by hr.leave_approve (migration 0017)",
+    "PATCH /hr/leaves/{id} body.second_approved_by: removed":
+        "recorded by hr.leave_approve (migration 0017)",
+    "PATCH /pos/sessions/{id} body.cash_closing_counted: removed":
+        "recorded by the session close action (migration 0017)",
+    "PATCH /pos/sessions/{id} body.cash_closing_expected: removed":
+        "computed by the session close action (migration 0017)",
+    "PATCH /pos/sessions/{id} body.cash_opening: removed":
+        "recorded by the session open action (migration 0017)",
+    "PATCH /pos/sessions/{id} body.journal_entry_id: removed":
+        "set when the session is posted (migration 0017)",
+    "PATCH /purchasing/purchase_orders/{id} body.approved_at: removed":
+        "recorded by purchasing.order_confirm (migration 0017)",
+    "PATCH /purchasing/purchase_orders/{id} body.approved_by: removed":
+        "recorded by purchasing.order_confirm (migration 0017)",
+    "PATCH /purchasing/purchase_orders/{id} body.is_locked: removed":
+        "set by purchasing.order_confirm and purchasing.order_set_locked (migration 0017)",
+    "PATCH /sales/sales_orders/{id} body.is_locked: removed":
+        "set by sales.order_confirm and sales.order_set_locked (migration 0017)",
 }
 
 
