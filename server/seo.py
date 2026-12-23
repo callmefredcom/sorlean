@@ -130,7 +130,7 @@ class Seo:
         """One of the PUBLIC pages (landing.html, prompt-builder.html...) with its head completed (bytes), or None."""
         if name not in PUBLIC:
             return None
-        return self._cached(("page", name), [name, "docs/manifest.json", "hub/manifest.json"], lambda: self._page(name))
+        return self._cached(("page", name), [name, "docs/manifest.json", "hub/manifest.json", "hub/agents.json"], lambda: self._page(name))
 
     def _page(self, name):
         try:
@@ -143,7 +143,7 @@ class Seo:
         desc = _meta(doc, "description") or ""
         if name == "landing.html":
             doc = doc.replace("<!-- extensions-menu -->", self.extensions_menu(), 1)
-            doc = self.hub_chrome(doc, "en")
+            doc = self.deploy_chrome(self.hub_chrome(doc, "en"), "en")
             graph = self.site_graph(desc)
         else:
             node = {"@type": kind, "name": label, "headline": label, "description": desc, "url": self.url(path),
@@ -164,7 +164,7 @@ class Seo:
         page = next((p for p in man.get("pages", []) if p.get("slug") == slug), None)
         if page is None or not re.fullmatch(r"[a-z0-9-]+", slug):
             return None
-        return self._cached(("docs", slug), ["docs.html", "docs/manifest.json", f"docs/{slug}.md"], lambda: self._docs(man, page))
+        return self._cached(("docs", slug), ["docs.html", "docs/manifest.json", "hub/agents.json", f"docs/{slug}.md"], lambda: self._docs(man, page))
 
     def docs_missing(self):
         """The docs shell for an unknown page, kept out of search results."""
@@ -189,6 +189,7 @@ class Seo:
                 md = f.read()
         except OSError:
             md = f"# {page['title']}\n\nThis page is being written. In the meantime: {page.get('summary', '')}"
+        doc = self.deploy_chrome(doc, "en")
         body_html, h1 = markdown(md)
         title = h1 or page["title"]
         path = self.docs_path(page["slug"])
@@ -413,6 +414,61 @@ class Seo:
                 return {"families": [], "languages": ["en"], "strings": {}, "pages": []}
         return self._cached("hub-manifest", ["hub/manifest.json"], load)
 
+    def agents(self):
+        """client/public/hub/agents.json: the agents a visitor can hand the deployment to, and the prompt they are given."""
+        def load():
+            try:
+                with open(self._path("hub", "agents.json"), encoding="utf-8") as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                return {"agents": [], "prompt": {}, "defaults": {}}
+        return self._cached("hub-agents", ["hub/agents.json"], load)
+
+    def agent(self, slug):
+        return next((a for a in self.agents().get("agents", []) if a["slug"] == slug), None)
+
+    def deploy_prompt(self, agent):
+        """The prompt for one agent, with {company} and {country} left as placeholders (the page fills them in, the script re-fills them)."""
+        p = self.agents().get("prompt", {})
+        routes = (p.get("terminal", ""), p.get("browser", "")) if agent.get("kind") == "terminal" else (p.get("browser", ""), p.get("terminal", ""))
+        return "\n\n".join(x for x in (agent.get("preface", ""), p.get("intro", ""), routes[0], routes[1], p.get("after", "")) if x)
+
+    def deploy_panel(self, agent, lang="en", single=False):
+        """One agent's panel: how to hand it the prompt, the prompt itself (filled with the defaults), copy, and the page about it."""
+        s, d = self.hub_strings(lang), self.agents().get("defaults", {})
+        tpl = self.deploy_prompt(agent)
+        shown = tpl.replace("{company}", d.get("company", "Your Company Ltd")).replace("{country}", d.get("country", "GB"))
+        about = "" if single else f'<a class="btn" href="{("" if lang == "en" else "/" + lang) if self.hub_page(lang, "deploy", agent["slug"]) else ""}/deploy/{agent["slug"]}">{esc(s.get("deploy_about", "About deploying with {agent}").replace("{agent}", agent["name"]))}</a>'
+        return (f'<div role="tabpanel" id="deploy-panel-{agent["slug"]}" aria-labelledby="deploy-tab-{agent["slug"]}" data-agent="{agent["slug"]}"{"" if single else " hidden"}>'
+                f'<p class="mt-5 text-sm text-ink-2 leading-6">{_inline(agent.get("how", ""))}</p>'
+                f'<pre class="hub-deploy-prompt" data-template="{esc(tpl)}" tabindex="0"><code>{esc(shown)}</code></pre>'
+                f'<div class="mt-4 flex flex-wrap gap-2"><button type="button" class="btn btn-primary" data-copy data-copied="{esc(s.get("deploy_copied", "Copied"))}" '
+                f'data-select="{esc(s.get("deploy_select", "Select the text and copy it"))}">{esc(s.get("deploy_copy", "Copy the prompt"))}</button>{about}</div></div>')
+
+    def deploy_widget(self, lang="en"):
+        """The card that ends every public page: pick your agent, copy the prompt, and SORlean runs on your own Railway account."""
+        man, s, d = self.agents(), self.hub_strings(lang), self.agents().get("defaults", {})
+        agents = man.get("agents", [])
+        if not agents:
+            return ""
+        tabs = "".join(f'<button type="button" role="tab" id="deploy-tab-{a["slug"]}" aria-controls="deploy-panel-{a["slug"]}" aria-selected="{"true" if i == 0 else "false"}" '
+                       f'data-agent="{a["slug"]}" class="btn btn-sm{" btn-primary" if i == 0 else ""}">{esc(a["name"])}</button>' for i, a in enumerate(agents))
+        panels = "".join(self.deploy_panel(a, lang).replace(" hidden>", ">", 1) if i == 0 else self.deploy_panel(a, lang) for i, a in enumerate(agents))
+        countries = "".join(f'<option value="{c}"{" selected" if c == d.get("country", "GB") else ""}>{c}</option>' for c in ("BE", "FR", "GB", "LU", "NL"))
+        return (f'<section class="hub-deploy" data-deploy aria-labelledby="deploy-title">'
+                f'<p class="text-xs font-semibold uppercase tracking-wider text-ink-3">{esc(s.get("deploy_eyebrow", "Ready to run it?"))}</p>'
+                f'<h2 id="deploy-title" class="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-ink">{esc(s.get("deploy_title", "Hand the deployment to your agent"))}</h2>'
+                f'<p class="mt-3 text-ink-2 leading-7 max-w-2xl">{esc(s.get("deploy_text", "Pick the agent you use and copy its prompt. A few minutes later SORlean runs on your own Railway account, with your company created and your administrator account ready to sign in."))}</p>'
+                f'<div class="mt-5 grid gap-3 sm:grid-cols-2 max-w-lg"><label class="block text-sm text-ink-2">{esc(s.get("deploy_company", "Your company"))}'
+                f'<input class="input mt-1 w-full" name="company" value="{esc(d.get("company", "Your Company Ltd"))}" maxlength="80" autocomplete="organization"></label>'
+                f'<label class="block text-sm text-ink-2">{esc(s.get("deploy_country", "Country of the books"))}<select class="input mt-1 w-full" name="country">{countries}</select></label></div>'
+                f'<div role="tablist" aria-label="{esc(s.get("deploy_tabs", "Your agent"))}" class="mt-6 flex flex-wrap gap-2">{tabs}</div>{panels}'
+                f'<p class="mt-6 text-sm text-ink-3">{esc(s.get("deploy_alt_before", "No agent at hand?"))} <a class="text-accent hover:underline underline-offset-2" href="{esc(man.get("railway_template", ""))}">{esc(s.get("deploy_alt_button", "Deploy on Railway in one click"))}</a>'
+                f'{esc(s.get("deploy_alt_or", ", or read the "))}<a class="text-accent hover:underline underline-offset-2" href="/docs/deploy">{esc(s.get("deploy_alt_docs", "deployment guide"))}</a>.</p></section>')
+
+    def deploy_chrome(self, doc, lang="en", omit=False):
+        return doc.replace("<!-- deploy-widget -->", "" if omit else self.deploy_widget(lang), 1)
+
     def hub_strings(self, lang):
         s = self.hub_manifest().get("strings", {})
         return {**s.get("en", {}), **s.get(lang, {})}
@@ -462,10 +518,10 @@ class Seo:
             page = self.hub_page(lang, fam["code"], slug)
             if page is None:
                 return None
-            return self._cached(("hub", lang, fam["code"], slug or ""), ["hub.html", "hub/manifest.json", "hub/" + page["path"]], lambda: self._hub(page))
+            return self._cached(("hub", lang, fam["code"], slug or ""), ["hub.html", "hub/manifest.json", "hub/agents.json", "hub/" + page["path"]], lambda: self._hub(page))
         if not any(p["section"] == fam["code"] and p["lang"] == lang for p in self.hub_manifest().get("pages", [])):
             return None
-        return self._cached(("hub-index", lang, fam["code"]), ["hub.html", "hub/manifest.json"], lambda: self._hub_index(lang, fam))
+        return self._cached(("hub-index", lang, fam["code"]), ["hub.html", "hub/manifest.json", "hub/agents.json"], lambda: self._hub_index(lang, fam))
 
     def hub_missing(self):
         def build():
@@ -532,6 +588,7 @@ class Seo:
         except OSError:
             return None
         doc = self.hub_chrome(doc, lang)
+        doc = self.deploy_chrome(doc, lang, omit=bool(page and page.get("section") == "deploy"))
         doc = doc.replace("<!-- cta-card -->", self.hub_cta(lang, page))
         article = (f'<article class="docs-prerender hub-prerender">' + (f'<p class="text-xs font-medium text-accent mb-2">{esc(eyebrow)}</p>' if eyebrow else "")
                    + f'<h1 class="text-3xl sm:text-[40px] leading-tight font-semibold tracking-tight text-ink text-balance">{esc(title)}</h1>{body}</article>')
@@ -547,7 +604,7 @@ class Seo:
             return None
         s = self.hub_strings(page["lang"])
         fam = self.hub_family_of(page["section"]) or {"label": page["section"], "url": "/" + page["section"]}
-        collect = {}
+        collect = {"lang": page["lang"], "path": self.hub_url(page), "seo": self}
         body, h1 = markdown(md, collect)
         title = h1 or page["title"]
         path = self.hub_url(page)
@@ -820,7 +877,7 @@ def _matrix(caption, header, rows):
     head = "".join(f"<th>{_inline(h)}</th>" for h in header)
     body = "".join("<tr>" + "".join(f"<{'th' if j == 0 else 'td'}>{glyph.get(c.lower(), None) or _inline(c)}</{'th' if j == 0 else 'td'}>"
                                     for j, c in enumerate(cells)) + "</tr>" for cells in rows)
-    return (f'<figure class="hub-figure"><figcaption>{_inline(caption)}</figcaption><div class="hub-matrix" style="overflow-x:auto">'
+    return (f'<figure class="hub-figure"><figcaption>{_inline(caption)}</figcaption><div class="hub-matrix relative" style="overflow-x:auto">'
             f'<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div></figure>')
 
 
@@ -907,6 +964,20 @@ def _cost(rows):
     return example + form
 
 
+def _prompt(slug, collect):
+    seo = (collect or {}).get("seo")
+    agent = seo.agent(slug) if seo else None
+    if agent is None:
+        return f'<p class="hub-bar-note">The prompt for {esc(slug)} is on <a href="/deploy">/deploy</a>.</p>'
+    d = seo.agents().get("defaults", {})
+    countries = "".join(f'<option value="{c}"{" selected" if c == d.get("country", "GB") else ""}>{c}</option>' for c in ("BE", "FR", "GB", "LU", "NL"))
+    s = seo.hub_strings((collect or {}).get("lang", "en"))
+    return (f'<div class="hub-deploy" data-deploy data-prompt="{esc(slug)}"><div class="grid gap-3 sm:grid-cols-2 max-w-lg">'
+            f'<label class="block text-sm text-ink-2">{esc(s.get("deploy_company", "Your company"))}<input class="input mt-1 w-full" name="company" value="{esc(d.get("company", "Your Company Ltd"))}" maxlength="80" autocomplete="organization"></label>'
+            f'<label class="block text-sm text-ink-2">{esc(s.get("deploy_country", "Country of the books"))}<select class="input mt-1 w-full" name="country">{countries}</select></label></div>'
+            + seo.deploy_panel(agent, (collect or {}).get("lang", "en"), single=True) + "</div>")
+
+
 def _contact(rows, collect):
     """:::contact with `- field | label` lines: the enquiry form, posted to /contact (a script enhances it, the plain post works too)."""
     L = {c[0]: (c[1] if len(c) > 1 else c[0]) for c in rows}
@@ -971,6 +1042,9 @@ def markdown(md, collect=None):
                 continue
             if kind == "contact":
                 out.append(_contact(rows, collect))
+                continue
+            if kind == "prompt":   # :::prompt <agent slug>: that agent's deployment prompt, from hub/agents.json (the page about the agent)
+                out.append(_prompt(caption, collect))
                 continue
             items = []
             for b in buf:

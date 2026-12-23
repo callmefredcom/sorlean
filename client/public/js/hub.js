@@ -2,6 +2,7 @@
 // the header menus, the theme toggle, the cost comparator's live figures and the contact form's inline answers.
 import { applyTheme, currentTheme } from "./state.js";
 import { mountMenu } from "./site-menu.js";
+import "./deploy.js";
 
 document.getElementById("theme")?.addEventListener("click", () => applyTheme(currentTheme() === "dark" ? "light" : "dark"));
 mountMenu("ext-menu-btn", "ext-menu", "ext-menu-wrap");

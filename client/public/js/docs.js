@@ -2,6 +2,7 @@
 // the public site at /docs (docs.html) and the in-app reference at /app/help. Rendering builds DOM nodes, never HTML
 // strings. Search indexes every page section in the browser; the onboarding checklist keeps its progress per viewer.
 import { h, icon, clear, fill, copyButton, wordmark, toast } from "./ui.js";
+import "./deploy.js";
 
 const BASE = "/app/docs/";
 let manifestP = null;

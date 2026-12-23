@@ -81,6 +81,20 @@
         "fr": "Parlez-nous",
         "nl": "Praat met ons"
       }
+    },
+    {
+      "code": "deploy",
+      "label": "Deploy with your agent",
+      "url": "/deploy",
+      "intro": "Hand the deployment to the agent you already use: one prompt, copied into Claude Code, Codex, Gemini CLI, Claude Duet, Dots, Muse, Grok Bot or Instinct, puts SORlean on your own Railway account with your company and your administrator ready.",
+      "labels": {
+        "fr": "Déployer avec votre agent",
+        "nl": "Uitrollen met uw agent"
+      },
+      "intros": {
+        "fr": "Confiez le déploiement à l'agent que vous utilisez déjà : un prompt, collé dans Claude Code, Codex, Gemini CLI, Claude Duet, Dots, Muse, Grok Bot ou Instinct, installe SORlean sur votre propre compte Railway, avec votre société et votre compte administrateur prêts.",
+        "nl": "Geef de uitrol aan de agent die u al gebruikt: één prompt, geplakt in Claude Code, Codex, Gemini CLI, Claude Duet, Dots, Muse, Grok Bot of Instinct, zet SORlean op uw eigen Railway-account, met uw bedrijf en uw beheerdersaccount klaar."
+      }
     }
   ],
   "languages": [
@@ -105,7 +119,21 @@
       "cta_text": "La démo est une vraie société avec un an d'historique. Rien de ce que vous essayez ne peut la casser.",
       "cta_try": "Essayez avec neuf utilisateurs",
       "cta_setup": "Créez votre société",
-      "cta_talk": "Parlez à l'intégrateur"
+      "cta_talk": "Parlez à l'intégrateur",
+      "deploy_eyebrow": "Prêt à le faire tourner ?",
+      "deploy_title": "Confiez le déploiement à votre agent",
+      "deploy_text": "Choisissez l'agent que vous utilisez et copiez son prompt. Quelques minutes plus tard, SORlean tourne sur votre propre compte Railway, avec votre société créée et votre compte administrateur prêt.",
+      "deploy_company": "Votre société",
+      "deploy_country": "Pays de la comptabilité",
+      "deploy_tabs": "Votre agent",
+      "deploy_copy": "Copier le prompt",
+      "deploy_copied": "Copié",
+      "deploy_select": "Sélectionnez le texte et copiez-le",
+      "deploy_about": "Déployer avec {agent}",
+      "deploy_alt_before": "Pas d'agent sous la main ?",
+      "deploy_alt_button": "Déployez sur Railway en un clic",
+      "deploy_alt_or": ", ou lisez le ",
+      "deploy_alt_docs": "guide de déploiement (en anglais)"
     },
     "nl": {
       "menu": "Voor bedrijven",
@@ -114,7 +142,21 @@
       "cta_text": "De demo is een echt bedrijf met een jaar geschiedenis. Niets wat u probeert kan het breken.",
       "cta_try": "Probeer het als negen gebruikers",
       "cta_setup": "Maak uw bedrijf aan",
-      "cta_talk": "Praat met de implementatiepartner"
+      "cta_talk": "Praat met de implementatiepartner",
+      "deploy_eyebrow": "Klaar om het te draaien?",
+      "deploy_title": "Geef de uitrol aan uw agent",
+      "deploy_text": "Kies de agent die u gebruikt en kopieer zijn prompt. Enkele minuten later draait SORlean op uw eigen Railway-account, met uw bedrijf aangemaakt en uw beheerdersaccount klaar.",
+      "deploy_company": "Uw bedrijf",
+      "deploy_country": "Land van de boekhouding",
+      "deploy_tabs": "Uw agent",
+      "deploy_copy": "Kopieer de prompt",
+      "deploy_copied": "Gekopieerd",
+      "deploy_select": "Selecteer de tekst en kopieer ze",
+      "deploy_about": "Uitrollen met {agent}",
+      "deploy_alt_before": "Geen agent bij de hand?",
+      "deploy_alt_button": "Rol uit op Railway met één klik",
+      "deploy_alt_or": ", of lees de ",
+      "deploy_alt_docs": "uitrolgids (in het Engels)"
     }
   },
   "pages": [
@@ -1054,6 +1096,147 @@
       "cta": {
         "preset": "services"
       }
+    },
+    {
+      "slug": "claude",
+      "path": "en/deploy/claude.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Claude Code",
+      "summary": "Hand SORlean's deployment to Claude Code: one prompt puts it on your own Railway account, with your company created and you signed in as administrator.",
+      "keywords": [
+        "deploy SORlean with Claude Code",
+        "Claude Code Railway deployment",
+        "install ERP with AI agent",
+        "Claude Code deploy open-source ERP",
+        "system of record on Railway",
+        "Anthropic Claude Code business software setup"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "codex",
+      "path": "en/deploy/codex.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Codex",
+      "summary": "Hand SORlean's deployment to OpenAI's Codex: one prompt puts it on your own Railway account, with your company created and you signed in as administrator.",
+      "keywords": [
+        "deploy SORlean with Codex",
+        "Codex Railway deployment",
+        "install ERP with AI agent",
+        "OpenAI Codex deploy open-source ERP",
+        "system of record on Railway",
+        "ChatGPT Codex business software setup"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "gemini",
+      "path": "en/deploy/gemini.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Gemini CLI or Antigravity CLI",
+      "summary": "Hand SORlean's deployment to Google's Gemini CLI: one prompt puts it on your own Railway account, with your company created and you signed in as administrator.",
+      "keywords": [
+        "deploy SORlean with Gemini CLI",
+        "Gemini CLI Railway deployment",
+        "install ERP with AI agent",
+        "Gemini CLI deploy open-source ERP",
+        "system of record on Railway",
+        "Google Gemini terminal agent business software",
+        "Antigravity CLI Railway deployment"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "duet",
+      "path": "en/deploy/duet.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Claude Duet",
+      "summary": "Hand SORlean's deployment to Claude Duet from your phone or claude.ai: it opens Railway's template, asks before billing, and signs you in as administrator.",
+      "keywords": [
+        "deploy SORlean with Claude Duet",
+        "Claude Duet Railway deployment",
+        "install ERP with AI agent",
+        "Claude Duet small business software",
+        "deploy ERP without a terminal",
+        "system of record on Railway"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "dots",
+      "path": "en/deploy/dots.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Dots",
+      "summary": "Hand the deployment to your dot, OpenAI's always-on agent: it opens the Railway template in its own browser, you sign in, and SORlean runs on your account.",
+      "keywords": [
+        "Dots",
+        "OpenAI",
+        "deploy SORlean",
+        "Railway template",
+        "AI agent deployment",
+        "ChatGPT agent",
+        "system of record"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "muse",
+      "path": "en/deploy/muse.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Muse",
+      "summary": "Hand the deployment to Muse, Meta's personal agent on its own secure computer: it works the Railway template, asks before billing, and you sign in.",
+      "keywords": [
+        "Muse",
+        "Meta",
+        "deploy SORlean",
+        "Railway template",
+        "AI agent deployment",
+        "WhatsApp agent",
+        "system of record"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "grokbot",
+      "path": "en/deploy/grokbot.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Grok Bot",
+      "summary": "Hand the deployment to a Grok Bot, an always-on agent with its own computer: it works the Railway template, asks before billing, and you sign in.",
+      "keywords": [
+        "Grok Bot",
+        "SpaceXSI",
+        "Grok",
+        "deploy SORlean",
+        "Railway template",
+        "AI agent deployment",
+        "system of record"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "instinct",
+      "path": "en/deploy/instinct.md",
+      "section": "deploy",
+      "lang": "en",
+      "title": "Deploy SORlean with Instinct",
+      "summary": "Hand the deployment to Instinct, the personal assistant you text or call: it works the Railway template on a computer, checks before paying, and you sign in.",
+      "keywords": [
+        "Instinct",
+        "personal assistant",
+        "deploy SORlean",
+        "Railway template",
+        "AI agent deployment",
+        "Signal Telegram",
+        "system of record"
+      ],
+      "updated": "2026-12-23"
     }
   ]
 }

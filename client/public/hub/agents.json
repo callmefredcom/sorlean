@@ -1,0 +1,96 @@
+{
+  "updated": "2026-12-23",
+  "defaults": {
+    "company": "Your Company Ltd",
+    "country": "GB"
+  },
+  "railway_template": "https://railway.com/new/template/sorlean",
+  "prompt": {
+    "intro": "Deploy SORlean for me on Railway and get me signed in as its administrator. SORlean is the open-source system of record at https://github.com/callmefredcom/sorlean. The deployment guide at https://sorlean.com/docs/deploy is authoritative: read it first and follow it.\n\nMy company is \"{company}\" and its country is {country} (one of BE, FR, GB, LU or NL; this picks the chart of accounts and the taxes).",
+    "terminal": "With a terminal:\n1. Install the Railway CLI (npm i -g @railway/cli) and run `railway login`. I will finish the sign-in in the browser when you ask me to.\n2. Clone the repository. In .railway/railway.ts set SORLEAN_COMPANY_NAME to \"{company}\" and SORLEAN_COUNTRY to \"{country}\". Leave the source pointing at callmefredcom/sorlean unless I ask for a fork.\n3. From the repository root run `railway init --name sorlean`, then `railway config plan`. Show me the plan and wait for my go-ahead: applying it starts Railway billing for three services (a small install fits the Hobby plan).\n4. Run `railway config apply --yes` and wait for the /health check to pass. The first start loads the schema and creates my company; it takes a minute or two.\n5. Give the sorlean service a public domain: `railway domain`, or Settings → Networking → Generate Domain in the dashboard.",
+    "browser": "With a browser only:\n1. Open https://railway.com/new/template/sorlean and let me sign in to my Railway account myself.\n2. Answer its two questions with the company name and the country above, then deploy. The first start loads the schema and creates my company; it takes a minute or two.\n3. Open the sorlean service and give it a public domain: Settings → Networking → Generate Domain.",
+    "after": "When it is up:\n- Tell me how to sign in: open https://<the domain>/app/ and paste the value of SORLEAN_ADMIN_KEY from the sorlean service's Variables tab in the Railway dashboard. Never paste that key, or any other secret, into this conversation or into a file.\n- Then list my next three steps: create a personal API key and revoke the first one; set SORLEAN_BASE_URL, SORLEAN_EMAIL_PROVIDER with its key, and SORLEAN_MAIL_FROM so my team gets sign-in links by e-mail; invite people from Users & access.\n\nReport what you did at each step, and stop and ask me before anything that costs money or needs my credentials."
+  },
+  "agents": [
+    {
+      "slug": "claude",
+      "name": "Claude Code",
+      "vendor": "Anthropic",
+      "kind": "terminal",
+      "url": "https://claude.com/product/claude-code",
+      "tagline": "Anthropic's coding agent, in the terminal, the desktop app, the browser and the IDE.",
+      "how": "Open a terminal in an empty folder, run `claude`, and paste the prompt.",
+      "preface": "You are Claude Code, working in an empty folder on my machine with a terminal."
+    },
+    {
+      "slug": "codex",
+      "name": "Codex",
+      "vendor": "OpenAI",
+      "kind": "terminal",
+      "url": "https://openai.com/codex",
+      "tagline": "OpenAI's coding agent, as a terminal command, in the IDE, or as a cloud agent from ChatGPT.",
+      "how": "Run `codex` in a terminal, or open Codex from ChatGPT, and paste the prompt.",
+      "preface": "You are Codex, working in an empty folder with a terminal."
+    },
+    {
+      "slug": "gemini",
+      "name": "Gemini",
+      "vendor": "Google",
+      "kind": "terminal",
+      "url": "https://antigravity.google/product/antigravity-cli",
+      "tagline": "Google's terminal agents: Antigravity CLI for individual and Google AI Pro or Ultra accounts, Gemini CLI for Gemini Code Assist licences. The same prompt works in both.",
+      "how": "Run `agy` (Antigravity CLI) or `gemini` (Gemini CLI) in a terminal in an empty folder and paste the prompt.",
+      "preface": "You are Google's terminal agent (Antigravity CLI or Gemini CLI), working in an empty folder on my machine with a terminal."
+    },
+    {
+      "slug": "duet",
+      "name": "Claude Duet",
+      "vendor": "Anthropic",
+      "kind": "personal",
+      "url": "https://claude.com/resources/articles/claude-duet",
+      "tagline": "Anthropic's proactive agent for professionals and small business owners, on iOS, Android and claude.ai.",
+      "how": "Message Claude Duet, by text or voice, and paste the prompt. It checks with you before it acts.",
+      "preface": "You are Claude Duet. Use your own computer and browser for this; when a step needs my Railway account, pause and let me sign in myself."
+    },
+    {
+      "slug": "dots",
+      "name": "Dots",
+      "vendor": "OpenAI",
+      "kind": "personal",
+      "url": "https://openai.com/index/introducing-dots/",
+      "tagline": "OpenAI's always-on agent with its own cloud computer and browser, reached from ChatGPT, Slack or Teams.",
+      "how": "Message your dot in ChatGPT, Slack or Teams, paste the prompt, and open its computer to follow along.",
+      "preface": "You are my dot. Use your own computer and browser for this, and Codex when a terminal helps; when a step needs my Railway account, pause and let me sign in myself."
+    },
+    {
+      "slug": "muse",
+      "name": "Muse",
+      "vendor": "Meta",
+      "kind": "personal",
+      "url": "https://muse.ai",
+      "tagline": "Meta's personal agent, on its own secure computer, reached from the Muse app or WhatsApp.",
+      "how": "Message Muse in the app or on WhatsApp and paste the prompt. It works on its own secure computer and asks before sensitive steps.",
+      "preface": "You are Muse. Use your own computer and browser for this; when a step needs my Railway account, pause and let me sign in myself."
+    },
+    {
+      "slug": "grokbot",
+      "name": "Grok Bot",
+      "vendor": "SpaceXSI",
+      "kind": "personal",
+      "url": "https://grok.com/news/introducing-grok-bot",
+      "tagline": "Always-on agents with a computer of their own, reached from your phone or desktop.",
+      "how": "Message a Bot from your phone or desktop and paste the prompt. It has a computer of its own and can hand the terminal work to a cloud agent.",
+      "preface": "You are a Grok Bot. Use your own computer and browser for this, or hand the terminal steps to a cloud agent; when a step needs my Railway account, pause and let me sign in myself."
+    },
+    {
+      "slug": "instinct",
+      "name": "Instinct",
+      "vendor": "Instinct",
+      "kind": "personal",
+      "url": "https://instinct.com",
+      "tagline": "A personal assistant you text or call, that can use a phone and a computer to get things done.",
+      "how": "Text Instinct the prompt, as you would a friend. It can use a computer and will check with you before paying for anything.",
+      "preface": "You are Instinct. Use your computer and browser for this; when a step needs my Railway account, pause and let me sign in myself."
+    }
+  ]
+}

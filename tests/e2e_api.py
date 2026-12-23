@@ -768,6 +768,16 @@ def public_demo(env, showroom_key, other_key):
                f"hub: {path} is prerendered with its title, canonical, language, structured data, anchors, FAQ and CTA card")
         st, b, _ = raw(base, "GET", "/guides/no-such-guide")
         ok(st == 404 and 'content="noindex"' in b, "hub: an unknown page is a real 404")
+        agents = json.load(open(os.path.join(ROOT, "client", "public", "hub", "agents.json"), encoding="utf-8"))["agents"]
+        for path in ("/why", "/", "/docs/deploy", "/fr/cost"):
+            st, b, _ = raw(base, "GET", path)
+            ok(st == 200 and b.count('role="tab"') == len(agents) and b.count("data-copy") == len(agents) and "railway config apply" in b
+               and "{company}" in b and 'href="/deploy/claude"' in b, f"{path} carries the deploy widget with a prompt per agent")
+        for a in agents:
+            st, b, _ = raw(base, "GET", "/deploy/" + a["slug"])
+            ok(st == 200 and f'data-prompt="{a["slug"]}"' in b and "data-copy" in b and a["preface"][:40].replace("'", "&#x27;") in b, f"/deploy/{a['slug']} carries its own prompt")
+        st, b, _ = raw(base, "GET", "/deploy")
+        ok(st == 200 and all(f'href="/deploy/{a["slug"]}"' in b for a in agents), "/deploy lists every agent")
         st, b, hd = raw(base, "GET", "/fr", follow=False)
         ok(st == 301 and hd.get("Location") == "/fr/for-companies", "hub: /fr opens the French hub")
         st, b, _ = raw(base, "GET", "/pricing", headers={"Accept": "text/html"})

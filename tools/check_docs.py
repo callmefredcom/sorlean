@@ -72,6 +72,17 @@ def hub_load():
     return man, pages, urls
 
 
+def agent_slugs():
+    try:
+        with open(os.path.join(HUB, "agents.json"), encoding="utf-8") as f:
+            return [a["slug"] for a in json.load(f).get("agents", [])]
+    except (OSError, ValueError):
+        return []
+
+
+AGENTS = agent_slugs()
+
+
 def hub_blocks(path, md):
     """The hub's blocks are well formed: bars rows have a numeric value, matrix rows match the header, faq has questions."""
     lines, i = md.splitlines(), 0
@@ -106,6 +117,9 @@ def hub_blocks(path, md):
             for k in need:
                 if k not in keys:
                     fail(path, start, f"cost block needs a numeric `{k}` line")
+        elif kind == "prompt":
+            if (m.group(2) or "").strip() not in AGENTS:
+                fail(path, start, f"prompt block names no agent of client/public/hub/agents.json: {m.group(2)!r}")
         elif kind == "faq":
             if not any(b.startswith("### ") for b in buf):
                 fail(path, start, "faq needs at least one ### question")
@@ -159,6 +173,9 @@ def main():
     heads = {slug: anchors(md) for slug, md in pages.items()}
     hub_man, hub_pages, hub_urls = hub_load()
     hub_heads = {url: anchors(md) for url, (f, md) in hub_pages.items()}
+    for slug in AGENTS:   # the deploy widget links /deploy/<agent> on every page
+        if "/deploy/" + slug not in hub_urls:
+            fail(os.path.join(HUB, "agents.json"), 0, f"agent {slug} has no page /deploy/{slug} in the hub manifest")
     hub_family_urls = {(("" if pg["lang"] == "en" else "/" + pg["lang"]) + f["url"]) for f in hub_man.get("families", [])
                        for pg in hub_man.get("pages", []) if pg["section"] == f["code"]}   # a language's index exists once it has pages
     for url, (f, md) in hub_pages.items():

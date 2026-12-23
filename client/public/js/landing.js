@@ -2,6 +2,7 @@
 import { applyTheme, currentTheme } from "./state.js";
 import { mountHeroTour } from "./landing-hero.js";
 import { mountMenu } from "./site-menu.js";
+import "./deploy.js";
 
 const tour = document.getElementById("hero-tour");
 if (tour) mountHeroTour(tour);

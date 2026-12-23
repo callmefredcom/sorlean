@@ -14,6 +14,9 @@ One file, `.railway/railway.ts`, describes a complete SORlean: the gateway servi
 
 The rest of this page does the same from the command line, with the setup kept as code.
 
+> [!TIP]
+> Rather hand all of this to an agent? [Deploy with your agent](/deploy) has a prompt for Claude Code, Codex, Gemini CLI and the personal agents (Claude Duet, Dots, Muse, Grok Bot, Instinct): copy it, and the agent does these steps and tells you how to sign in.
+
 ## What you get
 
 | Service | What it runs | Why |

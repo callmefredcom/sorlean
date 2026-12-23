@@ -291,6 +291,7 @@ client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website edito
 client/public/vendor/zxing/        ZXing 0.23.0 (Apache-2.0), the camera's barcode reader where the browser has none
                                    (iPhone, iPad): vendored, npm integrity hash verified, loaded only when needed
 client/public/docs/                the Help Docs, served at /docs and inside the app at /app/help
+client/public/hub/agents.json      the agents a visitor can hand the deployment to, and their prompt (the card on every public page, /deploy)
 client/public/hub/                 the pages for companies (/for-companies, /why, /guides, /compare, /for, /cost, /contact; /fr and /nl):
                                    Markdown and a manifest, prerendered by server/seo.py on hub.html; the enquiry form lands in the CRM
 tests/01 … 40_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
@@ -299,7 +300,7 @@ tests/01 … 40_*.sql                SQL suites: accounting, supply chain, manuf
                                    users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
                                    the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
-tests/e2e_api.py                   213 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   216 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker
