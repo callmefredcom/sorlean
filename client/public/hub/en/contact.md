@@ -1,6 +1,6 @@
 # Talk to the implementer
 
-SORlean is built and maintained by ADSYME, a Belgian studio that designs and runs business systems for companies of 20 to 50 people. A first conversation takes thirty minutes: what you run on today, what hurts, what a first scope would be and what it would cost. No slides, no obligation.
+SORlean is built and maintained by ADSYME, a London studio ([adsy.me](https://www.adsy.me/)) that designs and runs business systems for companies of 20 to 50 people. A first conversation takes thirty minutes: what you run on today, what hurts, what a first scope would be and what it would cost. No slides, no obligation.
 
 ## What to expect
 

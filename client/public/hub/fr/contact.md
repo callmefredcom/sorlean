@@ -1,6 +1,6 @@
 # Parler à l'intégrateur
 
-SORlean est construit et maintenu par ADSYME, un studio belge qui conçoit et fait tourner des systèmes de gestion pour des PME de 20 à 50 personnes. Un premier échange prend trente minutes : sur quoi vous tournez aujourd'hui, ce qui coince, ce que serait un premier périmètre et ce qu'il coûterait. Pas de présentation, pas d'engagement.
+SORlean est construit et maintenu par ADSYME, un studio londonien ([adsy.me](https://www.adsy.me/)) qui conçoit et fait tourner des systèmes de gestion pour des PME de 20 à 50 personnes. Un premier échange prend trente minutes : sur quoi vous tournez aujourd'hui, ce qui coince, ce que serait un premier périmètre et ce qu'il coûterait. Pas de présentation, pas d'engagement.
 
 ## À quoi vous attendre
 

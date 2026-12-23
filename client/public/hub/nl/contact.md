@@ -1,6 +1,6 @@
 # Praat met de implementatiepartner
 
-SORlean wordt gebouwd en onderhouden door ADSYME, een Belgische studio die bedrijfssystemen ontwerpt en draait voor bedrijven van 20 tot 50 mensen. Een eerste gesprek duurt dertig minuten: waarop u vandaag draait, waar het wringt, wat een eerste afbakening zou zijn en wat die zou kosten. Geen slides, geen verplichtingen.
+SORlean wordt gebouwd en onderhouden door ADSYME, een Londense studio ([adsy.me](https://www.adsy.me/)) die bedrijfssystemen ontwerpt en draait voor bedrijven van 20 tot 50 mensen. Een eerste gesprek duurt dertig minuten: waarop u vandaag draait, waar het wringt, wat een eerste afbakening zou zijn en wat die zou kosten. Geen slides, geen verplichtingen.
 
 ## Wat u mag verwachten
 

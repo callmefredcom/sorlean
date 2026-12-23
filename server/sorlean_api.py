@@ -837,6 +837,8 @@ class App:
                     status, body, ctype, headers = self.html(self.seo.docs_missing(), req)
                     return (404 if status == 200 else status), body, ctype, headers
                 return self.html(page, req)
+            if self.client_dir and len(parts) == 1 and parts[0] != "en" and parts[0] in self.seo.hub_manifest().get("languages", []):
+                return 301, None, None, [("Location", f"/{parts[0]}/for-companies"), ("Cache-Control", "public, max-age=3600")]   # /fr, /nl: the hub in that language
             if self.client_dir and self.seo.hub_family(parts):
                 # the buyers' hub (/why, /guides/<slug>, /compare/<slug>, /for/<slug>, /cost, /contact, /for-companies and /fr, /nl): prerendered
                 page = self.seo.hub(parts)
@@ -861,6 +863,10 @@ class App:
         if parts == ["prompt-builder", "built"] and req.method == "POST":
             return self.prompt_built(req)
 
+        if req.method == "GET" and self.client_dir and parts and not req.headers.get("authorization") \
+                and "text/html" in req.headers.get("accept", "") and not self.api_path(parts):
+            status, body, ctype, headers = self.html(self.seo.hub_missing(), req)   # a browser on a page that does not exist
+            return (404 if status == 200 else status), body, ctype, headers
         if parts == ["contact"] and req.method == "POST":
             return self.contact_submit(req)
         if parts == ["auth", "signin"] and req.method == "POST":
@@ -868,6 +874,13 @@ class App:
         if parts == ["auth", "sessions"] and req.method == "POST":
             return self.session_create(req)
         return self.authenticated(req, parts, self.dispatch)
+
+    API_ROOTS = {"me", "auth", "assistant", "demo", "prompt-builder", "openapi", "openapi.yaml", "openapi.json", "api", "media", "health", "contact"}
+
+    def api_path(self, parts):
+        """Whether the first segment names something the API serves: a domain of the catalog or one of the gateway's own routes."""
+        cat = getattr(self, "catalog", None)
+        return parts[0] in self.API_ROOTS or (cat is not None and any(parts[0] == s for s, _ in list(cat.resources) + list(cat.actions)))
 
     def api_call(self, req, parts, fn):
         """An add-on's route as an authenticated API request: the same key or session token, rate limits, failed-key
