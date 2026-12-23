@@ -1,6 +1,6 @@
 # SORlean for small manufacturers
 
-A maker of twenty to fifty people assembles products from bought-in components, to order or to stock, and needs the workshop, the stockroom, the buyer and the accountant to agree on what was made and what it cost. This page follows a working day on the live demo, Northwind Trading, whose Antwerp plant assembles acoustic phone booths and packs welcome boxes: bills of materials, production and work orders, the plant floor with its lines, shifts, stops and OEE, purchasing of components, stock, and selling the output. By the end you will know what runs today, what you would add, where the limits are, including that FIFO is valued at average cost and that there is no capacity planning, and what it would cost.
+A maker of twenty to fifty people assembles products from bought-in components, to order or to stock, and needs the workshop, the stockroom, the buyer and the accountant to agree on what was made and what it cost. This page follows a working day on the live demo, Northwind Trading, whose Antwerp plant assembles acoustic phone booths and packs welcome boxes: bills of materials, production and work orders, the plant floor with its lines, shifts, stops and OEE, purchasing of components, stock, and selling the output. By the end you will know what runs today, what you would add, where the limits are, including that there is no capacity planning, and what it would cost.
 
 ## The business
 
@@ -48,7 +48,7 @@ A manufacturer's first iterations are usually about the floor's own screens, the
 
 ## The limits
 
-For a manufacturer, these items from the [limitations page](/docs/limitations) matter most, and two of them deserve plain words. Stock set to FIFO is valued at average cost: the finished product is received at its actual cost, and what leaves is costed at the average. There is no capacity planning: work orders are sequenced and timed, and the floor shows what is running, but nothing schedules orders against the hours a station has; that is a spreadsheet, or an addition. Kits are not expanded when sold, so the desk kit ships as a kit line. Push rules are declared but not applied, and a dropshipped sale has no delivery of its own. The demo's plant keeps no lot numbers, though lots and serials are in the stock model. Statutory files are exported, not transmitted, and localisation exists for five countries. SORlean is not a hosted service: you or your implementer run it.
+For a manufacturer, these items from the [limitations page](/docs/limitations) matter most, and one of them deserves plain words. There is no capacity planning: work orders are sequenced and timed, and the floor shows what is running, but nothing schedules orders against the hours a station has; that is a spreadsheet, or an addition. Kits are not expanded when sold, so the desk kit ships as a kit line. Push rules are declared but not applied, and a dropshipped sale has no delivery of its own. The demo's plant keeps no lot numbers, though lots and serials are in the stock model. Statutory files are exported, not transmitted, and localisation exists for five countries. SORlean is not a hosted service: you or your implementer run it.
 
 ## What it would cost
 
@@ -61,7 +61,7 @@ The implementer, ADSYME, commits that the yearly total of implementation, iterat
 Yes. A product's supply route says what a confirmed sale does: take from stock, buy to order or make to order, and the demo's tests cover each chain. A made-to-order product gets its production order from the sale; a made-to-stock one is replenished by its minimum and maximum rule.
 
 ### How does the real cost of a product come out?
-Completing a production order consumes the components at their cost and adds the time logged at each station's hourly rate, and the finished product is received at that total. Costing uses average cost even when a product is set to FIFO; that simplification is listed openly.
+Completing a production order consumes the components at their cost and adds the time logged at each station's hourly rate, and the finished product is received at that total.
 
 ### Can a screen on the workshop wall show the floor?
 Yes. Sign in on that device as a user who may read manufacturing and nothing more, open Plant floor and press F for wall mode. It refreshes itself and the tiles are sized to be read across the room; a stopped station breathes red.

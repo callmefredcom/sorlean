@@ -62,7 +62,7 @@ Payroll is not on this list: SORlean leaves it to your payroll provider on purpo
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service: you or your implementer run it on hosting you control. It does no payroll, which it leaves to your payroll provider on purpose, and no service order management out of the box. VAT returns, SEPA files and e-invoices are produced for you to transmit, not sent. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. FIFO stock is valued as average cost, there is no capacity planning, kits are not expanded when sold, and the storefront ships a test-card flow rather than a payment provider. The screens exist and are tested, but most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service: you or your implementer run it on hosting you control. It does no payroll, which it leaves to your payroll provider on purpose, and no service order management out of the box. VAT returns, SEPA files and e-invoices are produced for you to transmit, not sent. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. There is no capacity planning, kits are not expanded when sold, and the storefront ships a test payment flow rather than a payment provider. The screens exist and are tested, but most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Our accountant works in Business Central. Does that settle it?

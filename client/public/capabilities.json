@@ -228,7 +228,7 @@
  },
  "limitations": {
   "Platform": [
-   "Migrations start at the baseline",
+   "Upgrades reach back to the baseline",
    "Background work covers webhooks and e-mail",
    "Translations",
    "Load",
@@ -246,7 +246,6 @@
    "Bank feeds"
   ],
   "Inventory and manufacturing": [
-   "Costing",
    "Routes",
    "Kits",
    "Planning"

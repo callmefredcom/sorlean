@@ -80,7 +80,7 @@ Every app in the stack is a set of tables, rules and screens. SORlean's schema i
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service: you or your implementer run it. It does no payroll. VAT returns, SEPA files and e-invoices are exported, not transmitted, so an access point or the tax portal is still part of your set-up. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. Bank feeds use one PSD2 provider and sync on demand. FIFO is valued as average cost, there is no capacity planning and the storefront ships a test-card flow rather than a payment provider. The screens exist and are tested, but most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service: you or your implementer run it. It does no payroll. VAT returns, SEPA files and e-invoices are exported, not transmitted, so an access point or the tax portal is still part of your set-up. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. Bank feeds use one PSD2 provider and sync on demand. There is no capacity planning and the storefront ships a test payment flow rather than a payment provider. The screens exist and are tested, but most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Can we keep our accounting tool and put SORlean around it?

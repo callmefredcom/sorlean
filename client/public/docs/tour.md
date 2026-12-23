@@ -60,7 +60,7 @@ The order Rail has no drag on purpose: an order's state is action-only, so it mo
 A record page (`/app/r/<domain>/<resources>/<id>`) has a breadcrumb, the record's label and status badges, and its actions:
 
 - **Primary actions** (up to two, such as Confirm or Post) as buttons; the rest under **More actions**, with *Start workflow…*, *Copy link* and *Move to trash*.
-- **Download PDF** on invoices and bills, quotations and orders, purchase orders and transfers (delivery slips carry quantities, never prices).
+- **Download PDF** on invoices and bills, quotations and orders, purchase orders, transfers (delivery slips carry quantities, never prices) and payment reminders.
 - **Fields** are edited in place and saved together. A field that only an action may change shows a lock and "Via actions"; fields restricted for your roles do not appear at all. Custom fields show up as typed inputs.
 - **Related rows** list the child records (order lines, journal lines, transfers…).
 - **Workflow panel**: one card per workflow run on the record, with a stepper and the current step's single button.

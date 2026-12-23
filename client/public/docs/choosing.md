@@ -12,7 +12,7 @@ An open-source (MIT), schema-first, headless ERP: a PostgreSQL schema of 285 tab
 - **Not a finished suite to adapt to.** The screens exist and work, but the product is the schema: the expectation is that you build or generate the applications your business needs on the API.
 - **Not an AI wrapper.** Agents are users with API keys and roles; the database refuses them exactly as it refuses a person. The assistant is optional.
 - **Not a low-code studio.** Extending it is SQL (a table, a constraint, an `@action` function), with a migration and tests, not a form designer.
-- **Not a universal fit.** The limitations are real: statutory exports are produced, not transmitted; payroll is out of scope; packs exist for five countries.
+- **Not a universal fit.** The limitations are real: statutory exports are produced, not transmitted; pay is computed outside SORlean and imported; packs exist for five countries.
 
 ## When SORlean fits
 

@@ -59,7 +59,7 @@ Every ERPNext module is a set of document definitions, rules and screens. SORlea
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service. It does no payroll, which it leaves to your payroll provider on purpose. VAT returns, SEPA files and e-invoices are exported, not transmitted. Localisation covers five countries, and an accountant should review a pack before you keep statutory books with it. FIFO stock is valued as average cost, kits are not expanded when sold, there is no capacity planning and the storefront ships a test-card flow rather than a payment provider. Translations are stored but not shown in lists. The AI assistant and the setup wizard need a language model configured on the server. The complete list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service. It does no payroll, which it leaves to your payroll provider on purpose. VAT returns, SEPA files and e-invoices are exported, not transmitted. Localisation covers five countries, and an accountant should review a pack before you keep statutory books with it. Kits are not expanded when sold, there is no capacity planning and the storefront ships a test payment flow rather than a payment provider. Translations are stored but not shown in lists. The AI assistant and the setup wizard need a language model configured on the server. The complete list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Both are open source. What is the practical difference between GPL v3 and MIT for us?

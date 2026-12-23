@@ -86,7 +86,7 @@ De twaalf scenario's staan [op de startpagina](/#try). Begint u liever met uw ei
 
 ## Wat dit niet dekt
 
-SORlean doet geen loonadministratie; het domein mensen stopt bij contracten, verlof, aanwezigheden en onkosten, en de lonen blijven bij uw sociaal secretariaat of uw boekhouder. Btw-aangiften, SEPA-betaalbestanden en e-facturen worden aangemaakt zodat u ze zelf verstuurt; het systeem verzendt ze niet zelf. Lokalisatie bestaat voor België, Frankrijk, het Verenigd Koninkrijk, Luxemburg en Nederland. Het is geen gehoste dienst: u of uw implementatiepartner draait het op hosting die u beheert. De schermen bestaan en zijn getest, maar de meeste bedrijven krijgen schermen op maat van hun eigen werk. FIFO wordt gewaardeerd als gemiddelde kostprijs, er is geen capaciteitsplanning, en de webshop komt met een testbetaalflow in plaats van een betaalprovider. De volledige lijst staat op de [pagina met beperkingen](/docs/limitations).
+SORlean doet geen loonadministratie; het domein mensen stopt bij contracten, verlof, aanwezigheden en onkosten, en de lonen blijven bij uw sociaal secretariaat of uw boekhouder. Btw-aangiften, SEPA-betaalbestanden en e-facturen worden aangemaakt zodat u ze zelf verstuurt; het systeem verzendt ze niet zelf. Lokalisatie bestaat voor België, Frankrijk, het Verenigd Koninkrijk, Luxemburg en Nederland. Het is geen gehoste dienst: u of uw implementatiepartner draait het op hosting die u beheert. De schermen bestaan en zijn getest, maar de meeste bedrijven krijgen schermen op maat van hun eigen werk. Er is geen capaciteitsplanning, en de webshop komt met een testbetaalflow in plaats van een betaalprovider. De volledige lijst staat op de [pagina met beperkingen](/docs/limitations).
 
 :::faq
 ### Moeten we alles in één keer verhuizen?

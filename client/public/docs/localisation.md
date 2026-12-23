@@ -8,11 +8,11 @@ A pack is a JSON file (`packs/<country>.json`) holding a country's chart of acco
 
 | Pack | Chart of accounts | VAT return | Accounts | Taxes | Tax regimes |
 |---|---|---|---|---|---|
-| `be` Belgium | Minimum standard chart, annex 1 to the Royal Decree of 21 October 2018 | SPF Finances grids 00–88 | 301 | 39 | 5 |
-| `fr` France | Plan comptable général, règlement ANC n° 2014-03 | Form 3310-CA3 | 341 | 42 | 4 |
+| `be` Belgium | Minimum standard chart, annex 1 to the Royal Decree of 21 October 2018 | SPF Finances grids 00–88 | 302 | 39 | 5 |
+| `fr` France | Plan comptable général, règlement ANC n° 2014-03 | Form 3310-CA3 | 342 | 42 | 4 |
 | `lu` Luxembourg | Plan comptable normalisé, Grand-ducal regulation of 12 September 2019 | eCDF TVA_DECM | 414 | 39 | 4 |
-| `nl` Netherlands | Authored by SORlean (no statutory chart exists) | Belastingdienst rubrieken 1a–5g | 110 | 26 | 4 |
-| `gb` United Kingdom | Authored by SORlean (no statutory chart exists) | HMRC VAT100 boxes 1–9 | 103 | 15 | 3 |
+| `nl` Netherlands | Authored by SORlean (no statutory chart exists) | Belastingdienst rubrieken 1a–5g | 111 | 26 | 4 |
+| `gb` United Kingdom | Authored by SORlean (no statutory chart exists) | HMRC VAT100 boxes 1–9 | 104 | 15 | 3 |
 
 The EU packs carry the regimes *Domestic*, *Intra-Community*, *EU B2C* and *Extra-Community*; Belgium adds *Domestic reverse charge (contractor)*. The UK pack carries *Domestic*, *Overseas* and *Overseas business*.
 
@@ -77,7 +77,7 @@ curl -X POST http://127.0.0.1:8080/accounting/actions/financial_report \
   -d '{"report": "tax_grids_be", "company_id": 1, "from": "2026-10-01", "to": "2026-12-31"}'
 ```
 
-The result is one amount per grid (code, name, amount). It gives the totals you transcribe into the official return; it does not produce the authority's own layout or file the return electronically, and VAT numbers are not checked against VIES.
+The result is one amount per grid (code, name, amount). It gives the totals you transcribe into the official return; it does not produce the authority's own layout or file the return electronically. Preparing and exporting the return, and checking VAT numbers against VIES, are on [VAT returns and VIES checks](/docs/accounting-vat).
 
 ## Multi-company
 
@@ -99,4 +99,4 @@ A rates call, as the body of `POST /core/actions/set_rates`:
 {"rates": {"USD": 1.0842, "GBP": 0.8571}, "date": "2026-12-15"}
 ```
 
-An invoice in one foreign currency paid in another is matched on company-currency amounts, and consolidation across companies with different book currencies is not included.
+An invoice in one foreign currency paid in another is matched on company-currency amounts. Group consolidation translates each subsidiary's books into the parent's currency: see [Advanced taxes and consolidation](/docs/accounting-taxes).

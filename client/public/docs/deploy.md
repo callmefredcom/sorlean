@@ -38,7 +38,7 @@ Railway's managed Postgres and Redis come with their own volumes and backups. Th
 7. **Sign in.** Copy `SORLEAN_ADMIN_KEY` from the service's **Variables** tab. Open `https://<your-domain>/app/` and paste it. You are the administrator of your company. Next steps are in [Get started](/docs/start).
 
 > [!NOTE]
-> Creating the project starts Railway billing for three services. A small install fits Railway's Hobby plan.
+> Creating the project starts Railway billing for three services. A small install fits Railway's Hobby plan; the Pro plan, at about $20 a month, is what a company's own installation usually runs on.
 
 ## The variables
 
@@ -46,7 +46,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 
 | Variable | Value | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Reference to `Postgres` | Owner connection. The bootstrap loads the schema with it. Requests never use it: only the scheduled-jobs ticker does, and the setup wizard in a public demo |
+| `DATABASE_URL` | Reference to `Postgres` | Owner connection. The bootstrap loads the schema with it. Requests never use it: only the scheduled-jobs ticker and the webhook and e-mail worker do, and the setup wizard in a public demo |
 | `REDIS_URL` | Reference to `Redis` | Shared rate limits, sessions and caches |
 | `SORLEAN_GATEWAY_PASSWORD` | Generated, sealed | Set on the `erp_gateway` role at every start. The gateway signs in with it and holds no privileges of its own |
 | `SORLEAN_SECRET_KEY` | Generated, sealed | Encrypts the API key behind each browser session |
@@ -65,7 +65,7 @@ Variables the file leaves alone are yours to set in the dashboard:
 - **Upgrades:** a start applies pending migrations. `SORLEAN_AUTO_MIGRATE=0` makes it refuse to start instead, for upgrades by hand after a backup. See [Upgrade safely](/docs/upgrades).
 - **Storefront:** `SORLEAN_STOREFRONT_HOST` and `SORLEAN_SITE_ID`, in [A public demo](#a-public-demo) below; the same two variables serve your own shop.
 - **Demo:** `SORLEAN_SEED_DEMO`, `SORLEAN_PUBLIC_DEMO` and `SORLEAN_RATE_AI_DAILY`, below.
-- **The public site:** `SORLEAN_PUBLIC_SITE=1` serves sorlean.com's own pages on this installation: the landing page, the pages for companies, the prompt library, the contact form, the sitemap and `llms.txt`. It defaults to `1` with `SORLEAN_PUBLIC_DEMO=1` and to `0` otherwise, so a company's own installation serves the web client at `/app/`, the API and the Help Docs, sends `/` to `/app/`, and tells search engines to stay out.
+- **The public site:** `SORLEAN_PUBLIC_SITE=1` serves sorlean.com's own pages on this installation: the landing page, the pages for companies, the prompt library, the contact form, the sitemap and `llms.txt`. It defaults to `1` with a demo (`SORLEAN_PUBLIC_DEMO=1`, or the demo keys `./demo.sh` passes) and to `0` otherwise, so a company's own installation serves the web client at `/app/`, the API and the Help Docs, sends `/` to `/app/`, and tells search engines to stay out.
 
 ## Every variable in one block
 
@@ -128,7 +128,7 @@ SORLEAN_JOBS_EVERY=600                                      # seconds between ru
 # ── Public demo instead of an empty company (never with real data) ──────────
 # SORLEAN_SEED_DEMO=1
 # SORLEAN_PUBLIC_DEMO=1
-# SORLEAN_PUBLIC_SITE=1                                    # sorlean.com's pages (landing, companies, prompts, contact, sitemap); default 1 with the public demo, else 0
+# SORLEAN_PUBLIC_SITE=1                                    # sorlean.com's pages (landing, companies, prompts, contact, sitemap); default 1 with a demo, else 0
 # SORLEAN_RATE_AI_DAILY=1000/86400                          # AI requests per day for the whole server (the demo's default)
 # SORLEAN_EMAIL_PROVIDER=console                            # nobody signs in by e-mail on a demo
 ```
@@ -190,7 +190,7 @@ A public demo also runs the living company of [It Is Alive](/docs/alive) (`SORLE
 
 ## Updating
 
-Push to the branch and Railway redeploys. On an existing database, the bootstrap compares the SQL files with the ones the database was loaded from. When they differ, it logs a warning and starts anyway. SORlean has no automatic migrations yet, so apply schema changes to a production database yourself, after a backup. The [Extending SORlean](/docs/extending) page shows how changes are written.
+Push to the branch and Railway redeploys. On an existing database, the start applies the pending migrations from `migrations/` in one transaction and checks the result against a fresh install before it commits; anything different rolls the whole upgrade back and the previous release keeps running. `SORLEAN_AUTO_MIGRATE=0` makes the start refuse while migrations are pending, for upgrades by hand after a backup. [Upgrade safely](/docs/upgrades) describes the procedure and [Extending SORlean](/docs/extending) how changes are written.
 
 ## Adding the public storefront
 

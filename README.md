@@ -44,7 +44,7 @@ SORlean gives every rule one home, and that home is the database:
 |---|---|
 | Shape of the data | `CHECK` lists, foreign keys, unique indexes, format checks added by convention |
 | Everything derivable: totals, tax lines, balances due, stock on hand, statuses | Triggers. No client ever computes a total |
-| Business operations: confirm an order, post an invoice, validate a transfer | 184 SQL functions whose comment starts with `@action` |
+| Business operations: confirm an order, post an invoice, validate a transfer | 257 SQL functions whose comment starts with `@action` |
 | State machines | Columns tagged `[action-only]`. A direct `UPDATE` fails with `action_only` and a hint naming the action |
 | Who sees which rows | Row-level security on every table, deny by default, generated from role grants |
 | Who sees which columns | Column privileges: product costs are invisible to customers *at the database level* |
@@ -132,18 +132,18 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Open `http://127.0.0.1:8080/` for the landing page, then pick a demo user.
 
 **The public website, as a second head.** The admin's **Website** section edits it (pages with a rich editor,
-publishing, versions, blog, menu, settings). In another terminal, `./site.sh` starts the demo company's storefront on
-`http://127.0.0.1:8091/`: pages, shop, cart, checkout with a test card, blog, jobs and a contact form. It holds no
+publishing, versions, blog, menu, settings). In another terminal, `./site.sh 8091 http://127.0.0.1:8080` starts the demo company's storefront on
+`http://127.0.0.1:8091/`: pages, shop, cart, checkout with a test payment provider, blog, jobs and a contact form. It holds no
 rules and no database access, only an API key; its orders land in the admin's sales orders, its contact form in CRM
 leads, and the admin dashboard links to it. Sam sees only their own orders, the portal
 customer sees no product costs, and the read-only agent can look but not act.
 
 ```bash
-./test.sh mydb                 # load the schema into mydb and run every suite: SQL, units, API, upgrade, contention, integrations, browser
+./test.sh mydb                 # load the schema into mydb and run every suite: SQL, docs, figures, units, API, upgrade, contention, integrations, living company, browser
 ./test.sh mydb sql             # the quick loop: the SQL suites only
 ```
 
-Requirements: PostgreSQL 15 or newer (tested on 15 and 18) with the contrib extensions `citext`, `pg_trgm`,
+Requirements: PostgreSQL 15 or newer (CI runs on 16, development on 18) with the contrib extensions `citext`, `pg_trgm`,
 `btree_gist`, `pgcrypto` and `unaccent`. The schema owner needs CREATEROLE. Python 3.10 or newer. Redis is
 optional. There is no Node: the client's CSS is built by a pinned, checksum-verified Tailwind binary
 (`client/build.sh`), and PDFs come from a pinned Typst binary (`tools/get-typst.sh`).
@@ -269,6 +269,10 @@ sql/20 … 24_*.sql                  accounting: statements and closing, VAT ret
 sql/25 … 27_*.sql                  bank reconciliation: statement import, matching, PSD2 bank feeds
 sql/28_signin.sql                  magic-link sign-in
 sql/29_storefront.sql              the public website's contract: token-gated shop, cart, checkout, leads
+sql/30_plant_floor.sql             plants, lines, work centres, shifts, downtime and OEE
+sql/31_barcodes.sql                barcodes on products, lots and locations, and the scanner's lookups
+sql/32_media.sql                   attachments and public files (server/storage.py keeps the bytes)
+sql/34_hub.sql                     the buyers' pages' enquiry form, landing in CRM
 sql/33_operations.sql              business invariants, webhook delivery queue, e-mail claims, operations status
 sql/90_reference_data.sql          251 countries, 152 currencies, 126 languages (from Unicode CLDR)
 sql/99_finalize.sql                conventions applied to every table: RLS, audit, guards, indexes, grants, roles
@@ -295,7 +299,7 @@ client/public/docs/                the Help Docs, served at /docs and inside the
 client/public/hub/agents.json      the agents a visitor can hand the deployment to, and their prompt (the card on every public page, /deploy)
 client/public/hub/                 the pages for companies (/for-companies, /why, /guides, /compare, /for, /cost, /contact; /fr and /nl):
                                    Markdown and a manifest, prerendered by server/seo.py on hub.html; the enquiry form lands in the CRM
-tests/01 … 40_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
+tests/01 … 41_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds, sign-in, website, storefront,
                                    users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
@@ -503,7 +507,7 @@ Every area has its main flow; not every corner is covered yet. [Known limitation
 (also `/docs/limitations` on any running instance) is the one list of what is simplified, exported rather than
 transmitted, planned or out of scope, most important first; [Is SORlean the right foundation?](client/public/docs/choosing.md)
 turns it into a decision. In short: migrations start at the baseline, statutory files are exported rather than
-transmitted, FIFO is valued as average cost, push routes and kits are planned, and payroll is out of scope.
+transmitted, push routes and kits are planned, and payroll is computed outside SORlean: a provider's run is imported and posted as one journal entry.
 
 Nothing is copied: the schema, its conventions, its vocabulary and its security model are SORlean's own.
 

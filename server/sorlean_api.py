@@ -471,9 +471,9 @@ class App:
             threading.Thread(target=self.openapi_json, name="sorlean-spec", daemon=True).start()
         self.client_dir = client_dir if client_dir and os.path.isdir(client_dir) else None
         # the public site (the landing page, the pages for companies, the prompt library, the contact form, the sitemap and
-        # llms.txt) belongs to sorlean.com: SORLEAN_PUBLIC_SITE=1, on by default with the public demo. A company's own
+        # llms.txt) belongs to sorlean.com: SORLEAN_PUBLIC_SITE=1, on by default with a demo (public, or ./demo.sh). A company's own
         # installation serves the web client, the API and the Help Docs, sends / to /app/ and keeps crawlers out.
-        self.site = os.environ.get("SORLEAN_PUBLIC_SITE", "1" if os.environ.get("SORLEAN_PUBLIC_DEMO") == "1" else "0") == "1"
+        self.site = os.environ.get("SORLEAN_PUBLIC_SITE", "1" if os.environ.get("SORLEAN_PUBLIC_DEMO") == "1" or demo_keys is not None else "0") == "1"
         self.seo = seo_mod.Seo(self.client_dir, spec_path=self.spec_path, site=self.site) if self.client_dir else None   # per-page head, structured data, sitemap, llms
         self.demo_keys = demo_keys
         # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
@@ -764,7 +764,7 @@ class App:
             if parts[2] == "current":
                 if not req.session:
                     raise Problem(400, "no_session", "this request was not made with a session token",
-                                  "API keys are revoked with core.api_key_revoke; sessions end with DELETE /auth/sessions/{id}.")
+                                  "API keys are revoked with DELETE /core/credentials/{id}; sessions end with DELETE /auth/sessions/{id}.")
                 self.kv.session_delete(req.session[0], uid)
                 return 204, None
             for r in self.kv.sessions_of(uid):

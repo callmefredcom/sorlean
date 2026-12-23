@@ -109,7 +109,7 @@ Wees hierover eerlijk tegen uw team, want zij voelen dit vroeger dan de winst.
 
 ## Wat dit niet dekt
 
-SORlean doet geen loonadministratie, dus het loonblad blijft bij uw sociaal secretariaat of uw boekhouder; het systeem bevat contracten, verlof en onkosten. Btw-aangiften, SEPA-bestanden en e-facturen worden aangemaakt als bestanden die u zelf verstuurt, niet verzonden. Lokalisatie bestaat voor België, Frankrijk, het Verenigd Koninkrijk, Luxemburg en Nederland. Het systeem wordt niet voor u gehost: uw implementatiepartner of uw eigen technische medewerker draait het. FIFO-voorraad wordt gewaardeerd aan gemiddelde kostprijs, kits worden bij verkoop niet uitgesplitst, en de overdracht van verlofsaldi is aangekondigd maar nog niet uitgevoerd. De volledige lijst staat op de [pagina met beperkingen](/docs/limitations).
+SORlean doet geen loonadministratie, dus het loonblad blijft bij uw sociaal secretariaat of uw boekhouder; het systeem bevat contracten, verlof en onkosten. Btw-aangiften, SEPA-bestanden en e-facturen worden aangemaakt als bestanden die u zelf verstuurt, niet verzonden. Lokalisatie bestaat voor België, Frankrijk, het Verenigd Koninkrijk, Luxemburg en Nederland. Het systeem wordt niet voor u gehost: uw implementatiepartner of uw eigen technische medewerker draait het. Kits worden bij verkoop niet uitgesplitst, en de overdracht van verlofsaldi is aangekondigd maar nog niet uitgevoerd. De volledige lijst staat op de [pagina met beperkingen](/docs/limitations).
 
 :::faq
 ### Hoe lang duurt het eerste domein?

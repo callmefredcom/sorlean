@@ -70,6 +70,9 @@ The same schema as text, one page per domain with every table, field and action 
 | `29_storefront.sql` | The public website's contract: token-gated reads and writes for a public site head (pages, shop, cart, checkout, payment, order status, blog, jobs, contact form to CRM) |
 | `30_plant_floor.sql` | The shop floor around manufacturing: plants, lines and shifts, downtime with reasons, output and scrap per operation, OEE and the live floor view |
 | `31_barcodes.sql` | Scanning: one lookup for barcodes, SKUs and lots, picking transfers and counting locations by scan, in-store barcodes, label data |
+| `32_media.sql` | Attachment slots, public media, storage purge |
+| `33_operations.sql` | Webhook deliveries, the mail queue, `ops_status`, `check_invariants` |
+| `34_hub.sql` | The pages for companies' enquiry form, landing in CRM |
 | `90_reference_data.sql` | Countries, currencies and languages (generated) |
 | `99_finalize.sql` | `core.apply_conventions()`, column grants, seed roles, field restrictions, jobs |
 
@@ -129,13 +132,13 @@ The browser client fetches `/openapi.json` once and builds its whole model from 
 
 ## PDF documents
 
-Invoices and bills, quotations and orders, purchase orders and delivery slips download from `GET /{domain}/{resources}/{id}/pdf`. Each comes from one `STABLE` SQL function in `15_reports.sql` (`accounting.document_data`, `sales.document_data`, `purchasing.document_data`, `inventory.document_data`) that runs as the caller, so RLS decides who may print what and restricted columns are never read. The JSON goes to a pinned Typst binary (`tools/get-typst.sh`) with the templates in `reports/*.typ`. Without the binary the endpoint answers 503 `pdf_unavailable`.
+Invoices and bills, quotations and orders, purchase orders, delivery slips and payment reminder letters download from `GET /{domain}/{resources}/{id}/pdf`. Each comes from one `STABLE` SQL function in `15_reports.sql` (`accounting.document_data`, `sales.document_data`, `purchasing.document_data`, `inventory.document_data`) that runs as the caller, so RLS decides who may print what and restricted columns are never read. The JSON goes to a pinned Typst binary (`tools/get-typst.sh`) with the templates in `reports/*.typ`. Without the binary the endpoint answers 503 `pdf_unavailable`.
 
 ## Tests
 
 `./test.sh mydb` runs every suite and fails when any of them does; `./test.sh mydb sql` is the quick loop. The same run happens on every push (`.github/workflows/test.yml`), followed by a check that the figures and the contract the repository quotes are the ones the run measured.
 
-- **SQL assertions.** `tests/01…40_*.sql`, on a freshly loaded schema: accounting, supply chain, manufacturing, HR and projects, retail and web, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT, assets, collections, taxes, banking, sign-in, website, storefront, users, plant floor, barcodes, media, key scopes, delivery, blockers, activity, the Inventory to GL acceptance test, ledgers, hash chains, agents, stock journals and supply routes.
+- **SQL assertions.** `tests/01…41_*.sql`, on a freshly loaded schema: accounting, supply chain, manufacturing, HR and projects, retail and web, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT, assets, collections, taxes, banking, sign-in, website, storefront, users, plant floor, barcodes, media, key scopes, delivery, blockers, activity, the Inventory to GL acceptance test, ledgers, hash chains, agents, stock journals and supply routes.
 - **End-to-end.** `tests/e2e_api.py` loads a fresh database, starts the gateway as `erp_gateway` and drives quote-to-cash over HTTP as AI agents with API keys. Every response is validated against `openapi/sorlean.yaml` with a JSON Schema validator, so the contract and the server cannot disagree unnoticed.
 - **The client in a browser.** `tests/browser.py` loads the demo, starts the gateway with the demo's seats and clicks through it in Playwright's Chromium as the demo users: company labels and the company switcher, edits that survive a reload, read-only screens with their locks. Any console error or response of 400 or above fails it.
 - **Upgrades, contention, integrations, the living company.** `tests/upgrade.py`, `tests/concurrency.py`, `tests/integration.py` and `tests/alive.py`, described in [Extending](/docs/extending#add-tests); `tests/*_unit.py` test the transports without a network.

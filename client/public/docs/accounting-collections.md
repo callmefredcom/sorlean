@@ -43,7 +43,7 @@ POST /accounting/actions/dunning_pause
 When a customer reaches a level with `block_sales`, confirming a new sales order for that customer fails with 422 `party_dunning_blocked` until the customer pays or is paused. Print the letter with `GET /accounting/dunnings/{id}/pdf`. It lists the overdue invoices, the open reminder fees and the account to pay to.
 
 > [!NOTE]
-> Reminder e-mails are queued as deliveries like any other message. Sending them depends on your mail transport. Amounts are summed in company currency, and each invoice appears in its own currency.
+> Reminder e-mails are queued as deliveries like any other message and sent by the background worker through the provider in `SORLEAN_EMAIL_PROVIDER`. Amounts are summed in company currency, and each invoice appears in its own currency.
 
 ## Doubtful receivables
 

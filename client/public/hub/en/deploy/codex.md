@@ -19,7 +19,7 @@ The prompt follows SORlean's [deployment guide](/docs/deploy). In plain words, C
 
 The prompt also contains a browser-only route, through Railway's one-click template. Codex can take it when a terminal is not the right tool, for instance from the cloud agent, where the Railway sign-in still happens in your own browser.
 
-It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 4, because that is when Railway's billing starts. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan. Codex's own cost is part of your ChatGPT plan, which OpenAI describes on the page in the sources below.
+It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 4, because that is when Railway's billing starts. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan, and ADSYME's standard terms assume the Pro plan at about $20 a month. Codex's own cost is part of your ChatGPT plan, which OpenAI describes on the page in the sources below.
 
 ## The prompt
 

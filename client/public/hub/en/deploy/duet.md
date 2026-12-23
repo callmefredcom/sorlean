@@ -18,7 +18,7 @@ The prompt follows SORlean's [deployment guide](/docs/deploy). In plain words, C
 
 The prompt also contains the guide's terminal route, which Claude Duet does not need.
 
-It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 3. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan. Claude Duet is included in the Claude plans named above, with the same usage limits as the rest of Claude.
+It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 3. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan, and ADSYME's standard terms assume the Pro plan at about $20 a month. Claude Duet is included in the Claude plans named above, with the same usage limits as the rest of Claude.
 
 ## The prompt
 

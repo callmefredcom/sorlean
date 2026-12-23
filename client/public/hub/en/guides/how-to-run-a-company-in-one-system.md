@@ -86,7 +86,7 @@ The twelve scenarios are listed [on the landing page](/#try). If you would rathe
 
 ## What this does not cover
 
-SORlean does not do payroll; the people area stops at contracts, leave, attendance and expenses, and payroll stays with your provider or your accountant. VAT returns, SEPA payment files and e-invoices are produced for you to send; the system does not transmit them itself. Localisation exists for Belgium, France, the United Kingdom, Luxembourg and the Netherlands. It is not a hosted service: you or your implementer run it on hosting you control. The screens exist and are tested, but most companies get screens shaped for their own work. Costing values FIFO as average cost, there is no capacity planning, and the online shop ships with a test payment flow rather than a payment provider. The full list is on the [limitations page](/docs/limitations).
+SORlean does not do payroll; the people area stops at contracts, leave, attendance and expenses, and payroll stays with your provider or your accountant, whose run is imported and posted to the books in totals. VAT returns, SEPA payment files and e-invoices are produced for you to send; the system does not transmit them itself. Localisation exists for Belgium, France, the United Kingdom, Luxembourg and the Netherlands. It is not a hosted service: you or your implementer run it on hosting you control. The screens exist and are tested, but most companies get screens shaped for their own work. There is no capacity planning, and the online shop ships with a test payment flow rather than a payment provider. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Do we have to move everything at once?

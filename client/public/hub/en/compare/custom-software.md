@@ -82,7 +82,7 @@ A custom build is a set of tables, rules and screens written for one company. SO
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service: you or your implementer run it on hosting you control. It is PostgreSQL and SQL by design; a team that will not write SQL or will not operate PostgreSQL should not choose it. It does no payroll. Statutory files are exported, not transmitted. Localisation covers five countries, and an accountant should review the pack before statutory books are kept on it. FIFO is valued as average cost, there is no capacity planning, kits are not expanded when sold, and the storefront ships a test-card flow rather than a payment provider. Extending it is SQL with a migration and tests, not a visual builder. The full list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service: you or your implementer run it on hosting you control. It is PostgreSQL and SQL by design; a team that will not write SQL or will not operate PostgreSQL should not choose it. It does no payroll. Statutory files are exported, not transmitted. Localisation covers five countries, and an accountant should review the pack before statutory books are kept on it. There is no capacity planning, kits are not expanded when sold, and the storefront ships a test payment flow rather than a payment provider. Extending it is SQL with a migration and tests, not a visual builder. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Our agency says building on a framework is faster and cheaper than building on an ERP. Are they wrong?

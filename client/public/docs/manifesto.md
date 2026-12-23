@@ -14,7 +14,7 @@ Every rule has exactly one home, and that home is the database:
 
 - **Constraints** hold the shape of the data: `CHECK` lists for every enumeration, foreign keys, e-mail format checks added by convention, unique indexes that leave trashed rows out.
 - **Triggers** derive what can be derived: order totals, tax lines, receivable lines, balances due, stock on hand, delivered and invoiced quantities, statuses. Nobody computes a total in a client.
-- **Actions** are the business operations: `sales.order_confirm`, `accounting.journal_entry_post`, `inventory.transfer_validate`, `hr.expense_approve` and about a hundred more. Each is a SQL function whose comment starts with `@action`, and each checks the caller's right to its main row before it acts.
+- **Actions** are the business operations: `sales.order_confirm`, `accounting.journal_entry_post`, `inventory.transfer_validate`, `hr.expense_approve` and some 250 more. Each is a SQL function whose comment starts with `@action`, and each checks the caller's right to its main row before it acts.
 - **Action-only columns.** A document's state is tagged `[action-only]`: a direct `UPDATE` of an order's state fails with `action_only` and a hint naming the action to call. State machines cannot be skipped.
 - **Row-level security** decides which rows each user sees and changes, on every table, deny by default. Column privileges hide restricted fields such as product costs from customers, at the database level.
 
@@ -58,7 +58,7 @@ Schema and contract cannot drift apart, and the end-to-end tests validate every 
 
 - **One store of truth.** No cache of business state outside PostgreSQL, no second rules engine. Redis, when you add it, holds only rate-limit counters, browser sessions and short caches of outside lookups. Workflows are rows advanced by database events, not a separate service.
 - **No build-time framework.** The client is vanilla JavaScript modules served as files: no bundler, no node, no `node_modules`. Its CSS is compiled by a pinned, checksum-verified standalone Tailwind binary.
-- **Few dependencies.** The server needs psycopg with its connection pool and PyYAML (gunicorn in production, redis-py when Redis is used); PDFs come from a pinned standalone Typst binary. The localisation builder uses the standard library only.
+- **Few dependencies.** The server needs psycopg with its connection pool, PyYAML, jsonschema for contract validation and cryptography for the bank feed provider (gunicorn in production, redis-py when Redis is used); PDFs come from a pinned standalone Typst binary. The localisation builder uses the standard library only.
 - **Conventions instead of repetition.** One function, `core.apply_conventions()`, reads table and column names and comments and attaches timestamps, audit, guards, indexes, policies and grants to every table. A new table is secured by running it once, and a table without a rule shows nothing.
 
 ## What this asks of you

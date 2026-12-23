@@ -62,7 +62,7 @@ Every Teamleader package and Booster is a set of tables, rules and screens. SORl
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service, does no payroll and has no marketplace of integrations. VAT returns, SEPA files and e-invoices are exported, not transmitted. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. The storefront ships a test-card flow rather than a payment provider, there is no e-signature, no helpdesk and no subscription billing, and translations are stored but not shown in lists. Projects have milestones, tasks, dependencies and timesheets, but no resource planning board. The full list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service, does no payroll and has no marketplace of integrations. VAT returns, SEPA files and e-invoices are exported, not transmitted. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. The storefront ships a test payment flow rather than a payment provider, there is no e-signature, no helpdesk and no subscription billing, and translations are stored but not shown in lists. Projects have milestones, tasks, dependencies and timesheets, but no resource planning board. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### We are an agency of 25 people on Teamleader. Why would we move?

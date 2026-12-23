@@ -21,7 +21,7 @@ Once it has the prompt, your dot reads the [deployment guide](/docs/deploy) and 
 
 It will ask you for two things: your Railway sign-in, which you do yourself, and a go-ahead before billing starts. Everything else it reports as it goes. You can open the dot's computer at any point and watch.
 
-What it costs: a small install fits Railway's Hobby plan; the current price is on Railway's site. SORlean itself is free, with no seats, no subscription and no licence fee. The only other cost would be implementation work, if you want some, on the terms at [/cost](/cost).
+What it costs: a small install fits Railway's Hobby plan, and ADSYME's standard terms assume the Pro plan at about $20 a month; the current prices are on Railway's site. SORlean itself is free, with no seats, no subscription and no licence fee. The only other cost would be implementation work, if you want some, on the terms at [/cost](/cost).
 
 ## The prompt
 

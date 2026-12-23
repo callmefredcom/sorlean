@@ -62,7 +62,7 @@ Everything Exact does is tables, rules and screens, and SORlean's schema is buil
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service and does no payroll. VAT returns, SEPA files and e-invoices are generated, not transmitted; there is no EC sales list, Belgian annual client listing or Intrastat. Bank feeds use one PSD2 provider and sync on demand, and CODA information records are not parsed. Localisation covers five countries and an accountant should review the pack before statutory books are kept on it. Depreciation follows calendar years, each account sits on one fixed statement line, FIFO is valued as average cost and the storefront ships a test-card flow rather than a payment provider. The full list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service and does no payroll. VAT returns, SEPA files and e-invoices are generated, not transmitted; there is no EC sales list, Belgian annual client listing or Intrastat. Bank feeds use one PSD2 provider and sync on demand, and CODA information records are not parsed. Localisation covers five countries and an accountant should review the pack before statutory books are kept on it. Each account sits on one fixed statement line, and the storefront ships a test payment flow rather than a payment provider. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Can we keep Exact for the books and run everything else on SORlean?

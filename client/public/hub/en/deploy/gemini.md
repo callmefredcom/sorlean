@@ -17,7 +17,7 @@ The prompt follows SORlean's [deployment guide](/docs/deploy). In plain words, G
 5. Give the application a public address, so you can reach it from any browser.
 6. Tell you how to sign in, and list your next three steps.
 
-It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 4, because that is when Railway's billing starts. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan. Gemini CLI is open source; what you pay for the Gemini models depends on the Google licence or API key you sign in with.
+It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 4, because that is when Railway's billing starts. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan, and ADSYME's standard terms assume the Pro plan at about $20 a month. Gemini CLI is open source; what you pay for the Gemini models depends on the Google licence or API key you sign in with.
 
 ## The prompt
 

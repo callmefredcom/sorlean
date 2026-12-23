@@ -1,4 +1,4 @@
-"""PDF documents: GET /{schema}/{plural}/{id}/pdf for the four printable entities.
+"""PDF documents: GET /{schema}/{plural}/{id}/pdf for the printable entities (documents, orders, transfers, reminder letters).
 
 The data comes from one STABLE SQL function per entity (sql/15_reports.sql), run on the
 caller's cursor so row-level security and column grants decide visibility (an invisible or

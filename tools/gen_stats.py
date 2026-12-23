@@ -176,6 +176,8 @@ PLACES = [
     ("client/public/docs/demo.md", "over HTTP as AI agents ({api_checks} checks)"),
     ("client/public/docs/localisation.md", "That gives {countries} countries, {currencies} currencies and {languages} languages."),
     ("client/public/docs/choosing.md", "a PostgreSQL schema of {tables} tables across {domains} domains"),
+    ("README.md", "{actions} SQL functions whose comment starts with `@action`"),
+    ("client/public/landing.html", "the OpenAPI contract — {operations} operations — is generated"),
     ("client/public/hub/en/why.md", "{tables} tables and {actions} business actions cover"),
     ("client/public/hub/fr/why.md", "{tables} tables et {actions} actions métier couvrent"),
     ("client/public/hub/nl/why.md", "{tables} tabellen en {actions} bedrijfsacties dekken"),

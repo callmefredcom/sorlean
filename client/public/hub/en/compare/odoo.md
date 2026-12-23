@@ -59,7 +59,7 @@ Every Odoo app is a set of tables, rules and screens. SORlean's schema is built 
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service: you run it, or your implementer runs it, on hosting you control. It does no payroll. VAT returns, SEPA files and e-invoices are produced for you to transmit, not sent. Localisation exists for Belgium, France, the United Kingdom, Luxembourg and the Netherlands only, and an accountant should review the pack before you keep statutory books on it. FIFO stock is valued as average cost, there is no capacity planning, kits are not expanded when sold and the storefront ships a test-card flow rather than a payment provider. The screens exist and are tested, but the product is the system of record and most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service: you run it, or your implementer runs it, on hosting you control. It does no payroll. VAT returns, SEPA files and e-invoices are produced for you to transmit, not sent. Localisation exists for Belgium, France, the United Kingdom, Luxembourg and the Netherlands only, and an accountant should review the pack before you keep statutory books on it. There is no capacity planning, kits are not expanded when sold and the storefront ships a test payment flow rather than a payment provider. The screens exist and are tested, but the product is the system of record and most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Can we start on Odoo's free plan and move to SORlean later?

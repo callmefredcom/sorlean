@@ -51,7 +51,7 @@ A distributor's first iterations are usually about control and about the partner
 
 ## The limits
 
-For a wholesaler, these items from the [limitations page](/docs/limitations) matter most. Stock valued as FIFO is in fact valued at average cost. Kits are not expanded when they are sold, and a dropshipped sale has no delivery of its own. VAT returns, SEPA files and e-invoices are produced for you to transmit; the tax portal, your bank or a Peppol access point does the sending. There is no EC sales list, no Belgian annual client listing and no Intrastat. Bank feeds use one provider and sync on demand. Localisation exists for five countries, and an accountant should review the pack before you keep statutory books on it. Screens exist and are tested, but the product is the system of record, and most companies get screens shaped for their own warehouse and desk.
+For a wholesaler, these items from the [limitations page](/docs/limitations) matter most. Kits are not expanded when they are sold, and a dropshipped sale has no delivery of its own. VAT returns, SEPA files and e-invoices are produced for you to transmit; the tax portal, your bank or a Peppol access point does the sending. There is no EC sales list, no Belgian annual client listing and no Intrastat. Bank feeds use one provider and sync on demand. Localisation exists for five countries, and an accountant should review the pack before you keep statutory books on it. Screens exist and are tested, but the product is the system of record, and most companies get screens shaped for their own warehouse and desk.
 
 ## What it would cost
 

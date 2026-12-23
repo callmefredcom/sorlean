@@ -32,7 +32,7 @@ python3 -m venv .venv
 Open `http://127.0.0.1:8080/` for the landing page: the context, what the project sets out to prove, and scenarios that each sign you in as the right user. The client is at [/app/](/app/), the API playground at [/app/api](/app/api) and the schema explorer at [/app/schema](/app/schema).
 
 > [!WARNING]
-> `--demo` hands out API keys to anyone who can reach the server, through `GET /demo/users`. The server refuses to start with it on anything but a loopback address. Never use it on a server other people can reach.
+> `--demo` hands out API keys to anyone who can reach the server, through `GET /demo/users`. The server refuses to start with it on anything but a loopback address unless `SORLEAN_PUBLIC_DEMO=1` says the keys are meant to be public, as on sorlean.com. Never use it on a server other people can reach with real data.
 
 ## With Docker
 
@@ -133,7 +133,7 @@ The landing page's "Open the demo" leads to [/app/setup](/app/setup), where a vi
 4. **Pick a seat** among the users that fit the chosen modules (administrator, sales manager, salesperson, accountant, HR officer, warehouse operator, read-only agent, portal customer) and land in a workspace scoped to your setup.
 5. **Build it yourself.** In the top bar, beside **Your setup**, **Build it yourself** shows the prompt that has your coding agent (Claude Code or Codex) rebuild this company in your own repository: your description, the same modules, country, products and plant floor, then a first app for your team and the steps to put it online. Copy it or download it, or adjust every answer in the [prompt builder](/prompt-builder). It is the way to keep the company after its 24 hours, and to go on shaping it with your agent. See [Prompts for coding agents](/docs/agent-prompts).
 
-Visitor logins get a random prefix, so visitors never clash, and row-level security keeps each visitor's company apart from Northwind and from each other. Three provisioning jobs run at a time, one per address per minute. These routes exist only with `--demo` and are not part of the OpenAPI contract.
+Visitor logins get a random prefix, so visitors never clash, and row-level security keeps each visitor's company apart from Northwind and from each other. Three provisioning jobs run at a time, one per address per minute. These routes exist only with `--demo` or a public demo and are not part of the OpenAPI contract.
 
 ## Resetting
 
@@ -166,5 +166,5 @@ SORLEAN_DSN="host=db.internal dbname=sorlean user=erp_gateway password=..." \
 - The server logs in as `erp_gateway`, a role with no privileges of its own that switches to `erp_api` and the caller's identity on each request. The schema creates it with a placeholder password: change it before anything else, `alter role erp_gateway password '...'`.
 - Never pass `--demo` in production, and do not load `demo/seed.sql`. The first company and administrator are created in SQL; after that, keys come from `api_key_create`.
 - Set `REDIS_URL` so rate limits and sessions are shared by every worker, `SORLEAN_SECRET_KEY` to a long random value, and `SORLEAN_TRUST_PROXY=1` behind a proxy. See [Rate limits](/docs/api#rate-limits).
-- Workers that send e-mail, deliver webhooks, fetch exchange rates and run scheduled `core.job` rows are not included; they are separate processes that read the queue tables.
+- `server/bootstrap.py serve` runs the scheduled `core.job` rows and the webhook and e-mail worker inside the gateway when `SORLEAN_JOBS_DSN` is set (`./demo.sh` sets it); with plain gunicorn, set it to the owner connection or run `python server/worker.py`. No exchange-rate feed is included: rates are entered with `core.set_rates`.
 - `python3 server/sorlean_api.py --port 8080` runs the standard library's threaded server, for development only.

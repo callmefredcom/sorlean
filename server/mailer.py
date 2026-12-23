@@ -1,4 +1,4 @@
-"""Outbound transactional mail for the gateway — today, only the magic sign-in link.
+"""Outbound transactional mail for the gateway: the magic sign-in link, and every queued message the worker sends.
 
 Transport only: what may be sent and to whom is decided in SQL before this module
 is called (sql/28_signin.sql). The provider is picked by environment:

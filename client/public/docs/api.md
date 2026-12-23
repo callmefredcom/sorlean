@@ -13,7 +13,7 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 | [/api-spec](/api-spec) | The contract, readable: its guide and every operation by domain, searchable, with a button to copy the JSON. |
 | `GET /openapi.json` | The contract as JSON (gzip and ETag supported). No key needed. |
 | `GET /openapi.yaml` | The same as YAML. |
-| `GET /openapi/domains/<domain>.json` (or `.yaml`) | One self-contained spec per domain (74 KB to 1.1 MB instead of 3 MB), for agents that only need one area; the same files are in `openapi/domains/` in the repository. |
+| `GET /openapi/domains/<domain>.json` (or `.yaml`) | One self-contained spec per domain (about 80 KB to 1.2 MB instead of the whole contract), for agents that only need one area; the same files are in `openapi/domains/` in the repository. |
 | `GET /openapi/actions.md` | A one-line index of every action, by domain (`openapi/ACTIONS.md`). |
 | `GET /capabilities.json` | What is implemented, measured from the schema: domains, actions, roles, packs, security mechanisms, limitations. |
 | `GET /llms.txt`, `GET /llms-full.txt` | The docs for language models: an index with every page's Markdown address, and every page in one file. |
@@ -25,7 +25,7 @@ The contract covers 835 paths and 1,603 operations across 14 domains: `core`, `c
 
 ## Authentication
 
-Send an API key (or a session token, below) as a bearer token on every call except `/openapi.json`, `/openapi.yaml`, `/health` and `POST /auth/sessions`:
+Send an API key (or a session token, below) as a bearer token on every call except the contract and its per-domain files, `/capabilities.json`, `/llms.txt`, the Help Docs, `/health`, `GET /media/{id}`, `POST /auth/signin` and `POST /auth/sessions`:
 
 ```bash
 curl -H "Authorization: Bearer $KEY" http://127.0.0.1:8090/me
@@ -44,7 +44,7 @@ curl -X POST http://127.0.0.1:8090/core/actions/api_key_create \
 In SQL the same is `select core.api_key_create(<user_id>)`. Give each AI agent its own user of kind `agent` with the narrowest roles that do the job; see [Users, roles and permissions](/docs/security).
 
 > [!NOTE]
-> In the local demo, `GET /demo/users` hands out a key for each demo user so the sign-in page works. It exists only when the server runs with `--demo`, which refuses to start on anything but a loopback address.
+> In the local demo, `GET /demo/users` hands out a key for each demo user so the sign-in page works. It exists only when the server runs with `--demo` (loopback only) or as a public demo (`SORLEAN_PUBLIC_DEMO=1`), where those keys are meant to be public.
 
 ### Magic-link sign-in
 
@@ -187,7 +187,7 @@ Business operations are actions: `POST /<domain>/actions/<name>` with the argume
 | `POST /sales/actions/order_confirm` | `order_id` |
 | `POST /sales/actions/order_create_invoice` | `order_id`, optional `downpayment_percent`, `post` |
 | `POST /accounting/actions/journal_entry_post` | `journal_entry_id` |
-| `POST /accounting/actions/register_payment` | `journal_entry_ids`, `journal_id`, optional `amount`, `date`, `memo` |
+| `POST /accounting/actions/register_payment` | `journal_entry_ids`, `journal_id`, optional `amount`, `date`, `memo`, `payment_method_id`, `currency_id` |
 | `POST /purchasing/actions/order_confirm` | `order_id` |
 | `POST /inventory/actions/transfer_validate` | `transfer_id`, optional `create_backorder` |
 | `POST /core/actions/workflow_start` | `workflow_id`, `entity_id` |
@@ -208,7 +208,7 @@ Actions marked `x-read-only: true` in the contract change nothing and are safe t
 
 **Prefer: dry-run.** Send `Prefer: dry-run` on a create, an update, a delete or an action to see what would happen without it happening: the request runs in its transaction, you get the answer it would give (the row with its derived totals, the action's result, or the refusal), and the gateway rolls everything back instead of committing. The response carries `Preference-Applied: dry-run`. Routes whose effects leave the database (sign-in, the assistant, VIES checks, bank feeds, file contents, the setup wizard, promoting a custom field) answer 400 `dry_run_unsupported`.
 
-**Idempotency-Key.** Send any unique string (up to 200 characters) on creates, deletes and actions. A retry with the same key returns the first response instead of repeating the change, even when the retries arrive at the same time. Reusing a key for a different request returns 422 `idempotency_key_reused`.
+**Idempotency-Key.** Send any unique string on creates, updates, deletes and actions. A retry with the same key returns the first response instead of repeating the change, even when the retries arrive at the same time. Reusing a key for a different request returns 422 `idempotency_key_reused`.
 
 **Events.** Every business action writes an event (`sales.sales_order.confirmed`, `accounting.journal_entry.posted`, `accounting.journal_entry.paid` ...). React to change by polling `GET /core/events?filter={"id":{"gt":<last id>}}`; `POST /core/actions/event_topics` lists every topic. Administrators can register webhooks in `/core/webhooks` (`topic_pattern`, `url`, `secret`): each event of their company is queued in the transaction that emits it, signed, and delivered at least once with retries; deliveries can be replayed. See [Webhooks](/docs/api-compatibility#webhooks), and [API compatibility](/docs/api-compatibility) for what stays stable between releases.
 
@@ -230,7 +230,7 @@ Every error is `application/problem+json` with a stable `code`, a human `detail`
 | 403 | `permission_denied`, `read_only_resource`, `demo_showroom` | Your roles do not allow it, the resource cannot be written, or you are on a public demo's read-only showroom seat |
 | 404 | `not_found`, `no_such_route`, `no_such_action` | Missing, or not visible to you (the same answer on purpose) |
 | 409 | `conflict`, `busy` | Duplicate key, row still referenced, or a table briefly locked |
-| 413 | `payload_too_large` | Body over 20 MB |
+| 413 | `payload_too_large` | JSON body over 10 MB, or a file upload over 20 MB |
 | 429 | `rate_limited`, `ai_daily_limit` | Too many requests, or the server's daily AI allowance is spent; wait the seconds in `Retry-After` |
 | 422 | `action_only`, `read_only_field`, `validation_failed`, `invalid_format`, `idempotency_key_reused`, and business codes such as `order_not_quotation`, `order_empty`, `credit_limit`, `vat_invalid`, `invalid_custom_value` | A rule refused the request; fix the data or call the hinted action |
 | 500 | `server_error` | Unexpected; the detail carries a reference that matches the server log |
@@ -255,6 +255,12 @@ The gateway counts requests in fixed windows. The counters live in Redis when `R
 | `auth_fail`: unknown keys and ended sessions | 20 per 10 minutes | address |
 | `demo`: the demo's sign-in list and setup wizard | 60 per minute | address |
 | `provision`: provisioning a visitor company | 5 per hour | address |
+| `assistant_answer`: the summary of an answer already counted above | 30 per minute | user |
+| `alive`: the living company's page and office, polled | 240 per minute | address |
+| `alive_hand`: writable seats and webhook inspectors on the living company | 6 per hour | address |
+| `media`: public files (`GET /media/{id}`) | 600 per minute | address |
+| `invite`: invitations sent | 30 per hour | administrator |
+| `contact`: the pages for companies' contact form | 5 per hour | address |
 | `ai_daily`: assistant calls and setup-wizard proposals, all callers together | practically unlimited (1,000 per day in a public demo) | server |
 
 Limits are checked before any database work, so a limited client costs nothing. Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Past a limit you get 429 `rate_limited` with `Retry-After`; wait that long, then retry. Change a limit with `SORLEAN_RATE_<NAME>=<count>/<seconds>`, for example `SORLEAN_RATE_API=1200/60`. Behind a proxy (a load balancer, a reverse proxy), set `SORLEAN_TRUST_PROXY=1` so the client address comes from `X-Forwarded-For`; on Railway the bootstrap sets it for you, and elsewhere it stays off unless you set it, since without a proxy in front a client could write that header itself. Behind Cloudflare's proxy as well, add `SORLEAN_TRUST_CLOUDFLARE=1`: the address then comes from `CF-Connecting-IP`, trusted only on requests from Cloudflare's own address ranges.

@@ -118,4 +118,4 @@ A daily job (`marketing_event_remind`) sends each due reminder to each **confirm
 Questions asked at registration live on the event (`questions`); the answers land on each registration and unpivot to one row per question through `marketing.registration_answer`, ready for analysis.
 
 > [!NOTE]
-> Queued mail (mailings, cart reminders, event reminders) lands in `comms.delivery` for a send worker to pick up; the worker itself is not part of SORlean. See [How it is built](/docs/architecture#the-gateway).
+> Queued mail (mailings, cart reminders, event reminders) lands in `comms.delivery`; the background worker (`server/worker.py`, or the gateway's own thread when `SORLEAN_JOBS_DSN` is set) sends it through the provider in `SORLEAN_EMAIL_PROVIDER`. See [How it is built](/docs/architecture#the-gateway).

@@ -109,7 +109,7 @@ Be honest about this with your team, because they will feel it before they feel 
 
 ## What this does not cover
 
-SORlean does not do payroll, so the salary sheet stays with your payroll provider or your accountant; the system holds contracts, leave and expenses. VAT returns, SEPA files and e-invoices are produced as files for you to send, not transmitted. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands. The system is not hosted for you: your implementer or your own technical person runs it. FIFO stock is valued at average cost, kits are not expanded when sold, and leave carry-over is declared but not yet executed. The full list is on the [limitations page](/docs/limitations).
+SORlean does not do payroll, so the salary sheet stays with your payroll provider or your accountant; the system holds contracts, leave and expenses. VAT returns, SEPA files and e-invoices are produced as files for you to send, not transmitted. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands. The system is not hosted for you: your implementer or your own technical person runs it. Kits are not expanded when sold, and leave carry-over is declared but not yet executed. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### How long does the first area take?

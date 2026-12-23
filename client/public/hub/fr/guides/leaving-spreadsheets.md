@@ -109,7 +109,7 @@ Soyez honnête là-dessus avec votre équipe, parce qu'elle le sentira avant de 
 
 ## Ce que ce guide ne couvre pas
 
-SORlean ne fait pas la paie, si bien que le fichier des salaires reste chez votre secrétariat social ou votre comptable ; le système tient les contrats, les congés et les notes de frais. Les déclarations TVA, les fichiers SEPA et les factures électroniques sont produits comme des fichiers que vous transmettez, pas envoyés. La localisation couvre la Belgique, la France, le Royaume-Uni, le Luxembourg et les Pays-Bas. Le système n'est pas hébergé pour vous : votre intégrateur ou votre propre personne technique le fait tourner. Le stock FIFO est valorisé au coût moyen, les kits ne sont pas éclatés à la vente, et le report des congés est déclaré mais pas encore exécuté. La liste complète est sur la [page des limites](/docs/limitations).
+SORlean ne fait pas la paie, si bien que le fichier des salaires reste chez votre secrétariat social ou votre comptable ; le système tient les contrats, les congés et les notes de frais. Les déclarations TVA, les fichiers SEPA et les factures électroniques sont produits comme des fichiers que vous transmettez, pas envoyés. La localisation couvre la Belgique, la France, le Royaume-Uni, le Luxembourg et les Pays-Bas. Le système n'est pas hébergé pour vous : votre intégrateur ou votre propre personne technique le fait tourner. Les kits ne sont pas éclatés à la vente, et le report des congés est déclaré mais pas encore exécuté. La liste complète est sur la [page des limites](/docs/limitations).
 
 :::faq
 ### Combien de temps prend le premier domaine ?

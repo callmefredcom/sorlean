@@ -72,7 +72,7 @@ Yes. The retainer is a service line invoiced on the ordered quantity, and the ho
 No. Hours are logged on a task from the Tasks board or from My work, and the same action is one call over the API, so a small phone screen or a bot can log time under each consultant's own key. The database applies the same rules whichever way the hours arrive.
 
 ### Where does payroll go?
-Outside SORlean. Employees, contracts, time off, attendance and expenses are in; the payslip itself is not, and is not planned. Your payroll provider's result is booked in the ledger like any other entry.
+Outside SORlean. Employees, contracts, time off, attendance and expenses are in; the payslip itself is not, and is not planned. Your payroll provider's run is imported per employee, kept private, and posted to the books in totals.
 
 ### Can a client see the progress of their project?
 Yes, when the project's visibility is set to the portal. The client's contact signs in and sees the project, their quotations, orders and invoices, and nothing of your costs, your rates or your other clients.

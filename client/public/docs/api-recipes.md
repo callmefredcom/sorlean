@@ -4,7 +4,7 @@ Complete walkthroughs with curl against the demo: quote to cash, purchase to pay
 
 ## Before you start
 
-Start the demo (see [Run and configure the demo](/docs/demo)), then set two shell variables. Take a key from the sign-in page or from `GET /demo/users`, which the demo serves on loopback only. The recipes use the administrator, so every domain is open; any user with the right roles gets the same answers.
+Start the demo (see [Run and configure the demo](/docs/demo)), then set two shell variables. Take a key from the sign-in page or from `GET /demo/users`, which a local demo serves on loopback only. The recipes use the administrator, so every domain is open; any user with the right roles gets the same answers.
 
 ```bash
 BASE=http://127.0.0.1:8090        # the port you gave ./demo.sh (default 8080)
