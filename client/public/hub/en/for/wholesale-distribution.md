@@ -57,7 +57,7 @@ For a wholesaler, these items from the [limitations page](/docs/limitations) mat
 
 The software is free: no seats, no subscription, no licence, and it does not get dearer when you hire a second buyer or a third salesperson. What you pay for is work. Implementation means your companies, charts of accounts and taxes, your products and price lists, your customers and suppliers, the screens your warehouse and your sales team need, and the connections to your bank and your carriers, scoped together and priced as a project. Iterations are the rules you discover you need once it runs, small and priced one at a time. Maintenance is hosting, upgrades, backups and someone to call.
 
-The implementer, ADSYME, commits that the yearly total of implementation, iterations and maintenance never exceeds the fully loaded cost of a junior employee, with senior-level support. The [cost page](/cost) has a worked example for twenty-five people over five years and a comparator you can fill with your own numbers. Thirty minutes with the implementer at [/contact](/contact) is enough to sketch a first scope.
+The implementer, ADSYME, commits that the yearly total of implementation, iterations and maintenance never exceeds the fully loaded cost of a junior employee, with senior-level support. The [cost page](/cost) has a worked example for twenty-five people over two years and a comparator you can fill with your own numbers. Thirty minutes with the implementer at [/contact](/contact) is enough to sketch a first scope.
 
 :::faq
 ### We have two warehouses and a shop counter. Does that fit?

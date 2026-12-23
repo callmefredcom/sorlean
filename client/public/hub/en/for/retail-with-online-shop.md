@@ -63,7 +63,7 @@ For a shop with a web store, these items from the [limitations page](/docs/limit
 
 The software is free: no seats, no subscription, no licence, and a second till or a second shop adds nothing to it. What you pay for is work. Implementation means your company, chart of accounts and taxes, your catalogue, barcodes and prices, your registers and payment methods, your website's pages and the storefront's look, the connection to your payment provider and your bank, and the screens your counter and stockroom staff need, scoped together and priced as a project. Iterations are the rules you discover once it runs, such as a loyalty tweak or a trade price list, small and priced one at a time. Maintenance is hosting, upgrades, backups and someone to call.
 
-The implementer, ADSYME, commits that the yearly total of implementation, iterations and maintenance never exceeds the fully loaded cost of a junior employee, with senior-level support. The [cost page](/cost) has a worked example for twenty-five people over five years and a comparator you can fill with your own numbers. A thirty-minute conversation at [/contact](/contact) is enough to sketch a first scope.
+The implementer, ADSYME, commits that the yearly total of implementation, iterations and maintenance never exceeds the fully loaded cost of a junior employee, with senior-level support. The [cost page](/cost) has a worked example for twenty-five people over two years and a comparator you can fill with your own numbers. A thirty-minute conversation at [/contact](/contact) is enough to sketch a first scope.
 
 :::faq
 ### Can we keep our existing website and only use the shop?

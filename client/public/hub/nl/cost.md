@@ -14,11 +14,11 @@ Voor een eenvoudige opzet komt dat totaal in de buurt van de jaarkost van een st
 
 ## De verbintenis van de implementatiepartner
 
-ADSYME, de implementatiepartner achter SORlean, prijst zijn werk tegen één maatstaf: de jaarkost van implementatie, iteraties en onderhoud komt nooit boven de volledige loonkost van een junior medewerker, terwijl de ondersteuning die u krijgt van seniorniveau is. ADSYME factureert in pond sterling, tegen standaardvoorwaarden: een kickoff van £ 5.000 met een eerste versie na twee weken; daarna £ 2.000 per maand gedurende 24 maanden, wat de kost van de kickoff-iteraties en de verdere iteraties spreidt en het onderhoud op uw eigen infrastructuur omvat; daarna een doorlopend plan voor iteraties en onderhoud aan £ 1.000 per maand. Het systeem is de collega die nooit vertrekt: mettertijd werkt het als een digitale medewerker die zowel uw mensen als uw AI-agenten helpt bij hun werk, en het groeit mee met het bedrijf zonder nieuwe licenties.
+ADSYME, de implementatiepartner achter SORlean, prijst zijn werk tegen één maatstaf: de jaarkost van implementatie, iteraties en onderhoud komt nooit boven de volledige loonkost van een junior medewerker, terwijl de ondersteuning die u krijgt van seniorniveau is. ADSYME factureert in pond sterling, tegen standaardvoorwaarden: een kickoff van £ 5.000 met een eerste versie na twee weken; daarna, vanaf de tweede maand, £ 2.000 per maand gedurende 24 maanden, wat de kost van de kickoff-iteraties en de verdere iteraties spreidt en het onderhoud op uw eigen infrastructuur omvat; daarna, vanaf het derde jaar en zonder vaste looptijd, een optioneel doorlopend plan voor iteraties en onderhoud aan £ 1.000 per maand (£ 12.000 per jaar). Het systeem is de collega die nooit vertrekt: mettertijd werkt het als een digitale medewerker die zowel uw mensen als uw AI-agenten helpt bij hun werk, en het groeit mee met het bedrijf zonder nieuwe licenties.
 
 ## Een uitgewerkt voorbeeld
 
-Vijfentwintig mensen, vijf jaar, in pond sterling. De kolom per gebruiker gebruikt een abonnement uit het middensegment en een implementatie aan de onderkant van de gepubliceerde vork, wat implementatiepartners in het Odoo-ecosysteem doorgaans vragen voor de integratiefase van een bedrijf van deze grootte; de SORlean-kolom gebruikt de standaardvoorwaarden van ADSYME. Wijzig hieronder om het even welk cijfer en de totalen volgen.
+Vijfentwintig mensen, twee jaar, in pond sterling. De kolom per gebruiker gebruikt een abonnement uit het middensegment en een implementatie aan de onderkant van de gepubliceerde vork, wat implementatiepartners in het Odoo-ecosysteem doorgaans vragen voor de integratiefase van een bedrijf van deze grootte; de SORlean-kolom gebruikt de standaardvoorwaarden van ADSYME. Wijzig hieronder om het even welk cijfer en de totalen volgen.
 
 :::cost
 - currency | £
@@ -29,11 +29,12 @@ Vijfentwintig mensen, vijf jaar, in pond sterling. De kolom per gebruiker gebrui
 - kickoff | 5000 | Kickoff, eerste versie na twee weken
 - monthly | 2000 | Maandelijks plan: iteraties en onderhoud
 - months | 24 | Maanden op het plan
-- after | 1000 | Doorlopend plan per maand, na de termijn
+- after | 1000 | Optioneel doorlopend plan per maand, na de termijn (zonder vaste looptijd)
 - hosting | 20 | Hosting per maand, op uw eigen account
-- years | 5 | Jaren
+- start | 2 | Maand waarin het plan start (de kickoff is maand 1)
+- years | 2 | Jaren
 - ceiling | 45000 | Volledige loonkost van een junior medewerker per jaar
-- caption | Hetzelfde bedrijf, twee manieren, over vijf jaar
+- caption | Hetzelfde bedrijf, twee manieren, over twee jaar
 - legend_alt | Een abonnement per gebruiker
 - legend_sor | SORlean: gratis software, betaald werk
 - legend_horizon | Horizon en maatstaf
@@ -57,7 +58,7 @@ Vijfentwintig mensen, vijf jaar, in pond sterling. De kolom per gebruiker gebrui
 - note | Marktvorken: € 50 tot € 150 per gebruiker per maand en € 15.000 tot € 50.000 implementatie voor een kmo van 10 mensen (ADEBO, België, november 2026); 10.000 tot 75.000 USD per jaar aan software en 15.000 tot 150.000 USD implementatie voor 1 tot 50 gebruikers (ERP Research, 2026). Beide bronnen geraadpleegd in december 2026. De SORlean-cijfers zijn de standaardvoorwaarden van ADSYME; een grotere afbakening verandert de kickoff, niet het plan.
 :::
 
-Drie dingen die de tabel niet toont. De softwarelijn van de abonnementsroute groeit met elke persoon die u aanwerft; die van de SORlean-route blijft op nul. Het duurste jaar van de SORlean-route is het eerste, en het blijft onder het plafond. En wat u op de SORlean-route uitgeeft, koopt wijzigingen aan een systeem dat van u is, dus een iteratie die u in jaar twee betaalt, is in jaar tien nog altijd van u.
+Vier dingen die de tabel niet toont. De softwarelijn van de abonnementsroute groeit met elke persoon die u aanwerft; die van de SORlean-route blijft op nul. Het duurste jaar van de SORlean-route is het eerste, en het blijft onder het plafond. Vanaf het derde jaar is het doorlopende plan aan £ 1.000 per maand (£ 12.000 per jaar) optioneel, zonder vaste looptijd: het systeem is hoe dan ook van u. En wat u op de SORlean-route uitgeeft, koopt wijzigingen aan een systeem dat van u is, dus een iteratie die u in jaar twee betaalt, is in jaar tien nog altijd van u.
 
 ## Wat niet in het cijfer zit
 

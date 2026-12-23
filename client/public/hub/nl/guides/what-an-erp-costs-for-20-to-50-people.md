@@ -1,6 +1,6 @@
 # Wat een bedrijfssysteem kost voor 20 tot 50 mensen
 
-De prijs van een bedrijfssysteem is moeilijk te achterhalen, omdat het cijfer op de pagina van de leverancier er één van vier is. Deze gids benoemt de vier kostenposten, geeft de marktvorken voor een bedrijf van 20 tot 50 mensen met hun bronnen, legt uit hoe de kosten van SORlean opgebouwd zijn en waarom ze verschillen, en werkt een voorbeeld over vijf jaar uit voor 25 mensen dat u daarna met uw eigen cijfers aanpast.
+De prijs van een bedrijfssysteem is moeilijk te achterhalen, omdat het cijfer op de pagina van de leverancier er één van vier is. Deze gids benoemt de vier kostenposten, geeft de marktvorken voor een bedrijf van 20 tot 50 mensen met hun bronnen, legt uit hoe de kosten van SORlean opgebouwd zijn en waarom ze verschillen, en werkt een voorbeeld over twee jaar uit voor 25 mensen dat u daarna met uw eigen cijfers aanpast.
 
 ## De vier kostenposten
 
@@ -39,23 +39,23 @@ De software van SORlean is gratis. Ze is open source onder de MIT-licentie, zond
 
 Waarom kan een eenvoudige opzet concurreren met een abonnement, zelfs voor een klein team? Omdat het abonnement ook de software, de verkoop en de marge van de leverancier betaalt, gespreid over al zijn klanten, en omdat het meegroeit met het personeelsbestand. Een afgebakende implementatie op gratis software betaalt alleen het werk dat eigen is aan u, en de regels en schermen die in jaar twee gebouwd worden, zijn in jaar tien nog altijd van u. De [waarom-pagina](/nl/why) legt uit waarmee u start, zodat de implementatie alleen bouwt wat van u is.
 
-## Een voorbeeld over vijf jaar voor 25 mensen
+## Een voorbeeld over twee jaar voor 25 mensen
 
-De cijfers hieronder zijn die van de vergelijker op de [kostenpagina](/nl/cost), in pond sterling, de munt waarin ADSYME factureert. De abonnementsroute neemt een product uit het middensegment aan £ 50 per persoon per maand, binnen de vorken hierboven, een implementatie van £ 50.000, de onderkant van de gepubliceerde vork voor 25 mensen en wat implementatiepartners in het Odoo-ecosysteem doorgaans vragen voor de integratiefase, en een ondersteuningsplan van £ 3.000 per jaar. De SORlean-route neemt de standaardvoorwaarden van ADSYME: een kickoff van £ 5.000 met een eerste versie na twee weken, £ 2.000 per maand gedurende 24 maanden iteraties en onderhoud, daarna £ 1.000 per maand, plus ongeveer £ 20 per maand hosting op de eigen account van het bedrijf.
+De cijfers hieronder zijn die van de vergelijker op de [kostenpagina](/nl/cost), in pond sterling, de munt waarin ADSYME factureert. De abonnementsroute neemt een product uit het middensegment aan £ 50 per persoon per maand, binnen de vorken hierboven, een implementatie van £ 50.000, de onderkant van de gepubliceerde vork voor 25 mensen en wat implementatiepartners in het Odoo-ecosysteem doorgaans vragen voor de integratiefase, en een ondersteuningsplan van £ 3.000 per jaar. De SORlean-route neemt de standaardvoorwaarden van ADSYME: een kickoff van £ 5.000 met een eerste versie na twee weken, daarna vanaf de tweede maand £ 2.000 per maand gedurende 24 maanden iteraties en onderhoud, plus ongeveer £ 20 per maand hosting op de eigen account van het bedrijf. Drieëntwintig van die maanden vallen in de twee jaar; de laatste is maand 25. Vanaf het derde jaar is een doorlopend plan aan £ 1.000 per maand (£ 12.000 per jaar) optioneel, zonder vaste looptijd.
 
-:::bars Hetzelfde bedrijf, twee manieren, over vijf jaar
-- Abonnementsroute: software | £ 75.000 | 25 mensen aan £ 50 per maand, 60 maanden
+:::bars Hetzelfde bedrijf, twee manieren, over twee jaar
+- Abonnementsroute: software | £ 30.000 | 25 mensen aan £ 50 per maand, 24 maanden
 - Abonnementsroute: implementatie | £ 50.000 | onderkant van de gepubliceerde vork
-- Abonnementsroute: ondersteuning | £ 15.000 | £ 3.000 per jaar
-- Abonnementsroute: totaal | £ 140.000
+- Abonnementsroute: ondersteuning | £ 6.000 | £ 3.000 per jaar
+- Abonnementsroute: totaal | £ 86.000
 - SORlean-route: software | £ 0 | gratis, MIT-licentie, geen gebruikerslicenties
 - SORlean-route: kickoff | £ 5.000 | eerste versie na twee weken
-- SORlean-route: iteraties en onderhoud | £ 84.000 | £ 2.000 per maand gedurende 24 maanden, daarna £ 1.000 per maand
-- SORlean-route: hosting | £ 1.200 | ongeveer £ 20 per maand op uw eigen account
-- SORlean-route: totaal | £ 90.200
+- SORlean-route: iteraties en onderhoud | £ 46.000 | £ 2.000 per maand vanaf maand 2, 23 maanden in de periode
+- SORlean-route: hosting | £ 480 | ongeveer £ 20 per maand op uw eigen account
+- SORlean-route: totaal | £ 51.480
 :::
 
-Drie dingen die de grafiek niet toont. De softwarelijn van de abonnementsroute groeit met elke persoon die aangeworven wordt; die van de SORlean-route blijft op nul. De £ 84.000 van de SORlean-route koopt vijf jaar wijzigingen aan een systeem dat van het bedrijf is, waar het ondersteuningsplan van de abonnementsroute het recht koopt om te vragen. En het duurste jaar van de SORlean-route is het eerste, aan £ 29.240, ruim onder de £ 45.000 die de vergelijker neemt als volledige loonkost van een junior medewerker; vanaf het derde jaar loopt het aan £ 12.240. Op de [kostenpagina](/nl/cost) wijzigt u elk van die cijfers en volgen de totalen.
+Drie dingen die de grafiek niet toont. De softwarelijn van de abonnementsroute groeit met elke persoon die aangeworven wordt; die van de SORlean-route blijft op nul. De £ 46.000 van de SORlean-route koopt twee jaar wijzigingen aan een systeem dat van het bedrijf is, waar het ondersteuningsplan van de abonnementsroute het recht koopt om te vragen. En het duurste jaar van de SORlean-route is het eerste, aan £ 27.240, ruim onder de £ 45.000 die de vergelijker neemt als volledige loonkost van een junior medewerker; het tweede jaar kost £ 24.240, en vanaf het derde is het optionele doorlopende plan £ 12.000 per jaar, zonder vaste looptijd. Op de [kostenpagina](/nl/cost) wijzigt u elk van die cijfers en volgen de totalen.
 
 ## Wat niet in het cijfer zit
 

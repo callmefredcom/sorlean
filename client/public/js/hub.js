@@ -17,15 +17,16 @@ if (cost) {
   const yesNo = cost.querySelector('output[name="ceiling_ok"]');
   const words = yesNo ? { yes: yesNo.dataset.yes || "yes", no: yesNo.dataset.no || "no" } : null;   // the page's own words, in its language
   const update = () => {
-    const years = Math.max(1, Math.round(num("years")) || 5), months = 12 * years, term = num("months");
+    const years = Math.max(1, Math.round(num("years")) || 5), months = 12 * years, term = num("months"), start = Math.max(1, Math.round(num("start")) || 2);
     const alt = num("seats") * num("alt_per_seat") * months + num("alt_setup") + num("alt_support") * years;
-    const plan = num("monthly") * Math.min(months, term) + num("after") * Math.max(0, months - term);
-    const sor = num("kickoff") + plan + num("hosting") * months;
+    let plan = 0;
     const byYear = Array.from({ length: years }, (_, y) => {
-      const inPlan = Math.max(0, Math.min(12 * y + 12, term) - 12 * y);
-      return (y === 0 ? num("kickoff") : 0) + num("monthly") * inPlan + num("after") * (12 - inPlan) + num("hosting") * 12;
+      let inPlan = 0, inAfter = 0;
+      for (let m = 12 * y + 1; m <= 12 * y + 12; m++) { if (m >= start && m < start + term) inPlan++; else if (m >= start + term) inAfter++; }
+      plan += num("monthly") * inPlan + num("after") * inAfter;
+      return (y === 0 ? num("kickoff") : 0) + num("monthly") * inPlan + num("after") * inAfter + num("hosting") * 12;
     });
-    const peak = Math.max(...byYear);
+    const sor = num("kickoff") + plan + num("hosting") * months, peak = Math.max(...byYear);
     const set = (name, v) => { const o = cost.querySelector(`output[name="${name}"]`); if (o) o.textContent = `${currency} ${money(v)}`; };
     set("alt_total", alt); set("sor_total", sor); set("alt_year", alt / years); set("sor_year", sor / years); set("sor_peak", peak);
     if (yesNo && words) yesNo.textContent = !num("ceiling") || peak <= num("ceiling") ? words.yes : words.no;

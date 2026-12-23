@@ -1,6 +1,6 @@
 # Ce que coûte un système de gestion pour 20 à 50 personnes
 
-Le prix d'un système de gestion est difficile à connaître, parce que le chiffre affiché sur la page de l'éditeur n'est qu'un des quatre. Ce guide nomme les quatre postes de coût, donne les fourchettes du marché pour une entreprise de 20 à 50 personnes avec leurs sources, explique comment les coûts de SORlean sont structurés et pourquoi ils diffèrent, et déroule un exemple sur cinq ans pour 25 personnes, que vous pourrez ensuite refaire avec vos propres chiffres.
+Le prix d'un système de gestion est difficile à connaître, parce que le chiffre affiché sur la page de l'éditeur n'est qu'un des quatre. Ce guide nomme les quatre postes de coût, donne les fourchettes du marché pour une entreprise de 20 à 50 personnes avec leurs sources, explique comment les coûts de SORlean sont structurés et pourquoi ils diffèrent, et déroule un exemple sur deux ans pour 25 personnes, que vous pourrez ensuite refaire avec vos propres chiffres.
 
 ## Les quatre postes de coût
 
@@ -39,23 +39,23 @@ Le logiciel SORlean est gratuit. Il est open source sous licence MIT, sans licen
 
 Pourquoi une mise en place simple peut-elle rivaliser avec un abonnement, même pour une petite équipe ? Parce que l'abonnement paie aussi le logiciel de l'éditeur, ses commerciaux et sa marge, répartis sur tous ses clients, et parce qu'il grossit avec les effectifs. Une mise en place délimitée sur un logiciel gratuit ne paie que le travail qui vous est propre, et les règles et les écrans construits la deuxième année sont encore à vous la dixième. La [page « pourquoi »](/fr/why) explique avec quoi vous démarrez, pour que la mise en place ne construise que ce qui est à vous.
 
-## Un exemple sur cinq ans pour 25 personnes
+## Un exemple sur deux ans pour 25 personnes
 
-Les chiffres ci-dessous sont ceux que la [page des coûts](/fr/cost) utilise dans son comparateur, en livres sterling, la devise dans laquelle ADSYME facture. La voie abonnement prend un produit de milieu de gamme à 50 £ par personne et par mois, dans les fourchettes ci-dessus, une mise en place de 50 000 £, bas de la fourchette publiée pour 25 personnes et ce que les intégrateurs de l'écosystème Odoo facturent typiquement pour la phase d'intégration, et un contrat de support de 3 000 £ par an. La voie SORlean prend les conditions standard d'ADSYME : un démarrage à 5 000 £ avec une première version en deux semaines, 2 000 £ par mois pendant 24 mois d'itérations et de maintenance, puis 1 000 £ par mois, plus environ 20 £ par mois d'hébergement sur le compte de l'entreprise.
+Les chiffres ci-dessous sont ceux que la [page des coûts](/fr/cost) utilise dans son comparateur, en livres sterling, la devise dans laquelle ADSYME facture. La voie abonnement prend un produit de milieu de gamme à 50 £ par personne et par mois, dans les fourchettes ci-dessus, une mise en place de 50 000 £, bas de la fourchette publiée pour 25 personnes et ce que les intégrateurs de l'écosystème Odoo facturent typiquement pour la phase d'intégration, et un contrat de support de 3 000 £ par an. La voie SORlean prend les conditions standard d'ADSYME : un démarrage à 5 000 £ avec une première version en deux semaines, puis à partir du deuxième mois 2 000 £ par mois pendant 24 mois d'itérations et de maintenance, plus environ 20 £ par mois d'hébergement sur le compte de l'entreprise. Vingt-trois de ces mois tombent dans les deux ans ; le dernier est le mois 25. À partir de la troisième année, un forfait continu à 1 000 £ par mois (12 000 £ par an) est optionnel, sans engagement.
 
-:::bars La même entreprise, deux voies, sur cinq ans
-- Voie abonnement : logiciel | 75 000 £ | 25 personnes à 50 £ par mois, 60 mois
+:::bars La même entreprise, deux voies, sur deux ans
+- Voie abonnement : logiciel | 30 000 £ | 25 personnes à 50 £ par mois, 24 mois
 - Voie abonnement : mise en place | 50 000 £ | bas de la fourchette publiée
-- Voie abonnement : support | 15 000 £ | 3 000 £ par an
-- Voie abonnement : total | 140 000 £
+- Voie abonnement : support | 6 000 £ | 3 000 £ par an
+- Voie abonnement : total | 86 000 £
 - Voie SORlean : logiciel | 0 £ | gratuit, licence MIT, pas de licence par utilisateur
 - Voie SORlean : démarrage | 5 000 £ | première version livrée en deux semaines
-- Voie SORlean : itérations et maintenance | 84 000 £ | 2 000 £ par mois pendant 24 mois, puis 1 000 £ par mois
-- Voie SORlean : hébergement | 1 200 £ | environ 20 £ par mois sur votre propre compte
-- Voie SORlean : total | 90 200 £
+- Voie SORlean : itérations et maintenance | 46 000 £ | 2 000 £ par mois dès le mois 2, 23 mois sur la période
+- Voie SORlean : hébergement | 480 £ | environ 20 £ par mois sur votre propre compte
+- Voie SORlean : total | 51 480 £
 :::
 
-Trois choses que le graphique ne montre pas. La ligne logiciel de la voie abonnement grossit à chaque personne engagée ; celle de la voie SORlean reste à zéro. Les 84 000 £ de la voie SORlean achètent cinq ans de changements à un système qui appartient à l'entreprise, là où le contrat de support de la voie abonnement achète le droit de demander. Et l'année la plus chère de la voie SORlean est la première, à 29 240 £, largement sous les 45 000 £ que le comparateur retient comme coût annuel, charges comprises, d'un employé junior ; à partir de la troisième année, elle tourne à 12 240 £. La [page des coûts](/fr/cost) vous laisse changer n'importe lequel de ces chiffres et voir les totaux suivre.
+Trois choses que le graphique ne montre pas. La ligne logiciel de la voie abonnement grossit à chaque personne engagée ; celle de la voie SORlean reste à zéro. Les 46 000 £ de la voie SORlean achètent deux ans de changements à un système qui appartient à l'entreprise, là où le contrat de support de la voie abonnement achète le droit de demander. Et l'année la plus chère de la voie SORlean est la première, à 27 240 £, largement sous les 45 000 £ que le comparateur retient comme coût annuel, charges comprises, d'un employé junior ; la deuxième année coûte 24 240 £, et à partir de la troisième le forfait continu optionnel est de 12 000 £ par an, sans engagement. La [page des coûts](/fr/cost) vous laisse changer n'importe lequel de ces chiffres et voir les totaux suivre.
 
 ## Ce qui n'est pas dans le chiffre
 

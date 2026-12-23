@@ -62,7 +62,7 @@ For a services firm, these items from the [limitations page](/docs/limitations) 
 
 The software is free: no seats, no subscription, no licence, and the price does not move when you hire two more consultants. What you pay for is work. Implementation means your company, chart of accounts and taxes, your services and rates, your clients, the project templates and the screens your consultants and your office manager need, scoped together and priced as a project. Iterations are the rules you discover you need once it runs, such as a new approval or a report, small and priced one at a time. Maintenance is hosting, upgrades, backups and someone to call.
 
-The implementer, ADSYME, commits that the yearly total of implementation, iterations and maintenance never exceeds the fully loaded cost of a junior employee, with senior-level support. The [cost page](/cost) has a worked example for twenty-five people over five years and a comparator you can fill with your own numbers. A thirty-minute conversation at [/contact](/contact) is enough to sketch a first scope.
+The implementer, ADSYME, commits that the yearly total of implementation, iterations and maintenance never exceeds the fully loaded cost of a junior employee, with senior-level support. The [cost page](/cost) has a worked example for twenty-five people over two years and a comparator you can fill with your own numbers. A thirty-minute conversation at [/contact](/contact) is enough to sketch a first scope.
 
 :::faq
 ### Can we bill a retainer monthly and still see the project's profitability?

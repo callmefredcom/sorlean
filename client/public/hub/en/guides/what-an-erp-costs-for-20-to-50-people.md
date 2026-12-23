@@ -1,6 +1,6 @@
 # What a business system costs for 20 to 50 people
 
-The price of a business system is hard to find out, because the number on the vendor's page is one of four. This guide names the four cost posts, gives the market ranges for a company of 20 to 50 people with their sources, explains how SORlean's costs are structured and why they differ, and works through a five-year example for 25 people that you can then change with your own figures.
+The price of a business system is hard to find out, because the number on the vendor's page is one of four. This guide names the four cost posts, gives the market ranges for a company of 20 to 50 people with their sources, explains how SORlean's costs are structured and why they differ, and works through a two-year example for 25 people that you can then change with your own figures.
 
 ## The four cost posts
 
@@ -39,23 +39,23 @@ SORlean's software is free. It is open source under the MIT licence, with no sea
 
 Why can a simple build rival a subscription even for a small team? Because the subscription is also paying for the vendor's software, sales and margin, spread over every customer, and because it grows with headcount. A scoped implementation on free software pays only for the work that is specific to you, and the rules and screens built in year two are still yours in year ten. The [why page](/why) explains what you start with, so that the implementation builds only what is yours.
 
-## A five-year example for 25 people
+## A two-year example for 25 people
 
-The figures below are the ones the [cost page](/cost) uses in its comparator, in pounds, which is what ADSYME bills in. The subscription route takes a mid-market product at £50 per person per month, within the ranges above, an implementation of £50,000, the low end of the published range for 25 people and what integrators in the Odoo ecosystem typically quote for the integration phase, and a support plan of £3,000 a year. The SORlean route takes ADSYME's standard terms: a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months of iterations and maintenance, then £1,000 a month, plus about £20 a month of hosting on the company's own account.
+The figures below are the ones the [cost page](/cost) uses in its comparator, in pounds, which is what ADSYME bills in. The subscription route takes a mid-market product at £50 per person per month, within the ranges above, an implementation of £50,000, the low end of the published range for 25 people and what integrators in the Odoo ecosystem typically quote for the integration phase, and a support plan of £3,000 a year. The SORlean route takes ADSYME's standard terms: a £5,000 kickoff with a first version in two weeks, then from the second month £2,000 a month for 24 months of iterations and maintenance, plus about £20 a month of hosting on the company's own account. Twenty-three of those months fall in the two years; the last one is month 25. From year three, a continued plan at £1,000 a month (£12,000 a year) is optional, with no lock-in.
 
-:::bars The same company, two ways, over five years
-- Subscription route: software | £ 75,000 | 25 people at £50 a month, 60 months
+:::bars The same company, two ways, over two years
+- Subscription route: software | £ 30,000 | 25 people at £50 a month, 24 months
 - Subscription route: implementation | £ 50,000 | low end of the published range
-- Subscription route: support | £ 15,000 | £3,000 a year
-- Subscription route: total | £ 140,000
+- Subscription route: support | £ 6,000 | £3,000 a year
+- Subscription route: total | £ 86,000
 - SORlean route: software | £ 0 | free, MIT licence, no seats
 - SORlean route: kickoff | £ 5,000 | first version released in two weeks
-- SORlean route: iterations and maintenance | £ 84,000 | £2,000 a month for 24 months, then £1,000 a month
-- SORlean route: hosting | £ 1,200 | about £20 a month on your own account
-- SORlean route: total | £ 90,200
+- SORlean route: iterations and maintenance | £ 46,000 | £2,000 a month from month 2, 23 months in the period
+- SORlean route: hosting | £ 480 | about £20 a month on your own account
+- SORlean route: total | £ 51,480
 :::
 
-Three things the chart does not show. The subscription route's software line grows with every person hired; the SORlean route's stays at zero. The SORlean route's £84,000 buys five years of changes to a system the company owns, where the subscription route's support plan buys the right to ask. And the SORlean route's most expensive year is the first, at £29,240, well under the £45,000 the comparator uses as a junior employee's fully loaded cost; from the third year it runs at £12,240. The [cost page](/cost) lets you change any of these numbers and see the totals follow.
+Three things the chart does not show. The subscription route's software line grows with every person hired; the SORlean route's stays at zero. The SORlean route's £46,000 buys two years of changes to a system the company owns, where the subscription route's support plan buys the right to ask. And the SORlean route's most expensive year is the first, at £27,240, well under the £45,000 the comparator uses as a junior employee's fully loaded cost; the second year is £24,240, and from year three the optional continued plan is £12,000 a year, with no lock-in. The [cost page](/cost) lets you change any of these numbers and see the totals follow.
 
 ## What is not in the number
 

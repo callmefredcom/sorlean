@@ -14,11 +14,11 @@ Pour une mise en place simple, ce total rivalise avec le coût annuel d'un abonn
 
 ## L'engagement de l'intégrateur
 
-ADSYME, l'intégrateur derrière SORlean, chiffre son travail contre un seul repère : le coût annuel de la mise en place, des itérations et de la maintenance ne dépasse jamais le coût annuel, charges comprises, d'un employé junior, alors que le support que vous recevez est celui d'un senior. ADSYME facture en livres sterling, à des conditions standard : un démarrage à 5 000 £ avec une première version livrée en deux semaines ; puis 2 000 £ par mois pendant 24 mois, qui étalent le coût des itérations du démarrage et des itérations suivantes et comprennent la maintenance sur votre propre infrastructure ; puis un forfait continu d'itérations et de maintenance à 1 000 £ par mois. Le système est le collègue qui ne part jamais : avec le temps, il travaille comme un employé numérique qui aide vos collaborateurs et vos agents IA à faire leur travail, et il grandit avec l'entreprise sans nouvelle licence.
+ADSYME, l'intégrateur derrière SORlean, chiffre son travail contre un seul repère : le coût annuel de la mise en place, des itérations et de la maintenance ne dépasse jamais le coût annuel, charges comprises, d'un employé junior, alors que le support que vous recevez est celui d'un senior. ADSYME facture en livres sterling, à des conditions standard : un démarrage à 5 000 £ avec une première version livrée en deux semaines ; puis, à partir du deuxième mois, 2 000 £ par mois pendant 24 mois, qui étalent le coût des itérations du démarrage et des itérations suivantes et comprennent la maintenance sur votre propre infrastructure ; puis, à partir de la troisième année et sans engagement, un forfait continu optionnel d'itérations et de maintenance à 1 000 £ par mois (12 000 £ par an). Le système est le collègue qui ne part jamais : avec le temps, il travaille comme un employé numérique qui aide vos collaborateurs et vos agents IA à faire leur travail, et il grandit avec l'entreprise sans nouvelle licence.
 
 ## Un exemple chiffré
 
-Vingt-cinq personnes, cinq ans, en livres sterling. La colonne « par utilisateur » reprend un abonnement de milieu de gamme et une mise en place dans le bas de la fourchette publiée, ce que les intégrateurs de l'écosystème Odoo facturent typiquement pour la phase d'intégration d'une entreprise de cette taille ; la colonne SORlean reprend les conditions standard d'ADSYME. Changez n'importe quel chiffre ci-dessous et les totaux suivent.
+Vingt-cinq personnes, deux ans, en livres sterling. La colonne « par utilisateur » reprend un abonnement de milieu de gamme et une mise en place dans le bas de la fourchette publiée, ce que les intégrateurs de l'écosystème Odoo facturent typiquement pour la phase d'intégration d'une entreprise de cette taille ; la colonne SORlean reprend les conditions standard d'ADSYME. Changez n'importe quel chiffre ci-dessous et les totaux suivent.
 
 :::cost
 - currency | £
@@ -29,11 +29,12 @@ Vingt-cinq personnes, cinq ans, en livres sterling. La colonne « par utilisate
 - kickoff | 5000 | Démarrage, première version en deux semaines
 - monthly | 2000 | Forfait mensuel : itérations et maintenance
 - months | 24 | Mois de forfait
-- after | 1000 | Forfait continu par mois, après le terme
+- after | 1000 | Forfait continu optionnel par mois, après le terme (sans engagement)
 - hosting | 20 | Hébergement par mois, sur votre propre compte
-- years | 5 | Années
+- start | 2 | Mois où le forfait démarre (le démarrage est le mois 1)
+- years | 2 | Années
 - ceiling | 45000 | Employé junior par an, charges comprises
-- caption | La même entreprise, deux voies, sur cinq ans
+- caption | La même entreprise, deux voies, sur deux ans
 - legend_alt | Un abonnement par utilisateur
 - legend_sor | SORlean : logiciel gratuit, travail payant
 - legend_horizon | Horizon et repère
@@ -57,7 +58,7 @@ Vingt-cinq personnes, cinq ans, en livres sterling. La colonne « par utilisate
 - note | Fourchettes du marché : 50 à 150 € par utilisateur et par mois et 15 000 à 50 000 € de mise en place pour une PME de 10 personnes (ADEBO, Belgique, novembre 2026) ; 10 000 à 75 000 USD par an de logiciel et 15 000 à 150 000 USD de mise en place pour 1 à 50 utilisateurs (ERP Research, 2026). Sources consultées en décembre 2026. Les chiffres SORlean sont les conditions standard d'ADSYME ; un périmètre plus large change le démarrage, pas le forfait.
 :::
 
-Trois choses que le tableau ne montre pas. La ligne logiciel de la voie abonnement grossit à chaque personne que vous engagez ; celle de la voie SORlean reste à zéro. L'année la plus chère de la voie SORlean est la première, et elle reste sous le plafond. Et la dépense de la voie SORlean achète des changements à un système qui vous appartient : une itération payée la deuxième année est encore à vous la dixième.
+Quatre choses que le tableau ne montre pas. La ligne logiciel de la voie abonnement grossit à chaque personne que vous engagez ; celle de la voie SORlean reste à zéro. L'année la plus chère de la voie SORlean est la première, et elle reste sous le plafond. À partir de la troisième année, le forfait continu à 1 000 £ par mois (12 000 £ par an) est optionnel, sans engagement : le système est à vous dans tous les cas. Et la dépense de la voie SORlean achète des changements à un système qui vous appartient : une itération payée la deuxième année est encore à vous la dixième.
 
 ## Ce qui n'est pas dans le chiffre
 

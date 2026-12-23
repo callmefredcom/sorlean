@@ -793,7 +793,7 @@ def public_demo(env, showroom_key, other_key):
         st, b, _ = raw(base, "GET", "/llms.txt")
         ok("## For companies" in b and "/cost" in b, "llms.txt lists the hub")
         st, b, _ = raw(base, "GET", "/cost")
-        ok('<form class="hub-cost" data-cost' in b and '<output name="alt_total"' in b and '<output name="sor_peak"' in b and "£ 1" in b
+        ok('<form class="hub-cost" data-cost' in b and '<output name="alt_total"' in b and '<output name="sor_peak"' in b and '<output name="sor_total">£ ' in b
            and 'name="kickoff"' in b and 'name="monthly"' in b, "the cost page carries its worked example and comparator in the HTML")
         # the contact form: JSON (the page's script), a refusal naming its field, the honeypot, the plain form post, the caps
         hdr = {"Content-Type": "application/json", "Accept": "application/json"}

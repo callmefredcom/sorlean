@@ -75,7 +75,7 @@ Every app in the stack is a set of tables, rules and screens. SORlean's schema i
 - **One copy of the business.** Customers, products, prices, orders, stock and books in one database, so there is nothing to reconcile and no integration between your own departments to maintain.
 - **Rules enforced once, for every caller.** A credit limit, a locked order, a salesperson's visibility, a customer's blindness to cost prices: enforced by PostgreSQL for every screen, every integration and every agent.
 - **Hand-overs done by the database.** Confirming an order reserves stock; delivering it updates the order; invoicing it posts the entry; the payment reconciles the invoice. One action each, in one transaction.
-- **A bill that does not follow headcount.** No seats, no per-tool subscription. The [cost page](/cost) sets a scoped implementation against a stack of subscriptions for 25 people over five years.
+- **A bill that does not follow headcount.** No seats, no per-tool subscription. The [cost page](/cost) sets a scoped implementation against a stack of subscriptions for 25 people over two years.
 - **Owned, portable and readable.** Plain PostgreSQL, plain SQL, MIT licence. The company can change implementer, host or country and the business comes with it.
 
 ## The limits of SORlean to know
@@ -87,7 +87,7 @@ SORlean is not a hosted service: you or your implementer run it. It does no payr
 For a while, yes. SORlean posts its own entries, so you would export them to the accounting tool or keep two ledgers until your accountant has reviewed SORlean's localisation pack. Treat it as a transition: two ledgers is the reconciliation cost this page is about, and most companies that start this way move the books across within a year.
 
 ### Is a system of record not heavier than a few apps?
-To set up, yes: an implementation is a project, and a few apps are not. To run, no: the reconciliation, the integrations and the duplicate data entry stop. In the worked example on the [cost page](/cost), 25 people over five years cost £140,000 on a per-seat route with an integrator's implementation and £90,200 on SORlean on ADSYME's standard terms: a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months, then £1,000 a month, and about £20 a month of hosting, with the most expensive year under the fully loaded cost of a junior employee.
+To set up, yes: an implementation is a project, and a few apps are not. To run, no: the reconciliation, the integrations and the duplicate data entry stop. In the worked example on the [cost page](/cost), 25 people over two years cost £86,000 on a per-seat route with an integrator's implementation and £51,480 on SORlean on ADSYME's standard terms: a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months from the second month, then, from year three and with no lock-in, an optional £1,000 a month, and about £20 a month of hosting, with the most expensive year under the fully loaded cost of a junior employee.
 
 ### Our stock app is better at stock than any complete system. Do we lose that?
 No. SORlean's inventory covers warehouses, locations, transfers, lots, reorder rules, barcodes and landed costs, and whatever your niche app does beyond that is an extension prompt on the same schema, inside the monthly plan. If you prefer to keep the app, it connects through SORlean's REST API and webhooks.

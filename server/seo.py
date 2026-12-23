@@ -904,21 +904,24 @@ def _faq(block, used, collect):
     return '<section class="hub-faq">' + "".join(out) + "</section>"
 
 
-COST_KEYS = ("seats", "alt_per_seat", "alt_setup", "alt_support", "kickoff", "monthly", "months", "after", "hosting", "years", "ceiling")
+COST_KEYS = ("seats", "alt_per_seat", "alt_setup", "alt_support", "kickoff", "monthly", "months", "after", "hosting", "years", "ceiling", "start")
 
 
 def _cost_totals(n):
     """The comparator's arithmetic, mirrored in hub.js. The per-seat route: seats × price × months, its implementation and its yearly
-    support plan. The SORlean route: the kickoff, the monthly plan for its term, the continued plan after it, and hosting on the
-    company's own account. Returns (years, alt_total, sor_total, plan_total, alt_year_one, sor_by_year)."""
+    support plan. The SORlean route: the kickoff in month 1, the monthly plan from month `start` (2 by default) for its term, the
+    continued plan after the term, and hosting on the company's own account every month.
+    Returns (years, alt_total, sor_total, plan_total, alt_year_one, sor_by_year)."""
     years = max(1, int(n["years"] or 5)); months = 12 * years
+    start = max(1, int(n.get("start") or 2))
     alt = n["seats"] * n["alt_per_seat"] * months + n["alt_setup"] + n["alt_support"] * years
-    plan = n["monthly"] * min(months, n["months"]) + n["after"] * max(0, months - n["months"])
-    sor = n["kickoff"] + plan + n["hosting"] * months
-    by_year = []
+    by_year, plan = [], 0.0
     for y in range(years):
-        in_plan = max(0, min(12 * y + 12, n["months"]) - 12 * y)
-        by_year.append((n["kickoff"] if y == 0 else 0) + n["monthly"] * in_plan + n["after"] * (12 - in_plan) + n["hosting"] * 12)
+        in_plan = sum(1 for m in range(12 * y + 1, 12 * y + 13) if start <= m < start + n["months"])
+        in_after = sum(1 for m in range(12 * y + 1, 12 * y + 13) if m >= start + n["months"])
+        plan += n["monthly"] * in_plan + n["after"] * in_after
+        by_year.append((n["kickoff"] if y == 0 else 0) + n["monthly"] * in_plan + n["after"] * in_after + n["hosting"] * 12)
+    sor = n["kickoff"] + plan + n["hosting"] * months
     return years, alt, sor, plan, n["seats"] * n["alt_per_seat"] * 12 + n["alt_setup"] + n["alt_support"], by_year
 
 
@@ -943,7 +946,7 @@ def _cost(rows):
     form = ('<form class="hub-cost" data-cost novalidate><fieldset><legend>' + L("legend_alt", "The alternative, priced per seat") + "</legend>"
             + field("seats") + field("alt_per_seat") + field("alt_setup", "100") + field("alt_support", "100") + "</fieldset><fieldset><legend>"
             + L("legend_sor", "SORlean: free software, paid work") + "</legend>" + field("kickoff", "100") + field("monthly", "100") + field("months")
-            + field("after", "100") + field("hosting") + "</fieldset>"
+            + field("after", "100") + field("hosting") + field("start") + "</fieldset>"
             + '<fieldset><legend>' + L("legend_horizon", "Horizon") + "</legend>" + field("years") + field("ceiling", "100") + "</fieldset>"
             f'<div class="hub-cost-out"><p><span>{L("l_alt_total", "Alternative, total")}</span><output name="alt_total" for="cost-seats">{M(alt)}</output></p>'
             f'<p><span>{L("l_sor_total", "SORlean, total")}</span><output name="sor_total">{M(sor)}</output></p>'
