@@ -24031,6 +24031,13 @@ paths:
           - dynamic
           - never
         description: Only rows where variant_policy equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -24038,6 +24045,7 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Count'
       - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
       - $ref: '#/components/parameters/Companies'
       responses:
         '200':
@@ -24121,6 +24129,7 @@ paths:
       description: Returns one catalog.attribute row by id.
       parameters:
       - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
       - $ref: '#/components/parameters/Companies'
       responses:
         '200':
@@ -24274,6 +24283,13 @@ paths:
           - full
           - partial
         description: Only rows where package_reservation equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -82312,7 +82328,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose analytic account it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -82349,7 +82366,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose analytic account it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -82741,7 +82759,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose analytic rule it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         party_id:
           type:
           - integer
@@ -82782,7 +82801,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose analytic rule it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         party_id:
           type:
           - integer
@@ -88687,7 +88707,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose payment term it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         note:
           type:
           - string
@@ -88723,7 +88744,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose payment term it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         note:
           type:
           - string
@@ -91530,6 +91552,14 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogAttributeInput:
       type: object
       description: Writable fields of catalog.attribute.
@@ -91562,6 +91592,14 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogAttributeValue:
       type: object
       description: Possible value of an attribute (e.g. Red).
@@ -91736,6 +91774,14 @@ components:
           - partial
           description: Package reservation.
           default: partial
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogCategoryInput:
       type: object
       description: Writable fields of catalog.category.
@@ -91784,6 +91830,14 @@ components:
           - partial
           description: Package reservation.
           default: partial
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogCombo:
       type: object
       description: A choice group inside a combo product ("pick one drink").
@@ -93455,7 +93509,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose activity it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CommsActivityInput:
       type: object
       description: Writable fields of comms.activity.
@@ -93517,7 +93572,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose activity it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CommsActivityType:
       type: object
       description: Kind of follow-up (call, meeting, to-do, approval ...).
@@ -94045,7 +94101,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose event it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -94152,7 +94209,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose event it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -94230,7 +94288,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose channel it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         livechat_site_id:
           type:
           - integer
@@ -94318,7 +94377,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose channel it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         livechat_site_id:
           type:
           - integer
@@ -94924,7 +94984,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose mail server it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -94997,7 +95058,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose mail server it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -95116,7 +95178,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose message it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         reactions:
           description: Reactions.
         pinned_at:
@@ -95215,7 +95278,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose message it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         reactions:
           description: Reactions.
         pinned_at:
@@ -95465,7 +95529,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CommsTemplateInput:
       type: object
       description: Writable fields of comms.template.
@@ -95533,7 +95598,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CoreAppUser:
       type: object
       description: 'Someone or something that can sign in: employee (internal), customer (portal), anonymous visitor (public),
@@ -95833,7 +95899,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose file it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
     CoreAttachmentInput:
       type: object
       description: Writable fields of core.attachment.
@@ -95914,7 +95981,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose file it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
     CoreAttachmentSlot:
       type: object
       description: 'Named places for files on a kind of record: a product''s images, a contact''s logo. Rows of core.attachment
@@ -98081,7 +98149,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Restrict visibility to one company; NULL = shared by all companies. Id of a core.company row.
+          description: 'Company the contact is seen within (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -98427,7 +98496,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Restrict visibility to one company; NULL = shared by all companies. Id of a core.company row.
+          description: 'Company the contact is seen within (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -101768,7 +101838,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose team it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -101818,7 +101889,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose team it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -102081,7 +102153,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose applicant it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         job_id:
           type:
           - integer
@@ -102230,7 +102303,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose applicant it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         job_id:
           type:
           - integer
@@ -102758,7 +102832,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose department it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -102796,7 +102871,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose department it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -103651,7 +103727,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose job position it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -103721,7 +103798,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose job position it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -104187,7 +104265,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose leave type it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -104254,7 +104333,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose leave type it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -104595,7 +104675,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lunch vendor it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         party_id:
           type: integer
           format: int64
@@ -104647,7 +104728,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lunch vendor it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         party_id:
           type: integer
           format: int64
@@ -105243,7 +105325,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose vehicle it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -105364,7 +105447,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose vehicle it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -106029,7 +106113,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose carrier it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         pricing:
           type: string
           enum:
@@ -106119,7 +106204,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose carrier it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         pricing:
           type: string
           enum:
@@ -106623,7 +106709,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose location it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         warehouse_id:
           type:
           - integer
@@ -106709,7 +106796,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose location it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         warehouse_id:
           type:
           - integer
@@ -106804,7 +106892,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lot it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         variant_id:
           type: integer
           format: int64
@@ -106847,7 +106936,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lot it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         variant_id:
           type: integer
           format: int64
@@ -107696,7 +107786,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose package it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         shipping_weight:
           type:
           - number
@@ -107743,7 +107834,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose package it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         shipping_weight:
           type:
           - number
@@ -108649,7 +108741,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose route it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         selectable_on:
           type: array
           items:
@@ -108678,7 +108771,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose route it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         selectable_on:
           type: array
           items:
@@ -109900,7 +109994,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose campaign it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         starts_on:
           type:
           - string
@@ -109951,7 +110046,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose campaign it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         starts_on:
           type:
           - string
@@ -111975,7 +112071,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose list it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -111999,7 +112096,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose list it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -112908,7 +113006,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose equipment it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -113019,7 +113118,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose equipment it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -113340,7 +113440,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose request it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -113446,7 +113547,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose request it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -117520,7 +117622,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose task it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         project_id:
           type:
           - integer
@@ -117884,7 +117987,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose task it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         project_id:
           type:
           - integer
@@ -119207,7 +119311,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose program it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         currency_id:
           type:
           - integer
@@ -119292,7 +119397,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose program it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         currency_id:
           type:
           - integer
@@ -119877,7 +119983,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         validity_days:
           type:
           - integer
@@ -119918,7 +120025,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         validity_days:
           type:
           - integer

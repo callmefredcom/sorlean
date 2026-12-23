@@ -226,7 +226,7 @@ create table core.party (
   is_customer  boolean not null default false,
   is_supplier  boolean not null default false,
   is_employee  boolean not null default false,
-  company_id   bigint,
+  company_id   bigint default core.company_id(),
   owner_id     bigint,
   note         text,
   barcode      text,
@@ -239,7 +239,7 @@ create table core.party (
 comment on table core.party is 'Any legal or natural person the business deals with: customers, suppliers, contacts, addresses (children via parent_id). | flags: audited';
 comment on column core.party.parent_id is 'Parent company; a child row is a contact person or an extra address of the parent.';
 comment on column core.party.account_holder_id is 'Top-most company of the hierarchy (server maintained); accounting is consolidated on it.';
-comment on column core.party.company_id is 'Restrict visibility to one company; NULL = shared by all companies.';
+comment on column core.party.company_id is 'Company the contact is seen within (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column core.party.owner_id is 'Salesperson / account manager (core.app_user).';
 comment on column core.party.industry is 'core.lookup code, scope party.industry.';
 comment on column core.party.email is 'Primary e-mail address; further addresses go in additional_emails.';
@@ -814,9 +814,10 @@ create table core.attachment (
   access_token text,
   sequence    int not null default 10,
   alt_text    text,
-  company_id  bigint references core.company
+  company_id  bigint references core.company default core.company_id()
 );
 comment on table core.attachment is 'A file, stored inline or in object storage, optionally attached to any row. field names a logical slot such as image or signature; core.attachment_slot holds the rules of each slot (types, size, count, public).';
+comment on column core.attachment.company_id is 'Company whose file it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column core.attachment.content is 'Inline bytes, when the server keeps files in the database; upload/download through the dedicated endpoints (PUT and GET /core/attachments/{id}/content). NULL with no storage_key = created, content not uploaded yet.';
 comment on column core.attachment.storage_key is 'Key of the object in the server''s object storage (Cloudflare R2 or another S3-compatible store), set by the upload endpoint (server set).';
 comment on column core.attachment.storage_url is 'Public address of the file: set by the upload endpoint for public files when the server has a public bucket, or a link to a file stored elsewhere.';

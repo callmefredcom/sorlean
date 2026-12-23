@@ -5888,7 +5888,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose equipment it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -5999,7 +6000,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose equipment it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -6320,7 +6322,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose request it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -6426,7 +6429,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose request it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.

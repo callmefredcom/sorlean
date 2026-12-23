@@ -143,13 +143,14 @@ comment on table accounting.tax_regime_rule is 'Replacement rule of a tax regime
 create table accounting.payment_term (
   like core._base including all,
   name       text not null,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   note       text,
   early_discount_percent numeric,
   early_discount_days    int,
   active     boolean not null default true
 );
 comment on table accounting.payment_term is 'Conditions under which an invoice falls due, as one or more instalments.';
+comment on column accounting.payment_term.company_id is 'Company whose payment term it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column accounting.payment_term.early_discount_percent is 'Early-payment discount: percentage taken off the invoice (base and tax alike) when it is paid in full within early_discount_days of the invoice date.';
 comment on column accounting.payment_term.early_discount_days is 'Days after the invoice date during which the early-payment discount applies.';
 
@@ -449,10 +450,11 @@ create table accounting.analytic_account (
   name       text not null,
   code       text,
   party_id bigint references core.party,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   active     boolean not null default true
 );
 comment on table accounting.analytic_account is 'Cost/profit centre within a plan: a project, department, contract ...';
+comment on column accounting.analytic_account.company_id is 'Company whose analytic account it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table accounting.analytic_entry (
   like core._base including all,
@@ -474,7 +476,7 @@ create index on accounting.analytic_entry (account_id, date);
 
 create table accounting.analytic_rule (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   party_id bigint references core.party,
   product_id bigint references catalog.product,
   category_id bigint references catalog.category,
@@ -482,6 +484,7 @@ create table accounting.analytic_rule (
   distribution jsonb not null
 );
 comment on table accounting.analytic_rule is 'Rule proposing an analytic distribution for lines matching party/product/category/account prefix.';
+comment on column accounting.analytic_rule.company_id is 'Company whose analytic rule it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table accounting.report_line (
   like core._base including all,

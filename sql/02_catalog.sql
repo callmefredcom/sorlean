@@ -9,9 +9,11 @@ create table catalog.category (
   costing_method text not null default 'standard' check (costing_method in ('standard','average','fifo')),
   valuation  text not null default 'periodic' check (valuation in ('periodic','perpetual')),
   removal_strategy text not null default 'fifo' check (removal_strategy in ('fifo','lifo','fefo','closest','least_packages')),
-  package_reservation text not null default 'partial' check (package_reservation in ('full','partial'))
+  package_reservation text not null default 'partial' check (package_reservation in ('full','partial')),
+  company_id bigint references core.company default core.company_id()
 );
 comment on table catalog.category is 'Internal product category driving costing, inventory valuation and default accounts (see accounting.category_account).';
+comment on column catalog.category.company_id is 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table catalog.product (
   like core._base including all,
@@ -92,9 +94,11 @@ create table catalog.attribute (
   name     text not null,
   display  text not null default 'radio' check (display in ('radio','pills','select','color','multi','image')),
   variant_policy text not null default 'always' check (variant_policy in ('always','dynamic','never')),
-  sequence int not null default 10
+  sequence int not null default 10,
+  company_id bigint references core.company default core.company_id()
 );
 comment on table catalog.attribute is 'Product characteristic such as Size or Colour. variant_policy never = option recorded on the order line only.';
+comment on column catalog.attribute.company_id is 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table catalog.attribute_value (
   like core._base including all,

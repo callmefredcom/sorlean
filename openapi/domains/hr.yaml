@@ -6362,7 +6362,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose applicant it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         job_id:
           type:
           - integer
@@ -6511,7 +6512,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose applicant it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         job_id:
           type:
           - integer
@@ -7039,7 +7041,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose department it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -7077,7 +7080,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose department it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -7932,7 +7936,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose job position it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -8002,7 +8007,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose job position it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -8468,7 +8474,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose leave type it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -8535,7 +8542,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose leave type it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -8876,7 +8884,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lunch vendor it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         party_id:
           type: integer
           format: int64
@@ -8928,7 +8937,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lunch vendor it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         party_id:
           type: integer
           format: int64
@@ -9524,7 +9534,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose vehicle it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.
@@ -9645,7 +9656,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose vehicle it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
           description: Display name / title.

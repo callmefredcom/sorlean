@@ -180,7 +180,7 @@ alter table inventory.movement add foreign key (repair_order_id) references mfg.
 
 create table mfg.equipment (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   name       text not null,
   category   text,
   serial_no  text,
@@ -201,10 +201,11 @@ create table mfg.equipment (
   active     boolean not null default true
 );
 comment on table mfg.equipment is 'Maintainable asset: machine, tool, vehicle, IT device.';
+comment on column mfg.equipment.company_id is 'Company whose equipment it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table mfg.maintenance_request (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   name       text not null,
   equipment_id bigint references mfg.equipment on delete cascade,
   work_center_id bigint references mfg.work_center,
@@ -222,6 +223,7 @@ create table mfg.maintenance_request (
   active     boolean not null default true
 );
 comment on table mfg.maintenance_request is 'Request to fix (corrective) or service (preventive, optionally recurring via RRULE) a piece of equipment. Stages are core.stage rows with scope mfg.maintenance_request.';
+comment on column mfg.maintenance_request.company_id is 'Company whose request it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 -- =====================================================================
 create function mfg.find_bom(p_variant_id bigint, p_company_id bigint default core.company_id(), p_types text[] default '{manufacture,subcontract}')

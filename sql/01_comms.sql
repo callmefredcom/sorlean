@@ -11,7 +11,7 @@ create table comms.channel (
   description text,
   parent_id   bigint references comms.channel on delete cascade,
   is_public   boolean not null default false,
-  company_id  bigint references core.company,
+  company_id  bigint references core.company default core.company_id(),
   livechat_site_id bigint,
   livechat_operator_id bigint references core.app_user,
   chat_status text check (chat_status in ('open','waiting','closed')),
@@ -21,6 +21,7 @@ create table comms.channel (
   active      boolean not null default true
 );
 comment on table comms.channel is 'Conversation container: team channel, group chat, direct message, live-chat session or mailing group; threads are child channels.';
+comment on column comms.channel.company_id is 'Company whose channel it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table comms.channel_member (
   like core._base including all,
@@ -48,13 +49,14 @@ create table comms.message (
   sent_at     timestamptz not null default now(),
   external_id text,
   reply_to    text,
-  company_id  bigint references core.company,
+  company_id  bigint references core.company default core.company_id(),
   reactions   jsonb not null default '{}',
   pinned_at   timestamptz,
   scheduled_at timestamptz,
   poll        jsonb
 );
 comment on table comms.message is 'One entry in the discussion thread of any row (entity/entity_id) or of a channel (entity = comms.channel). kind note = internal only.';
+comment on column comms.message.company_id is 'Company whose message it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column comms.message.kind is 'comment = visible to followers incl. customers; note = internal; email_in/out, sms = transported messages; system = automatic log line.';
 comment on column comms.message.external_id is 'Transport identifier (RFC 5322 Message-ID, SMS provider id) used for threading replies.';
 create index on comms.message (entity, entity_id, sent_at desc);
@@ -103,10 +105,11 @@ create table comms.mail_server (
   encryption text not null default 'starttls' check (encryption in ('none','starttls','ssl')),
   sender_filter text,
   sequence  int not null default 10,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   active    boolean not null default true
 );
 comment on table comms.mail_server is 'SMTP / IMAP / SMS gateway account.';
+comment on column comms.mail_server.company_id is 'Company whose mail server it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column comms.mail_server.secret is 'Password or token; never returned by the API.';
 
 create table comms.alias (
@@ -144,9 +147,10 @@ create table comms.template (
   recipients text,
   report_template_ids bigint[] not null default '{}',
   lang_expr text,
-  company_id bigint references core.company
+  company_id bigint references core.company default core.company_id()
 );
 comment on table comms.template is 'Message template with {{placeholders}} rendered against a row of entity. Translations in core.translation.';
+comment on column comms.template.company_id is 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table comms.activity_type (
   like core._base including all,
@@ -174,9 +178,10 @@ create table comms.activity (
   done_at    timestamptz,
   feedback   text,
   calendar_event_id bigint,
-  company_id bigint references core.company
+  company_id bigint references core.company default core.company_id()
 );
 comment on table comms.activity is 'A scheduled next action on any row, assigned to a user.';
+comment on column comms.activity.company_id is 'Company whose activity it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column comms.activity.state is '[action-only] planned -> done (comms.activity_done) or cancelled.';
 create index on comms.activity (entity, entity_id);
 create index on comms.activity (owner_id, due_on) where state = 'planned';
@@ -198,10 +203,11 @@ create table comms.calendar_event (
   entity_id  bigint,
   reminders  interval[] not null default '{}',
   external_ids jsonb not null default '{}',
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   active     boolean not null default true
 );
 comment on table comms.calendar_event is 'Meeting or time block. Recurrence as an RFC 5545 RRULE on the parent; exceptions are child rows.';
+comment on column comms.calendar_event.company_id is 'Company whose event it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 create index on comms.calendar_event using gist (period);
 alter table comms.activity add foreign key (calendar_event_id) references comms.calendar_event on delete set null;
 

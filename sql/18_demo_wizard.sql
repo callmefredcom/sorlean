@@ -47,7 +47,7 @@ begin
 end $$;
 comment on function demo.purge_unlink(regclass, bigint) is 'demo.purge_company helper: clears the nullable foreign keys of a company''s rows that still point at p_table, breaking reference cycles.';
 
-create function demo.purge_company(p_company bigint) returns jsonb language plpgsql as $$
+create function demo.purge_company(p_company bigint) returns jsonb language plpgsql set app.activity_purge = 'on' as $$
 declare
   c_schemas constant text[] := array['core','comms','catalog','crm','sales','accounting','inventory','purchasing','mfg','hr','project','pos','web','marketing','demo'];
   t record; v_pass int; v_n int; v_deleted bigint := 0; v_failed text[]; v_party bigint; v_name text; v_users int; v_err text; v_shared bigint[]; v_id bigint; v_step_runs bigint[]; v_steps bigint[];

@@ -4262,7 +4262,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose campaign it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         starts_on:
           type:
           - string
@@ -4313,7 +4314,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose campaign it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         starts_on:
           type:
           - string
@@ -6337,7 +6339,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose list it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -6361,7 +6364,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose list it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'

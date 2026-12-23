@@ -411,6 +411,7 @@ def migrate(conn, folder=MIGRATIONS, expected=None, lock_timeout="10s", adopt_an
     try:
         with conn.transaction():
             conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")   # maintenance mode
+            conn.execute("select set_config('app.action', 'on', true)")   # a migration's own data fills pass the action-only guards, whoever owns the database
             conn.execute("select set_config('lock_timeout', %s, true)", (lock_timeout,))
             conn.execute("""select set_config('search_path', '"$user", public', true)""")   # as psql loads sql/ on a fresh install
             if plan["state"] == "adopt":
@@ -477,6 +478,7 @@ def migrate_addon(conn, addon, folder):
     if pending:
         with conn.transaction():
             conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")   # maintenance mode
+            conn.execute("select set_config('app.action', 'on', true)")   # a migration's own data fills pass the action-only guards, whoever owns the database
             for v, n, path, c in pending:
                 try:
                     conn.execute(open(path, encoding="utf-8").read())

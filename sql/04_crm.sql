@@ -8,18 +8,19 @@ create table marketing.campaign (
   name       text not null,
   owner_id   bigint references core.app_user,
   stage_id   bigint references core.stage,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   starts_on  date,
   ends_on    date,
   budget     numeric,
   active     boolean not null default true
 );
 comment on table marketing.campaign is 'Marketing campaign used for attribution: leads, orders, mailings and link clicks point to it. Source and medium are core.lookup codes (scopes marketing.source, marketing.medium).';
+comment on column marketing.campaign.company_id is 'Company whose campaign it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table crm.team (
   like core._base including all,
   name       text not null,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   owner_id   bigint references core.app_user,
   uses_leads  boolean not null default false,
   uses_opportunities boolean not null default true,
@@ -30,6 +31,7 @@ create table crm.team (
   active     boolean not null default true
 );
 comment on table crm.team is 'Sales team (also used by POS, e-commerce and live chat to group revenue). owner_id is the team leader.';
+comment on column crm.team.company_id is 'Company whose team it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table crm.team_member (
   like core._base including all,

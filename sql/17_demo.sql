@@ -660,27 +660,27 @@ create function demo.seed_catalog(p_company bigint, p_blueprint jsonb) returns j
 declare
   r record; p bigint; avr record; vr record; n int; v_cat bigint; v_root bigint; v_shared boolean := demo.shared(p_blueprint);
   v_new int := 0; v_reused int := 0; v_variants int := 0; v_ccy bigint; v_pl bigint; v_eur bigint := (select id from core.currency where code = 'EUR');
-  v_sector text := demo.bp(p_blueprint, 'sector', 'wholesale');
+  v_sector text := demo.bp(p_blueprint, 'sector', 'wholesale'); v_cco bigint := case when demo.shared(p_blueprint) then null else p_company end;
 begin
   insert into core.unit (name, reference_unit_id, factor) select x.name, null, 1 from unnest(array['Unit','Hour','kg','Litre']) x(name) where not exists (select 1 from core.unit u where u.name = x.name);
   insert into core.unit (name, reference_unit_id, factor)
   select x.name, demo.unit(x.ref), x.f from (values ('Dozen','Unit',12), ('Box of 10','Unit',10), ('Day','Hour',8)) x(name, ref, f) where not exists (select 1 from core.unit u where u.name = x.name);
-  select id into v_root from catalog.category where name = 'All Products' and parent_id is null;
-  if v_root is null then insert into catalog.category (name, costing_method) values ('All Products', 'average') returning id into v_root; end if;
-  insert into catalog.category (name, parent_id, costing_method)
-  select x, v_root, 'average' from unnest(array['Office Furniture','IT & Electronics','Coffee & Pantry','Office Supplies','Services','Products']) x
+  select id into v_root from catalog.category where name = 'All Products' and parent_id is null and company_id is not distinct from v_cco;
+  if v_root is null then insert into catalog.category (name, costing_method, company_id) values ('All Products', 'average', v_cco) returning id into v_root; end if;
+  insert into catalog.category (name, parent_id, costing_method, company_id)
+  select x, v_root, 'average', v_cco from unnest(array['Office Furniture','IT & Electronics','Coffee & Pantry','Office Supplies','Services','Products']) x
    where not exists (select 1 from catalog.category c where c.name = x and c.parent_id = v_root);
   perform demo.custom_field('catalog.product','warranty_years','Warranty (years)','number',null,null);
   perform demo.custom_field('catalog.product','eco_label','Eco label','boolean',null,'Product carries an EU Ecolabel or equivalent.');
-  insert into catalog.attribute (name, display, sequence) select x.name, x.display, x.seq from (values ('Colour','color',1), ('Desk Size','pills',2), ('Keyboard Layout','select',3), ('Memory','radio',4)) x(name, display, seq)
-   where not exists (select 1 from catalog.attribute a where a.name = x.name);
+  insert into catalog.attribute (name, display, sequence, company_id) select x.name, x.display, x.seq, v_cco from (values ('Colour','color',1), ('Desk Size','pills',2), ('Keyboard Layout','select',3), ('Memory','radio',4)) x(name, display, seq)
+   where not exists (select 1 from catalog.attribute a where a.name = x.name and a.company_id is not distinct from v_cco);
   insert into catalog.attribute_value (attribute_id, name, sequence, html_color)
   select a.id, v.name, v.seq, v.color from catalog.attribute a join (values
     ('Colour','Black',1,'#1f1f1f'), ('Colour','Grey',2,'#8a8d91'), ('Colour','Blue',3,'#2b5797'),
     ('Desk Size','140 x 80 cm',1,null), ('Desk Size','160 x 80 cm',2,null), ('Desk Size','180 x 90 cm',3,null),
     ('Keyboard Layout','AZERTY (BE)',1,null), ('Keyboard Layout','AZERTY (FR)',2,null), ('Keyboard Layout','QWERTY (UK)',3,null), ('Keyboard Layout','QWERTZ (DE)',4,null),
     ('Memory','16 GB',1,null), ('Memory','32 GB',2,null)) v(attr, name, seq, color) on v.attr = a.name
-   where not exists (select 1 from catalog.attribute_value av where av.attribute_id = a.id and av.name = v.name);
+   where a.company_id is not distinct from v_cco and not exists (select 1 from catalog.attribute_value av where av.attribute_id = a.id and av.name = v.name);
 
   drop table if exists demo_product;
   create temp table demo_product (sku text primary key, name text, cat text, kind text, storable boolean, unit text, price numeric, cost numeric,
@@ -703,7 +703,7 @@ begin
     if p is not null then update demo_product set product_id = p, is_new = false where sku = r.sku; v_reused := v_reused + 1; continue; end if;
     insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, sales_description, weight, can_sell, can_purchase,
                                  invoicing_basis, is_published, is_pos_available, extra, company_id)
-    values (r.name, r.kind, r.storable, (select id from catalog.category where name = r.cat order by id limit 1), demo.unit(r.unit), r.price,
+    values (r.name, r.kind, r.storable, (select id from catalog.category where name = r.cat and company_id is not distinct from v_cco order by id limit 1), demo.unit(r.unit), r.price,
             r.descr, r.weight, true, r.kind = 'goods', 'order', r.kind = 'goods', r.cat in ('Coffee & Pantry', 'Office Supplies'),
             jsonb_strip_nulls(jsonb_build_object('warranty_years', r.warranty, 'eco_label', r.eco)), case when v_shared then null else p_company end)
     returning id into p;
@@ -712,7 +712,7 @@ begin
     v_new := v_new + 1; v_variants := v_variants + 1;
     if r.attrs is not null then
       for avr in select av.id, x.extra from jsonb_each(r.attrs) at(attr, vals) cross join lateral jsonb_each_text(at.vals) x(val, extra)
-                 join catalog.attribute att on att.name = at.attr join catalog.attribute_value av on av.attribute_id = att.id and av.name = x.val loop
+                 join catalog.attribute att on att.name = at.attr and att.company_id is not distinct from v_cco join catalog.attribute_value av on av.attribute_id = att.id and av.name = x.val loop
         insert into catalog.product_option (product_id, attribute_value_id, extra_price) values (p, avr.id, avr.extra::numeric);
       end loop;
       n := catalog.generate_variants(p);
@@ -755,7 +755,7 @@ begin
   insert into catalog.price_list (name, currency_id, company_id, is_selectable_online) values ('Reseller prices', v_ccy, p_company, false) returning id into v_pl;
   insert into catalog.price_rule (price_list_id, min_qty, method, base, percent) values (v_pl, 0, 'discount', 'sales_price', 10);
   insert into catalog.price_rule (price_list_id, category_id, min_qty, method, base, percent)
-  select v_pl, id, 10, 'discount', 'sales_price', 15 from catalog.category where name = 'Office Furniture';
+  select v_pl, id, 10, 'discount', 'sales_price', 15 from catalog.category where name = 'Office Furniture' and company_id is not distinct from v_cco;
   update accounting.party_terms t set price_list_id = v_pl
    where t.company_id = p_company and t.party_id in (select entity_id from core.tagging g join core.tag tg on tg.id = g.tag_id where tg.scope = 'core.party' and tg.name = 'Reseller' and g.entity = 'core.party');
 
@@ -1757,8 +1757,8 @@ begin
   c_pen   := coalesce(demo.variant_named(p_company, 'Ballpoint Pens Blue (box of 50)'), cheap[2]);
   c_org   := coalesce(demo.variant_named(p_company, 'Desk Organiser Bamboo'), cheap[3]);
   c_head  := coalesce(demo.variant_named(p_company, 'Noise-Cancelling Headset'), cheap[1]);
-  select id into v_cat from catalog.category where name = 'Office Furniture' order by id limit 1;
-  if v_cat is null then select id into v_cat from catalog.category where name = 'Products' order by id limit 1; end if;
+  select id into v_cat from catalog.category where name = 'Office Furniture' and (company_id is null or company_id = p_company) order by id limit 1;
+  if v_cat is null then select id into v_cat from catalog.category where name = 'Products' and (company_id is null or company_id = p_company) order by id limit 1; end if;
 
   -- products made here: a kit sold as its components, a booth assembled to order, a welcome box packed in batches, a purchased frame kit
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, sales_description, can_sell, can_purchase, is_published, company_id, extra)
@@ -1768,7 +1768,7 @@ begin
   values (v_made, 'goods', true, v_cat, v_unit, v_price, demo.fl(p_blueprint, 'made.description', 'Single-person acoustic booth assembled in our workshop: felt panels, ventilated frame, connected worktop.'),
           true, false, true, case when v_own then null else 95 end, v_cid, '{"warranty_years": 5, "eco_label": true}') returning id into v_booth;
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, sales_description, can_sell, can_purchase, is_pos_available, weight, company_id)
-  values (v_batch, 'goods', true, (select id from catalog.category where name in ('Office Supplies','Products') order by (name = 'Office Supplies') desc, id limit 1), v_unit, v_batch_price,
+  values (v_batch, 'goods', true, (select id from catalog.category where name in ('Office Supplies','Products') and (company_id is null or company_id = p_company) order by (name = 'Office Supplies') desc, id limit 1), v_unit, v_batch_price,
           demo.fl(p_blueprint, 'batch.description', 'Everything a new colleague needs on day one, packed by our team.'), true, false, true, case when v_own then null else 2.4 end, v_cid) returning id into v_box;
   insert into catalog.product (name, kind, is_stocked, category_id, unit_id, sales_price, can_sell, can_purchase, weight, company_id)
   values (demo.fl(p_blueprint, 'made.component', 'Booth frame & door kit'), 'goods', true, v_cat, v_unit, 0, false, true, case when v_own then null else 38 end, v_cid) returning id into v_frame;
@@ -2127,7 +2127,7 @@ begin
   select site, c.name, 'Everything in ' || lower(c.name) || '.', 10 * row_number() over (order by c.id) from catalog.category c
    where c.parent_id is not null and exists (select 1 from demo.products(p_company) p where p.category_id = c.id and p.kind = 'goods');
   insert into web.shop_category_product (category_id, product_id)
-  select sc.id, p.id from web.shop_category sc join catalog.category c on c.name = sc.name join demo.products(p_company) p on p.category_id = c.id where sc.site_id = site and p.kind = 'goods' and p.can_sell on conflict do nothing;
+  select sc.id, p.id from web.shop_category sc join catalog.category c on c.name = sc.name and (c.company_id is null or c.company_id = p_company) join demo.products(p_company) p on p.category_id = c.id where sc.site_id = site and p.kind = 'goods' and p.can_sell on conflict do nothing;
   insert into web.shop_category (site_id, name, description, sequence) values (site, 'New arrivals', 'Recently added to the range.', 5);
   insert into web.shop_category_product (category_id, product_id)
   select (select id from web.shop_category where site_id = site and name = 'New arrivals'), p.id from demo.products(p_company) p where p.kind = 'goods' and p.can_sell order by p.id desc limit 3 on conflict do nothing;
@@ -2407,9 +2407,9 @@ begin
   -- events: tickets are products; a past breakfast seminar, an upcoming webinar
   es_new := demo.stage('marketing.event', 'New', 1); es_booked := demo.stage('marketing.event', 'Booked', 2); es_announced := demo.stage('marketing.event', 'Announced', 3); es_ended := demo.stage('marketing.event', 'Ended', 4, false, true, true);
   insert into catalog.product (name, kind, unit_id, sales_price, service_creates, can_sell, can_purchase, company_id, category_id)
-  values ('Event ticket – Workplace of the Future', 'service', demo.unit('Unit'), 150, 'event_registration', true, false, v_cid, (select id from catalog.category where name = 'Services' order by id limit 1)) returning id into v_ticket;
+  values ('Event ticket – Workplace of the Future', 'service', demo.unit('Unit'), 150, 'event_registration', true, false, v_cid, (select id from catalog.category where name = 'Services' and (company_id is null or company_id = p_company) order by id limit 1)) returning id into v_ticket;
   insert into catalog.product (name, kind, unit_id, sales_price, can_sell, can_purchase, company_id, category_id)
-  values ('Exhibition booth 9 m²', 'service', demo.unit('Unit'), 900, true, false, v_cid, (select id from catalog.category where name = 'Services' order by id limit 1)) returning id into v_booth;
+  values ('Exhibition booth 9 m²', 'service', demo.unit('Unit'), 900, true, false, v_cid, (select id from catalog.category where name = 'Services' and (company_id is null or company_id = p_company) order by id limit 1)) returning id into v_booth;
   select id into v_ticket_v from catalog.variant where product_id = v_ticket; select id into v_booth_v from catalog.variant where product_id = v_booth;
   insert into marketing.event (company_id, name, kind, stage_id, period, tz, venue_party_id, organizer_id, owner_id, max_seats, description, questions, reminders, site_id, is_published, campaign_id, badge_template)
   values (p_company, 'Workplace of the Future – breakfast seminar', 'seminar', es_ended, tstzrange((current_date - 70)::timestamp + interval '8 hours', (current_date - 70)::timestamp + interval '12 hours'), 'Europe/Brussels',

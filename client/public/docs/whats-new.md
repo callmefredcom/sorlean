@@ -5,6 +5,8 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 ## 23 December 2026 — shared catalog and calendars
 
 - **A company's own catalog and calendars.** New products, price lists, vendor prices, combo choice groups, work calendars, holidays and resources belong to the company that creates them. Those without a company are shared by every company and kept by platform administrators, with their variants, rules and working hours; on a single-company installation, the existing ones become the company's. Translations are written by whoever may change the row they translate. See [Security](/docs/security).
+- **Every row belongs to its company.** Contacts, files, chatter, product categories and attributes, payment terms, templates, teams, departments, locations, carriers, lots, tasks and the other rows of a business belong to the company that creates them; shared ones are kept by platform administrators. A party's bank accounts are seen only by those who see the party. See [Security](/docs/security).
+- **Sales managers keep the catalog.** The sales manager role writes products and price lists and reads the stock, as its description says. See [Users and access](/docs/users-access).
 - **Stock valuation follows the stock.** While stock is valued, the cost of an average or FIFO product, a category's costing method and valuation, and a product's category change only through stock movements. See [Stock valuation](/docs/accounting#stock-valuation).
 
 ## 23 December 2026 — stronger controls across modules

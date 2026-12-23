@@ -6,7 +6,7 @@ drives quote-to-cash over HTTP. Every response is validated against openapi/sorl
 
     PGHOST=/tmp PGUSER=postgres python3 tests/e2e_api.py [dbname]
 """
-import json, os, re, subprocess, sys, time, urllib.request, urllib.parse, urllib.error
+import hashlib, json, os, re, subprocess, sys, time, urllib.request, urllib.parse, urllib.error
 import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
@@ -226,18 +226,24 @@ def main():
         fr = co["result"]
         pack = json.load(open(os.path.join(ROOT, "packs", "fr.json")))
         H = {"X-Company-Ids": str(fr)}
+        # a customer belongs to the company that created it: the French company has its own
+        ok(cust["company_id"] == 1, "a customer created over the API belongs to the company that created it")
+        st, err = call(ADM, "GET", f"/core/parties/{cust['id']}", headers=H); ok(st == 404, "and another company does not see it")
+        st, frcust = call(ADM, "POST", "/core/parties", {"name": "Wayne Enterprises Belgium", "is_customer": True, "vat": "BE0477472701",
+                                                        "country_id": cust["country_id"]}, headers=H, expect=201)
+        ok(frcust["company_id"] == fr, "a customer created for the French company is the French company's")
         st, res = call(ADM, "POST", "/accounting/actions/load_pack", {"company_id": fr, "pack": pack}, headers=H, expect=200)
         ok(res["result"]["accounts"] > 300 and res["result"]["taxes"] == len(pack["taxes"]), "French chart of accounts and taxes installed over the API")
         st, err = call(ADM, "POST", "/accounting/actions/load_pack", {"company_id": fr, "pack": pack}, headers=H)
         ok(st == 422 and err["code"] == "pack_loaded", "a company takes one pack (422 pack_loaded)")
         call(ADM, "POST", "/core/actions/set_rates", {"rates": {"USD": 1.1, "GBP": 0.85}, "company_id": fr}, headers=H, expect=200)
-        st, fp = call(ADM, "POST", "/accounting/actions/detect_tax_regime", {"company_id": fr, "party_id": cust["id"]}, headers=H, expect=200)
+        st, fp = call(ADM, "POST", "/accounting/actions/detect_tax_regime", {"company_id": fr, "party_id": frcust["id"]}, headers=H, expect=200)
         st, fpos = call(ADM, "GET", f"/accounting/tax_regimes/{fp['result']}", headers=H, expect=200)
         ok(fpos["name"] == "Intra-Community", "French company -> Belgian business customer: intra-EU B2B detected")
         st, jr = call(ADM, "GET", "/accounting/journals", query={"code": "INV"}, headers=H, expect=200)
         ok(len(jr["data"]) == 1 and jr["data"][0]["company_id"] == fr, "company header scopes what is visible")
         st, eur = call(ADM, "GET", "/core/currencies", query={"code": "EUR"}, expect=200)
-        st, inv2 = call(ADM, "POST", "/accounting/journal_entries", {"type": "customer_invoice", "journal_id": jr["data"][0]["id"], "party_id": cust["id"],
+        st, inv2 = call(ADM, "POST", "/accounting/journal_entries", {"type": "customer_invoice", "journal_id": jr["data"][0]["id"], "party_id": frcust["id"],
                                                             "currency_id": eur["data"][0]["id"], "invoiced_on": "2027-02-01"}, headers=H, expect=201)
         ok(inv2["company_id"] == fr and inv2["tax_regime_id"] == fp["result"], "invoice created in the French company with the tax regime applied")
         call(ADM, "POST", "/accounting/journal_lines", {"journal_entry_id": inv2["id"], "kind": "product", "name": "Conseil", "quantity": 2, "unit_price": 500}, headers=H, expect=201)
@@ -303,6 +309,23 @@ def main():
         st, att = call(K, "POST", "/core/attachments", {"name": "terms.txt", "mime_type": "text/plain", "entity": "core.party", "entity_id": cust["id"]}, expect=201)
         st, err = call(K, "GET", f"/core/attachments/{att['id']}/content")
         ok(st == 409 and err["code"] == "not_uploaded", "an attachment can be created first, its content uploaded next")
+        terms = b"Terms and conditions, version 3."
+        st, _ = put_bytes(K, f"/core/attachments/{att['id']}/content", terms, "text/plain")
+        ok(st == 204, "the bytes are uploaded with PUT")
+        st, row = call(K, "GET", f"/core/attachments/{att['id']}", expect=200)
+        in_bucket = bool(os.environ.get("R2_BUCKET"))
+        ok(row["size_bytes"] == len(terms) and row["sha256"] == hashlib.sha256(terms).hexdigest() and bool(row.get("storage_key")) == in_bucket,
+           "the row records size and digest" + (", and the object's key in the bucket" if in_bucket else ", and holds the bytes itself"))
+        st, body, hdr = get_bytes(K, f"/core/attachments/{att['id']}/content")
+        ok(st == 200 and body == terms and hdr.get("Content-Type", "").startswith("text/plain") and 'filename="terms.txt"' in hdr.get("Content-Disposition", ""),
+           "and the file comes back as uploaded, with its type and name")
+        st, pic = call(K, "POST", "/core/attachments", {"name": "photo.png", "mime_type": "image/png", "entity": "core.party", "entity_id": cust["id"]}, expect=201)
+        st, err = put_bytes(K, f"/core/attachments/{pic['id']}/content", b"not a picture", "image/png")
+        ok(st == 422 and err["code"] == "content_mismatch" and err["field"] == "mime_type", "bytes that are not the declared type are refused (422 content_mismatch)")
+        st, _ = put_bytes(K, f"/core/attachments/{pic['id']}/content", b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, "image/png")
+        ok(st == 204, "a real PNG is accepted")
+        st, _ = call(P, "GET", f"/core/attachments/{att['id']}"); st2, _, _ = get_bytes(P, f"/core/attachments/{att['id']}/content")
+        ok(st == 404 and st2 == 404, "another company's portal user sees neither the row nor the file")
         st, err = call(K, "PATCH", f"/core/parties/{cust['id']}", {"extra": {"twitter": "@wayne"}})
         ok(st == 422 and err["code"] == "unknown_custom_field", "undeclared custom field -> 422")
         call(K, "PATCH", f"/core/parties/{cust['id']}", {"extra": {"tier": "gold"}}, expect=200)
@@ -548,6 +571,27 @@ def main():
     finally:
         srv.terminate()
         os.remove(demo_keys)
+
+
+def put_bytes(key, path, data, content_type):
+    """PUT raw bytes (a file's content): (status, problem json or None)."""
+    req = urllib.request.Request(BASE + path, data=data, method="PUT", headers={"Authorization": f"Bearer {key}", "Content-Type": content_type})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, None
+    except urllib.error.HTTPError as e:
+        raw_body = e.read()
+        return e.code, json.loads(raw_body) if raw_body and "json" in e.headers.get("Content-Type", "") else None
+
+
+def get_bytes(key, path):
+    """GET raw bytes (a file's content): (status, bytes, headers)."""
+    req = urllib.request.Request(BASE + path, headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.read(), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers
 
 
 def raw(base, method, path, body=None, key=None, host=None):

@@ -6,7 +6,7 @@
 create table sales.quote_template (
   like core._base including all,
   name       text not null,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   validity_days int,
   note       text,
   requires_signature boolean not null default false,
@@ -15,6 +15,7 @@ create table sales.quote_template (
   active     boolean not null default true
 );
 comment on table sales.quote_template is 'Reusable quotation skeleton. lines = [{variant_id, quantity, name, is_optional}] copied onto a new quotation.';
+comment on column sales.quote_template.company_id is 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table sales.sales_order (
   like core._base including all,
@@ -131,7 +132,7 @@ create table sales.loyalty_program (
   name       text not null,
   type       text not null check (type in ('loyalty','coupon','promotion','promo_code','gift_card','ewallet','buy_x_get_y','next_order_coupon')),
   trigger    text not null default 'auto' check (trigger in ('auto','with_code')),
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   currency_id bigint references core.currency,
   valid      daterange not null default '(,)',
   max_usage  int,
@@ -142,6 +143,7 @@ create table sales.loyalty_program (
   active     boolean not null default true
 );
 comment on table sales.loyalty_program is 'Promotion engine program: loyalty points, coupons, promo codes, automatic promotions, gift cards, e-wallets. Rules say how points are earned; rewards say what points buy.';
+comment on column sales.loyalty_program.company_id is 'Company whose program it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table sales.loyalty_rule (
   like core._base including all,

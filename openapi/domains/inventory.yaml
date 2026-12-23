@@ -7397,7 +7397,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose carrier it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         pricing:
           type: string
           enum:
@@ -7487,7 +7488,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose carrier it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         pricing:
           type: string
           enum:
@@ -7991,7 +7993,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose location it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         warehouse_id:
           type:
           - integer
@@ -8077,7 +8080,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose location it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         warehouse_id:
           type:
           - integer
@@ -8172,7 +8176,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lot it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         variant_id:
           type: integer
           format: int64
@@ -8215,7 +8220,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lot it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         variant_id:
           type: integer
           format: int64
@@ -9064,7 +9070,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose package it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         shipping_weight:
           type:
           - number
@@ -9111,7 +9118,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose package it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         shipping_weight:
           type:
           - number
@@ -10017,7 +10025,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose route it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         selectable_on:
           type: array
           items:
@@ -10046,7 +10055,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose route it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         selectable_on:
           type: array
           items:

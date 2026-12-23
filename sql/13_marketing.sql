@@ -24,10 +24,11 @@ create table marketing.mailing_list (
   like core._base including all,
   name       text not null,
   is_public  boolean not null default true,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   active     boolean not null default true
 );
 comment on table marketing.mailing_list is 'A list people subscribe to.';
+comment on column marketing.mailing_list.company_id is 'Company whose list it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table marketing.subscription (
   like core._base including all,

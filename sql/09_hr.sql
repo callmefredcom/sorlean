@@ -5,7 +5,7 @@
 
 create table hr.department (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   name       text not null,
   parent_id  bigint references hr.department,
   manager_id bigint,
@@ -13,10 +13,11 @@ create table hr.department (
   active     boolean not null default true
 );
 comment on table hr.department is 'Organisational unit; manager_id is the heading employee.';
+comment on column hr.department.company_id is 'Company whose department it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table hr.job (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   name       text not null,
   department_id bigint references hr.department,
   description text,
@@ -31,6 +32,7 @@ create table hr.job (
   active     boolean not null default true
 );
 comment on table hr.job is 'Job position, and — when is_recruiting — an opening applicants can apply to. owner_id is the recruiter.';
+comment on column hr.job.company_id is 'Company whose job position it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table hr.employee (
   like core._base including all,
@@ -172,7 +174,7 @@ create unique index attendance_one_open on hr.attendance (employee_id) where che
 
 create table hr.leave_type (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   name       text not null,
   kind       text not null default 'paid' check (kind in ('paid','unpaid','sick','compensatory','other')),
   requires_allocation boolean not null default true,
@@ -185,6 +187,7 @@ create table hr.leave_type (
   active     boolean not null default true
 );
 comment on table hr.leave_type is 'Kind of absence (paid time off, sick leave ...) and its approval rules.';
+comment on column hr.leave_type.company_id is 'Company whose leave type it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table hr.accrual_plan (
   like core._base including all,
@@ -263,7 +266,7 @@ comment on column hr.expense.journal_entry_id is '[action-only] The bill the exp
 
 create table hr.applicant (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   job_id     bigint references hr.job,
   name       text not null,
   email      citext,
@@ -290,13 +293,14 @@ create table hr.applicant (
   active     boolean not null default true
 );
 comment on table hr.applicant is 'Candidate for a job opening. Stages are core.stage rows with scope hr.applicant; the CV is an attachment.';
+comment on column hr.applicant.company_id is 'Company whose applicant it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column hr.applicant.interviewer_ids is 'Users who interview the applicant. [references core.app_user]';
 comment on column hr.applicant.status is '[action-only] open -> hired (hr.applicant_hire) or refused (hr.applicant_refuse).';
 alter table hr.person_skill add foreign key (applicant_id) references hr.applicant on delete cascade;
 
 create table hr.vehicle (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   name       text not null,
   license_plate text unique,
   vin        text,
@@ -320,6 +324,7 @@ create table hr.vehicle (
   active     boolean not null default true
 );
 comment on table hr.vehicle is 'Company vehicle. state is a core.lookup code (scope hr.vehicle_state).';
+comment on column hr.vehicle.company_id is 'Company whose vehicle it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table hr.vehicle_log (
   like core._base including all,
@@ -343,7 +348,7 @@ alter table inventory.batch add foreign key (vehicle_id) references hr.vehicle;
 
 create table hr.lunch_supplier (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   party_id bigint not null references core.party,
   name       text not null,
   weekdays   smallint[] not null default '{1,2,3,4,5}',
@@ -354,6 +359,7 @@ create table hr.lunch_supplier (
   active     boolean not null default true
 );
 comment on table hr.lunch_supplier is 'Lunch vendor with ordering days, cut-off time and optional extras (toppings).';
+comment on column hr.lunch_supplier.company_id is 'Company whose lunch vendor it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table hr.lunch_product (
   like core._base including all,

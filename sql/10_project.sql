@@ -45,7 +45,7 @@ comment on table project.milestone is 'Checkpoint of a project; reaching it can 
 
 create table project.task (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   project_id bigint references project.project on delete cascade,
   name       text not null,
   description text,
@@ -71,6 +71,7 @@ create table project.task (
   deleted_at timestamptz
 );
 comment on table project.task is 'Unit of work in a project (or a private to-do when project_id is NULL). Stages are core.stage rows with scope project.task and scope_id = project id. Sub-tasks via parent_id. | flags: audited';
+comment on column project.task.company_id is 'Company whose task it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column project.task.deleted_at is 'When the row was moved to the trash (server set). NULL = live.';
 comment on column project.task.state is 'in_progress, changes_requested, approved, waiting (blocked by a dependency; server set), done, cancelled.';
 comment on column project.task.effective_hours is 'Hours logged in timesheets (server computed).';

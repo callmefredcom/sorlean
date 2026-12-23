@@ -43,7 +43,7 @@ create table inventory.location (
   parent_id  bigint references inventory.location,
   path       text not null default '',
   kind       text not null default 'internal' check (kind in ('group','internal','supplier','customer','inventory_loss','production','transit')),
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   warehouse_id bigint references inventory.warehouse on delete cascade,
   barcode    text unique,
   is_scrap   boolean not null default false,
@@ -54,6 +54,7 @@ create table inventory.location (
   active     boolean not null default true
 );
 comment on table inventory.location is 'A place stock can be: shelf (internal), or a virtual counterpart — supplier, customer, inventory loss, production, transit. Moving stock between locations is the only way quantities change.';
+comment on column inventory.location.company_id is 'Company whose location it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column inventory.location.is_scrap is 'Goods moved here are written off. [label: Scrap location]';
 comment on column inventory.location.path is 'Full name from the root, e.g. WH/Stock/Shelf A (server maintained).';
 comment on column inventory.location.kind is 'internal = owned stock counted in on-hand; view = grouping node; others are virtual.';
@@ -114,7 +115,7 @@ comment on table inventory.transfer_type is 'Kind of stock operation of a wareho
 
 create table inventory.lot (
   like core._base including all,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   variant_id bigint not null references catalog.variant,
   name       text not null,
   ref        text,
@@ -124,6 +125,7 @@ create table inventory.lot (
   unique nulls not distinct (variant_id, name, company_id)
 );
 comment on table inventory.lot is 'Lot or serial number of a tracked variant.';
+comment on column inventory.lot.company_id is 'Company whose lot it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table inventory.package_type (
   like core._base including all,
@@ -141,11 +143,12 @@ create table inventory.package (
   package_type_id bigint references inventory.package_type,
   parent_id  bigint references inventory.package,
   location_id bigint references inventory.location,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   shipping_weight numeric,
   tracking_ref text
 );
 comment on table inventory.package is 'A physical container holding stock (may be nested).';
+comment on column inventory.package.company_id is 'Company whose package it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table inventory.stock_level (
   like core._base including all,
@@ -173,12 +176,13 @@ create index on inventory.stock_level (location_id);
 create table inventory.supply_route (
   like core._base including all,
   name       text not null,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   selectable_on text[] not null default '{product}',
   sequence   int not null default 10,
   active     boolean not null default true
 );
 comment on table inventory.supply_route is 'A named chain of rules describing how goods flow (deliver in 2 steps, buy, manufacture, dropship, to-order ...).';
+comment on column inventory.supply_route.company_id is 'Company whose route it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table inventory.supply_rule (
   like core._base including all,
@@ -215,7 +219,7 @@ comment on table inventory.warehouse_supply_route is 'Default supply routes of a
 create table inventory.carrier (
   like core._base including all,
   name       text not null,
-  company_id bigint references core.company,
+  company_id bigint references core.company default core.company_id(),
   pricing    text not null default 'fixed' check (pricing in ('fixed','rules','provider')),
   provider   text,
   provider_config jsonb not null default '{}',
@@ -233,6 +237,7 @@ create table inventory.carrier (
   active     boolean not null default true
 );
 comment on table inventory.carrier is 'Shipping method and how its price is computed: fixed, by rules (carrier_rate) or by an external provider (DHL, UPS, FedEx, Sendcloud ...). variant_id is the service product invoiced.';
+comment on column inventory.carrier.company_id is 'Company whose carrier it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column inventory.carrier.is_pickup is 'The customer collects the order; nothing is shipped. [label: In-store pickup]';
 
 create table inventory.carrier_rate (

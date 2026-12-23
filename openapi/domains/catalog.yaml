@@ -614,6 +614,13 @@ paths:
           - dynamic
           - never
         description: Only rows where variant_policy equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -621,6 +628,7 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Count'
       - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
       - $ref: '#/components/parameters/Companies'
       responses:
         '200':
@@ -704,6 +712,7 @@ paths:
       description: Returns one catalog.attribute row by id.
       parameters:
       - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
       - $ref: '#/components/parameters/Companies'
       responses:
         '200':
@@ -857,6 +866,13 @@ paths:
           - full
           - partial
         description: Only rows where package_reservation equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
       - $ref: '#/components/parameters/Filter'
       - $ref: '#/components/parameters/TextSearch'
       - $ref: '#/components/parameters/Order'
@@ -3661,6 +3677,14 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogAttributeInput:
       type: object
       description: Writable fields of catalog.attribute.
@@ -3693,6 +3717,14 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogAttributeValue:
       type: object
       description: Possible value of an attribute (e.g. Red).
@@ -3867,6 +3899,14 @@ components:
           - partial
           description: Package reservation.
           default: partial
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogCategoryInput:
       type: object
       description: Writable fields of catalog.category.
@@ -3915,6 +3955,14 @@ components:
           - partial
           description: Package reservation.
           default: partial
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
     CatalogCombo:
       type: object
       description: A choice group inside a combo product ("pick one drink").

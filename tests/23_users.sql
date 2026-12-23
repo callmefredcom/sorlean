@@ -179,7 +179,49 @@ select pg_temp.eq((select company_id from core.work_calendar where id = :own_cal
                   'a new calendar or product is the company''s own');
 select pg_temp.eq((select value from core.translation where entity = 'catalog.product' and entity_id = :own_prod and lang = 'fr'), 'Gadget Acme',
                   'and its rows are translated by those who may change them');
-select set_config('app.user_id', :'paul', false) \g /dev/null
+-- contacts, payment terms, departments and the rest of a business's rows are the company's own by default; a shared
+-- one is the platform administrators'; a company's own card stays shared and is kept by its people
+insert into accounting.payment_term (name, company_id) values ('Shared net 45', null) returning id as shared_term \gset
+insert into catalog.category (name, company_id) values ('Shared category', null) returning id as shared_cat \gset
+insert into catalog.attribute (name, company_id) values ('Shared attribute', null) returning id as shared_attr \gset
+insert into catalog.attribute_value (attribute_id, name) values (:shared_attr, 'Shared value') returning id as shared_attr_value \gset
+insert into core.party (name, kind, company_id, is_supplier) values ('Acme Vendor', 'company', 1, true) returning id as acme_vendor \gset
+insert into core.party_bank_account (party_id, account_number, holder_name) values (:acme_vendor, 'BE68539007547034', 'Acme Vendor') returning id as acme_iban \gset
+insert into core.party (name, kind, company_id) values ('Omar Outsider', 'person', :other_co) returning id as omar_party \gset
+insert into core.app_user (login, party_id, kind, company_id) values ('omar.outsider', :omar_party, 'internal', :other_co) returning id as omar \gset
+insert into core.user_role (user_id, role_id) select :omar, id from core.role where code in ('employee', 'accountant');
+set role :"role_ada";
+update accounting.payment_term set name = 'Renamed' where id = :shared_term;
+insert into accounting.payment_term (name) values ('Acme net 60') returning company_id as own_term_company \gset
+insert into hr.department (name) values ('Acme Research') returning company_id as own_dept_company \gset
+update core.party set street = 'Main street 1' where id = 1;
+insert into catalog.category (name) values ('Acme category') returning company_id as own_cat_company \gset
+update catalog.category set name = 'Renamed' where id = :shared_cat;
+update catalog.attribute_value set name = 'Renamed' where id = :shared_attr_value;
+reset role;
+select pg_temp.eq((select name from catalog.category where id = :shared_cat) || '/' || (select name from catalog.attribute_value where id = :shared_attr_value), 'Shared category/Shared value',
+                  'nor a product category or attribute value every company uses');
+select pg_temp.eq(:own_cat_company::bigint, 1::bigint, 'a new category is the company''s own');
+select pg_temp.eq((select count(*) from core.role_grant g join core.role r on r.id = g.role_id where r.code = 'sales_manager' and (g.domain, g.level) in (('catalog', 'write'), ('inventory', 'read'))), 2::bigint,
+                  'a sales manager keeps the catalog and reads the stock');
+select pg_temp.eq((select name from accounting.payment_term where id = :shared_term), 'Shared net 45', 'a payment term every company uses is not changed by one company''s administrator');
+select pg_temp.eq(:own_term_company || '/' || :own_dept_company, '1/1', 'a new payment term or department is the company''s own');
+select pg_temp.eq((select street from core.party where id = 1), 'Main street 1', 'the company''s own card, shared with the group, is kept by its people');
+select set_config('app.user_id', :'omar', false), set_config('app.company_ids', :'other_co', false) \g /dev/null
+select core.request_role() as role_omar \gset
+set role :"role_omar";
+select pg_temp.eq((select count(*) from core.party where id = :acme_vendor), 0::bigint, 'another company''s accountant does not see a company''s vendor');
+select pg_temp.eq((select count(*) from core.party_bank_account where id = :acme_iban), 0::bigint, 'nor its bank account');
+update core.party_bank_account set holder_name = 'Omar' where id = :acme_iban;
+update core.party set street = 'Elsewhere' where id = 1;
+reset role;
+select pg_temp.eq((select holder_name from core.party_bank_account where id = :acme_iban), 'Acme Vendor', 'nor changes it');
+select pg_temp.eq((select street from core.party where id = 1), 'Main street 1', 'nor another company''s card');
+select set_config('app.user_id', :'paul', false), set_config('app.company_ids', '1', false) \g /dev/null
+set role :"role_paul";
+update accounting.payment_term set name = 'Shared net 45 days' where id = :shared_term;
+reset role;
+select pg_temp.eq((select name from accounting.payment_term where id = :shared_term), 'Shared net 45 days', 'a platform administrator keeps the shared payment terms');
 set role :"role_paul";
 insert into core.stage (scope, name) values ('crm.lead', 'Platform stage');
 select pg_temp.eq((select count(*) from core.stage where name = 'Platform stage'), 1::bigint, 'a platform administrator adds a stage');

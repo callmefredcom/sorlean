@@ -350,7 +350,12 @@ declare
         'core.bank','comms.blocklist','comms.activity_type','comms.alias','comms.chatbot_step'];
   -- tables whose rows belong to a company or, without one, are shared: the shared rows are the platform administrators'
   c_shared_rows constant text[] := array['core.tag','core.currency_rate','core.work_calendar','core.time_off','core.resource',
-        'catalog.product','catalog.price_list','catalog.supplier_price','catalog.combo'];
+        'catalog.product','catalog.price_list','catalog.supplier_price','catalog.combo','core.party','core.attachment',
+        'accounting.payment_term','accounting.analytic_account','accounting.analytic_rule','comms.template','comms.channel','comms.mail_server',
+        'comms.activity','comms.calendar_event','comms.message','crm.team','hr.department','hr.job','hr.leave_type','hr.lunch_supplier',
+        'hr.applicant','hr.vehicle','inventory.carrier','inventory.location','inventory.supply_route','inventory.lot','inventory.package',
+        'marketing.mailing_list','marketing.campaign','mfg.equipment','mfg.maintenance_request','project.task','sales.loyalty_program',
+        'sales.quote_template','web.page','web.visitor','catalog.category','catalog.attribute'];
   c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential','core.webhook_delivery'];
   -- tables every signed-in user may read whatever their roles (reference data needed to use anything)
   c_public_read constant text[] := array['core.currency','core.country','core.region','core.language','core.unit','core.lookup','core.stage','core.tag',
@@ -523,6 +528,15 @@ begin
                  || ' or ((select core.perm_scope(''core'', ''admin'')) is not null and core.user_manageable(user_id))';
       v_write := format('(%s) and core.user_manageable(user_id)', v_write);
     end if;
+    -- a company's own card (shared, so the group sees who it trades with) is kept by that company's people
+    if v_tbl = 'core.party' then
+      v_write := format('(%s) or ((select core.perm_scope(''core'', ''write'')) = ''all'' and company_id is null and id in (select c.party_id from core.company c where c.id = any((select core.company_ids())::bigint[])))', v_write);
+    end if;
+    -- a party's bank accounts are seen and kept by those who see the party
+    if v_tbl = 'core.party_bank_account' then
+      v_read  := format('(%s) and exists (select 1 from core.party p where p.id = party_id)', v_read);
+      v_write := format('(%s) and exists (select 1 from core.party p where p.id = party_id)', v_write);
+    end if;
     if v_tbl = any(c_public_read) then v_read := '(select core.uid()) is not null'; end if;
     if v_tbl = 'core.tag' then v_read := '(select core.uid()) is not null and (company_id is null or company_id = any((select core.company_ids())::bigint[]))'; end if;
     -- one's own companies only: a signed-in user of one tenant never lists the others, nor their people
@@ -694,7 +708,7 @@ select r.id, g.domain, g.level, g.scope from core.role r join (values
  ('employee','web','read','all'),
  ('sales_user','crm','write','own'), ('sales_user','sales','write','own'), ('sales_user','inventory','read','all'), ('sales_user','accounting','read','own'),
  ('sales_user','marketing','read','all'),
- ('sales_manager','crm','admin','all'), ('sales_manager','sales','admin','all'),   -- admin: designs crm/sales workflows ('sales_manager','catalog','write','all'), ('sales_manager','inventory','read','all'),
+ ('sales_manager','crm','admin','all'), ('sales_manager','sales','admin','all'), ('sales_manager','catalog','write','all'), ('sales_manager','inventory','read','all'),   -- admin: designs crm/sales workflows
  ('sales_manager','accounting','read','all'), ('sales_manager','marketing','read','all'),
  ('accountant','accounting','admin','all'), ('accountant','sales','read','all'), ('accountant','purchasing','read','all'), ('accountant','inventory','read','all'),
  ('accountant','hr','read','all'), ('accountant','pos','read','all'),

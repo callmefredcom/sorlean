@@ -130,13 +130,14 @@ begin
   select coalesce(array_agg(u.id), '{}') into v_platform from core.app_user u
    where core.uid() is not null and u.active
      and exists (select 1 from core.user_role ur join core.role_grant g using (role_id) where ur.user_id = u.id and g.domain in ('core', '*') and g.level = 'admin')
-     and not exists (select 1 from core.company c where c.active and c.id <> u.company_id
+     and not exists (select 1 from core.company c where c.active and c.id is distinct from u.company_id
                         and not exists (select 1 from core.user_company uc where uc.user_id = u.id and uc.company_id = c.id));
   select * into v_country from core.country where code = upper(p_country_code);
   if not found then perform core.fail('unknown_country', format('no country with ISO code %s', p_country_code)); end if;
   select id into v_cur from core.currency where code = upper(coalesce(p_currency_code, (select code from core.currency where id = v_country.currency_id)));
   if v_cur is null then perform core.fail('unknown_currency', 'currency not found'); end if;
-  insert into core.party (name, kind, country_id, vat) values (p_name, 'company', v_country.id, p_vat) returning id into v_party;
+  -- a company's own card is shared: every company sees who it trades with in the group
+  insert into core.party (name, kind, country_id, vat, company_id) values (p_name, 'company', v_country.id, p_vat, null) returning id into v_party;
   insert into core.company (name, party_id, currency_id, country_id, parent_id) values (p_name, v_party, v_cur, v_country.id, p_parent_id) returning id into v_id;
   insert into core.user_company (user_id, company_id)
   select x, v_id from unnest(v_platform || core.uid()) x where x is not null on conflict do nothing;
