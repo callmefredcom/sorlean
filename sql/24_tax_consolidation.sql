@@ -26,6 +26,9 @@ create table accounting.oss_rate (
 comment on table accounting.oss_rate is 'VAT rates of the EU member states used for destination VAT on distance sales to consumers (One-Stop Shop): standard, reduced (lowest reduced rate of at least 5%), reduced_2 (the second reduced rate) and super_reduced (below 5%).';
 comment on column accounting.oss_rate.country_code is 'ISO 3166 code of the member state (GR for Greece, which VAT documents write EL).';
 comment on column accounting.oss_rate.valid_from is 'Date from which the source confirms the rate. The rate in force on a date is the row with the latest valid_from on or before it.';
+comment on column accounting.oss_rate.rate_kind is 'standard: the standard rate; reduced: the lowest reduced rate of at least 5%; reduced_2: the second reduced rate; super_reduced: a rate below 5%. Not every member state has every kind.';
+comment on column accounting.oss_rate.rate is 'VAT rate in percent (e.g. 21 for 21%): the mainland rate of the member state.';
+comment on column accounting.oss_rate.source is 'Where the rate was taken from (publication or service, and the date it was retrieved), for audit.';
 
 -- Source: European Commission, DG TAXUD, Taxes in Europe Database (TEDB), VAT Retrieval Service
 -- (https://ec.europa.eu/taxation_customs/tedb/ws/, operation retrieveVatRates, situationOn 2026-12-01, retrieved

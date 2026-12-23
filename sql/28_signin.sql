@@ -26,6 +26,10 @@ create table core.signin_token (
 comment on table core.signin_token is 'One magic sign-in link: the SHA-256 of its token, who it signs in and until when. Superseded links are closed by setting consumed_at. | flags: internal';
 comment on column core.signin_token.token_hash is 'SHA-256 of the token in the link; the token itself is never stored.';
 comment on column core.signin_token.ip is 'Address the link was requested from, for the audit trail.';
+comment on column core.signin_token.user_id is 'User the link signs in.';
+comment on column core.signin_token.email is 'Address the link was mailed to (the user''s party e-mail); the rate caps count links per address.';
+comment on column core.signin_token.expires_at is 'When the link stops working: 15 minutes after it was issued (core.signin_ttl).';
+comment on column core.signin_token.consumed_at is 'When the link was redeemed, or closed because a newer link was issued for the address; NULL = still live.';
 create index on core.signin_token (email, created_at);
 create index on core.signin_token (ip, created_at);
 

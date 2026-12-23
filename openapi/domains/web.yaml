@@ -7836,12 +7836,12 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the badge.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the badge recognises.
         level:
           type:
           - string
@@ -7851,23 +7851,24 @@ components:
           - silver
           - gold
           - null
-          description: Level.
+          description: 'Rank of the badge: ''bronze'', ''silver'' or ''gold''; NULL = unranked.'
         grantable_by:
           type: string
           enum:
           - everyone
           - managers
           - nobody
-          description: Grantable by.
+          description: 'Who may award it: ''everyone'' = any user; ''managers'' = users with web write access; ''nobody''
+            = only earned through challenges.'
           default: everyone
         monthly_limit:
           type:
           - integer
           - 'null'
-          description: Monthly limit.
+          description: How many times one user may award this badge per month; NULL = no limit.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive badge can no longer be awarded; past awards stay.
           default: true
       x-access:
         domain: web
@@ -7914,24 +7915,25 @@ components:
           type: integer
           format: int64
           x-references: web.badge
-          description: Id of a web.badge row.
+          description: Badge given; the award goes with it. Id of a web.badge row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who received the badge. Id of a core.app_user row.
         sender_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who awarded it (the current user by default); NULL when it was won through a challenge. Id of
+            a core.app_user row.
         comment:
           type:
           - string
           - 'null'
-          description: Comment.
+          description: Why the badge was given, shown with the award.
       x-access:
         domain: web
         read: read
@@ -7946,24 +7948,25 @@ components:
           type: integer
           format: int64
           x-references: web.badge
-          description: Id of a web.badge row.
+          description: Badge given; the award goes with it. Id of a web.badge row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who received the badge. Id of a core.app_user row.
         sender_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who awarded it (the current user by default); NULL when it was won through a challenge. Id of
+            a core.app_user row.
         comment:
           type:
           - string
           - 'null'
-          description: Comment.
+          description: Why the badge was given, shown with the award.
     WebBadgeInput:
       type: object
       description: Writable fields of web.badge.
@@ -7972,12 +7975,12 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the badge.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the badge recognises.
         level:
           type:
           - string
@@ -7987,23 +7990,24 @@ components:
           - silver
           - gold
           - null
-          description: Level.
+          description: 'Rank of the badge: ''bronze'', ''silver'' or ''gold''; NULL = unranked.'
         grantable_by:
           type: string
           enum:
           - everyone
           - managers
           - nobody
-          description: Grantable by.
+          description: 'Who may award it: ''everyone'' = any user; ''managers'' = users with web write access; ''nobody''
+            = only earned through challenges.'
           default: everyone
         monthly_limit:
           type:
           - integer
           - 'null'
-          description: Monthly limit.
+          description: How many times one user may award this badge per month; NULL = no limit.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive badge can no longer be awarded; past awards stay.
           default: true
     WebBlog:
       type: object
@@ -8048,18 +8052,18 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the blog is published on. Id of a web.site row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the blog.
         subtitle:
           type:
           - string
           - 'null'
-          description: Subtitle.
+          description: Tagline shown under the blog name.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive blog and its posts are no longer shown to visitors.
           default: true
       x-access:
         domain: web
@@ -8077,18 +8081,18 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the blog is published on. Id of a web.site row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the blog.
         subtitle:
           type:
           - string
           - 'null'
-          description: Subtitle.
+          description: Tagline shown under the blog name.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive blog and its posts are no longer shown to visitors.
           default: true
     WebBlogPost:
       type: object
@@ -8131,48 +8135,49 @@ components:
           type: integer
           format: int64
           x-references: web.blog
-          description: Id of a web.blog row.
+          description: Blog the article is in; deleted with it. Id of a web.blog row.
         author_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Person shown as the author. Id of a core.party row.
         title:
           type: string
-          description: Title.
+          description: Headline of the article.
         subtitle:
           type:
           - string
           - 'null'
-          description: Subtitle.
+          description: Secondary headline under the title.
         teaser:
           type:
           - string
           - 'null'
-          description: Teaser.
+          description: Short summary shown in the post list and the feed.
         content:
           type: string
-          description: Content.
+          description: HTML body of the article.
           default: ''
         cover:
-          description: Cover.
+          description: Cover image shown above the article and in lists, as {url, alt}; {} = none.
         seo:
-          description: Seo.
+          description: 'Search and sharing data of the post: title, description, og_image.'
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Whether visitors can read the post; the editor publishes and unpublishes a post in one click.
           default: false
         published_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Published timestamp.
+          description: When the post goes live; a published post is shown only once this time has passed. NULL = as soon as
+            it is published.
         views:
           type: integer
-          description: Views.
+          description: Number of times the post was read.
           default: 0
       x-access:
         domain: web
@@ -8188,48 +8193,49 @@ components:
           type: integer
           format: int64
           x-references: web.blog
-          description: Id of a web.blog row.
+          description: Blog the article is in; deleted with it. Id of a web.blog row.
         author_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Person shown as the author. Id of a core.party row.
         title:
           type: string
-          description: Title.
+          description: Headline of the article.
         subtitle:
           type:
           - string
           - 'null'
-          description: Subtitle.
+          description: Secondary headline under the title.
         teaser:
           type:
           - string
           - 'null'
-          description: Teaser.
+          description: Short summary shown in the post list and the feed.
         content:
           type: string
-          description: Content.
+          description: HTML body of the article.
           default: ''
         cover:
-          description: Cover.
+          description: Cover image shown above the article and in lists, as {url, alt}; {} = none.
         seo:
-          description: Seo.
+          description: 'Search and sharing data of the post: title, description, og_image.'
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Whether visitors can read the post; the editor publishes and unpublishes a post in one click.
           default: false
         published_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Published timestamp.
+          description: When the post goes live; a published post is shown only once this time has passed. NULL = as soon as
+            it is published.
         views:
           type: integer
-          description: Views.
+          description: Number of times the post was read.
           default: 0
     WebChallenge:
       type: object
@@ -8270,7 +8276,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the challenge.
         period:
           type: string
           enum:
@@ -8279,11 +8285,12 @@ components:
           - weekly
           - monthly
           - yearly
-          description: Time period covered.
+          description: 'How often the goals start over: ''once'' = one goal over the whole validity; ''daily'', ''weekly'',
+            ''monthly'', ''yearly'' = a new goal each period.'
           default: once
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Dates the challenge runs between; open-ended by default.
           properties:
             from:
               type:
@@ -8301,7 +8308,8 @@ components:
           - draft
           - in_progress
           - done
-          description: Life-cycle state.
+          description: '''draft'' = being set up, no goals yet; ''in_progress'' = goals exist and are measured; ''done'' =
+            over, rewards given.'
           default: draft
         user_ids:
           type: array
@@ -8309,23 +8317,24 @@ components:
             type: integer
             format: int64
           x-references: core.app_user
-          description: User ids.
+          description: Users taking part; each gets one goal per goal definition and period.
         goals:
-          description: Goals.
+          description: 'Goal definitions, a list of {key, label, query, target, higher_is_better}: query is SQL returning
+            the user''s figure (:user = their id), target the value to reach.'
         reward_badge_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.badge
-          description: Id of a web.badge row.
+          description: Badge awarded to the users who reach every goal. Id of a web.badge row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User running the challenge. Id of a core.app_user row.
       x-access:
         domain: web
         read: read
@@ -8338,7 +8347,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the challenge.
         period:
           type: string
           enum:
@@ -8347,11 +8356,12 @@ components:
           - weekly
           - monthly
           - yearly
-          description: Time period covered.
+          description: 'How often the goals start over: ''once'' = one goal over the whole validity; ''daily'', ''weekly'',
+            ''monthly'', ''yearly'' = a new goal each period.'
           default: once
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Dates the challenge runs between; open-ended by default.
           properties:
             from:
               type:
@@ -8369,7 +8379,8 @@ components:
           - draft
           - in_progress
           - done
-          description: Life-cycle state.
+          description: '''draft'' = being set up, no goals yet; ''in_progress'' = goals exist and are measured; ''done'' =
+            over, rewards given.'
           default: draft
         user_ids:
           type: array
@@ -8377,23 +8388,24 @@ components:
             type: integer
             format: int64
           x-references: core.app_user
-          description: User ids.
+          description: Users taking part; each gets one goal per goal definition and period.
         goals:
-          description: Goals.
+          description: 'Goal definitions, a list of {key, label, query, target, higher_is_better}: query is SQL returning
+            the user''s figure (:user = their id), target the value to reach.'
         reward_badge_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.badge
-          description: Id of a web.badge row.
+          description: Badge awarded to the users who reach every goal. Id of a web.badge row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User running the challenge. Id of a core.app_user row.
     WebContentProgress:
       type: object
       description: A learner's progress on one lesson.
@@ -8402,21 +8414,21 @@ components:
           type: integer
           format: int64
           x-references: web.course_content
-          description: Id of a web.course_content row.
+          description: Lesson the progress is on. Id of a web.course_content row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Learner. Id of a core.party row.
         completed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Completed timestamp.
+          description: When the learner completed the lesson (passed its quiz); NULL = not yet.
         quiz_attempts:
           type: integer
-          description: Quiz attempts.
+          description: Number of quiz attempts made before passing; decides the karma earned.
           default: 0
         vote:
           type:
@@ -8426,7 +8438,7 @@ components:
           - -1
           - 1
           - null
-          description: Vote.
+          description: 'Learner''s rating of the lesson: 1 = useful, -1 = not; NULL = no vote.'
       x-access:
         domain: web
         read: read
@@ -8439,21 +8451,21 @@ components:
           type: integer
           format: int64
           x-references: web.course_content
-          description: Id of a web.course_content row.
+          description: Lesson the progress is on. Id of a web.course_content row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Learner. Id of a core.party row.
         completed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Completed timestamp.
+          description: When the learner completed the lesson (passed its quiz); NULL = not yet.
         quiz_attempts:
           type: integer
-          description: Quiz attempts.
+          description: Number of quiz attempts made before passing; decides the karma earned.
           default: 0
         vote:
           type:
@@ -8463,7 +8475,7 @@ components:
           - -1
           - 1
           - null
-          description: Vote.
+          description: 'Learner''s rating of the lesson: 1 = useful, -1 = not; NULL = no vote.'
     WebCourse:
       type: object
       description: An e-learning course (or documentation space). Paid courses are sold through product_id.
@@ -8507,21 +8519,22 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the course is offered on. Id of a web.site row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the course.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the course covers, shown on its page.
         kind:
           type: string
           enum:
           - training
           - documentation
-          description: Variant of the record; see the allowed values.
+          description: '''training'' = lessons followed in order, with progress and quizzes; ''documentation'' = a knowledge
+            space browsed freely.'
           default: training
         enrollment:
           type: string
@@ -8529,7 +8542,8 @@ components:
           - public
           - invite
           - payment
-          description: Enrollment.
+          description: 'How learners get in: ''public'' = anyone enrols themselves; ''invite'' = staff enrol or invite them;
+            ''payment'' = bought as product_id, enrolled when the order is confirmed.'
           default: public
         visibility:
           type: string
@@ -8537,7 +8551,8 @@ components:
           - public
           - signed_in
           - members
-          description: Visibility.
+          description: 'Who sees the course: ''public'' = everyone; ''signed_in'' = signed-in visitors; ''members'' = enrolled
+            learners only.'
           default: public
         product_id:
           type:
@@ -8545,25 +8560,26 @@ components:
           - 'null'
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product that sells access to a paid course; confirming an order line of it enrols the buyer. Id of
+            a catalog.product row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Person responsible for the course (its trainer). Id of a core.app_user row.
         karma_on_completion:
           type: integer
-          description: Karma on completion.
+          description: Karma points a learner earns on completing every published lesson of the course.
           default: 0
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Whether the course is shown on the site; an unpublished course is still being prepared.
           default: false
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive course cannot be enrolled in; it is kept with its enrolments.
           default: true
       x-access:
         domain: web
@@ -8611,13 +8627,13 @@ components:
           type: integer
           format: int64
           x-references: web.course
-          description: Id of a web.course row.
+          description: Course the lesson belongs to; deleted with it. Id of a web.course row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the lesson or section heading.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order within the course (lowest first).
           default: 10
         is_section:
           type: boolean
@@ -8634,37 +8650,40 @@ components:
           - slides
           - quiz
           - link
-          description: Variant of the record; see the allowed values.
+          description: 'What the lesson is: ''article'' (its body), ''video'' or ''link'' (its url), ''document'', ''infographic''
+            or ''slides'' (an attachment or url), ''quiz'' (its quiz).'
           default: article
         body:
           type:
           - string
           - 'null'
-          description: Content.
+          description: HTML text of an article lesson.
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Address of an external video, page or document.
         attachment_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.attachment
-          description: Id of a core.attachment row.
+          description: Uploaded file of a document, infographic or slides lesson. Id of a core.attachment row.
         duration_minutes:
           type:
           - number
           - 'null'
-          description: Duration minutes.
+          description: Time the lesson takes, in minutes, shown to learners.
         quiz:
-          description: Quiz.
+          description: 'Questions of a quiz lesson: a list of {question, answers}, each answer {text, correct, comment}; passing
+            needs every question answered right.'
         quiz_karma:
           type: array
           items:
             type: integer
-          description: Quiz karma.
+          description: Karma earned for passing the quiz at the first, second, third and any later attempt (default 10, 7,
+            5, 3).
         is_preview:
           type: boolean
           x-label: Free preview
@@ -8672,7 +8691,7 @@ components:
           default: false
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Whether learners see the lesson; only published lessons count towards completion.
           default: true
       x-access:
         domain: web
@@ -8688,13 +8707,13 @@ components:
           type: integer
           format: int64
           x-references: web.course
-          description: Id of a web.course row.
+          description: Course the lesson belongs to; deleted with it. Id of a web.course row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the lesson or section heading.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order within the course (lowest first).
           default: 10
         is_section:
           type: boolean
@@ -8711,37 +8730,40 @@ components:
           - slides
           - quiz
           - link
-          description: Variant of the record; see the allowed values.
+          description: 'What the lesson is: ''article'' (its body), ''video'' or ''link'' (its url), ''document'', ''infographic''
+            or ''slides'' (an attachment or url), ''quiz'' (its quiz).'
           default: article
         body:
           type:
           - string
           - 'null'
-          description: Content.
+          description: HTML text of an article lesson.
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Address of an external video, page or document.
         attachment_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.attachment
-          description: Id of a core.attachment row.
+          description: Uploaded file of a document, infographic or slides lesson. Id of a core.attachment row.
         duration_minutes:
           type:
           - number
           - 'null'
-          description: Duration minutes.
+          description: Time the lesson takes, in minutes, shown to learners.
         quiz:
-          description: Quiz.
+          description: 'Questions of a quiz lesson: a list of {question, answers}, each answer {text, correct, comment}; passing
+            needs every question answered right.'
         quiz_karma:
           type: array
           items:
             type: integer
-          description: Quiz karma.
+          description: Karma earned for passing the quiz at the first, second, third and any later attempt (default 10, 7,
+            5, 3).
         is_preview:
           type: boolean
           x-label: Free preview
@@ -8749,7 +8771,7 @@ components:
           default: false
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Whether learners see the lesson; only published lessons count towards completion.
           default: true
     WebCourseInput:
       type: object
@@ -8763,21 +8785,22 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the course is offered on. Id of a web.site row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the course.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the course covers, shown on its page.
         kind:
           type: string
           enum:
           - training
           - documentation
-          description: Variant of the record; see the allowed values.
+          description: '''training'' = lessons followed in order, with progress and quizzes; ''documentation'' = a knowledge
+            space browsed freely.'
           default: training
         enrollment:
           type: string
@@ -8785,7 +8808,8 @@ components:
           - public
           - invite
           - payment
-          description: Enrollment.
+          description: 'How learners get in: ''public'' = anyone enrols themselves; ''invite'' = staff enrol or invite them;
+            ''payment'' = bought as product_id, enrolled when the order is confirmed.'
           default: public
         visibility:
           type: string
@@ -8793,7 +8817,8 @@ components:
           - public
           - signed_in
           - members
-          description: Visibility.
+          description: 'Who sees the course: ''public'' = everyone; ''signed_in'' = signed-in visitors; ''members'' = enrolled
+            learners only.'
           default: public
         product_id:
           type:
@@ -8801,25 +8826,26 @@ components:
           - 'null'
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product that sells access to a paid course; confirming an order line of it enrols the buyer. Id of
+            a catalog.product row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Person responsible for the course (its trainer). Id of a core.app_user row.
         karma_on_completion:
           type: integer
-          description: Karma on completion.
+          description: Karma points a learner earns on completing every published lesson of the course.
           default: 0
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Whether the course is shown on the site; an unpublished course is still being prepared.
           default: false
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive course cannot be enrolled in; it is kept with its enrolments.
           default: true
     WebEnrollment:
       type: object
@@ -8862,12 +8888,12 @@ components:
           type: integer
           format: int64
           x-references: web.course
-          description: Id of a web.course row.
+          description: Course enrolled in; deleted with it. Id of a web.course row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Learner; one enrolment per course and learner. Id of a core.party row.
         status:
           type: string
           enum:
@@ -8875,7 +8901,8 @@ components:
           - joined
           - ongoing
           - completed
-          description: Status.
+          description: '''invited'' = asked to join, not yet in; ''joined'' = enrolled, nothing completed; ''ongoing'' = some
+            lessons completed; ''completed'' = every published lesson done. Moved along by web.content_complete.'
           default: joined
         completion_percent:
           type: integer
@@ -8886,14 +8913,15 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Completed timestamp.
+          description: When the last lesson was completed; NULL until then.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Order line that bought a paid course; NULL for free or invited enrolments. Id of a sales.sales_order_line
+            row.
       x-access:
         domain: web
         read: read
@@ -8908,12 +8936,12 @@ components:
           type: integer
           format: int64
           x-references: web.course
-          description: Id of a web.course row.
+          description: Course enrolled in; deleted with it. Id of a web.course row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Learner; one enrolment per course and learner. Id of a core.party row.
         status:
           type: string
           enum:
@@ -8921,21 +8949,23 @@ components:
           - joined
           - ongoing
           - completed
-          description: Status.
+          description: '''invited'' = asked to join, not yet in; ''joined'' = enrolled, nothing completed; ''ongoing'' = some
+            lessons completed; ''completed'' = every published lesson done. Moved along by web.content_complete.'
           default: joined
         completed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Completed timestamp.
+          description: When the last lesson was completed; NULL until then.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Order line that bought a paid course; NULL for free or invited enrolments. Id of a sales.sales_order_line
+            row.
     WebForum:
       type: object
       description: Community Q&A or discussion board. karma_rules = karma needed for each action and karma gained/lost by
@@ -8980,35 +9010,39 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the forum is part of. Id of a web.site row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the forum.
         mode:
           type: string
           enum:
           - questions
           - discussions
-          description: Mode.
+          description: '''questions'' = Q&A: answers are voted on and one can be accepted; ''discussions'' = threads of replies
+            in order.'
           default: questions
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Introduction shown on the forum page.
         visibility:
           type: string
           enum:
           - public
           - signed_in
           - private
-          description: Visibility.
+          description: 'Who may read it: ''public'' = everyone; ''signed_in'' = signed-in users; ''private'' = members given
+            access only.'
           default: public
         karma_rules:
-          description: Karma rules.
+          description: Karma needed for each action (ask, answer, upvote, downvote, comment, edit_others, close_others, moderate)
+            and what authors gain or lose (gain_upvote, gain_accept, loss_downvote). Enforced by the database; staff with
+            web write access are exempt.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive forum is closed to reading and posting but kept.
           default: true
       x-access:
         domain: web
@@ -9026,35 +9060,39 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the forum is part of. Id of a web.site row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the forum.
         mode:
           type: string
           enum:
           - questions
           - discussions
-          description: Mode.
+          description: '''questions'' = Q&A: answers are voted on and one can be accepted; ''discussions'' = threads of replies
+            in order.'
           default: questions
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Introduction shown on the forum page.
         visibility:
           type: string
           enum:
           - public
           - signed_in
           - private
-          description: Visibility.
+          description: 'Who may read it: ''public'' = everyone; ''signed_in'' = signed-in users; ''private'' = members given
+            access only.'
           default: public
         karma_rules:
-          description: Karma rules.
+          description: Karma needed for each action (ask, answer, upvote, downvote, comment, edit_others, close_others, moderate)
+            and what authors gain or lose (gain_upvote, gain_accept, loss_downvote). Enforced by the database; staff with
+            web write access are exempt.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive forum is closed to reading and posting but kept.
           default: true
     WebForumPost:
       type: object
@@ -9098,27 +9136,29 @@ components:
           type: integer
           format: int64
           x-references: web.forum
-          description: Id of a web.forum row.
+          description: Forum the post is in; deleted with it. Id of a web.forum row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.forum_post
-          description: Id of a web.forum_post row.
+          description: 'For an answer: the question it answers; NULL = a question, which then needs a title. Id of a web.forum_post
+            row.'
         author_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who wrote it; needs the forum's ask or answer karma unless they are staff. Id of a core.app_user
+            row.
         title:
           type:
           - string
           - 'null'
-          description: Title.
+          description: Title of a question; NULL for an answer.
         content:
           type: string
-          description: Content.
+          description: Text of the question or answer.
         state:
           type: string
           enum:
@@ -9132,7 +9172,8 @@ components:
           x-changed-by: action
         is_accepted:
           type: boolean
-          description: True when accepted.
+          description: Whether the question's author (or a moderator) marked this answer as the accepted one (web.forum_accept_answer);
+            one per question.
           default: false
         vote_score:
           type: integer
@@ -9140,13 +9181,13 @@ components:
           readOnly: true
         views:
           type: integer
-          description: Views.
+          description: Number of times the question was opened.
           default: 0
         closed_reason:
           type:
           - string
           - 'null'
-          description: Closed reason.
+          description: Why a moderator closed the post or marked it offensive (web.forum_post_moderate); NULL otherwise.
       x-access:
         domain: web
         read: read
@@ -9161,40 +9202,43 @@ components:
           type: integer
           format: int64
           x-references: web.forum
-          description: Id of a web.forum row.
+          description: Forum the post is in; deleted with it. Id of a web.forum row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.forum_post
-          description: Id of a web.forum_post row.
+          description: 'For an answer: the question it answers; NULL = a question, which then needs a title. Id of a web.forum_post
+            row.'
         author_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who wrote it; needs the forum's ask or answer karma unless they are staff. Id of a core.app_user
+            row.
         title:
           type:
           - string
           - 'null'
-          description: Title.
+          description: Title of a question; NULL for an answer.
         content:
           type: string
-          description: Content.
+          description: Text of the question or answer.
         is_accepted:
           type: boolean
-          description: True when accepted.
+          description: Whether the question's author (or a moderator) marked this answer as the accepted one (web.forum_accept_answer);
+            one per question.
           default: false
         views:
           type: integer
-          description: Views.
+          description: Number of times the question was opened.
           default: 0
         closed_reason:
           type:
           - string
           - 'null'
-          description: Closed reason.
+          description: Why a moderator closed the post or marked it offensive (web.forum_post_moderate); NULL otherwise.
     WebForumVote:
       type: object
       description: A user's up or down vote on a post.
@@ -9203,18 +9247,18 @@ components:
           type: integer
           format: int64
           x-references: web.forum_post
-          description: Id of a web.forum_post row.
+          description: Post voted on. Id of a web.forum_post row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who voted; one vote per user and post. Id of a core.app_user row.
         vote:
           type: integer
           enum:
           - -1
           - 1
-          description: Vote.
+          description: 1 = up, -1 = down. Cast through web.forum_vote, which also moves the author's karma.
       x-access:
         domain: web
         read: read
@@ -9227,18 +9271,18 @@ components:
           type: integer
           format: int64
           x-references: web.forum_post
-          description: Id of a web.forum_post row.
+          description: Post voted on. Id of a web.forum_post row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who voted; one vote per user and post. Id of a core.app_user row.
         vote:
           type: integer
           enum:
           - -1
           - 1
-          description: Vote.
+          description: 1 = up, -1 = down. Cast through web.forum_vote, which also moves the author's karma.
     WebGoal:
       type: object
       description: One user's progress towards one goal of a challenge for one period.
@@ -9280,18 +9324,18 @@ components:
           type: integer
           format: int64
           x-references: web.challenge
-          description: Id of a web.challenge row.
+          description: Challenge the goal belongs to; deleted with it. Id of a web.challenge row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the goal is measured for. Id of a core.app_user row.
         goal_key:
           type: string
-          description: Goal key.
+          description: Key of the goal definition in the challenge's goals.
         period:
           type: object
-          description: Time period covered.
+          description: Dates this goal is measured between (one goal per challenge period).
           properties:
             from:
               type:
@@ -9305,10 +9349,10 @@ components:
               format: date
         target:
           type: number
-          description: Target.
+          description: Value to reach, from the goal definition.
         current:
           type: number
-          description: Current.
+          description: Latest measured value of the goal's query for the user.
           default: 0
         state:
           type: string
@@ -9317,7 +9361,8 @@ components:
           - reached
           - failed
           - cancelled
-          description: Life-cycle state.
+          description: '''in_progress'' = being measured; ''reached'' = target met; ''failed'' = period over without reaching
+            it; ''cancelled'' = dropped.'
           default: in_progress
       x-access:
         domain: web
@@ -9333,18 +9378,18 @@ components:
           type: integer
           format: int64
           x-references: web.challenge
-          description: Id of a web.challenge row.
+          description: Challenge the goal belongs to; deleted with it. Id of a web.challenge row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the goal is measured for. Id of a core.app_user row.
         goal_key:
           type: string
-          description: Goal key.
+          description: Key of the goal definition in the challenge's goals.
         period:
           type: object
-          description: Time period covered.
+          description: Dates this goal is measured between (one goal per challenge period).
           properties:
             from:
               type:
@@ -9358,10 +9403,10 @@ components:
               format: date
         target:
           type: number
-          description: Target.
+          description: Value to reach, from the goal definition.
         current:
           type: number
-          description: Current.
+          description: Latest measured value of the goal's query for the user.
           default: 0
         state:
           type: string
@@ -9370,7 +9415,8 @@ components:
           - reached
           - failed
           - cancelled
-          description: Life-cycle state.
+          description: '''in_progress'' = being measured; ''reached'' = target met; ''failed'' = period over without reaching
+            it; ''cancelled'' = dropped.'
           default: in_progress
     WebKarmaLog:
       type: object
@@ -9386,30 +9432,30 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User whose karma changed. Id of a core.app_user row.
         at:
           type: string
           format: date-time
-          description: At.
+          description: When the points were gained or lost.
         delta:
           type: integer
-          description: Delta.
+          description: Points gained (positive) or lost (negative).
         reason:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: What earned or cost the points (forum vote, answer accepted, e-learning).
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the record that caused it (web.forum_post, web.course_content); NULL = none.
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: Row of that table.
       x-access:
         domain: web
         read: read
@@ -9539,42 +9585,42 @@ components:
           type: integer
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site whose navigation the entry is in. Id of a web.site row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.menu
-          description: Id of a web.menu row.
+          description: Entry this one drops down from; NULL = top-level entry. Id of a web.menu row.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown in the navigation.
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Address the entry links to (a path or an external address); NULL = the page's url.
         page_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: Page the entry opens; its url is used when url is NULL. Id of a web.page row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order among the entries of the same level (lowest first).
           default: 10
         new_window:
           type: boolean
-          description: New window.
+          description: Whether the link opens in a new browser tab.
           default: false
         mega_content:
           type:
           - string
           - 'null'
-          description: Mega content.
+          description: HTML of a mega-menu panel shown under the entry instead of a plain list of children; NULL = plain menu.
       x-access:
         domain: web
         read: read
@@ -9589,42 +9635,42 @@ components:
           type: integer
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site whose navigation the entry is in. Id of a web.site row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.menu
-          description: Id of a web.menu row.
+          description: Entry this one drops down from; NULL = top-level entry. Id of a web.menu row.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown in the navigation.
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Address the entry links to (a path or an external address); NULL = the page's url.
         page_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: Page the entry opens; its url is used when url is NULL. Id of a web.page row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order among the entries of the same level (lowest first).
           default: 10
         new_window:
           type: boolean
-          description: New window.
+          description: Whether the link opens in a new browser tab.
           default: false
         mega_content:
           type:
           - string
           - 'null'
-          description: Mega content.
+          description: HTML of a mega-menu panel shown under the entry instead of a plain list of children; NULL = plain menu.
     WebPage:
       type: object
       description: A web page, layout or reusable block. `content` is the DRAFT the editors work on; what visitors see is
@@ -9670,7 +9716,7 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the page belongs to; deleted with it. Id of a web.site row.
         kind:
           type: string
           enum:
@@ -9679,22 +9725,26 @@ components:
           - snippet
           - template
           - redirect_target
-          description: Variant of the record; see the allowed values.
+          description: '''page'' = a page visitors open at its url; ''layout'' = the frame around pages ({{menu}}, {{content}});
+            ''snippet'' = a reusable block; ''template'' = a starting point for new pages; ''redirect_target'' = exists only
+            as the destination of a redirect.'
           default: page
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Path of the page on the site (/about), unique per site and language; layouts and blocks use an internal
+            path (_layout/default).
         name:
           type: string
-          description: Display name / title.
+          description: Title of the page, shown in the editor and as the page heading.
         content:
           type: string
-          description: Content.
+          description: HTML draft the editors work on, with placeholders the site fills ({{contact_form}}, {{shop_products}},
+            {{menu}}); visitors see the published version, never this.
           default: ''
         seo:
-          description: Seo.
+          description: 'Search and sharing data: title, description, keywords, og_image (address of the share image).'
         visibility:
           type: string
           enum:
@@ -9702,7 +9752,9 @@ components:
           - signed_in
           - password
           - restricted
-          description: Visibility.
+          description: 'Who may open the live page: ''public'' = everyone; ''signed_in'' = signed-in visitors; ''password''
+            = visitors who enter the page''s password; ''restricted'' = a chosen group only. The storefront serves public
+            pages only.'
           default: public
         password_hash:
           type:
@@ -9720,10 +9772,11 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Publish timestamp.
+          description: When the published version goes live, for scheduled publishing (web.page_publish); NULL = at once.
+            Visitors see nothing of the page before then.
         is_homepage:
           type: boolean
-          description: True when homepage.
+          description: Whether this is the site's home page, served at its root.
           default: false
         parent_id:
           type:
@@ -9731,7 +9784,8 @@ components:
           - 'null'
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: Page this one sits under in the site tree (breadcrumbs, child pages); NULL = top level. Id of a web.page
+            row.
         lang:
           type:
           - string
@@ -9743,7 +9797,8 @@ components:
           - 'null'
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: 'For a translated page: the original it translates, so the locales of one page stay together; NULL
+            = the original. Id of a web.page row.'
         published_version_id:
           type:
           - integer
@@ -9777,7 +9832,7 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the page belongs to; deleted with it. Id of a web.site row.
         kind:
           type: string
           enum:
@@ -9786,22 +9841,26 @@ components:
           - snippet
           - template
           - redirect_target
-          description: Variant of the record; see the allowed values.
+          description: '''page'' = a page visitors open at its url; ''layout'' = the frame around pages ({{menu}}, {{content}});
+            ''snippet'' = a reusable block; ''template'' = a starting point for new pages; ''redirect_target'' = exists only
+            as the destination of a redirect.'
           default: page
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Path of the page on the site (/about), unique per site and language; layouts and blocks use an internal
+            path (_layout/default).
         name:
           type: string
-          description: Display name / title.
+          description: Title of the page, shown in the editor and as the page heading.
         content:
           type: string
-          description: Content.
+          description: HTML draft the editors work on, with placeholders the site fills ({{contact_form}}, {{shop_products}},
+            {{menu}}); visitors see the published version, never this.
           default: ''
         seo:
-          description: Seo.
+          description: 'Search and sharing data: title, description, keywords, og_image (address of the share image).'
         visibility:
           type: string
           enum:
@@ -9809,7 +9868,9 @@ components:
           - signed_in
           - password
           - restricted
-          description: Visibility.
+          description: 'Who may open the live page: ''public'' = everyone; ''signed_in'' = signed-in visitors; ''password''
+            = visitors who enter the page''s password; ''restricted'' = a chosen group only. The storefront serves public
+            pages only.'
           default: public
         password_hash:
           type:
@@ -9822,10 +9883,11 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Publish timestamp.
+          description: When the published version goes live, for scheduled publishing (web.page_publish); NULL = at once.
+            Visitors see nothing of the page before then.
         is_homepage:
           type: boolean
-          description: True when homepage.
+          description: Whether this is the site's home page, served at its root.
           default: false
         parent_id:
           type:
@@ -9833,7 +9895,8 @@ components:
           - 'null'
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: Page this one sits under in the site tree (breadcrumbs, child pages); NULL = top level. Id of a web.page
+            row.
         lang:
           type:
           - string
@@ -9845,7 +9908,8 @@ components:
           - 'null'
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: 'For a translated page: the original it translates, so the locales of one page stay together; NULL
+            = the original. Id of a web.page row.'
     WebPageVersion:
       type: object
       description: 'Content history of a page: one frozen snapshot per publish or explicit save, so any published state can
@@ -9888,23 +9952,23 @@ components:
           type: integer
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: Page the snapshot belongs to; deleted with it. Id of a web.page row.
         number:
           type: integer
-          description: Number.
+          description: Version number, 1 for the first publish and counting up per page.
         content:
           type: string
-          description: Content.
+          description: Frozen HTML of the page as published; what visitors see while this is the page's published version.
         seo:
-          description: Seo.
+          description: Frozen search and sharing data of this version.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the page when it was frozen.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Editor's note on what this publish changed.
       x-access:
         domain: web
         read: read
@@ -9919,23 +9983,23 @@ components:
           type: integer
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: Page the snapshot belongs to; deleted with it. Id of a web.page row.
         number:
           type: integer
-          description: Number.
+          description: Version number, 1 for the first publish and counting up per page.
         content:
           type: string
-          description: Content.
+          description: Frozen HTML of the page as published; what visitors see while this is the page's published version.
         seo:
-          description: Seo.
+          description: Frozen search and sharing data of this version.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the page when it was frozen.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Editor's note on what this publish changed.
     WebPageView:
       type: object
       description: A page or product viewed by a visitor.
@@ -9949,33 +10013,33 @@ components:
           type: integer
           format: int64
           x-references: web.visitor
-          description: Id of a web.visitor row.
+          description: Browser that viewed the page; deleted with it. Id of a web.visitor row.
         viewed_at:
           type: string
           format: date-time
-          description: Viewed timestamp.
+          description: When the page was viewed.
         url:
           type: string
-          description: URL.
+          description: Path viewed, as the browser requested it (1 to 2000 characters).
         page_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.page
-          description: Id of a web.page row.
+          description: Website page viewed, when the address is one of the site's pages. Id of a web.page row.
         product_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product whose shop page was viewed. Id of a catalog.product row.
         referrer:
           type:
           - string
           - 'null'
-          description: Referrer.
+          description: Address of the page the visitor came from (search engine, social network); NULL = typed in or unknown.
       x-access:
         domain: web
         read: read
@@ -10023,15 +10087,15 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the rule applies to; NULL = every site of the company. Id of a web.site row.
         url_from:
           type: string
-          description: Url from.
+          description: Path the visitor requests (/catalogue).
         url_to:
           type:
           - string
           - 'null'
-          description: Url to.
+          description: Path or address the visitor is sent to; NULL for a 404 rule.
         code:
           type: integer
           enum:
@@ -10039,11 +10103,12 @@ components:
           - 302
           - 308
           - 404
-          description: Short unique code.
+          description: 'HTTP answer: 301 = moved permanently; 302 = temporary redirect; 308 = permanent redirect that keeps
+            the request method; 404 = the old address is gone.'
           default: 301
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the rule is applied; an inactive rule is kept for later.
           default: true
       x-access:
         domain: web
@@ -10061,15 +10126,15 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the rule applies to; NULL = every site of the company. Id of a web.site row.
         url_from:
           type: string
-          description: Url from.
+          description: Path the visitor requests (/catalogue).
         url_to:
           type:
           - string
           - 'null'
-          description: Url to.
+          description: Path or address the visitor is sent to; NULL for a 404 rule.
         code:
           type: integer
           enum:
@@ -10077,11 +10142,12 @@ components:
           - 302
           - 308
           - 404
-          description: Short unique code.
+          description: 'HTTP answer: 301 = moved permanently; 302 = temporary redirect; 308 = permanent redirect that keeps
+            the request method; 404 = the old address is gone.'
           default: 301
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the rule is applied; an inactive rule is kept for later.
           default: true
     WebShopCategory:
       type: object
@@ -10126,25 +10192,25 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site whose shop the category is in. Id of a web.site row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.shop_category
-          description: Id of a web.shop_category row.
+          description: Parent category in the shop's tree; NULL = top level. Id of a web.shop_category row.
         name:
           type: string
-          description: Display name / title.
+          description: Category name shown to shoppers.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Introduction shown at the top of the category page.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order among the categories of the same level (lowest first).
           default: 10
       x-access:
         domain: web
@@ -10162,25 +10228,25 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site whose shop the category is in. Id of a web.site row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.shop_category
-          description: Id of a web.shop_category row.
+          description: Parent category in the shop's tree; NULL = top level. Id of a web.shop_category row.
         name:
           type: string
-          description: Display name / title.
+          description: Category name shown to shoppers.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Introduction shown at the top of the category page.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order among the categories of the same level (lowest first).
           default: 10
     WebShopCategoryProduct:
       type: object
@@ -10190,12 +10256,12 @@ components:
           type: integer
           format: int64
           x-references: web.shop_category
-          description: Id of a web.shop_category row.
+          description: Shop category the product is listed in. Id of a web.shop_category row.
         product_id:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product listed; shoppers see it only while it is published and sellable. Id of a catalog.product row.
       x-access:
         domain: web
         read: read
@@ -10208,12 +10274,12 @@ components:
           type: integer
           format: int64
           x-references: web.shop_category
-          description: Id of a web.shop_category row.
+          description: Shop category the product is listed in. Id of a web.shop_category row.
         product_id:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product listed; shoppers see it only while it is published and sellable. Id of a catalog.product row.
     WebShopProduct:
       type: object
       description: 'Published products as the online shop shows them: variants with list price and availability, categories
@@ -10331,59 +10397,62 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company that runs the site; its pages, visitors, carts and enquiries belong to it. Id of a core.company
+            row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the website, shown in its header and page titles.
         domain:
           type:
           - string
           - 'null'
-          description: Domain.
+          description: Public host name of the site, unique across sites; the storefront serving it is pointed at this address.
         default_lang:
           type: string
-          description: Default lang.
+          description: Language of the pages that have no lang, as a code (en, fr).
           default: en
         languages:
           type: array
           items:
             type: string
-          description: Languages.
+          description: Language codes the site is offered in; a page can have one translation per code.
         price_list_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: catalog.price_list
-          description: Price list ids.
+          description: Price lists shoppers can buy at, in preference order; the first one prices new carts.
         team_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Sales team that online orders and website enquiries are assigned to. Id of a crm.team row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Default salesperson of online orders and website enquiries. Id of a core.app_user row.
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Warehouse online orders are delivered from. Id of a inventory.warehouse row.
         theme:
-          description: Theme.
+          description: 'Look of the site: primary and accent colours, font, header style and footer columns (keys primary,
+            accent, font, header, footer).'
         settings:
-          description: Options (JSON object).
+          description: 'Site options: checkout (guest, steps), cookie_bar, social (network: address), analytics, contact_email
+            (else the company''s), opening_hours (lines shown on the contact page).'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'An inactive site is not served: visits, carts and pages are refused for it.'
           default: true
       x-access:
         domain: web
@@ -10399,59 +10468,62 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company that runs the site; its pages, visitors, carts and enquiries belong to it. Id of a core.company
+            row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the website, shown in its header and page titles.
         domain:
           type:
           - string
           - 'null'
-          description: Domain.
+          description: Public host name of the site, unique across sites; the storefront serving it is pointed at this address.
         default_lang:
           type: string
-          description: Default lang.
+          description: Language of the pages that have no lang, as a code (en, fr).
           default: en
         languages:
           type: array
           items:
             type: string
-          description: Languages.
+          description: Language codes the site is offered in; a page can have one translation per code.
         price_list_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: catalog.price_list
-          description: Price list ids.
+          description: Price lists shoppers can buy at, in preference order; the first one prices new carts.
         team_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Sales team that online orders and website enquiries are assigned to. Id of a crm.team row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Default salesperson of online orders and website enquiries. Id of a core.app_user row.
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Warehouse online orders are delivered from. Id of a inventory.warehouse row.
         theme:
-          description: Theme.
+          description: 'Look of the site: primary and accent colours, font, header style and footer columns (keys primary,
+            accent, font, header, footer).'
         settings:
-          description: Options (JSON object).
+          description: 'Site options: checkout (guest, steps), cookie_bar, social (network: address), analytics, contact_email
+            (else the company''s), opening_hours (lines shown on the contact page).'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'An inactive site is not served: visits, carts and pages are refused for it.'
           default: true
     WebSurvey:
       type: object
@@ -10492,7 +10564,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         title:
           type: string
-          description: Title.
+          description: Title shown to participants.
         kind:
           type: string
           enum:
@@ -10500,23 +10572,25 @@ components:
           - assessment
           - live_session
           - custom
-          description: Variant of the record; see the allowed values.
+          description: '''survey'' = opinions, not scored; ''assessment'' = scored, with a pass mark and optionally a certificate;
+            ''live_session'' = a quiz answered together, question by question; ''custom'' = any other use.'
           default: survey
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Introduction shown before the questions.
         access:
           type: string
           enum:
           - public
           - token
-          description: Access.
+          description: '''public'' = anyone who reaches the survey may answer; ''token'' = only those who hold the link that
+            carries the survey''s access token (web.survey_link) or an invitation (web.survey_invite).'
           default: public
         requires_login:
           type: boolean
-          description: Requires login.
+          description: Whether participants must be signed in to answer, so that responses are tied to their party.
           default: false
         scoring:
           type: string
@@ -10524,31 +10598,33 @@ components:
           - none
           - with_answers
           - without_answers
-          description: Scoring.
+          description: '''none'' = answers are not scored; ''with_answers'' = scored and the correct answers are shown afterwards;
+            ''without_answers'' = scored, only the result is shown.'
           default: none
         pass_percent:
           type: number
-          description: Pass percent.
+          description: Minimum score to pass a scored survey, in percent (0-100).
           default: 80
         time_limit_minutes:
           type:
           - number
           - 'null'
-          description: Time limit minutes.
+          description: Time allowed from starting to submitting, in minutes; a later submission is refused. NULL = no limit.
         attempts_limit:
           type:
           - integer
           - 'null'
-          description: Attempts limit.
+          description: Maximum number of responses one participant may submit; NULL = unlimited.
         is_certification:
           type: boolean
-          description: True when certification.
+          description: Whether passing earns the participant a certificate.
           default: false
         certification_template:
           type:
           - string
           - 'null'
-          description: Certification template.
+          description: Code of the document template the certificate is printed with (certificate-default); NULL = the standard
+            one.
         access_token:
           type: string
           description: Secret of the link of a survey with access token; never returned by the API (web.survey_link gives
@@ -10560,17 +10636,17 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the survey; the one who created it by default. Id of a core.app_user row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the survey belongs to; NULL = shared by every company. Id of a core.company row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive survey takes no more responses; it is kept with its results.
           default: true
       x-access:
         domain: web
@@ -10631,7 +10707,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         title:
           type: string
-          description: Title.
+          description: Title shown to participants.
         kind:
           type: string
           enum:
@@ -10639,23 +10715,25 @@ components:
           - assessment
           - live_session
           - custom
-          description: Variant of the record; see the allowed values.
+          description: '''survey'' = opinions, not scored; ''assessment'' = scored, with a pass mark and optionally a certificate;
+            ''live_session'' = a quiz answered together, question by question; ''custom'' = any other use.'
           default: survey
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Introduction shown before the questions.
         access:
           type: string
           enum:
           - public
           - token
-          description: Access.
+          description: '''public'' = anyone who reaches the survey may answer; ''token'' = only those who hold the link that
+            carries the survey''s access token (web.survey_link) or an invitation (web.survey_invite).'
           default: public
         requires_login:
           type: boolean
-          description: Requires login.
+          description: Whether participants must be signed in to answer, so that responses are tied to their party.
           default: false
         scoring:
           type: string
@@ -10663,31 +10741,33 @@ components:
           - none
           - with_answers
           - without_answers
-          description: Scoring.
+          description: '''none'' = answers are not scored; ''with_answers'' = scored and the correct answers are shown afterwards;
+            ''without_answers'' = scored, only the result is shown.'
           default: none
         pass_percent:
           type: number
-          description: Pass percent.
+          description: Minimum score to pass a scored survey, in percent (0-100).
           default: 80
         time_limit_minutes:
           type:
           - number
           - 'null'
-          description: Time limit minutes.
+          description: Time allowed from starting to submitting, in minutes; a later submission is refused. NULL = no limit.
         attempts_limit:
           type:
           - integer
           - 'null'
-          description: Attempts limit.
+          description: Maximum number of responses one participant may submit; NULL = unlimited.
         is_certification:
           type: boolean
-          description: True when certification.
+          description: Whether passing earns the participant a certificate.
           default: false
         certification_template:
           type:
           - string
           - 'null'
-          description: Certification template.
+          description: Code of the document template the certificate is printed with (certificate-default); NULL = the standard
+            one.
         access_token:
           type: string
           description: Secret of the link of a survey with access token; never returned by the API (web.survey_link gives
@@ -10699,17 +10779,17 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the survey; the one who created it by default. Id of a core.app_user row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the survey belongs to; NULL = shared by every company. Id of a core.company row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: An inactive survey takes no more responses; it is kept with its results.
           default: true
     WebSurveyQuestion:
       type: object
@@ -10753,10 +10833,10 @@ components:
           type: integer
           format: int64
           x-references: web.survey
-          description: Id of a web.survey row.
+          description: Survey the question is in; deleted with it. Id of a web.survey row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in the survey (lowest first).
           default: 10
         is_page:
           type: boolean
@@ -10765,12 +10845,12 @@ components:
           default: false
         title:
           type: string
-          description: Title.
+          description: The question as it is asked.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Help text shown under the question.
         kind:
           type: string
           enum:
@@ -10783,27 +10863,32 @@ components:
           - multiple_choice
           - matrix
           - scale
-          description: Variant of the record; see the allowed values.
+          description: 'Type of answer: ''text'' (one line), ''long_text'', ''number'', ''date'', ''datetime'', ''single_choice''
+            (one option), ''multiple_choice'' (several options), ''matrix'' (one option per row), ''scale'' (a rating).'
           default: text
         options:
-          description: Options.
+          description: 'Choices of a choice, matrix or scale question: a list of {key, label, score, correct}; score counts
+            towards a scored survey when the option is chosen.'
         matrix_rows:
-          description: Matrix rows.
+          description: Rows of a matrix question, a list of {key, label}, each answered with one of the options.
         is_required:
           type: boolean
-          description: True when required.
+          description: Whether an answer is needed to submit (unless show_if hides the question).
           default: false
         correct_answer:
           type:
           - string
           - 'null'
-          description: Correct answer.
+          description: Expected answer of a scored text, number or date question, compared ignoring case and surrounding spaces;
+            NULL = not scored.
         score:
           type: number
-          description: Score.
+          description: Points a correct answer to a non-choice question earns in a scored survey; choice questions score through
+            their options.
           default: 0
         show_if:
-          description: Show if.
+          description: 'Condition to show the question: {question_id, option_key} = only when that option was chosen in that
+            earlier question; NULL = always shown.'
       x-access:
         domain: web
         read: read
@@ -10818,10 +10903,10 @@ components:
           type: integer
           format: int64
           x-references: web.survey
-          description: Id of a web.survey row.
+          description: Survey the question is in; deleted with it. Id of a web.survey row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in the survey (lowest first).
           default: 10
         is_page:
           type: boolean
@@ -10830,12 +10915,12 @@ components:
           default: false
         title:
           type: string
-          description: Title.
+          description: The question as it is asked.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Help text shown under the question.
         kind:
           type: string
           enum:
@@ -10848,27 +10933,32 @@ components:
           - multiple_choice
           - matrix
           - scale
-          description: Variant of the record; see the allowed values.
+          description: 'Type of answer: ''text'' (one line), ''long_text'', ''number'', ''date'', ''datetime'', ''single_choice''
+            (one option), ''multiple_choice'' (several options), ''matrix'' (one option per row), ''scale'' (a rating).'
           default: text
         options:
-          description: Options.
+          description: 'Choices of a choice, matrix or scale question: a list of {key, label, score, correct}; score counts
+            towards a scored survey when the option is chosen.'
         matrix_rows:
-          description: Matrix rows.
+          description: Rows of a matrix question, a list of {key, label}, each answered with one of the options.
         is_required:
           type: boolean
-          description: True when required.
+          description: Whether an answer is needed to submit (unless show_if hides the question).
           default: false
         correct_answer:
           type:
           - string
           - 'null'
-          description: Correct answer.
+          description: Expected answer of a scored text, number or date question, compared ignoring case and surrounding spaces;
+            NULL = not scored.
         score:
           type: number
-          description: Score.
+          description: Points a correct answer to a non-choice question earns in a scored survey; choice questions score through
+            their options.
           default: 0
         show_if:
-          description: Show if.
+          description: 'Condition to show the question: {question_id, option_key} = only when that option was chosen in that
+            earlier question; NULL = always shown.'
     WebSurveyResponse:
       type: object
       description: 'One participant''s answers: answers = {"<question_id>": value | [option keys] | {row: option}}. Scored
@@ -10911,19 +11001,20 @@ components:
           type: integer
           format: int64
           x-references: web.survey
-          description: Id of a web.survey row.
+          description: Survey answered; deleted with it. Id of a web.survey row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Participant, when known (the invited party or the signed-in user); NULL = anonymous. Id of a core.party
+            row.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address the invitation was sent to.
         token:
           type: string
           description: Secret the participant answers with (web.survey_submit); never returned by the API (web.survey_invite
@@ -10939,40 +11030,41 @@ components:
           readOnly: true
           x-changed-by: action
         answers:
-          description: Answers.
+          description: 'Answers by question id: a value, a list of option keys, or {row: option} for a matrix. Set on submission.'
         score_percent:
           type:
           - number
           - 'null'
-          description: Score percent.
+          description: Score as a percentage of the points available, for scored surveys; set on submission. NULL = not scored.
         passed:
           type:
           - boolean
           - 'null'
-          description: Passed.
+          description: Whether the score reached the survey's pass_percent; NULL for unscored surveys or before submission.
         started_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it started.
+          description: When the participant started answering; the time limit counts from here.
         ended_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Ended timestamp.
+          description: When the answers were submitted.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the record the response is attached to (hr.applicant, marketing.event_registration); NULL
+            = none.
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: Row of that table.
       x-access:
         domain: web
         read: read
@@ -10987,59 +11079,61 @@ components:
           type: integer
           format: int64
           x-references: web.survey
-          description: Id of a web.survey row.
+          description: Survey answered; deleted with it. Id of a web.survey row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Participant, when known (the invited party or the signed-in user); NULL = anonymous. Id of a core.party
+            row.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address the invitation was sent to.
         token:
           type: string
           description: Secret the participant answers with (web.survey_submit); never returned by the API (web.survey_invite
             returns it once).
           writeOnly: true
         answers:
-          description: Answers.
+          description: 'Answers by question id: a value, a list of option keys, or {row: option} for a matrix. Set on submission.'
         score_percent:
           type:
           - number
           - 'null'
-          description: Score percent.
+          description: Score as a percentage of the points available, for scored surveys; set on submission. NULL = not scored.
         passed:
           type:
           - boolean
           - 'null'
-          description: Passed.
+          description: Whether the score reached the survey's pass_percent; NULL for unscored surveys or before submission.
         started_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it started.
+          description: When the participant started answering; the time limit counts from here.
         ended_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Ended timestamp.
+          description: When the answers were submitted.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the record the response is attached to (hr.applicant, marketing.event_registration); NULL
+            = none.
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: Row of that table.
     WebUserKarma:
       type: object
       description: Current karma per user.
@@ -11100,7 +11194,7 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the browser visits; a visitor is tracked per site. Id of a web.site row.
         token:
           type: string
           description: 'Secret the visitor''s browser keeps: it proves the cart and the visits are theirs; never returned
@@ -11112,35 +11206,36 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Person the visitor turned out to be: the signed-in customer, or the one who checked a cart out; NULL
+            = anonymous. Id of a core.party row.'
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country the visitor browses from, when known. Id of a core.country row.
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language the visitor browses in, as a code (fr), from the last recorded view.
         tz:
           type:
           - string
           - 'null'
-          description: IANA time zone.
+          description: Time zone of the visitor's browser (an IANA name such as Europe/Brussels), when the head reports it.
         first_seen_at:
           type: string
           format: date-time
-          description: First seen timestamp.
+          description: First recorded page view.
         last_seen_at:
           type: string
           format: date-time
-          description: Last seen timestamp.
+          description: Most recent page view.
         visit_count:
           type: integer
-          description: Visit count.
+          description: 'Number of visits: one more each time the visitor comes back after 30 idle minutes.'
           default: 1
         company_id:
           type:
@@ -11167,7 +11262,7 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Site the browser visits; a visitor is tracked per site. Id of a web.site row.
         token:
           type: string
           description: 'Secret the visitor''s browser keeps: it proves the cart and the visits are theirs; never returned
@@ -11179,35 +11274,36 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Person the visitor turned out to be: the signed-in customer, or the one who checked a cart out; NULL
+            = anonymous. Id of a core.party row.'
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country the visitor browses from, when known. Id of a core.country row.
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language the visitor browses in, as a code (fr), from the last recorded view.
         tz:
           type:
           - string
           - 'null'
-          description: IANA time zone.
+          description: Time zone of the visitor's browser (an IANA name such as Europe/Brussels), when the head reports it.
         first_seen_at:
           type: string
           format: date-time
-          description: First seen timestamp.
+          description: First recorded page view.
         last_seen_at:
           type: string
           format: date-time
-          description: Last seen timestamp.
+          description: Most recent page view.
         visit_count:
           type: integer
-          description: Visit count.
+          description: 'Number of visits: one more each time the visitor comes back after 30 idle minutes.'
           default: 1
     WebWishlist:
       type: object
@@ -11252,29 +11348,31 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer who saved the product; NULL for a shopper who is not signed in (then visitor_id is set). Id
+            of a core.party row.
         visitor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.visitor
-          description: Id of a web.visitor row.
+          description: Browser that saved the product, for shoppers not signed in; at least one of party_id and visitor_id
+            is set. Id of a web.visitor row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant saved for later. Id of a catalog.variant row.
         site_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Shop the product was saved on. Id of a web.site row.
         notify_back_in_stock:
           type: boolean
-          description: Notify back in stock.
+          description: Whether the customer asked to be told when the variant is available again.
           default: false
       x-access:
         domain: web
@@ -11292,29 +11390,31 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer who saved the product; NULL for a shopper who is not signed in (then visitor_id is set). Id
+            of a core.party row.
         visitor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.visitor
-          description: Id of a web.visitor row.
+          description: Browser that saved the product, for shoppers not signed in; at least one of party_id and visitor_id
+            is set. Id of a web.visitor row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant saved for later. Id of a catalog.variant row.
         site_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Shop the product was saved on. Id of a web.site row.
         notify_back_in_stock:
           type: boolean
-          description: Notify back in stock.
+          description: Whether the customer asked to be told when the variant is available again.
           default: false
   parameters:
     Id:

@@ -18,6 +18,13 @@ create table marketing.contact (
 );
 comment on table marketing.contact is 'A newsletter contact (need not be a party), of one company: each company keeps its own audience.';
 comment on column marketing.contact.company_id is 'Company whose audience the contact is (marketing.subscribe: the list''s company).';
+comment on column marketing.contact.name is 'Full name of the person, as they subscribed.';
+comment on column marketing.contact.email is 'E-mail address, unique within the company''s audience; e-mail mailings go here. Either email or phone is needed.';
+comment on column marketing.contact.phone is 'Mobile number SMS mailings go to; either email or phone is needed.';
+comment on column marketing.contact.company_name is 'Organisation the person works for, as text.';
+comment on column marketing.contact.country_id is 'Country of the contact, for segmenting.';
+comment on column marketing.contact.party_id is 'The party this contact is when they are also in the address book; NULL = newsletter-only.';
+comment on column marketing.contact.bounce_count is 'Mailings to the contact that bounced; raised by a trigger on each bounce, and from 5 the contact is left out of mailings.';
 create unique index contact_company_email on marketing.contact (company_id, email) nulls not distinct where email is not null;
 
 create table marketing.mailing_list (
@@ -29,6 +36,9 @@ create table marketing.mailing_list (
 );
 comment on table marketing.mailing_list is 'A list people subscribe to.';
 comment on column marketing.mailing_list.company_id is 'Company whose list it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column marketing.mailing_list.name is 'Name of the list as shown to subscribers.';
+comment on column marketing.mailing_list.is_public is 'Anyone may subscribe through marketing.subscribe; a private list is filled by marketing staff.';
+comment on column marketing.mailing_list.active is 'False = closed: no new subscriptions.';
 
 create table marketing.subscription (
   like core._base including all,
@@ -39,6 +49,10 @@ create table marketing.subscription (
   unique (list_id, contact_id)
 );
 comment on table marketing.subscription is 'Membership of a contact in a mailing list; opted_out_at set = unsubscribed.';
+comment on column marketing.subscription.list_id is 'The list subscribed to.';
+comment on column marketing.subscription.contact_id is 'The subscribed contact.';
+comment on column marketing.subscription.opted_out_at is 'When the contact unsubscribed; NULL = subscribed. Subscribing again clears it.';
+comment on column marketing.subscription.opt_out_reason is 'Reason given when unsubscribing.';
 
 create table marketing.mailing (
   like core._base including all,
@@ -66,6 +80,24 @@ create table marketing.mailing (
 comment on table marketing.mailing is 'A mass e-mail or SMS sent to mailing lists (list_ids) or to rows of an entity matching a filter.';
 comment on column marketing.mailing.state is '[action-only] draft -> scheduled -> sending -> done (A/B tests pause in ab_testing until marketing.mailing_send_winner), or cancelled. Use marketing.mailing_send.';
 comment on column marketing.mailing.ab_test is 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of the recipients each; marketing.mailing_send_winner mails the rest with the better opener.';
+comment on column marketing.mailing.company_id is 'Company sending the mailing (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column marketing.mailing.name is 'Internal title of the mailing.';
+comment on column marketing.mailing.channel is 'email = e-mail to the contacts'' addresses (needs a subject); sms = text message to their phones.';
+comment on column marketing.mailing.subject is 'Subject line, required for e-mail; in an A/B test, the subject of variant a.';
+comment on column marketing.mailing.preview is 'Preheader: the text inboxes show after the subject.';
+comment on column marketing.mailing.body is 'Content, HTML for e-mail or plain text for SMS; the same for every recipient.';
+comment on column marketing.mailing.email_from is 'From address of the e-mail, recorded as the message''s author e-mail.';
+comment on column marketing.mailing.reply_to is 'Reply-To address put on the e-mail.';
+comment on column marketing.mailing.list_ids is 'Mailing lists whose subscribed contacts receive it; opted-out, blocklisted and bounced-out addresses are skipped and addresses de-duplicated.';
+comment on column marketing.mailing.target_entity is 'Audience taken from rows of this table besides the lists; core.party is supported (active parties with an address). NULL = lists only.';
+comment on column marketing.mailing.target_filter is 'Narrows target_entity: a JSON object the row must contain ({"kind": "company"}); NULL = every row.';
+comment on column marketing.mailing.campaign_id is 'Campaign the mailing belongs to, for attribution.';
+comment on column marketing.mailing.source is 'Traffic source attributed to the mailing (core.lookup code, scope marketing.source).';
+comment on column marketing.mailing.medium is 'Traffic medium attributed to the mailing (core.lookup code, scope marketing.medium).';
+comment on column marketing.mailing.scheduled_at is 'When to send: marketing.mailing_send queues the deliveries for that time (state scheduled); NULL = at once.';
+comment on column marketing.mailing.sent_at is 'When it went, or is due to go, out; set by marketing.mailing_send.';
+comment on column marketing.mailing.owner_id is 'User responsible for the mailing.';
+comment on column marketing.mailing.mail_server_id is 'Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform''s default provider.';
 
 create table marketing.mailing_delivery (
   like core._base including all,
@@ -84,6 +116,18 @@ create table marketing.mailing_delivery (
   unique (mailing_id, address)
 );
 comment on table marketing.mailing_delivery is 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced. variant marks which subject an A/B test recipient received.';
+comment on column marketing.mailing_delivery.mailing_id is 'Mailing sent.';
+comment on column marketing.mailing_delivery.contact_id is 'The newsletter contact addressed, when the recipient came from a list.';
+comment on column marketing.mailing_delivery.party_id is 'The party addressed, when known (the contact''s party, or a targeted party).';
+comment on column marketing.mailing_delivery.address is 'E-mail address or phone number sent to; one row per address and mailing.';
+comment on column marketing.mailing_delivery.delivery_id is 'The queued transport delivery; NULL until queued (the rest of an A/B test waits for the winner).';
+comment on column marketing.mailing_delivery.status is 'outgoing = queued; sent = accepted by the provider; opened; clicked = followed a tracked link; replied; bounced; failed; cancelled. Kept current by a trigger on the delivery and by tracked clicks.';
+comment on column marketing.mailing_delivery.sent_at is 'When the provider accepted it; copied from the delivery.';
+comment on column marketing.mailing_delivery.opened_at is 'First open: the delivery''s read time, or the first tracked click.';
+comment on column marketing.mailing_delivery.clicked_at is 'First click on a tracked link of the mailing (marketing.track_click).';
+comment on column marketing.mailing_delivery.replied_at is 'When the recipient answered the mailing.';
+comment on column marketing.mailing_delivery.failure_reason is 'Why it bounced or failed, from the delivery.';
+comment on column marketing.mailing_delivery.variant is 'A/B test sample: a = received subject, b = received subject_b; NULL = not in the sample (sent with the winner).';
 
 create table marketing.link (
   like core._base including all,
@@ -97,6 +141,14 @@ create table marketing.link (
   label      text
 );
 comment on table marketing.link is 'Shortened, tracked link carrying campaign/source/medium attribution.';
+comment on column marketing.link.url is 'Destination the short link redirects to; utm_campaign, utm_source and utm_medium are appended from the attribution columns.';
+comment on column marketing.link.code is 'Short code identifying the link in its public address; 7 random characters by default.';
+comment on column marketing.link.title is 'Label for the people managing links.';
+comment on column marketing.link.campaign_id is 'Campaign the clicks are attributed to; its name becomes utm_campaign.';
+comment on column marketing.link.source is 'Traffic source (core.lookup code, scope marketing.source), passed as utm_source.';
+comment on column marketing.link.medium is 'Traffic medium (core.lookup code, scope marketing.medium), passed as utm_medium.';
+comment on column marketing.link.mailing_id is 'Mailing the link is used in; a click traced to a recipient marks them clicked.';
+comment on column marketing.link.label is 'Short tag telling apart the links of one mailing or campaign (spring, li-blog).';
 
 create table marketing.link_click (
   id        bigint generated always as identity primary key,
@@ -107,6 +159,11 @@ create table marketing.link_click (
   country_id bigint references core.country
 );
 comment on table marketing.link_click is 'One click on a tracked link.';
+comment on column marketing.link_click.link_id is 'Link that was clicked.';
+comment on column marketing.link_click.clicked_at is 'When the click happened.';
+comment on column marketing.link_click.trace_id is 'The mailing recipient who clicked, when the link carried their delivery id; NULL = anonymous click.';
+comment on column marketing.link_click.ip is 'Address the click came from.';
+comment on column marketing.link_click.country_id is 'Country the click came from, when known.';
 create index on marketing.link_click (link_id);
 
 -- events ---------------------------------------------------------------
@@ -134,6 +191,26 @@ create table marketing.event (
   active     boolean not null default true
 );
 comment on table marketing.event is 'A conference, training, webinar or other gathering. max_seats NULL = unlimited. questions = [{key, title, kind, options, once_per_order}] asked at registration; reminders = [{offset, unit, when(after_registration|before_event|after_event), template_code}].';
+comment on column marketing.event.company_id is 'Company organising the event (default: the request''s company).';
+comment on column marketing.event.name is 'Title of the event.';
+comment on column marketing.event.kind is 'Free label of the type of event (seminar, webinar, reception, training).';
+comment on column marketing.event.stage_id is 'Where the event stands in the events pipeline (core.stage with scope marketing.event: new, booked, announced, ended).';
+comment on column marketing.event.period is 'Start and end of the event as a timestamp range; before_event and after_event reminders count from its bounds.';
+comment on column marketing.event.tz is 'IANA time zone the event is held in (Europe/Brussels), for showing its times locally.';
+comment on column marketing.event.venue_party_id is 'Venue, as a party with an address; NULL for an online event.';
+comment on column marketing.event.is_online is 'Held online (a webinar): no venue.';
+comment on column marketing.event.organizer_id is 'Party presented as organiser: the company''s own party, or a partner.';
+comment on column marketing.event.owner_id is 'User responsible for the event.';
+comment on column marketing.event.max_seats is 'Seats for the whole event across tickets; NULL = unlimited. Registering is refused once draft, confirmed and attended registrations fill it.';
+comment on column marketing.event.description is 'Programme and presentation shown on the event page.';
+comment on column marketing.event.questions is 'Questions asked at registration, a list of {key, title, kind, options, once_per_order}; answers land in event_registration.answers under key.';
+comment on column marketing.event.reminders is 'Reminder plan, a list of {offset, unit (hour|day), when (before_event|after_event|after_registration), template_code}; the daily job sends each once per confirmed registration.';
+comment on column marketing.event.site_id is 'Website the event is published on.';
+comment on column marketing.event.is_published is 'Visible on the website and open to registration.';
+comment on column marketing.event.campaign_id is 'Campaign the event belongs to, for attribution.';
+comment on column marketing.event.badge_template is 'Key of the badge layout printed for attendees (badge-a6); NULL = no badges.';
+comment on column marketing.event.note is 'Internal notes for the organising team, not published.';
+comment on column marketing.event.active is 'False = archived: kept with its registrations, hidden from lists and from the reminder job.';
 
 create table marketing.event_ticket (
   like core._base including all,
@@ -147,6 +224,14 @@ create table marketing.event_ticket (
   sequence   int not null default 10
 );
 comment on table marketing.event_ticket is 'Ticket type of an event with its price, quota and sales window. variant_id is the product sold.';
+comment on column marketing.event_ticket.event_id is 'Event the ticket admits to.';
+comment on column marketing.event_ticket.name is 'Ticket type (Standard, VIP, Free seat).';
+comment on column marketing.event_ticket.description is 'What the ticket includes, shown when choosing.';
+comment on column marketing.event_ticket.variant_id is 'Product sold for this ticket; confirming an order line of it registers one attendee per unit. NULL = not sold through orders.';
+comment on column marketing.event_ticket.price is 'Price of the ticket, 0 = free.';
+comment on column marketing.event_ticket.max_seats is 'Seats of this type; NULL = limited only by the event''s max_seats.';
+comment on column marketing.event_ticket.sales_period is 'When the ticket can be bought; outside it the public is refused, marketing staff may still register someone. Default: always.';
+comment on column marketing.event_ticket.sequence is 'Order of the ticket types when choosing: the lowest first.';
 
 create table marketing.event_registration (
   like core._base including all,
@@ -169,6 +254,21 @@ create table marketing.event_registration (
 );
 comment on table marketing.event_registration is 'An attendee''s registration (one per seat). draft = awaiting payment.';
 comment on column marketing.event_registration.state is '[action-only] draft -> confirmed -> attended, or cancelled. Use marketing.registration_set_state / registration_check_in.';
+comment on column marketing.event_registration.event_id is 'Event registered for.';
+comment on column marketing.event_registration.ticket_id is 'Ticket type taken; NULL = registration without a ticket type.';
+comment on column marketing.event_registration.party_id is 'The attendee as a party, when known; name, email and phone are filled from it when empty.';
+comment on column marketing.event_registration.name is 'Attendee''s name; filled from the party when empty.';
+comment on column marketing.event_registration.email is 'Attendee''s e-mail, where confirmations and reminders go; filled from the party when empty.';
+comment on column marketing.event_registration.phone is 'Attendee''s phone; filled from the party when empty.';
+comment on column marketing.event_registration.company_name is 'Organisation the attendee represents, as text.';
+comment on column marketing.event_registration.barcode is '12-digit code printed on the badge, generated; scanning it checks the attendee in (marketing.registration_check_in).';
+comment on column marketing.event_registration.answers is 'Answers to the event''s registration questions, keyed by question key; unpivoted by marketing.registration_answer.';
+comment on column marketing.event_registration.sales_order_line_id is 'Order line the ticket was bought on; confirming the order creates and confirms the registrations of its lines.';
+comment on column marketing.event_registration.attended_at is 'When the attendee was checked in; set with state attended.';
+comment on column marketing.event_registration.campaign_id is 'Campaign the registration is attributed to; copied from the order for ticket sales.';
+comment on column marketing.event_registration.source is 'Where the attendee came from (core.lookup code, scope marketing.source); copied from the order for ticket sales.';
+comment on column marketing.event_registration.medium is 'How the attendee came (core.lookup code, scope marketing.medium); copied from the order for ticket sales.';
+comment on column marketing.event_registration.visitor_id is 'Website visitor who registered, linking their page views to the registration.';
 create index on marketing.event_registration (event_id, state);
 
 create table marketing.event_track (
@@ -187,6 +287,18 @@ create table marketing.event_track (
   quiz       jsonb not null default '[]'
 );
 comment on table marketing.event_track is 'A talk / session in an event agenda (also used for speaker proposals moving through stages).';
+comment on column marketing.event_track.event_id is 'Event the talk belongs to.';
+comment on column marketing.event_track.name is 'Title of the talk or session.';
+comment on column marketing.event_track.description is 'Abstract shown in the agenda.';
+comment on column marketing.event_track.speaker_party_id is 'Speaker as a party, when known.';
+comment on column marketing.event_track.speaker_name is 'Speaker''s name as printed, for a speaker who is not a party.';
+comment on column marketing.event_track.speaker_bio is 'Short biography of the speaker for the agenda.';
+comment on column marketing.event_track.period is 'Start and end of the talk; NULL = not scheduled yet (a proposal).';
+comment on column marketing.event_track.location is 'Room or stage within the venue.';
+comment on column marketing.event_track.stage_id is 'Where a speaker proposal stands (core.stage with scope marketing.event_track); NULL = not tracked.';
+comment on column marketing.event_track.is_published is 'Shown in the public agenda.';
+comment on column marketing.event_track.video_url is 'Recording or stream of the talk.';
+comment on column marketing.event_track.quiz is 'Quiz attendees can take about the talk (a list of questions with their answers); empty = none.';
 
 create table marketing.event_sponsor (
   like core._base including all,
@@ -199,6 +311,13 @@ create table marketing.event_sponsor (
   sequence   int not null default 10
 );
 comment on table marketing.event_sponsor is 'Sponsor or exhibitor of an event (level = gold/silver/...; exhibitor = online showroom details).';
+comment on column marketing.event_sponsor.event_id is 'Event sponsored.';
+comment on column marketing.event_sponsor.party_id is 'The sponsoring organisation.';
+comment on column marketing.event_sponsor.level is 'Sponsorship tier (gold, silver, bronze ...), free text, for grouping on the event page.';
+comment on column marketing.event_sponsor.url is 'Sponsor''s website, linked from their logo.';
+comment on column marketing.event_sponsor.is_exhibitor is 'Also has a stand at the event; exhibitor holds the showroom details.';
+comment on column marketing.event_sponsor.exhibitor is 'Online showroom details of an exhibitor; empty object = none.';
+comment on column marketing.event_sponsor.sequence is 'Display order on the event page: the lowest first.';
 
 create table marketing.event_booth (
   like core._base including all,
@@ -212,11 +331,20 @@ create table marketing.event_booth (
   state      text not null default 'available' check (state in ('available','reserved','rented'))
 );
 comment on table marketing.event_booth is 'Exhibition booth of an event that can be rented.';
+comment on column marketing.event_booth.event_id is 'Event the booth is at.';
+comment on column marketing.event_booth.name is 'Booth number or name on the floor plan (Booth A1).';
+comment on column marketing.event_booth.category is 'Booth class (Premium, Standard), free text.';
+comment on column marketing.event_booth.variant_id is 'Product sold when the booth is rented; an order line of it naming the booth rents it.';
+comment on column marketing.event_booth.price is 'Rental price of the booth as shown to exhibitors.';
+comment on column marketing.event_booth.party_id is 'Exhibitor renting it (the account holder), set when the order is confirmed; NULL while available.';
+comment on column marketing.event_booth.sales_order_line_id is 'Order line the rental was sold on; set when the order is confirmed.';
+comment on column marketing.event_booth.state is 'available = free; reserved = held for an exhibitor; rented = sold, set when the sales order is confirmed.';
 
 alter table sales.sales_order_line
   add column event_ticket_id bigint references marketing.event_ticket,
   add column event_booth_id  bigint references marketing.event_booth;
 comment on column sales.sales_order_line.event_ticket_id is 'Event ticket sold by this line; confirming the order registers one attendee per unit.';
+comment on column sales.sales_order_line.event_booth_id is 'Event booth rented through this line; confirming the order books the booth for the customer.';
 
 -- =====================================================================
 create function marketing.subscribe(p_list_id bigint, p_email text, p_name text default null) returns bigint
@@ -483,6 +611,9 @@ create table marketing.event_reminder_sent (
   primary key (registration_id, reminder_key)
 );
 comment on table marketing.event_reminder_sent is 'Which configured reminder each registration already received, so the daily job never sends one twice.';
+comment on column marketing.event_reminder_sent.registration_id is 'Registration the reminder went to.';
+comment on column marketing.event_reminder_sent.reminder_key is 'Which reminder of the event''s plan, as when:offset+unit (before_event:24hour).';
+comment on column marketing.event_reminder_sent.sent_at is 'When it was queued.';
 
 create function marketing.event_remind() returns int language plpgsql set app.action = 'on' as $$
 declare n int := 0; r record;

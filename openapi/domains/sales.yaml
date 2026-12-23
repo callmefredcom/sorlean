@@ -2798,30 +2798,33 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_program
-          description: Id of a sales.loyalty_program row.
+          description: Programme the card belongs to. Id of a sales.loyalty_program row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer (account holder) the card belongs to; NULL = anonymous card, usable by whoever enters its
+            code. Id of a core.party row.
         code:
           type: string
-          description: Short unique code.
+          description: Code the customer enters to use the card (sales.apply_code); a random 16-character hex string unless
+            given.
         points:
           type: number
-          description: Points.
+          description: 'Current balance: points for loyalty programmes, money in the company currency for gift cards and e-wallets.
+            Raised by sales.grant_points, lowered by sales.apply_code.'
           default: 0
         expires_on:
           type:
           - string
           - 'null'
           format: date
-          description: Expires date.
+          description: Last day the card can be used; NULL = never expires.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False blocks the card: its code is refused.'
           default: true
       x-access:
         domain: sales
@@ -2837,30 +2840,33 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_program
-          description: Id of a sales.loyalty_program row.
+          description: Programme the card belongs to. Id of a sales.loyalty_program row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer (account holder) the card belongs to; NULL = anonymous card, usable by whoever enters its
+            code. Id of a core.party row.
         code:
           type: string
-          description: Short unique code.
+          description: Code the customer enters to use the card (sales.apply_code); a random 16-character hex string unless
+            given.
         points:
           type: number
-          description: Points.
+          description: 'Current balance: points for loyalty programmes, money in the company currency for gift cards and e-wallets.
+            Raised by sales.grant_points, lowered by sales.apply_code.'
           default: 0
         expires_on:
           type:
           - string
           - 'null'
           format: date
-          description: Expires date.
+          description: Last day the card can be used; NULL = never expires.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False blocks the card: its code is refused.'
           default: true
     SalesLoyaltyHistory:
       type: object
@@ -2903,31 +2909,31 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_card
-          description: Id of a sales.loyalty_card row.
+          description: Card the points moved on. Id of a sales.loyalty_card row.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of document that earned or spent the points, as schema.table (e.g. sales.sales_order).
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: Id of that document.
         issued:
           type: number
-          description: Issued.
+          description: Points credited to the card by the document.
           default: 0
         used:
           type: number
-          description: Used.
+          description: Points debited from the card by the document.
           default: 0
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Reference of the document, e.g. the order number.
       x-access:
         domain: sales
         read: read
@@ -2942,31 +2948,31 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_card
-          description: Id of a sales.loyalty_card row.
+          description: Card the points moved on. Id of a sales.loyalty_card row.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of document that earned or spent the points, as schema.table (e.g. sales.sales_order).
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: Id of that document.
         issued:
           type: number
-          description: Issued.
+          description: Points credited to the card by the document.
           default: 0
         used:
           type: number
-          description: Used.
+          description: Points debited from the card by the document.
           default: 0
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Reference of the document, e.g. the order number.
     SalesLoyaltyProgram:
       type: object
       description: 'Promotion engine program: loyalty points, coupons, promo codes, automatic promotions, gift cards, e-wallets.
@@ -3007,7 +3013,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Programme name; the reward line carries it when the reward has no description.
         type:
           type: string
           enum:
@@ -3019,13 +3025,16 @@ components:
           - ewallet
           - buy_x_get_y
           - next_order_coupon
-          description: Type; see the allowed values.
+          description: loyalty = points earned on orders and spent on rewards; coupon = single-use codes handed out; promotion
+            = automatic discount; promo_code = discount unlocked by a code; gift_card and ewallet = prepaid money spent as
+            payment; buy_x_get_y = free product with a purchase; next_order_coupon = code issued for the next purchase.
         trigger:
           type: string
           enum:
           - auto
           - with_code
-          description: Trigger.
+          description: auto = applies on its own when its rules are met; with_code = the customer enters a rule's code or
+            a card code (sales.apply_code).
           default: auto
         company_id:
           type:
@@ -3041,10 +3050,11 @@ components:
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the money-valued points of gift cards and e-wallets are counted in; NULL = the company currency.
+            Id of a core.currency row.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Date range during which the programme can be used; unbounded by default.
           properties:
             from:
               type:
@@ -3060,30 +3070,31 @@ components:
           type:
           - integer
           - 'null'
-          description: Max usage.
+          description: Maximum number of times the programme can be applied in total; NULL = unlimited.
         usage_count:
           type: integer
-          description: Usage count.
+          description: Times the programme has been applied so far; increased by sales.apply_code.
           default: 0
         channels:
           type: array
           items:
             type: string
-          description: Channels.
+          description: Sales channels the programme applies to, among sales (quotations and orders), pos (tills) and web (online
+            shop).
         price_list_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: catalog.price_list
-          description: Price list ids.
+          description: Price lists the programme is restricted to; empty = any price list.
         points_label:
           type: string
-          description: Points label.
+          description: Word used for the points in front of customers, e.g. points, stamps, euros.
           default: points
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False suspends the programme: its codes and cards are refused.'
           default: true
       x-access:
         domain: sales
@@ -3097,7 +3108,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Programme name; the reward line carries it when the reward has no description.
         type:
           type: string
           enum:
@@ -3109,13 +3120,16 @@ components:
           - ewallet
           - buy_x_get_y
           - next_order_coupon
-          description: Type; see the allowed values.
+          description: loyalty = points earned on orders and spent on rewards; coupon = single-use codes handed out; promotion
+            = automatic discount; promo_code = discount unlocked by a code; gift_card and ewallet = prepaid money spent as
+            payment; buy_x_get_y = free product with a purchase; next_order_coupon = code issued for the next purchase.
         trigger:
           type: string
           enum:
           - auto
           - with_code
-          description: Trigger.
+          description: auto = applies on its own when its rules are met; with_code = the customer enters a rule's code or
+            a card code (sales.apply_code).
           default: auto
         company_id:
           type:
@@ -3131,10 +3145,11 @@ components:
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the money-valued points of gift cards and e-wallets are counted in; NULL = the company currency.
+            Id of a core.currency row.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Date range during which the programme can be used; unbounded by default.
           properties:
             from:
               type:
@@ -3150,30 +3165,31 @@ components:
           type:
           - integer
           - 'null'
-          description: Max usage.
+          description: Maximum number of times the programme can be applied in total; NULL = unlimited.
         usage_count:
           type: integer
-          description: Usage count.
+          description: Times the programme has been applied so far; increased by sales.apply_code.
           default: 0
         channels:
           type: array
           items:
             type: string
-          description: Channels.
+          description: Sales channels the programme applies to, among sales (quotations and orders), pos (tills) and web (online
+            shop).
         price_list_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: catalog.price_list
-          description: Price list ids.
+          description: Price lists the programme is restricted to; empty = any price list.
         points_label:
           type: string
-          description: Points label.
+          description: Word used for the points in front of customers, e.g. points, stamps, euros.
           default: points
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False suspends the programme: its codes and cards are refused.'
           default: true
     SalesLoyaltyReward:
       type: object
@@ -3217,22 +3233,24 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_program
-          description: Id of a sales.loyalty_program row.
+          description: Programme whose points buy the reward. Id of a sales.loyalty_program row.
         type:
           type: string
           enum:
           - discount
           - product
           - shipping
-          description: Type; see the allowed values.
+          description: discount = an amount or percentage off; product = a free product added to the order; shipping = free
+            delivery.
           default: discount
         required_points:
           type: number
-          description: Required points.
+          description: Points debited from the card to claim the reward once; a code applies the programme's cheapest reward.
           default: 1
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: 'Size of the discount as discount_mode says: a percentage (0-100), an amount per point, or a fixed
+            amount in the order currency.'
           default: 0
         discount_mode:
           type: string
@@ -3240,7 +3258,8 @@ components:
           - percent
           - per_point
           - per_order
-          description: Discount mode.
+          description: percent = discount is a percentage of the untaxed total; per_point = discount is an amount per point
+            on the card; per_order = discount is a fixed amount.
           default: percent
         discount_scope:
           type: string
@@ -3248,7 +3267,7 @@ components:
           - order
           - cheapest
           - specific
-          description: Discount scope.
+          description: order = the whole order; cheapest = the cheapest line only; specific = the products in discount_product_ids.
           default: order
         discount_product_ids:
           type: array
@@ -3261,17 +3280,17 @@ components:
           type:
           - number
           - 'null'
-          description: Max discount.
+          description: Cap on the discount amount, in the order currency; NULL = no cap.
         reward_variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant given away by a product reward. Id of a catalog.variant row.
         reward_qty:
           type: number
-          description: Reward qty.
+          description: Quantity of the free product added by a product reward.
           default: 1
         line_variant_id:
           type:
@@ -3279,12 +3298,13 @@ components:
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Service variant the discount line is booked on (its income account and taxes). Id of a catalog.variant
+            row.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Text of the reward line on the order; NULL = the programme name.
       x-access:
         domain: sales
         read: read
@@ -3299,22 +3319,24 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_program
-          description: Id of a sales.loyalty_program row.
+          description: Programme whose points buy the reward. Id of a sales.loyalty_program row.
         type:
           type: string
           enum:
           - discount
           - product
           - shipping
-          description: Type; see the allowed values.
+          description: discount = an amount or percentage off; product = a free product added to the order; shipping = free
+            delivery.
           default: discount
         required_points:
           type: number
-          description: Required points.
+          description: Points debited from the card to claim the reward once; a code applies the programme's cheapest reward.
           default: 1
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: 'Size of the discount as discount_mode says: a percentage (0-100), an amount per point, or a fixed
+            amount in the order currency.'
           default: 0
         discount_mode:
           type: string
@@ -3322,7 +3344,8 @@ components:
           - percent
           - per_point
           - per_order
-          description: Discount mode.
+          description: percent = discount is a percentage of the untaxed total; per_point = discount is an amount per point
+            on the card; per_order = discount is a fixed amount.
           default: percent
         discount_scope:
           type: string
@@ -3330,7 +3353,7 @@ components:
           - order
           - cheapest
           - specific
-          description: Discount scope.
+          description: order = the whole order; cheapest = the cheapest line only; specific = the products in discount_product_ids.
           default: order
         discount_product_ids:
           type: array
@@ -3343,17 +3366,17 @@ components:
           type:
           - number
           - 'null'
-          description: Max discount.
+          description: Cap on the discount amount, in the order currency; NULL = no cap.
         reward_variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant given away by a product reward. Id of a catalog.variant row.
         reward_qty:
           type: number
-          description: Reward qty.
+          description: Quantity of the free product added by a product reward.
           default: 1
         line_variant_id:
           type:
@@ -3361,12 +3384,13 @@ components:
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Service variant the discount line is booked on (its income account and taxes). Id of a catalog.variant
+            row.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Text of the reward line on the order; NULL = the programme name.
     SalesLoyaltyRule:
       type: object
       description: 'Earning condition: when the order meets the minimums on matching products (optionally unlocked by a promo
@@ -3409,19 +3433,20 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_program
-          description: Id of a sales.loyalty_program row.
+          description: Programme the rule earns points for. Id of a sales.loyalty_program row.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Promo code that unlocks the rule (sales.apply_code), unique across programmes; NULL = the rule applies
+            without a code.
         min_qty:
           type: number
-          description: Min qty.
+          description: Minimum quantity of matching products the order must contain for the rule to apply.
           default: 1
         min_amount:
           type: number
-          description: Min amount.
+          description: Minimum order total including tax, in the order currency, for the rule to apply; 0 = none.
           default: 0
         product_ids:
           type: array
@@ -3429,25 +3454,26 @@ components:
             type: integer
             format: int64
           x-references: catalog.product
-          description: Product ids.
+          description: Products the rule counts; empty = every product.
         category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Product category the rule counts; NULL = every category. Id of a catalog.category row.
         points_mode:
           type: string
           enum:
           - per_order
           - per_money
           - per_unit
-          description: Points mode.
+          description: per_order = points granted once per order; per_money = points per unit of company currency spent; per_unit
+            = points per product unit bought.
           default: per_order
         points:
           type: number
-          description: Points.
+          description: Points granted per order, per unit of currency or per unit bought, as points_mode says.
           default: 1
       x-access:
         domain: sales
@@ -3463,19 +3489,20 @@ components:
           type: integer
           format: int64
           x-references: sales.loyalty_program
-          description: Id of a sales.loyalty_program row.
+          description: Programme the rule earns points for. Id of a sales.loyalty_program row.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Promo code that unlocks the rule (sales.apply_code), unique across programmes; NULL = the rule applies
+            without a code.
         min_qty:
           type: number
-          description: Min qty.
+          description: Minimum quantity of matching products the order must contain for the rule to apply.
           default: 1
         min_amount:
           type: number
-          description: Min amount.
+          description: Minimum order total including tax, in the order currency, for the rule to apply; 0 = none.
           default: 0
         product_ids:
           type: array
@@ -3483,25 +3510,26 @@ components:
             type: integer
             format: int64
           x-references: catalog.product
-          description: Product ids.
+          description: Products the rule counts; empty = every product.
         category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Product category the rule counts; NULL = every category. Id of a catalog.category row.
         points_mode:
           type: string
           enum:
           - per_order
           - per_money
           - per_unit
-          description: Points mode.
+          description: per_order = points granted once per order; per_money = points per unit of company currency spent; per_unit
+            = points per product unit bought.
           default: per_order
         points:
           type: number
-          description: Points.
+          description: Points granted per order, per unit of currency or per unit bought, as points_mode says.
           default: 1
     SalesOrderAnalysis:
       type: object
@@ -3710,7 +3738,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Template name, shown when choosing a template for a quotation.
         company_id:
           type:
           - integer
@@ -3723,26 +3751,27 @@ components:
           type:
           - integer
           - 'null'
-          description: Validity days.
+          description: Days a quotation made from the template stays valid, used to fill its valid_until; NULL = no expiry.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and conditions copied into the quotation's note.
         requires_signature:
           type: boolean
-          description: Requires signature.
+          description: Quotations made from the template must be signed by the customer before confirmation.
           default: false
         prepayment_percent:
           type:
           - number
           - 'null'
-          description: Prepayment percent.
+          description: Down payment asked on quotations made from the template, as a percentage (0-100) of the untaxed total;
+            NULL = none.
         lines:
-          description: Line items (JSON array).
+          description: 'Lines put on a new quotation: a JSON array of {variant_id, quantity, name, is_optional} objects.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the template: no longer offered for new quotations.'
           default: true
       x-access:
         domain: sales
@@ -3756,7 +3785,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Template name, shown when choosing a template for a quotation.
         company_id:
           type:
           - integer
@@ -3769,26 +3798,27 @@ components:
           type:
           - integer
           - 'null'
-          description: Validity days.
+          description: Days a quotation made from the template stays valid, used to fill its valid_until; NULL = no expiry.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and conditions copied into the quotation's note.
         requires_signature:
           type: boolean
-          description: Requires signature.
+          description: Quotations made from the template must be signed by the customer before confirmation.
           default: false
         prepayment_percent:
           type:
           - number
           - 'null'
-          description: Prepayment percent.
+          description: Down payment asked on quotations made from the template, as a percentage (0-100) of the untaxed total;
+            NULL = none.
         lines:
-          description: Line items (JSON array).
+          description: 'Lines put on a new quotation: a JSON array of {variant_id, quantity, name, is_optional} objects.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the template: no longer offered for new quotations.'
           default: true
     SalesSalesOrder:
       type: object
@@ -3832,7 +3862,8 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that issues the quotation / order (default: the request''s company). Id of a core.company
+            row.'
         name:
           type:
           - string
@@ -3858,52 +3889,58 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the order is for (a company or one of its contacts); the account holder's terms, credit limit
+            and loyalty card apply. Id of a core.party row.
         invoice_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party the invoice is addressed to; defaults to the customer's invoice address, else the customer. Id
+            of a core.party row.
         shipping_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party / address the goods are delivered to; defaults to the customer's delivery address, else the customer.
+            Used to detect the tax regime. Id of a core.party row.
         ordered_at:
           type: string
           format: date-time
-          description: Order date.
+          description: Date of the quotation, set to the confirmation time by sales.order_confirm; prices and the exchange
+            rate are taken on this date.
         valid_until:
           type:
           - string
           - 'null'
           format: date
-          description: Valid until.
+          description: Last day the quotation can be accepted, printed on the document; NULL = no expiry.
         promised_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Promised timestamp.
+          description: Delivery date promised to the customer; the delivery is scheduled on it, else on each line's lead time.
         price_list_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.price_list
-          description: Id of a catalog.price_list row.
+          description: Price list the lines are priced with; defaults from the customer's terms. NULL = the products' list
+            price in the company currency. Id of a catalog.price_list row.
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of the document's prices and totals; defaults from the price list, else the company currency.
+            Id of a core.currency row.
         currency_rate:
           type: number
-          description: Currency rate.
+          description: Units of document currency per 1 unit of company currency, frozen at the order date.
           default: 1
         payment_term_id:
           type:
@@ -3911,14 +3948,16 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Id of a accounting.payment_term row.
+          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of a accounting.payment_term
+            row.
         tax_regime_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Id of a accounting.tax_regime row.
+          description: Tax regime deciding the taxes of the lines; defaults from the customer's terms, else detected from
+            the company and the delivery address. Id of a accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -3932,44 +3971,46 @@ components:
           - 'null'
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Sales team credited with the sale; defaults to the salesperson's team. Id of a crm.team row.
         lead_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: crm.lead
-          description: Id of a crm.lead row.
+          description: Opportunity the quotation answers; confirming the order marks it won. Id of a crm.lead row.
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Marketing campaign the sale is attributed to. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the sale came from, a core.lookup code with scope marketing.source (e.g. website, referral).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Channel the sale came through, a core.lookup code with scope marketing.medium (e.g. email, organic).
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Warehouse the goods are delivered from; defaults to the company's first warehouse. NULL = no delivery
+            is created. Id of a inventory.warehouse row.
         ship_policy:
           type: string
           enum:
           - partial
           - complete
-          description: Ship policy.
+          description: partial = deliver what is available and back-order the rest; complete = deliver everything at once,
+            when all of it is reserved.
           default: partial
         carrier_id:
           type:
@@ -3977,56 +4018,59 @@ components:
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Id of a inventory.carrier row.
+          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of a inventory.carrier
+            row.
         client_ref:
           type:
           - string
           - 'null'
-          description: Client ref.
+          description: Customer's own reference (their purchase order number); copied onto the invoice as its reference.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Source document the order comes from, for traceability.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and conditions or remarks printed on the document.
         template_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.quote_template
-          description: Id of a sales.quote_template row.
+          description: Quotation template the quotation was started from. Id of a sales.quote_template row.
         requires_signature:
           type: boolean
-          description: Requires signature.
+          description: The customer must sign the quotation before it can be confirmed.
           default: false
         signed_by:
           type:
           - string
           - 'null'
-          description: Signed by.
+          description: Name of the person who signed the quotation; cleared when it is reset to draft.
         signed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Signed timestamp.
+          description: When the customer signed the quotation; NULL = not signed. Cleared when it is reset to draft.
         prepayment_percent:
           type:
           - number
           - 'null'
-          description: Prepayment percent.
+          description: Down payment asked of the customer, as a percentage (0-100) of the untaxed total; NULL = none. Invoice
+            it with sales.order_create_invoice and that percentage.
         analytic_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.analytic_account
-          description: Id of a accounting.analytic_account row.
+          description: Analytic account the whole order is booked on; invoice lines without their own distribution get 100%
+            of it. Id of a accounting.analytic_account row.
         net_total:
           type: number
           description: Total before tax (server computed).
@@ -4061,7 +4105,7 @@ components:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret of the customer's link to the order (web.order_view), generated on creation.
         site_id:
           type:
           - integer
@@ -4075,13 +4119,15 @@ components:
           - 'null'
           format: int64
           x-references: web.visitor
-          description: Id of a web.visitor row.
+          description: Anonymous web visitor whose shopping cart this draft order is; the cart is theirs by visitor token
+            until web.cart_checkout identifies the customer. Id of a web.visitor row.
         cart_reminder_sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Cart reminder sent timestamp.
+          description: When the abandoned-cart reminder e-mail was queued (web.cart_remind); NULL = not sent. Each cart gets
+            one reminder.
       x-flags:
       - audited
       x-access:
@@ -4098,7 +4144,8 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that issues the quotation / order (default: the request''s company). Id of a core.company
+            row.'
         name:
           type:
           - string
@@ -4108,52 +4155,58 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the order is for (a company or one of its contacts); the account holder's terms, credit limit
+            and loyalty card apply. Id of a core.party row.
         invoice_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party the invoice is addressed to; defaults to the customer's invoice address, else the customer. Id
+            of a core.party row.
         shipping_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party / address the goods are delivered to; defaults to the customer's delivery address, else the customer.
+            Used to detect the tax regime. Id of a core.party row.
         ordered_at:
           type: string
           format: date-time
-          description: Order date.
+          description: Date of the quotation, set to the confirmation time by sales.order_confirm; prices and the exchange
+            rate are taken on this date.
         valid_until:
           type:
           - string
           - 'null'
           format: date
-          description: Valid until.
+          description: Last day the quotation can be accepted, printed on the document; NULL = no expiry.
         promised_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Promised timestamp.
+          description: Delivery date promised to the customer; the delivery is scheduled on it, else on each line's lead time.
         price_list_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.price_list
-          description: Id of a catalog.price_list row.
+          description: Price list the lines are priced with; defaults from the customer's terms. NULL = the products' list
+            price in the company currency. Id of a catalog.price_list row.
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of the document's prices and totals; defaults from the price list, else the company currency.
+            Id of a core.currency row.
         currency_rate:
           type: number
-          description: Currency rate.
+          description: Units of document currency per 1 unit of company currency, frozen at the order date.
           default: 1
         payment_term_id:
           type:
@@ -4161,14 +4214,16 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Id of a accounting.payment_term row.
+          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of a accounting.payment_term
+            row.
         tax_regime_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Id of a accounting.tax_regime row.
+          description: Tax regime deciding the taxes of the lines; defaults from the customer's terms, else detected from
+            the company and the delivery address. Id of a accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -4182,44 +4237,46 @@ components:
           - 'null'
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Sales team credited with the sale; defaults to the salesperson's team. Id of a crm.team row.
         lead_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: crm.lead
-          description: Id of a crm.lead row.
+          description: Opportunity the quotation answers; confirming the order marks it won. Id of a crm.lead row.
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Marketing campaign the sale is attributed to. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the sale came from, a core.lookup code with scope marketing.source (e.g. website, referral).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Channel the sale came through, a core.lookup code with scope marketing.medium (e.g. email, organic).
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Warehouse the goods are delivered from; defaults to the company's first warehouse. NULL = no delivery
+            is created. Id of a inventory.warehouse row.
         ship_policy:
           type: string
           enum:
           - partial
           - complete
-          description: Ship policy.
+          description: partial = deliver what is available and back-order the rest; complete = deliver everything at once,
+            when all of it is reserved.
           default: partial
         carrier_id:
           type:
@@ -4227,61 +4284,64 @@ components:
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Id of a inventory.carrier row.
+          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of a inventory.carrier
+            row.
         client_ref:
           type:
           - string
           - 'null'
-          description: Client ref.
+          description: Customer's own reference (their purchase order number); copied onto the invoice as its reference.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Source document the order comes from, for traceability.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and conditions or remarks printed on the document.
         template_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.quote_template
-          description: Id of a sales.quote_template row.
+          description: Quotation template the quotation was started from. Id of a sales.quote_template row.
         requires_signature:
           type: boolean
-          description: Requires signature.
+          description: The customer must sign the quotation before it can be confirmed.
           default: false
         signed_by:
           type:
           - string
           - 'null'
-          description: Signed by.
+          description: Name of the person who signed the quotation; cleared when it is reset to draft.
         signed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Signed timestamp.
+          description: When the customer signed the quotation; NULL = not signed. Cleared when it is reset to draft.
         prepayment_percent:
           type:
           - number
           - 'null'
-          description: Prepayment percent.
+          description: Down payment asked of the customer, as a percentage (0-100) of the untaxed total; NULL = none. Invoice
+            it with sales.order_create_invoice and that percentage.
         analytic_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.analytic_account
-          description: Id of a accounting.analytic_account row.
+          description: Analytic account the whole order is booked on; invoice lines without their own distribution get 100%
+            of it. Id of a accounting.analytic_account row.
         access_token:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret of the customer's link to the order (web.order_view), generated on creation.
         site_id:
           type:
           - integer
@@ -4295,13 +4355,15 @@ components:
           - 'null'
           format: int64
           x-references: web.visitor
-          description: Id of a web.visitor row.
+          description: Anonymous web visitor whose shopping cart this draft order is; the cart is theirs by visitor token
+            until web.cart_checkout identifies the customer. Id of a web.visitor row.
         cart_reminder_sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Cart reminder sent timestamp.
+          description: When the abandoned-cart reminder e-mail was queued (web.cart_remind); NULL = not sent. Each cart gets
+            one reminder.
     SalesSalesOrderLine:
       type: object
       description: Line of a quotation / sales order. Give variant_id and quantity; name, unit_id, unit_price (from the price
@@ -4344,10 +4406,10 @@ components:
           type: integer
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Quotation / order the line belongs to. Id of a sales.sales_order row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position of the line on the document (lowest first).
           default: 10
         kind:
           type: string
@@ -4355,7 +4417,8 @@ components:
           - product
           - section
           - note
-          description: Variant of the record; see the allowed values.
+          description: product = a priced product line; section = a heading; note = free text. Sections and notes carry no
+            quantity or amount.
           default: product
         variant_id:
           type:
@@ -4363,15 +4426,17 @@ components:
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant sold; required on a product line unless it is a down payment. Id of a catalog.variant
+            row.
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Description printed on the document; defaults to the SKU in brackets, the product name and the product's
+            sales description.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity ordered, in unit_id; 0 on sections, notes and down-payment lines.
           default: 1
         unit_id:
           type:
@@ -4379,7 +4444,7 @@ components:
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of measure of the quantity; defaults to the product's unit. Id of a core.unit row.
         unit_price:
           type:
           - number
@@ -4387,7 +4452,7 @@ components:
           description: Unit price in order currency; defaults from the order price list.
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: Discount on the unit price, percent 0-100.
           default: 0
         tax_ids:
           type:
@@ -4417,7 +4482,8 @@ components:
           description: Cost at the time of sale, for margin.
         lead_days:
           type: number
-          description: Lead days.
+          description: Days between confirmation and the planned delivery of the line; defaults to the product's delivery
+            lead time. The order's promised date takes precedence.
           default: 0
         delivered_qty:
           type: number
@@ -4430,7 +4496,8 @@ components:
           readOnly: true
         delivered_manually:
           type: boolean
-          description: Delivered manually.
+          description: The delivered quantity is set by hand or by timesheets and milestones rather than from stock movements;
+            set by them when they update it.
           default: false
         is_downpayment:
           type: boolean
@@ -4444,7 +4511,7 @@ components:
           default: false
         is_optional:
           type: boolean
-          description: True when optional.
+          description: The line is an option the customer may add; printed as such on the quotation.
           default: false
         is_reward:
           type: boolean
@@ -4457,7 +4524,7 @@ components:
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Line this one is an option or add-on of; deleted with it. Id of a sales.sales_order_line row.
         route_ids:
           type: array
           items:
@@ -4467,7 +4534,8 @@ components:
           x-references: inventory.supply_route
           description: Supply routes forced for this line.
         analytic_distribution:
-          description: Analytic distribution.
+          description: 'Share per analytic account carried onto the invoice line: {"<analytic_account_id>": percent}; NULL
+            = the order''s analytic account.'
         event_ticket_id:
           type:
           - integer
@@ -4482,7 +4550,8 @@ components:
           - 'null'
           format: int64
           x-references: marketing.event_booth
-          description: Id of a marketing.event_booth row.
+          description: Event booth rented through this line; confirming the order books the booth for the customer. Id of
+            a marketing.event_booth row.
       x-access:
         domain: sales
         read: read
@@ -4497,10 +4566,10 @@ components:
           type: integer
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Quotation / order the line belongs to. Id of a sales.sales_order row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position of the line on the document (lowest first).
           default: 10
         kind:
           type: string
@@ -4508,7 +4577,8 @@ components:
           - product
           - section
           - note
-          description: Variant of the record; see the allowed values.
+          description: product = a priced product line; section = a heading; note = free text. Sections and notes carry no
+            quantity or amount.
           default: product
         variant_id:
           type:
@@ -4516,15 +4586,17 @@ components:
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant sold; required on a product line unless it is a down payment. Id of a catalog.variant
+            row.
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Description printed on the document; defaults to the SKU in brackets, the product name and the product's
+            sales description.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity ordered, in unit_id; 0 on sections, notes and down-payment lines.
           default: 1
         unit_id:
           type:
@@ -4532,7 +4604,7 @@ components:
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of measure of the quantity; defaults to the product's unit. Id of a core.unit row.
         unit_price:
           type:
           - number
@@ -4540,7 +4612,7 @@ components:
           description: Unit price in order currency; defaults from the order price list.
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: Discount on the unit price, percent 0-100.
           default: 0
         tax_ids:
           type:
@@ -4558,7 +4630,8 @@ components:
           description: Cost at the time of sale, for margin.
         lead_days:
           type: number
-          description: Lead days.
+          description: Days between confirmation and the planned delivery of the line; defaults to the product's delivery
+            lead time. The order's promised date takes precedence.
           default: 0
         delivered_qty:
           type: number
@@ -4567,7 +4640,8 @@ components:
           default: 0
         delivered_manually:
           type: boolean
-          description: Delivered manually.
+          description: The delivered quantity is set by hand or by timesheets and milestones rather than from stock movements;
+            set by them when they update it.
           default: false
         is_downpayment:
           type: boolean
@@ -4581,7 +4655,7 @@ components:
           default: false
         is_optional:
           type: boolean
-          description: True when optional.
+          description: The line is an option the customer may add; printed as such on the quotation.
           default: false
         is_reward:
           type: boolean
@@ -4594,7 +4668,7 @@ components:
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Line this one is an option or add-on of; deleted with it. Id of a sales.sales_order_line row.
         route_ids:
           type: array
           items:
@@ -4604,7 +4678,8 @@ components:
           x-references: inventory.supply_route
           description: Supply routes forced for this line.
         analytic_distribution:
-          description: Analytic distribution.
+          description: 'Share per analytic account carried onto the invoice line: {"<analytic_account_id>": percent}; NULL
+            = the order''s analytic account.'
         event_ticket_id:
           type:
           - integer
@@ -4619,7 +4694,8 @@ components:
           - 'null'
           format: int64
           x-references: marketing.event_booth
-          description: Id of a marketing.event_booth row.
+          description: Event booth rented through this line; confirming the order books the booth for the customer. Id of
+            a marketing.event_booth row.
   parameters:
     Id:
       name: id

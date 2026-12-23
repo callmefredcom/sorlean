@@ -101,6 +101,9 @@ comment on column accounting.asset_category.duration_months is 'Useful life in m
 comment on column accounting.asset_category.degressive_rate is 'Declining-balance rate in percent per year (degressive method), e.g. 40 for 2 x the 20 % linear rate of a 5-year life.';
 comment on column accounting.asset_category.period is 'Depreciation entries per month (dated month end) or per fiscal year (dated the fiscal year end).';
 comment on column accounting.asset_category.uses_prorata is 'Prorata temporis: depreciation starts on the acquisition date and the first period is charged by days. Without it, the first period is charged in full.';
+comment on column accounting.asset_category.company_id is 'Company whose category it is (default: the request''s company).';
+comment on column accounting.asset_category.name is 'Name of the class (IT equipment, vehicles, buildings ...), unique per company.';
+comment on column accounting.asset_category.active is 'False = the category is no longer used for new assets; its existing assets are not affected.';
 
 create table accounting.asset (
   like core._base including all,
@@ -144,6 +147,11 @@ comment on column accounting.asset.state is '[action-only] draft -> running (acc
 comment on column accounting.asset.disposed_on is 'Date of disposal or sale (server set).';
 comment on column accounting.asset.sale_amount is 'Sale price booked on disposal (server set).';
 comment on column accounting.asset.disposal_entry_id is 'Entry removing the asset from the books (server set).';
+comment on column accounting.asset.company_id is 'Company that owns the asset (default: the request''s company); the category must belong to it.';
+comment on column accounting.asset.name is 'Name of the asset as it appears in the register and in the depreciation entries.';
+comment on column accounting.asset.category_id is 'Asset category giving the accounts, journal, depreciation method, duration and period, unless the asset overrides them.';
+comment on column accounting.asset.buyer_party_id is 'Party the asset was sold to, set by accounting.asset_dispose or asset_sell; NULL when scrapped or still in service.';
+comment on column accounting.asset.note is 'Free note; still editable once the asset is running.';
 create unique index asset_journal_line_uq on accounting.asset (journal_line_id) where journal_line_id is not null;
 
 -- an asset in service keeps what its schedule and entries are built from: outside an action only its name, note, vendor
@@ -181,6 +189,9 @@ comment on column accounting.asset_depreciation.date is 'Scheduled date: the end
 comment on column accounting.asset_depreciation.cumulated_amount is 'Depreciation cumulated up to and including this line (server computed).';
 comment on column accounting.asset_depreciation.book_value is 'Net book value after this line: gross value minus cumulated depreciation (server computed).';
 comment on column accounting.asset_depreciation.journal_entry_id is 'Posted depreciation entry; NULL = not posted yet (server set).';
+comment on column accounting.asset_depreciation.asset_id is 'Asset the schedule line belongs to.';
+comment on column accounting.asset_depreciation.sequence is 'Position of the line in the asset''s schedule (1 = first charge), unique per asset.';
+comment on column accounting.asset_depreciation.amount is 'Charge of this line in company currency: the expense debited and the accumulated depreciation credited when it is posted.';
 create index on accounting.asset_depreciation (date) where journal_entry_id is null;
 create trigger asset_depreciation_written_by_actions before insert or update or delete on accounting.asset_depreciation for each row
   execute function accounting.written_by_actions('The schedule is built by accounting.asset_confirm and posted by accounting.asset_post_depreciation; change it with the asset actions.');
@@ -686,6 +697,15 @@ comment on column accounting.deferral.deferral_account_id is 'Balance-sheet acco
 comment on column accounting.deferral.recognition_account_id is 'Expense or income account the amount is recognised on: the source line''s account.';
 comment on column accounting.deferral.transfer_entry_id is 'Entry moving the amount from the source account to the deferral account (server set).';
 comment on column accounting.deferral.state is '[action-only] draft -> running (accounting.deferral_from_line) -> done once every line is posted.';
+comment on column accounting.deferral.company_id is 'Company of the deferred line (default: the request''s company).';
+comment on column accounting.deferral.name is 'Name of the deferral, taken from the source line''s label (else the document''s reference); the recognition entries are named after it.';
+comment on column accounting.deferral.kind is 'expense: a prepaid expense (the deferred line was a debit); revenue: deferred revenue (a credit). Decided from the line by accounting.deferral_from_line.';
+comment on column accounting.deferral.amount is 'Amount deferred, in company currency: the line''s balance without tax, recognised in full by the schedule lines.';
+comment on column accounting.deferral.start_on is 'First day of the period the amount covers; recognition starts in this month.';
+comment on column accounting.deferral.end_on is 'Last day of the period (on or after start_on); the last recognition line is dated here.';
+comment on column accounting.deferral.journal_id is 'Journal of the transfer and recognition entries: the company''s miscellaneous journal (setting misc_journal_id).';
+comment on column accounting.deferral.party_id is 'Customer or vendor of the source line, carried on every entry of the deferral.';
+comment on column accounting.deferral.analytic_distribution is 'Analytic split carried by each recognition entry, {"<analytic_account_id>": percent}; copied from the source line and still editable.';
 create unique index deferral_journal_line_uq on accounting.deferral (journal_line_id) where journal_line_id is not null;
 
 create table accounting.deferral_line (
@@ -700,6 +720,9 @@ create table accounting.deferral_line (
 comment on table accounting.deferral_line is 'One month of a deferral''s recognition, posted by accounting.deferral_post. Written by the deferral actions only.';
 comment on column accounting.deferral_line.date is 'Recognition date: the end of the month, or the deferral end date in its last month.';
 comment on column accounting.deferral_line.journal_entry_id is 'Posted recognition entry; NULL = not posted yet (server set).';
+comment on column accounting.deferral_line.deferral_id is 'Deferral the line belongs to.';
+comment on column accounting.deferral_line.sequence is 'Position of the line in the schedule (1 = first month), unique per deferral.';
+comment on column accounting.deferral_line.amount is 'Share recognised by this line, in company currency; the last line takes the remainder so the lines add up to the deferral amount.';
 create index on accounting.deferral_line (date) where journal_entry_id is null;
 create trigger deferral_line_written_by_actions before insert or update or delete on accounting.deferral_line for each row
   execute function accounting.written_by_actions('Recognition lines are scheduled by accounting.deferral_from_line and posted by accounting.deferral_post.');
@@ -850,6 +873,15 @@ comment on column accounting.lease.interest_account_id is 'Interest expense acco
 comment on column accounting.lease.invoiced is 'The lessor sends invoices (book them on the lease liability account): each period then books only the interest. Otherwise each period also books the payment owed to the lessor.';
 comment on column accounting.lease.state is '[action-only] draft -> running (accounting.lease_confirm) -> ended once every period is booked.';
 comment on column accounting.lease.initial_value is 'Present value of the payments: the right-of-use asset and the lease liability at the start (server set).';
+comment on column accounting.lease.company_id is 'Company that is the lessee (default: the request''s company).';
+comment on column accounting.lease.name is 'Name of the lease (e.g. Delivery van); the right-of-use asset and the entries are named after it.';
+comment on column accounting.lease.party_id is 'The lessor: the party the payments are owed to.';
+comment on column accounting.lease.start_on is 'Commencement date: the right-of-use asset is recognised and depreciated from here, and the first payment falls on it when payments are in advance.';
+comment on column accounting.lease.months is 'Lease term in months: the number of payments and the depreciation life of the right-of-use asset.';
+comment on column accounting.lease.asset_category_id is 'Asset category of the right-of-use asset created at confirmation (its accounts and journal); the asset is depreciated linearly over the term whatever the category''s method.';
+comment on column accounting.lease.asset_id is 'The right-of-use asset, created and started by accounting.lease_confirm.';
+comment on column accounting.lease.recognition_entry_id is 'Entry posted by accounting.lease_confirm: the right-of-use asset against the lease liability, at the present value of the payments.';
+comment on column accounting.lease.note is 'Free note (contract reference, options, index clause ...).';
 
 create table accounting.lease_line (
   like core._base including all,
@@ -864,6 +896,14 @@ create table accounting.lease_line (
   unique (lease_id, sequence)
 );
 comment on table accounting.lease_line is 'One month of a lease: the payment, the interest accrued on the liability and the principal repaid, posted by accounting.lease_post. Written by the lease actions only.';
+comment on column accounting.lease_line.lease_id is 'Lease the month belongs to.';
+comment on column accounting.lease_line.sequence is 'Month number within the term (1 = first), unique per lease.';
+comment on column accounting.lease_line.date is 'Payment date of the month: the start date plus whole months when payments are in advance, else the last day of each month. The entry is dated here or on the first open day after it.';
+comment on column accounting.lease_line.payment is 'Monthly payment in company currency: interest plus principal (the last month absorbs the rounding).';
+comment on column accounting.lease_line.interest is 'Interest accrued on the liability for the month at the lease rate; 0 for the first payment when payments are in advance.';
+comment on column accounting.lease_line.principal is 'Part of the payment that repays the lease liability.';
+comment on column accounting.lease_line.liability_after is 'Lease liability remaining after this payment; 0 on the last line.';
+comment on column accounting.lease_line.journal_entry_id is 'Posted entry of the month (the interest, and the payment owed to the lessor unless the lessor invoices); NULL = not posted yet (accounting.lease_post).';
 create trigger lease_line_written_by_actions before insert or update or delete on accounting.lease_line for each row
   execute function accounting.written_by_actions('The schedule is built by accounting.lease_confirm and posted by accounting.lease_post.');
 
@@ -980,6 +1020,14 @@ comment on table accounting.provision is 'A provision (IAS 37): a present obliga
 comment on column accounting.provision.amount is '[action-only] The amount carried now.';
 comment on column accounting.provision.state is '[action-only] open -> settled once nothing is left.';
 comment on column accounting.provision.release_account_id is 'Account credited when the provision falls (default: company setting provision_release_account_id, else the expense account).';
+comment on column accounting.provision.company_id is 'Company carrying the obligation (default: the request''s company).';
+comment on column accounting.provision.name is 'Name of the provision (e.g. Warranty claims 2027); the entries are named after it.';
+comment on column accounting.provision.kind is 'Free category of the obligation (lawsuit, warranties, restructuring, onerous contract ...), as given to accounting.provision_recognise; NULL = unclassified.';
+comment on column accounting.provision.party_id is 'Counterparty of the obligation when there is one (the claimant, the customer under warranty); carried on the entries.';
+comment on column accounting.provision.liability_account_id is 'Balance-sheet account carrying the provision (default: company setting provision_liability_account_id).';
+comment on column accounting.provision.expense_account_id is 'Expense account charged when the provision is recognised or increased (default: company setting provision_expense_account_id).';
+comment on column accounting.provision.expected_on is 'Date the obligation is expected to be settled, as estimated; NULL = unknown.';
+comment on column accounting.provision.note is 'Free note (the facts behind the estimate, references to the file).';
 
 create table accounting.provision_movement (
   like core._base including all,
@@ -991,6 +1039,12 @@ create table accounting.provision_movement (
   note       text
 );
 comment on table accounting.provision_movement is 'A change in a provision: recognised, increased, released (no longer needed) or used (the obligation paid), with its entry. Written by the provision actions only.';
+comment on column accounting.provision_movement.provision_id is 'Provision the movement changes.';
+comment on column accounting.provision_movement.date is 'Date of the movement; the entry is dated here or on the first open day after it.';
+comment on column accounting.provision_movement.kind is 'recognised: the first booking of the provision; increased: a higher estimate; released: a lower estimate, the surplus no longer needed; used: the obligation paid against the provision.';
+comment on column accounting.provision_movement.amount is 'Amount of the movement, always positive, in company currency; recognised and increased raise the provision, released and used lower it.';
+comment on column accounting.provision_movement.journal_entry_id is 'Posted entry of the movement: the expense or release account against the liability account, or the account paid from when used.';
+comment on column accounting.provision_movement.note is 'Reason given with the adjustment or use (p_note), also quoted in the entry reference.';
 create trigger provision_movement_written_by_actions before insert or update or delete on accounting.provision_movement for each row
   execute function accounting.written_by_actions('Use accounting.provision_recognise, provision_adjust or provision_use.');
 
@@ -1107,6 +1161,11 @@ create table accounting.allocation_rule (
 );
 comment on table accounting.allocation_rule is 'How the costs on one analytic account are spread over others: targets = {"<analytic_account_id>": percent, ...} adding up to 100; account_code_prefix keeps only the costs on accounts whose code starts with it. Run by accounting.allocation_rule_run. | flags: audited';
 comment on column accounting.allocation_rule.targets is 'The shares: {"<analytic_account_id>": percent}, adding up to 100.';
+comment on column accounting.allocation_rule.company_id is 'Company whose rule it is (default: the request''s company).';
+comment on column accounting.allocation_rule.name is 'Name of the rule (e.g. IT costs by headcount); the analytic entries it makes are named after it.';
+comment on column accounting.allocation_rule.source_analytic_account_id is 'Analytic account whose costs are spread: what it carries in the period is taken off it and given to the targets.';
+comment on column accounting.allocation_rule.account_code_prefix is 'When set, only costs booked on general accounts whose code starts with it are spread (e.g. 61); NULL = every account.';
+comment on column accounting.allocation_rule.active is 'Inactive rules cannot be run.';
 
 create table accounting.allocation_run (
   like core._base including all,
@@ -1119,6 +1178,11 @@ create table accounting.allocation_run (
 );
 comment on table accounting.allocation_run is 'One allocation of a rule for a period: the amount spread and its analytic entries (accounting.analytic_entry.allocation_run_id).';
 comment on column accounting.allocation_run.state is '[action-only] done -> cancelled (accounting.allocation_run_cancel).';
+comment on column accounting.allocation_run.company_id is 'Company of the rule, copied when the run is made.';
+comment on column accounting.allocation_run.rule_id is 'Allocation rule the run applied.';
+comment on column accounting.allocation_run.date_from is 'First day of the period whose costs were spread.';
+comment on column accounting.allocation_run.date_to is 'Last day of the period; the analytic entries of the run are dated here.';
+comment on column accounting.allocation_run.amount is 'Amount taken off the source analytic account and spread over the targets, in company currency; costs are positive (the analytic sign reversed). 0 when the source carried nothing.';
 
 alter table accounting.analytic_entry add column allocation_run_id bigint references accounting.allocation_run on delete cascade;
 comment on column accounting.analytic_entry.allocation_run_id is 'The allocation run that made this entry (category allocation).';
@@ -1196,6 +1260,11 @@ comment on column accounting.recurring_entry.occurrences is '[action-only] Copie
 comment on column accounting.recurring_entry.post is 'Post each copy; otherwise it is left in draft to review.';
 comment on column accounting.recurring_entry.reverse is 'Accrual: each copy (a manual entry) reverses itself on the next day.';
 comment on column accounting.recurring_entry.last_entry_id is 'The latest copy.';
+comment on column accounting.recurring_entry.company_id is 'Company of the schedule (default: the request''s company); the model entry must belong to it.';
+comment on column accounting.recurring_entry.name is 'Name of the schedule (e.g. Office rent): the origin of every copy, and their reference when the model has none.';
+comment on column accounting.recurring_entry.frequency is 'How often a copy is made: monthly, quarterly (every 3 months) or yearly, counted from start_date.';
+comment on column accounting.recurring_entry.end_date is 'Last date a copy may be made (on or after start_date); NULL = no end.';
+comment on column accounting.recurring_entry.active is 'False pauses the schedule: accounting.recurring_entry_generate and the daily job make nothing until it is active again.';
 
 create function accounting.recurring_date(p_start date, p_frequency text, p_n int) returns date language sql immutable as $$
   -- counted from the start each time, so a schedule starting on the 31st keeps month ends (31 Jan, 28 Feb, 31 Mar ...)
@@ -1312,6 +1381,11 @@ comment on table accounting.budget is 'A budget for a period (usually a fiscal y
 comment on column accounting.budget.state is '[action-only] draft -> approved (accounting.budget_approve); back to draft with accounting.budget_reset_to_draft. Lines of an approved budget are frozen.';
 comment on column accounting.budget.approved_by is 'Who approved the budget (server set).';
 comment on column accounting.budget.approved_at is 'When the budget was approved (server set).';
+comment on column accounting.budget.company_id is 'Company whose budget it is (default: the request''s company).';
+comment on column accounting.budget.name is 'Name of the budget (e.g. Budget 2027); a copy or forecast gets its own name.';
+comment on column accounting.budget.starts_on is 'First day of the budgeted period (usually the fiscal year); every line''s month must fall inside the period for the budget to be approved.';
+comment on column accounting.budget.ends_on is 'Last day of the budgeted period (on or after starts_on).';
+comment on column accounting.budget.note is 'Free note (assumptions, who prepared it ...).';
 
 create table accounting.budget_line (
   like core._base including all,
@@ -1329,6 +1403,10 @@ comment on table accounting.budget_line is 'Budgeted amount of one month for one
 comment on column accounting.budget_line.account_code_prefix is 'Alternative to account_id: covers every account whose code starts with it (e.g. 61 for services and other goods).';
 comment on column accounting.budget_line.analytic_account_id is 'When set, actuals count only the analytic share of that analytic account.';
 comment on column accounting.budget_line.month is 'First day of the budgeted month.';
+comment on column accounting.budget_line.budget_id is 'Budget the line belongs to.';
+comment on column accounting.budget_line.name is 'Label of the line in reports; NULL = the account code and name, or the code prefix followed by *.';
+comment on column accounting.budget_line.account_id is 'The one account budgeted; NULL when account_code_prefix is used instead (exactly one of the two is set).';
+comment on column accounting.budget_line.amount is 'Budgeted amount of the month in company currency, positive in the account''s natural direction (a cost or a revenue).';
 create index on accounting.budget_line (budget_id, month);
 
 insert into core.search_field (entity, field, weight, position) values ('accounting.budget', 'name', 'A', 1);

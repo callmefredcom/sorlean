@@ -31,6 +31,28 @@ create table project.project (
 );
 comment on table project.project is 'A body of work made of tasks, optionally billed to a customer. owner_id is the project manager. | flags: audited';
 comment on column project.project.deleted_at is 'When the row was moved to the trash (server set). NULL = live.';
+comment on column project.project.company_id is 'Company running the project (default: the request''s company).';
+comment on column project.project.name is 'Project name; also the name of its analytic account.';
+comment on column project.project.description is 'What the project is about, free text.';
+comment on column project.project.party_id is 'Customer the work is done for; copied onto new tasks and the analytic account. NULL = internal project.';
+comment on column project.project.owner_id is 'Project manager.';
+comment on column project.project.stage_id is 'Stage of the project, a core.stage row with scope project.project.';
+comment on column project.project.analytic_account_id is 'Analytic account the timesheets, costs and revenues of the project are booked on; created on the first timesheet when missing.';
+comment on column project.project.visibility is 'Who sees the project and its tasks: followers = invited users only; employees = every internal user; portal = also the customer''s portal users.';
+comment on column project.project.allows_timesheets is 'Hours can be logged on the project''s tasks (project.log_time); false refuses timesheets.';
+comment on column project.project.billing is 'none = not billed; fixed_price = sold as a fixed-price service line; timesheets = hours logged are delivered on the sales order line; milestones = reaching milestones delivers their share of the line.';
+comment on column project.project.sales_order_id is 'Sales order the project was sold on; set when a confirmed service line creates the project.';
+comment on column project.project.sales_order_line_id is 'Sales order line the project''s time is billed on, unless the task names its own.';
+comment on column project.project.starts_on is 'Planned first day of the project.';
+comment on column project.project.ends_on is 'Planned last day of the project.';
+comment on column project.project.allocated_hours is 'Hours budgeted for the whole project; a project sold on a sales order gets the line''s quantity.';
+comment on column project.project.status is 'Health reported by the latest status update: on_track, at_risk, off_track, on_hold, done; to_define = not yet reported. Kept current by the database from project.status_update.';
+comment on column project.project.task_label is 'Word used for the project''s tasks in the interface, e.g. Tasks, Tickets, Jobs.';
+comment on column project.project.rating_policy is 'When customers are asked to rate the work: none = never; on_stage = when a task changes stage; periodic = at regular intervals.';
+comment on column project.project.is_template is 'The project is a model for project.project_copy, not real work.';
+comment on column project.project.color is 'Colour index of the project in kanban views; 0 = none.';
+comment on column project.project.sequence is 'Display order among projects (lowest first).';
+comment on column project.project.active is 'False archives the project: hidden from lists, kept with its tasks and timesheets.';
 
 create table project.milestone (
   like core._base including all,
@@ -42,6 +64,12 @@ create table project.milestone (
   billing_percent numeric
 );
 comment on table project.milestone is 'Checkpoint of a project; reaching it can deliver a share of a sales order line (milestone billing).';
+comment on column project.milestone.project_id is 'Project the milestone belongs to.';
+comment on column project.milestone.name is 'Milestone name.';
+comment on column project.milestone.deadline is 'Date the milestone is due.';
+comment on column project.milestone.reached_at is 'When the milestone was reached (project.milestone_reach); NULL = not yet.';
+comment on column project.milestone.sales_order_line_id is 'Sales order line a share of which is delivered when the milestone is reached.';
+comment on column project.milestone.billing_percent is 'Share of the sales order line delivered (made invoiceable) when the milestone is reached, percent 0-100; NULL = reaching it delivers nothing.';
 
 create table project.task (
   like core._base including all,
@@ -76,6 +104,25 @@ comment on column project.task.deleted_at is 'When the row was moved to the tras
 comment on column project.task.state is 'in_progress, changes_requested, approved, waiting (blocked by a dependency; server set), done, cancelled.';
 comment on column project.task.effective_hours is 'Hours logged in timesheets (server computed).';
 comment on column project.task.owner_id is 'Main assignee; further assignees in project.task_assignee.';
+comment on column project.task.project_id is 'Project the task belongs to; NULL = a private to-do.';
+comment on column project.task.name is 'Task title.';
+comment on column project.task.description is 'Details of the work, free text; a task created from a sales order gets the line description.';
+comment on column project.task.stage_id is 'Kanban stage, a core.stage row with scope project.task (the project''s own stages first); defaults to the first stage. Moving to a closed stage marks the task done.';
+comment on column project.task.priority is 'Urgency shown as stars, 0 (none) to 3 (highest).';
+comment on column project.task.sequence is 'Position within its stage column (lowest first).';
+comment on column project.task.parent_id is 'Parent task this one is a sub-task of; deleted with it.';
+comment on column project.task.milestone_id is 'Milestone the task contributes to.';
+comment on column project.task.party_id is 'Customer the task is done for; defaults to the project''s customer and goes onto its timesheets.';
+comment on column project.task.deadline_at is 'When the task is due; an open task past it is overdue in project.task_analysis.';
+comment on column project.task.planned is 'Planned start and end of the work, as a timestamp range (Gantt).';
+comment on column project.task.allocated_hours is 'Hours budgeted for the task; progress compares effective_hours with it.';
+comment on column project.task.rrule is 'Recurrence of the task as an iCalendar RRULE (e.g. FREQ=WEEKLY;BYDAY=MO); NULL = one-off.';
+comment on column project.task.sales_order_line_id is 'Sales order line the task''s hours are billed on; defaults to the project''s line.';
+comment on column project.task.assigned_at is 'When the task was last given a main assignee; filled in by the database when owner_id changes.';
+comment on column project.task.closed_at is 'When the task was done or cancelled; filled in by the database from state, cleared when the task is reopened.';
+comment on column project.task.is_template is 'The task is a model (part of a template project), not real work.';
+comment on column project.task.color is 'Colour index of the task card in kanban views; 0 = none.';
+comment on column project.task.active is 'False archives the task: hidden from lists and skipped when its project is copied.';
 create index on project.task (project_id, stage_id, sequence);
 create index on project.task (owner_id) where state not in ('done','cancelled');
 
@@ -85,6 +132,8 @@ create table project.task_assignee (
   primary key (task_id, user_id)
 );
 comment on table project.task_assignee is 'Additional users assigned to a task.';
+comment on column project.task_assignee.task_id is 'Task assigned.';
+comment on column project.task_assignee.user_id is 'Additional user assigned to the task, besides its owner.';
 
 create table project.task_dependency (
   task_id       bigint not null references project.task on delete cascade,
@@ -93,6 +142,8 @@ create table project.task_dependency (
   check (task_id <> depends_on_id)
 );
 comment on table project.task_dependency is 'task_id cannot start before depends_on_id is done.';
+comment on column project.task_dependency.task_id is 'The task that waits.';
+comment on column project.task_dependency.depends_on_id is 'The task that must be done (or cancelled) first; until then task_id is in state waiting.';
 
 create table project.status_update (
   like core._base including all,
@@ -105,6 +156,13 @@ create table project.status_update (
   date       date not null default current_date
 );
 comment on table project.status_update is 'Periodic status report of a project; the latest one sets project.status.';
+comment on column project.status_update.project_id is 'Project reported on; its status follows this update.';
+comment on column project.status_update.name is 'Title of the report.';
+comment on column project.status_update.status is 'Health at the time of the report: on_track, at_risk (needs attention), off_track (behind), on_hold (paused), done. Copied onto the project.';
+comment on column project.status_update.progress_percent is 'Completion of the project as estimated by the reporter, percent 0-100.';
+comment on column project.status_update.description is 'The report itself: progress, risks and next steps.';
+comment on column project.status_update.owner_id is 'Who wrote the report (default: the current user).';
+comment on column project.status_update.date is 'Date the report covers (default: today).';
 
 alter table accounting.analytic_entry
   add column project_id bigint references project.project on delete set null,
@@ -112,9 +170,11 @@ alter table accounting.analytic_entry
   add column employee_id bigint references hr.employee,
   add column sales_order_line_id bigint references sales.sales_order_line on delete set null,
   add column is_validated boolean not null default false;
+comment on column accounting.analytic_entry.project_id is 'Project the analytic line belongs to (timesheets and project costs).';
 comment on column accounting.analytic_entry.task_id is 'Task the time was spent on (timesheets).';
 comment on column accounting.analytic_entry.employee_id is 'Employee who spent the time (timesheets).';
 comment on column accounting.analytic_entry.sales_order_line_id is 'Sales order line this time is billed on.';
+comment on column accounting.analytic_entry.is_validated is 'Timesheets: whether a manager has approved the hours; set by hand, nothing in the database acts on it.';
 create index on accounting.analytic_entry (task_id) where task_id is not null;
 create index on accounting.analytic_entry (employee_id, date) where employee_id is not null;
 

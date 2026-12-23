@@ -20,6 +20,10 @@ create table core.setting_definition (
   description text not null
 );
 comment on table core.setting_definition is 'Catalogue of the keys understood in core.company.settings (level company) and core.setting (level global), so options are discoverable.';
+comment on column core.setting_definition.key is 'Setting code, as used in core.company.settings or core.setting.key.';
+comment on column core.setting_definition.level is 'company (a per-company option, in core.company.settings) or global (one value for the installation, in core.setting).';
+comment on column core.setting_definition.data_type is 'Type of the value: text, boolean, integer, numeric, or the referenced table for an id (accounting.account id).';
+comment on column core.setting_definition.description is 'What the setting does, and its default when unset.';
 insert into core.setting_definition (key, data_type, description) values
  ('receivable_account_id', 'accounting.account id', 'Default customer receivable account.'),
  ('payable_account_id', 'accounting.account id', 'Default vendor payable account.'),
@@ -249,6 +253,7 @@ create table core.request_profile (
   created_at timestamptz not null default now()
 );
 comment on table core.request_profile is 'Internal: profile roles (core.request_role) whose column privileges are in place in this database. | flags: internal';
+comment on column core.request_profile.name is 'Name of the profile role (erp_api_ followed by a hash of its column set).';
 
 create function core.request_role(p_fields jsonb default core.field_restrictions()) returns text language plpgsql as $$
 -- the database role a request runs as: erp_api, or a profile role that also holds the restricted columns this user may use
@@ -296,6 +301,8 @@ create table core.access_version (
 );
 insert into core.access_version default values;
 comment on table core.access_version is 'Internal: bumped (in the same transaction) by every change to roles, role grants, user roles, field permissions or user kinds, so cached access never outlives the permissions it was computed from. | flags: internal';
+comment on column core.access_version.one is 'Always true: keeps the table to its single row.';
+comment on column core.access_version.n is 'Counter bumped by every change to roles, role grants, user roles, field permissions or user kinds.';
 
 create table core.access_cache (
   user_id bigint primary key,
@@ -304,6 +311,10 @@ create table core.access_cache (
   db_role text not null
 );
 comment on table core.access_cache is 'Internal: per user, the field restrictions and database role computed by core.user_access for an access_version. | flags: internal';
+comment on column core.access_cache.user_id is 'User the entry is for.';
+comment on column core.access_cache.version is 'core.access_version.n the entry was computed at; when the current version differs the entry is recomputed.';
+comment on column core.access_cache.fields is 'The user''s field restrictions as core.field_restrictions returns them: per entity, the hidden columns and the read-only columns.';
+comment on column core.access_cache.db_role is 'Database role the user''s requests run as: erp_api, or a profile role adding the restricted columns they may use.';
 
 create function core.access_changed() returns trigger language plpgsql as $$
 begin

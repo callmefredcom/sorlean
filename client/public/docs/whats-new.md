@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 23 December 2026 — every column described
+
+- **A description on every business column.** The 2,225 columns that had none now carry a comment written from the code that uses them: what the value means, its unit or currency, what each allowed value stands for, when NULL means something, and what keeps a derived value current. The API contract, the schema explorer and the per-domain specs publish them, so a client or an agent reads the real meaning instead of a description derived from the name. Where the schema declares a column nothing reads yet, the comment says so. Migration `0025`. See [Known limitations](/docs/limitations#schema-documentation).
+
 ## 23 December 2026 — built for agents to find, judge, install and use
 
 - **Agent instructions at the root.** `AGENTS.md` holds the project's rules, what is generated, what a person approves first and the definition of done; `CLAUDE.md` imports it; the docs' base prompt is the same text, and `tools/check_docs.py` keeps them identical. See [Prompts for coding agents](/docs/agent-prompts).

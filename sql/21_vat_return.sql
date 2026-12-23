@@ -66,6 +66,11 @@ comment on column accounting.vat_return_box.sign is 'Multiplies the document amo
 comment on column accounting.vat_return_box.formula is 'Expression over other boxes, written {code}, with + - * / ( ) and greatest/least/abs, e.g. greatest({XX} - {YY}, 0). Boxes are computed in sequence order.';
 comment on column accounting.vat_return_box.rounding is 'cent (2 decimals), unit (nearest whole unit), unit_down (whole unit towards zero), unit_up (whole unit away from zero).';
 comment on column accounting.vat_return_box.export_code is 'Identifier in the electronic format: Intervat GridNumber (BE), HMRC API field (GB).';
+comment on column accounting.vat_return_box.label is 'Wording of the box as the official form prints it, shown next to the amount.';
+comment on column accounting.vat_return_box.section is 'Frame or part of the form the box sits in (e.g. II Outgoing transactions); NULL for internal boxes and forms without frames.';
+comment on column accounting.vat_return_box.sequence is 'Order of the boxes on the form; formula boxes are evaluated in this order, so a formula may only use boxes computed before it.';
+comment on column accounting.vat_return_box.source is 'tags: the sum of posted journal lines carrying one of tags; formula: computed from other boxes (formula required); manual: entered when the return is prepared (p_manual).';
+comment on column accounting.vat_return_box.note is 'Free note for whoever maintains the layout: what the box collects, the official instruction it follows.';
 
 create table accounting.vat_return_check (
   like core._base including all,
@@ -79,6 +84,12 @@ create table accounting.vat_return_check (
   constraint vat_return_check_expression_safe check (expression ~ '^(\s|[0-9.+*/(),<>=-]|\{[A-Za-z0-9_]+\}|greatest|least|abs|and|or|not)*$' and expression !~ '--|/\*')
 );
 comment on table accounting.vat_return_check is 'Consistency rule of a country''s VAT return: a condition over boxes ({code}) that must hold. A failed error blocks accounting.vat_filing_mark_submitted; a failed warning is reported only.';
+comment on column accounting.vat_return_check.country_code is 'ISO 3166-1 alpha-2 code of the country whose return the check belongs to.';
+comment on column accounting.vat_return_check.code is 'Short identifier of the rule, unique per country (e.g. grid_55_base, box_8_within_6), reported with each check result.';
+comment on column accounting.vat_return_check.label is 'What the rule verifies, in words shown with the result (e.g. Grid 55 needs a base in grid 86 or 88).';
+comment on column accounting.vat_return_check.expression is 'Condition over the boxes, written {code}, with numbers, + - * / ( ), comparisons, and, or, not, greatest, least and abs, e.g. {55} = 0 or {86} + {88} > 0. The check passes when it is true.';
+comment on column accounting.vat_return_check.severity is 'error: a failed check blocks accounting.vat_filing_mark_submitted; warning: a failed check is only reported.';
+comment on column accounting.vat_return_check.sequence is 'Order the checks are evaluated and listed in.';
 
 -- ---------------------------------------------------------------------
 -- Filed returns
@@ -123,6 +134,9 @@ comment on column accounting.vat_filing.submitted_at is 'Server set by accountin
 comment on column accounting.vat_filing.accepted_at is 'Server set by accounting.vat_filing_mark_accepted: when the tax authority''s acceptance was recorded.';
 comment on column accounting.vat_filing.reference is 'Server set by accounting.vat_filing_mark_submitted / mark_accepted: receipt or reference given by the tax authority (Intervat receipt, HMRC formBundleNumber ...).';
 comment on column accounting.vat_filing.period_key is 'HMRC period key of the obligation (GB, from GET /organisations/vat/{vrn}/obligations); required for the HMRC export.';
+comment on column accounting.vat_filing.company_id is 'Company filing the return (default: the request''s company); its country picks the layout.';
+comment on column accounting.vat_filing.currency_id is 'Currency of the amounts and of net_due: the company currency, set by accounting.vat_filing_prepare.';
+comment on column accounting.vat_filing.note is 'Free note kept with the return (payment of the VAT due, exchanges with the tax authority ...).';
 create index on accounting.vat_filing (company_id, date_from, date_to);
 
 -- Columns without a default cannot use the [action-only] marker (its guard compares with the default), so the
@@ -358,6 +372,12 @@ create table accounting.vat_prorata (
   check (date_to >= date_from)
 );
 comment on table accounting.vat_prorata is 'A pro rata of deduction run (accounting.vat_prorata_adjust): the period, the deductible percentage, the input VAT it made non-deductible in total and the entry booking the difference with earlier runs. | flags: audited';
+comment on column accounting.vat_prorata.company_id is 'Company the run belongs to (default: the request''s company).';
+comment on column accounting.vat_prorata.date_from is 'First day of the period whose input VAT the run adjusts.';
+comment on column accounting.vat_prorata.date_to is 'Last day of the period (on or after date_from); the entry is dated here, or on the first open day after it.';
+comment on column accounting.vat_prorata.percent is 'Deductible share of the input VAT, 0-100: the pro rata of deduction the run applies (provisional during the year, definitive at year end).';
+comment on column accounting.vat_prorata.non_deductible is 'Input VAT of the period that is not deductible at percent, in total and in company currency; the entry books only the difference with earlier runs inside the period.';
+comment on column accounting.vat_prorata.journal_entry_id is 'Posted entry moving the non-deductible VAT to the cost account (setting vat_non_deductible_account_id); NULL when the run had nothing to book.';
 
 create function accounting.vat_prorata_adjust(p_company_id bigint, p_from date, p_to date, p_percent numeric) returns jsonb
 language plpgsql set app.action = 'on' as $$

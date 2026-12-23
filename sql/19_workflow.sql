@@ -39,6 +39,10 @@ comment on column core.workflow.owner_id is 'Owner of the definition and last-re
 comment on column core.workflow.version is 'Version number within the family; core.workflow_new_version creates the next one and deactivates this one.';
 comment on column core.workflow.family_id is 'First version of this workflow (itself for version 1; server set).';
 comment on column core.workflow.deleted_at is 'When the definition was archived (server set). NULL = live.';
+comment on column core.workflow.name is 'Name of the workflow, shown on its runs and tasks.';
+comment on column core.workflow.description is 'What the workflow does and when, for designers and the people it gives tasks to.';
+comment on column core.workflow.company_id is 'Company the workflow belongs to (default: the request''s company); it starts on that company''s events and records only.';
+comment on column core.workflow.active is 'Whether the workflow starts new runs; core.workflow_new_version deactivates the previous version. Runs already started go on.';
 create unique index on core.workflow (family_id, version);
 create index on core.workflow (entity, trigger_topic) where active;
 
@@ -86,6 +90,13 @@ comment on column core.workflow_step.escalate is 'When overdue, also create a ta
 comment on column core.workflow_step.on_reject is 'Approval rejected: end the run (status rejected) or goto an earlier step (reject_goto_step_id) and redo from there.';
 comment on column core.workflow_step.capture is 'Fields the person fills in when completing the step: [{key, label, data_type, options, required}] with the data types of core.custom_field. Values land in the step run''s result.captured.';
 comment on column core.workflow_step.show_fields is 'Record columns whose values are copied into the task when it is created, so an assignee without access to the record still sees them.';
+comment on column core.workflow_step.workflow_id is 'Workflow the step belongs to.';
+comment on column core.workflow_step.sequence is 'Order of the step within the workflow, lowest first; unique per workflow, and what $result.<sequence> refers to.';
+comment on column core.workflow_step.label is 'Short name of the step, the task''s title together with the workflow name.';
+comment on column core.workflow_step.instructions is 'What the assignee has to do, shown in the task.';
+comment on column core.workflow_step.assignee_role_id is 'For assignee_kind role: the role whose least loaded active holder in the run''s company gets the task.';
+comment on column core.workflow_step.assignee_user_id is 'For assignee_kind user: the user who gets the task.';
+comment on column core.workflow_step.reject_goto_step_id is 'For on_reject goto: the earlier step of the same workflow the run goes back to when the approval is rejected; it and the steps after it are reset and redone.';
 
 create table core.workflow_run (
   like core._base including all,
@@ -108,6 +119,13 @@ comment on column core.workflow_run.version is 'Workflow version the run follows
 comment on column core.workflow_run.current_step_run_id is 'Step run currently active or failed (server set).';
 comment on column core.workflow_run.outcome is 'done, rejected, cancelled or record_deleted once finished (server set).';
 comment on column core.workflow_run.note is 'Reason given when the run was cancelled or rejected.';
+comment on column core.workflow_run.workflow_id is 'Workflow (that version of it) the run follows.';
+comment on column core.workflow_run.entity is 'Table of the record the run is on, as schema.table (the workflow''s entity).';
+comment on column core.workflow_run.entity_id is 'The record the run is on.';
+comment on column core.workflow_run.company_id is 'Company of the run: the workflow''s company.';
+comment on column core.workflow_run.started_by is 'User who started the run (core.workflow_start, or whose action emitted the trigger event): the initiator, whom tasks fall back to. NULL when a job started it.';
+comment on column core.workflow_run.started_at is 'When the run started.';
+comment on column core.workflow_run.finished_at is 'When the run ended (done, rejected or cancelled); NULL while it is running or needs attention.';
 create unique index on core.workflow_run (workflow_id, entity, entity_id) where status in ('running','attention');
 create index on core.workflow_run (entity, entity_id);
 create index on core.workflow_run (status) where status <> 'done';
@@ -138,6 +156,13 @@ comment on column core.workflow_step_run.due_on is 'Due date in working days fro
 comment on column core.workflow_step_run.result is '{outcome, feedback, captured, value, actor, snapshot}: how the step ended, what the person captured, what the action returned (value), the show_fields snapshot taken at activation.';
 comment on column core.workflow_step_run.error_code is 'Problem code of the failure of an automated step (or no_assignee).';
 comment on column core.workflow_step_run.error_hint is 'Error message and hint of the failure.';
+comment on column core.workflow_step_run.run_id is 'Run the step run belongs to.';
+comment on column core.workflow_step_run.step_id is 'Step definition it executes.';
+comment on column core.workflow_step_run.assignee_id is 'User the step''s task was given to (core.workflow_assignee), or who holds its attention task after a failure; reassigning the activity does not change it. NULL before activation and for wait steps.';
+comment on column core.workflow_step_run.started_at is 'When the step became active; NULL while pending, cleared when a rejection sends the run back to it.';
+comment on column core.workflow_step_run.escalated_at is 'When the daily job flagged the task overdue (core.workflow_escalate), so it is flagged once; NULL = not overdue yet.';
+comment on column core.workflow_step_run.done_at is 'When the step was finished (done or skipped); cleared when a rejection sends the run back to it.';
+comment on column core.workflow_step_run.done_by is 'User whose request finished the step: the person completing it, or the one whose action advanced the run; NULL when a job did.';
 alter table core.workflow_run add foreign key (current_step_run_id) references core.workflow_step_run on delete set null;
 create index on core.workflow_step_run (status) where status in ('active','failed');
 

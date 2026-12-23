@@ -46,6 +46,9 @@ comment on column accounting.bank_statement.line_count is 'Number of lines on th
 comment on column accounting.bank_statement.balance_ok is 'True when opening balance + the lines = closing balance; NULL while a balance is missing (server computed).';
 comment on column accounting.bank_statement.state is '[action-only] draft -> confirmed (accounting.bank_statement_confirm, which checks the balance chain).';
 comment on column accounting.bank_statement.confirmed_at is 'When the statement was confirmed (server set).';
+comment on column accounting.bank_statement.company_id is 'Company of the journal (default: the request''s company).';
+comment on column accounting.bank_statement.journal_id is 'Bank or cash journal the statement belongs to; the statements of a journal form a chain of balances.';
+comment on column accounting.bank_statement.file_name is 'Name of the imported file as uploaded (the filename given to accounting.bank_statement_import); NULL when entered by hand.';
 create index on accounting.bank_statement (journal_id, date);
 
 alter table accounting.bank_statement_line add column if not exists statement_id bigint references accounting.bank_statement on delete cascade;

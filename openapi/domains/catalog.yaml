@@ -3653,7 +3653,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Attribute name, e.g. Size or Colour.
         display:
           type: string
           enum:
@@ -3663,7 +3663,9 @@ components:
           - color
           - multi
           - image
-          description: Display.
+          description: 'How a user or shopper picks a value: radio = radio buttons; pills = buttons in a row; select = drop-down;
+            color = colour swatches from the values'' html_color; multi = several values at once; image = one picture per
+            value.'
           default: radio
         variant_policy:
           type: string
@@ -3671,11 +3673,14 @@ components:
           - always
           - dynamic
           - never
-          description: Variant policy.
+          description: always = catalog.generate_variants creates one variant per combination of its values; dynamic = meant
+            for variants created when a combination is first ordered (today only always creates variants); never = no variant,
+            the chosen value is recorded on the order line only.
           default: always
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the attribute among a product''s attributes, in option pickers and in the variant label (Oak
+            · 160 cm): the lowest comes first.'
           default: 10
         company_id:
           type:
@@ -3697,7 +3702,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Attribute name, e.g. Size or Colour.
         display:
           type: string
           enum:
@@ -3707,7 +3712,9 @@ components:
           - color
           - multi
           - image
-          description: Display.
+          description: 'How a user or shopper picks a value: radio = radio buttons; pills = buttons in a row; select = drop-down;
+            color = colour swatches from the values'' html_color; multi = several values at once; image = one picture per
+            value.'
           default: radio
         variant_policy:
           type: string
@@ -3715,11 +3722,14 @@ components:
           - always
           - dynamic
           - never
-          description: Variant policy.
+          description: always = catalog.generate_variants creates one variant per combination of its values; dynamic = meant
+            for variants created when a combination is first ordered (today only always creates variants); never = no variant,
+            the chosen value is recorded on the order line only.
           default: always
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the attribute among a product''s attributes, in option pickers and in the variant label (Oak
+            · 160 cm): the lowest comes first.'
           default: 10
         company_id:
           type:
@@ -3770,19 +3780,20 @@ components:
           type: integer
           format: int64
           x-references: catalog.attribute
-          description: Id of a catalog.attribute row.
+          description: Attribute the value belongs to. Id of a catalog.attribute row.
         name:
           type: string
-          description: Display name / title.
+          description: The value as shown, e.g. Red or XL; unique within its attribute.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the value among the attribute''s values: the lowest comes first.'
           default: 10
         html_color:
           type:
           - string
           - 'null'
-          description: Html color.
+          description: CSS colour of the swatch (#rrggbb or a colour name) when the attribute is displayed as color; NULL
+            = none.
         is_custom:
           type: boolean
           x-label: Free text
@@ -3790,7 +3801,8 @@ components:
           default: false
         default_price_extra:
           type: number
-          description: Default price extra.
+          description: Surcharge proposed as product_option.extra_price when the value is offered on a product, in company
+            currency.
           default: 0
       x-access:
         domain: catalog
@@ -3806,19 +3818,20 @@ components:
           type: integer
           format: int64
           x-references: catalog.attribute
-          description: Id of a catalog.attribute row.
+          description: Attribute the value belongs to. Id of a catalog.attribute row.
         name:
           type: string
-          description: Display name / title.
+          description: The value as shown, e.g. Red or XL; unique within its attribute.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the value among the attribute''s values: the lowest comes first.'
           default: 10
         html_color:
           type:
           - string
           - 'null'
-          description: Html color.
+          description: CSS colour of the swatch (#rrggbb or a colour name) when the attribute is displayed as color; NULL
+            = none.
         is_custom:
           type: boolean
           x-label: Free text
@@ -3826,7 +3839,8 @@ components:
           default: false
         default_price_extra:
           type: number
-          description: Default price extra.
+          description: Surcharge proposed as product_option.extra_price when the value is offered on a product, in company
+            currency.
           default: 0
     CatalogCategory:
       type: object
@@ -3867,28 +3881,33 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Category name as shown in lists and on the product.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Parent category; NULL = a root. Price rules on a category also apply to its subcategories. Id of a
+            catalog.category row.
         costing_method:
           type: string
           enum:
           - standard
           - average
           - fifo
-          description: Costing method.
+          description: 'How the variants'' cost is kept: standard = typed by hand on the variant; average = weighted average
+            recomputed on each receipt; fifo = valuation layers consumed oldest first. Changed only while none of the category''s
+            products is in stock.'
           default: standard
         valuation:
           type: string
           enum:
           - periodic
           - perpetual
-          description: Valuation.
+          description: periodic = stock movements do not post; stock is booked at closing. perpetual = every stock movement
+            posts a journal entry on the company's stock journal and accounts. Changed only while none of the category's products
+            is in stock.
           default: periodic
         removal_strategy:
           type: string
@@ -3898,14 +3917,17 @@ components:
           - fefo
           - closest
           - least_packages
-          description: Removal strategy.
+          description: 'Default order in which stock is reserved for the category''s products, unless the source location
+            has its own: fifo = oldest received first; lifo = newest first; fefo = earliest expiry first; closest and least_packages
+            are accepted but reserve as fifo today.'
           default: fifo
         package_reservation:
           type: string
           enum:
           - full
           - partial
-          description: Package reservation.
+          description: 'How reservation treats a package holding more than is needed: full = the whole package is reserved;
+            partial = only the quantity needed. Not applied by the reservation code yet.'
           default: partial
         company_id:
           type:
@@ -3927,28 +3949,33 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Category name as shown in lists and on the product.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Parent category; NULL = a root. Price rules on a category also apply to its subcategories. Id of a
+            catalog.category row.
         costing_method:
           type: string
           enum:
           - standard
           - average
           - fifo
-          description: Costing method.
+          description: 'How the variants'' cost is kept: standard = typed by hand on the variant; average = weighted average
+            recomputed on each receipt; fifo = valuation layers consumed oldest first. Changed only while none of the category''s
+            products is in stock.'
           default: standard
         valuation:
           type: string
           enum:
           - periodic
           - perpetual
-          description: Valuation.
+          description: periodic = stock movements do not post; stock is booked at closing. perpetual = every stock movement
+            posts a journal entry on the company's stock journal and accounts. Changed only while none of the category's products
+            is in stock.
           default: periodic
         removal_strategy:
           type: string
@@ -3958,14 +3985,17 @@ components:
           - fefo
           - closest
           - least_packages
-          description: Removal strategy.
+          description: 'Default order in which stock is reserved for the category''s products, unless the source location
+            has its own: fifo = oldest received first; lifo = newest first; fefo = earliest expiry first; closest and least_packages
+            are accepted but reserve as fifo today.'
           default: fifo
         package_reservation:
           type: string
           enum:
           - full
           - partial
-          description: Package reservation.
+          description: 'How reservation treats a package holding more than is needed: full = the whole package is reserved;
+            partial = only the quantity needed. Not applied by the reservation code yet.'
           default: partial
         company_id:
           type:
@@ -4014,7 +4044,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the choice group as shown when ordering, e.g. Drink.
         company_id:
           type:
           - integer
@@ -4035,7 +4065,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the choice group as shown when ordering, e.g. Drink.
         company_id:
           type:
           - integer
@@ -4085,15 +4115,15 @@ components:
           type: integer
           format: int64
           x-references: catalog.combo
-          description: Id of a catalog.combo row.
+          description: Choice group the item can be picked from. Id of a catalog.combo row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant offered as this choice. Id of a catalog.variant row.
         extra_price:
           type: number
-          description: Extra price.
+          description: Added to the combo product's price when this choice is picked, in company currency.
           default: 0
       x-access:
         domain: catalog
@@ -4109,15 +4139,15 @@ components:
           type: integer
           format: int64
           x-references: catalog.combo
-          description: Id of a catalog.combo row.
+          description: Choice group the item can be picked from. Id of a catalog.combo row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant offered as this choice. Id of a catalog.variant row.
         extra_price:
           type: number
-          description: Extra price.
+          description: Added to the combo product's price when this choice is picked, in company currency.
           default: 0
     CatalogPriceList:
       type: object
@@ -4158,12 +4188,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Price list name as shown to users and, when selectable online, to shoppers.
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: 'Currency of the list: its fixed prices and computed prices are in it, and orders using the list take
+            it. Id of a core.currency row.'
         company_id:
           type:
           - integer
@@ -4176,23 +4207,24 @@ components:
           type: array
           items:
             type: string
-          description: Country groups.
+          description: Country group codes (core.country.groups, set by the localisation packs) the list is meant for; empty
+            = every country.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among price lists: the lowest comes first.'
           default: 10
         is_selectable_online:
           type: boolean
-          description: True when selectable online.
+          description: Shoppers may switch to this price list in the online shop.
           default: false
         promo_code:
           type:
           - string
           - 'null'
-          description: Promo code.
+          description: Code a shopper types to switch to this price list; NULL = none.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: no longer offered, kept for the orders that used it.'
           default: true
       x-access:
         domain: catalog
@@ -4206,12 +4238,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Price list name as shown to users and, when selectable online, to shoppers.
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: 'Currency of the list: its fixed prices and computed prices are in it, and orders using the list take
+            it. Id of a core.currency row.'
         company_id:
           type:
           - integer
@@ -4224,23 +4257,24 @@ components:
           type: array
           items:
             type: string
-          description: Country groups.
+          description: Country group codes (core.country.groups, set by the localisation packs) the list is meant for; empty
+            = every country.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among price lists: the lowest comes first.'
           default: 10
         is_selectable_online:
           type: boolean
-          description: True when selectable online.
+          description: Shoppers may switch to this price list in the online shop.
           default: false
         promo_code:
           type:
           - string
           - 'null'
-          description: Promo code.
+          description: Code a shopper types to switch to this price list; NULL = none.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: no longer offered, kept for the orders that used it.'
           default: true
     CatalogPriceRule:
       type: object
@@ -4284,35 +4318,38 @@ components:
           type: integer
           format: int64
           x-references: catalog.price_list
-          description: Id of a catalog.price_list row.
+          description: Price list the rule belongs to. Id of a catalog.price_list row.
         product_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the rule applies to (all its variants); NULL = not restricted by product. Id of a catalog.product
+            row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant the rule applies to; NULL = not restricted by variant. Id of a catalog.variant row.
         category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Category (with its subcategories) the rule applies to; NULL = not restricted by category. A rule with
+            no product, variant or category applies to everything. Id of a catalog.category row.
         min_qty:
           type: number
-          description: Min qty.
+          description: Minimum quantity, in the product unit, from which the rule applies; among the matching rules the highest
+            minimum wins.
           default: 0
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Dates the rule applies on; unbounded by default.
           properties:
             from:
               type:
@@ -4330,7 +4367,8 @@ components:
           - fixed
           - discount
           - formula
-          description: Method.
+          description: fixed = the price is fixed_price; discount = percent off the base; formula = base x (1 - percent/100),
+            rounded, plus surcharge, clamped to the margins (discount is computed the same way).
           default: fixed
         base:
           type: string
@@ -4338,7 +4376,8 @@ components:
           - sales_price
           - cost
           - price_list
-          description: Base.
+          description: 'What a discount or formula starts from: sales_price = list price plus variant and option extras; cost
+            = the variant''s cost; price_list = the price under base_price_list_id.'
           default: sales_price
         base_price_list_id:
           type:
@@ -4346,35 +4385,37 @@ components:
           - 'null'
           format: int64
           x-references: catalog.price_list
-          description: Id of a catalog.price_list row.
+          description: Price list the base price is taken from when base = price_list. Id of a catalog.price_list row.
         fixed_price:
           type:
           - number
           - 'null'
-          description: Fixed price.
+          description: Unit price when method = fixed, in the list's currency; NULL otherwise.
         percent:
           type: number
-          description: Percent.
+          description: Discount off the base, 0-100 (negative = markup).
           default: 0
         surcharge:
           type: number
-          description: Surcharge.
+          description: Amount added after rounding, in the list's currency (negative = deducted).
           default: 0
         rounding:
           type:
           - number
           - 'null'
-          description: Rounding.
+          description: Multiple the discounted base is rounded to before the surcharge, e.g. 0.05 or 1; NULL or 0 = no rounding.
         min_margin:
           type:
           - number
           - 'null'
-          description: Min margin.
+          description: 'Lowest allowed margin over the variant''s cost, in the list''s currency: the price is raised to cost
+            + min_margin. NULL = no floor.'
         max_margin:
           type:
           - number
           - 'null'
-          description: Max margin.
+          description: 'Highest allowed margin over the variant''s cost, in the list''s currency: the price is capped at cost
+            + max_margin. NULL = no cap.'
       x-access:
         domain: catalog
         read: read
@@ -4389,35 +4430,38 @@ components:
           type: integer
           format: int64
           x-references: catalog.price_list
-          description: Id of a catalog.price_list row.
+          description: Price list the rule belongs to. Id of a catalog.price_list row.
         product_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the rule applies to (all its variants); NULL = not restricted by product. Id of a catalog.product
+            row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant the rule applies to; NULL = not restricted by variant. Id of a catalog.variant row.
         category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Category (with its subcategories) the rule applies to; NULL = not restricted by category. A rule with
+            no product, variant or category applies to everything. Id of a catalog.category row.
         min_qty:
           type: number
-          description: Min qty.
+          description: Minimum quantity, in the product unit, from which the rule applies; among the matching rules the highest
+            minimum wins.
           default: 0
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Dates the rule applies on; unbounded by default.
           properties:
             from:
               type:
@@ -4435,7 +4479,8 @@ components:
           - fixed
           - discount
           - formula
-          description: Method.
+          description: fixed = the price is fixed_price; discount = percent off the base; formula = base x (1 - percent/100),
+            rounded, plus surcharge, clamped to the margins (discount is computed the same way).
           default: fixed
         base:
           type: string
@@ -4443,7 +4488,8 @@ components:
           - sales_price
           - cost
           - price_list
-          description: Base.
+          description: 'What a discount or formula starts from: sales_price = list price plus variant and option extras; cost
+            = the variant''s cost; price_list = the price under base_price_list_id.'
           default: sales_price
         base_price_list_id:
           type:
@@ -4451,35 +4497,37 @@ components:
           - 'null'
           format: int64
           x-references: catalog.price_list
-          description: Id of a catalog.price_list row.
+          description: Price list the base price is taken from when base = price_list. Id of a catalog.price_list row.
         fixed_price:
           type:
           - number
           - 'null'
-          description: Fixed price.
+          description: Unit price when method = fixed, in the list's currency; NULL otherwise.
         percent:
           type: number
-          description: Percent.
+          description: Discount off the base, 0-100 (negative = markup).
           default: 0
         surcharge:
           type: number
-          description: Surcharge.
+          description: Amount added after rounding, in the list's currency (negative = deducted).
           default: 0
         rounding:
           type:
           - number
           - 'null'
-          description: Rounding.
+          description: Multiple the discounted base is rounded to before the surcharge, e.g. 0.05 or 1; NULL or 0 = no rounding.
         min_margin:
           type:
           - number
           - 'null'
-          description: Min margin.
+          description: 'Lowest allowed margin over the variant''s cost, in the list''s currency: the price is raised to cost
+            + min_margin. NULL = no floor.'
         max_margin:
           type:
           - number
           - 'null'
-          description: Max margin.
+          description: 'Highest allowed margin over the variant''s cost, in the list''s currency: the price is capped at cost
+            + max_margin. NULL = no cap.'
     CatalogProduct:
       type: object
       description: Sellable/purchasable item as presented to users; stock and pricing details live on its variants.
@@ -4519,7 +4567,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Product name as shown to users; the default line description on orders and invoices.
         kind:
           type: string
           enum:
@@ -4538,7 +4586,8 @@ components:
           - none
           - lot
           - serial
-          description: Tracking.
+          description: none = quantities only; lot = each receipt or production gets a lot number; serial = every unit has
+            its own serial number.
           default: none
         category_id:
           type:
@@ -4546,67 +4595,71 @@ components:
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Internal category giving the costing method, valuation, removal strategy and default accounts; NULL
+            = standard cost, periodic valuation, company accounts. Id of a catalog.category row.
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: 'Unit of measure the product is counted in: quantities on stock levels, sales_price and the variants''
+            cost are per this unit. Id of a core.unit row.'
         purchase_unit_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit proposed on purchase order lines (a box, a pallet); NULL = unit_id. Id of a core.unit row.
         sales_price:
           type: number
-          description: Sales price.
+          description: List price per product unit in company currency; catalog.price starts from it (plus variant and option
+            extras) before price list rules.
           default: 0
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Internal description for staff; not printed on documents.
         sales_description:
           type:
           - string
           - 'null'
-          description: Sales description.
+          description: Text appended to the line description on quotes, sales orders and invoices.
         purchase_description:
           type:
           - string
           - 'null'
-          description: Purchase description.
+          description: Text appended to the line description on purchase orders and vendor bills.
         can_sell:
           type: boolean
-          description: Can sell.
+          description: May be put on quotes, sales orders and tickets.
           default: true
         can_purchase:
           type: boolean
-          description: Can purchase.
+          description: May be put on purchase orders and vendor bills.
           default: true
         can_expense:
           type: boolean
-          description: Can expense.
+          description: Employees may claim it on expense reports.
           default: false
         can_rent:
           type: boolean
-          description: Can rent.
+          description: May be rented out rather than sold.
           default: false
         invoicing_basis:
           type: string
           enum:
           - order
           - delivery
-          description: Invoicing basis.
+          description: 'What a sale of it invoices: order = the ordered quantity as soon as the order is confirmed; delivery
+            = the quantity delivered so far (for a service: the timesheets).'
           default: order
         billing_basis:
           type: string
           enum:
           - purchase
           - receipt
-          description: Billing basis.
+          description: 'What a purchase of it bills: purchase = the ordered quantity; receipt = the quantity received so far.'
           default: receipt
         service_creates:
           type: string
@@ -4622,33 +4675,36 @@ components:
           default: nothing
         delivery_lead_days:
           type: number
-          description: Delivery lead days.
+          description: Days between order and promised delivery; the default lead time of a sales order line (0 = not set
+            on the line).
           default: 0
         weight:
           type:
           - number
           - 'null'
-          description: Weight.
+          description: Weight of one product unit (same unit as the carriers' rate rules; kg in the demo); summed for shipping
+            prices and landed-cost allocation. A variant's own weight overrides it.
         volume:
           type:
           - number
           - 'null'
-          description: Volume.
+          description: Volume of one product unit (same unit as the carriers' rate rules); summed for shipping prices and
+            landed-cost allocation. A variant's own volume overrides it.
         hs_code:
           type:
           - string
           - 'null'
-          description: Hs code.
+          description: Harmonised System (customs tariff) code printed on export documents. NULL = not classified.
         country_of_origin_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of manufacture declared to customs. Id of a core.country row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Display order among products in lists and on the till: the lowest comes first.'
           default: 10
         is_pos_available:
           type: boolean
@@ -4665,23 +4721,23 @@ components:
           description: Screen categories under which the product appears on the till (pos.category).
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Shown in the online shop (together with can_sell and active).
           default: false
         web_description:
           type:
           - string
           - 'null'
-          description: Web description.
+          description: Description shown on the product's shop page.
         web_slug:
           type:
           - string
           - 'null'
-          description: Web slug.
+          description: URL slug of the product's shop page (/shop/<slug>); NULL = its id is used.
         ribbon:
           type:
           - string
           - 'null'
-          description: Ribbon.
+          description: Short badge shown on the product's shop card, e.g. New or Sale; NULL = none.
         company_id:
           type:
           - integer
@@ -4696,10 +4752,10 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Product manager responsible for it. Id of a core.app_user row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: hidden from lists and no longer offered, kept for history.'
           default: true
         deleted_at:
           type:
@@ -4730,15 +4786,15 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: The combo product (kind = combo) made of the choice groups. Id of a catalog.product row.
         combo_id:
           type: integer
           format: int64
           x-references: catalog.combo
-          description: Id of a catalog.combo row.
+          description: A choice group the buyer picks one item from. Id of a catalog.combo row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the choice groups when ordering the combo: the lowest comes first.'
           default: 10
       x-access:
         domain: catalog
@@ -4752,15 +4808,15 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: The combo product (kind = combo) made of the choice groups. Id of a catalog.product row.
         combo_id:
           type: integer
           format: int64
           x-references: catalog.combo
-          description: Id of a catalog.combo row.
+          description: A choice group the buyer picks one item from. Id of a catalog.combo row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the choice groups when ordering the combo: the lowest comes first.'
           default: 10
     CatalogProductImage:
       type: object
@@ -4855,7 +4911,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Product name as shown to users; the default line description on orders and invoices.
         kind:
           type: string
           enum:
@@ -4874,7 +4930,8 @@ components:
           - none
           - lot
           - serial
-          description: Tracking.
+          description: none = quantities only; lot = each receipt or production gets a lot number; serial = every unit has
+            its own serial number.
           default: none
         category_id:
           type:
@@ -4882,67 +4939,71 @@ components:
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Internal category giving the costing method, valuation, removal strategy and default accounts; NULL
+            = standard cost, periodic valuation, company accounts. Id of a catalog.category row.
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: 'Unit of measure the product is counted in: quantities on stock levels, sales_price and the variants''
+            cost are per this unit. Id of a core.unit row.'
         purchase_unit_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit proposed on purchase order lines (a box, a pallet); NULL = unit_id. Id of a core.unit row.
         sales_price:
           type: number
-          description: Sales price.
+          description: List price per product unit in company currency; catalog.price starts from it (plus variant and option
+            extras) before price list rules.
           default: 0
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Internal description for staff; not printed on documents.
         sales_description:
           type:
           - string
           - 'null'
-          description: Sales description.
+          description: Text appended to the line description on quotes, sales orders and invoices.
         purchase_description:
           type:
           - string
           - 'null'
-          description: Purchase description.
+          description: Text appended to the line description on purchase orders and vendor bills.
         can_sell:
           type: boolean
-          description: Can sell.
+          description: May be put on quotes, sales orders and tickets.
           default: true
         can_purchase:
           type: boolean
-          description: Can purchase.
+          description: May be put on purchase orders and vendor bills.
           default: true
         can_expense:
           type: boolean
-          description: Can expense.
+          description: Employees may claim it on expense reports.
           default: false
         can_rent:
           type: boolean
-          description: Can rent.
+          description: May be rented out rather than sold.
           default: false
         invoicing_basis:
           type: string
           enum:
           - order
           - delivery
-          description: Invoicing basis.
+          description: 'What a sale of it invoices: order = the ordered quantity as soon as the order is confirmed; delivery
+            = the quantity delivered so far (for a service: the timesheets).'
           default: order
         billing_basis:
           type: string
           enum:
           - purchase
           - receipt
-          description: Billing basis.
+          description: 'What a purchase of it bills: purchase = the ordered quantity; receipt = the quantity received so far.'
           default: receipt
         service_creates:
           type: string
@@ -4958,33 +5019,36 @@ components:
           default: nothing
         delivery_lead_days:
           type: number
-          description: Delivery lead days.
+          description: Days between order and promised delivery; the default lead time of a sales order line (0 = not set
+            on the line).
           default: 0
         weight:
           type:
           - number
           - 'null'
-          description: Weight.
+          description: Weight of one product unit (same unit as the carriers' rate rules; kg in the demo); summed for shipping
+            prices and landed-cost allocation. A variant's own weight overrides it.
         volume:
           type:
           - number
           - 'null'
-          description: Volume.
+          description: Volume of one product unit (same unit as the carriers' rate rules); summed for shipping prices and
+            landed-cost allocation. A variant's own volume overrides it.
         hs_code:
           type:
           - string
           - 'null'
-          description: Hs code.
+          description: Harmonised System (customs tariff) code printed on export documents. NULL = not classified.
         country_of_origin_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of manufacture declared to customs. Id of a core.country row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Display order among products in lists and on the till: the lowest comes first.'
           default: 10
         is_pos_available:
           type: boolean
@@ -5001,23 +5065,23 @@ components:
           description: Screen categories under which the product appears on the till (pos.category).
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Shown in the online shop (together with can_sell and active).
           default: false
         web_description:
           type:
           - string
           - 'null'
-          description: Web description.
+          description: Description shown on the product's shop page.
         web_slug:
           type:
           - string
           - 'null'
-          description: Web slug.
+          description: URL slug of the product's shop page (/shop/<slug>); NULL = its id is used.
         ribbon:
           type:
           - string
           - 'null'
-          description: Ribbon.
+          description: Short badge shown on the product's shop card, e.g. New or Sale; NULL = none.
         company_id:
           type:
           - integer
@@ -5032,10 +5096,10 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Product manager responsible for it. Id of a core.app_user row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: hidden from lists and no longer offered, kept for history.'
           default: true
     CatalogProductOption:
       type: object
@@ -5078,22 +5142,23 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product offering the value. Id of a catalog.product row.
         attribute_value_id:
           type: integer
           format: int64
           x-references: catalog.attribute_value
-          description: Id of a catalog.attribute_value row.
+          description: Attribute value offered on the product. Id of a catalog.attribute_value row.
         extra_price:
           type: number
-          description: Extra price.
+          description: Added by catalog.price to the price of every variant having this value, in company currency.
           default: 0
         excluded_with:
           type: array
           items:
             type: integer
             format: int64
-          description: Excluded with.
+          description: Attribute values (catalog.attribute_value) that cannot be chosen together with this one on this product;
+            empty = compatible with all. Not applied by catalog.generate_variants.
       x-access:
         domain: catalog
         read: read
@@ -5108,22 +5173,23 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product offering the value. Id of a catalog.product row.
         attribute_value_id:
           type: integer
           format: int64
           x-references: catalog.attribute_value
-          description: Id of a catalog.attribute_value row.
+          description: Attribute value offered on the product. Id of a catalog.attribute_value row.
         extra_price:
           type: number
-          description: Extra price.
+          description: Added by catalog.price to the price of every variant having this value, in company currency.
           default: 0
         excluded_with:
           type: array
           items:
             type: integer
             format: int64
-          description: Excluded with.
+          description: Attribute values (catalog.attribute_value) that cannot be chosen together with this one on this product;
+            empty = compatible with all. Not applied by catalog.generate_variants.
     CatalogProductUnit:
       type: object
       description: Additional unit or packaging a product may be sold/bought in (box of 6, pallet) with its own barcode.
@@ -5165,31 +5231,32 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the unit or packaging is for. Id of a catalog.product row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant the packaging is for; NULL = every variant of the product. Id of a catalog.variant row.
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: The unit or packaging (core.unit, e.g. Box of 6) convertible to the product unit. Id of a core.unit
+            row.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: 'Barcode on the packaging: scanning it means one of this unit. Unique across packagings.'
         can_sell:
           type: boolean
-          description: Can sell.
+          description: Offered as a unit on sales order lines.
           default: true
         can_purchase:
           type: boolean
-          description: Can purchase.
+          description: Offered as a unit on purchase order lines.
           default: true
       x-access:
         domain: catalog
@@ -5205,31 +5272,32 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the unit or packaging is for. Id of a catalog.product row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant the packaging is for; NULL = every variant of the product. Id of a catalog.variant row.
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: The unit or packaging (core.unit, e.g. Box of 6) convertible to the product unit. Id of a core.unit
+            row.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: 'Barcode on the packaging: scanning it means one of this unit. Unique across packagings.'
         can_sell:
           type: boolean
-          description: Can sell.
+          description: Offered as a unit on sales order lines.
           default: true
         can_purchase:
           type: boolean
-          description: Can purchase.
+          description: Offered as a unit on purchase order lines.
           default: true
     CatalogSupplierPrice:
       type: object
@@ -5273,29 +5341,30 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor selling the product. Id of a core.party row.
         product_id:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the vendor sells. Id of a catalog.product row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant the price is for; NULL = every variant of the product (a variant-specific entry wins). Id of
+            a catalog.variant row.
         supplier_sku:
           type:
           - string
           - 'null'
-          description: Supplier sku.
+          description: The vendor's own product reference, printed on purchase order lines instead of our SKU.
         supplier_name:
           type:
           - string
           - 'null'
-          description: Supplier name.
+          description: The vendor's own product name, printed on purchase order lines instead of ours.
         min_qty:
           type: number
           description: Minimum quantity (product unit) from which this price applies.
@@ -5306,20 +5375,21 @@ components:
           default: 0
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: Percent off price, 0-100, applied when the purchase line is priced.
           default: 0
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of price; converted to the purchase order's currency on the order date. Id of a core.currency
+            row.
         lead_days:
           type: integer
-          description: Lead days.
+          description: Days between ordering and the planned receipt; sets the purchase line's planned date.
           default: 1
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Dates the entry applies on; unbounded by default.
           properties:
             from:
               type:
@@ -5333,7 +5403,7 @@ components:
               format: date
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among the product''s vendors: the lowest is the default vendor.'
           default: 10
         company_id:
           type:
@@ -5357,29 +5427,30 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor selling the product. Id of a core.party row.
         product_id:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the vendor sells. Id of a catalog.product row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant the price is for; NULL = every variant of the product (a variant-specific entry wins). Id of
+            a catalog.variant row.
         supplier_sku:
           type:
           - string
           - 'null'
-          description: Supplier sku.
+          description: The vendor's own product reference, printed on purchase order lines instead of our SKU.
         supplier_name:
           type:
           - string
           - 'null'
-          description: Supplier name.
+          description: The vendor's own product name, printed on purchase order lines instead of ours.
         min_qty:
           type: number
           description: Minimum quantity (product unit) from which this price applies.
@@ -5390,20 +5461,21 @@ components:
           default: 0
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: Percent off price, 0-100, applied when the purchase line is priced.
           default: 0
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of price; converted to the purchase order's currency on the order date. Id of a core.currency
+            row.
         lead_days:
           type: integer
-          description: Lead days.
+          description: Days between ordering and the planned receipt; sets the purchase line's planned date.
           default: 1
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Dates the entry applies on; unbounded by default.
           properties:
             from:
               type:
@@ -5417,7 +5489,7 @@ components:
               format: date
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among the product''s vendors: the lowest is the default vendor.'
           default: 10
         company_id:
           type:
@@ -5469,17 +5541,18 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the variant belongs to. Id of a catalog.product row.
         sku:
           type:
           - string
           - 'null'
-          description: Sku.
+          description: Internal reference (stock-keeping unit code) printed on documents when the vendor has none.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Barcode scanned at the till and in the warehouse; unique across all variants. Packaging barcodes live
+            in catalog.product_unit.
         cost:
           type: number
           description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO
@@ -5487,25 +5560,27 @@ components:
           default: 0
         extra_price:
           type: number
-          description: Extra price.
+          description: Amount added to the product's sales_price for this variant, in company currency, on top of the option
+            extras of its attribute values.
           default: 0
         weight:
           type:
           - number
           - 'null'
-          description: Weight.
+          description: Weight of one product unit of this variant; NULL = the product's weight.
         volume:
           type:
           - number
           - 'null'
-          description: Volume.
+          description: Volume of one product unit of this variant; NULL = the product's volume.
         combination:
           type: string
           description: Sorted comma-separated attribute value ids; empty for a single-variant product.
           default: ''
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = no longer offered (the placeholder variant is retired once real combinations are generated);
+            kept for history.
           default: true
       x-access:
         domain: catalog
@@ -5519,12 +5594,13 @@ components:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: The variant. Id of a catalog.variant row.
         attribute_value_id:
           type: integer
           format: int64
           x-references: catalog.attribute_value
-          description: Id of a catalog.attribute_value row.
+          description: One of the attribute values that make up the variant; together they form its combination. Id of a catalog.attribute_value
+            row.
       x-access:
         domain: catalog
         read: read
@@ -5537,12 +5613,13 @@ components:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: The variant. Id of a catalog.variant row.
         attribute_value_id:
           type: integer
           format: int64
           x-references: catalog.attribute_value
-          description: Id of a catalog.attribute_value row.
+          description: One of the attribute values that make up the variant; together they form its combination. Id of a catalog.attribute_value
+            row.
     CatalogVariantInput:
       type: object
       description: Writable fields of catalog.variant.
@@ -5553,17 +5630,18 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the variant belongs to. Id of a catalog.product row.
         sku:
           type:
           - string
           - 'null'
-          description: Sku.
+          description: Internal reference (stock-keeping unit code) printed on documents when the vendor has none.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Barcode scanned at the till and in the warehouse; unique across all variants. Packaging barcodes live
+            in catalog.product_unit.
         cost:
           type: number
           description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO
@@ -5571,25 +5649,27 @@ components:
           default: 0
         extra_price:
           type: number
-          description: Extra price.
+          description: Amount added to the product's sales_price for this variant, in company currency, on top of the option
+            extras of its attribute values.
           default: 0
         weight:
           type:
           - number
           - 'null'
-          description: Weight.
+          description: Weight of one product unit of this variant; NULL = the product's weight.
         volume:
           type:
           - number
           - 'null'
-          description: Volume.
+          description: Volume of one product unit of this variant; NULL = the product's volume.
         combination:
           type: string
           description: Sorted comma-separated attribute value ids; empty for a single-variant product.
           default: ''
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = no longer offered (the placeholder variant is retired once real combinations are generated);
+            kept for history.
           default: true
   parameters:
     Id:

@@ -126,6 +126,11 @@ comment on column core.webhook_delivery.attempts is 'Attempts made so far (serve
 comment on column core.webhook_delivery.next_attempt_at is 'When it is tried next; while delivering, when the worker''s hold on it lapses (server set).';
 comment on column core.webhook_delivery.last_status_code is 'HTTP status of the last attempt; empty when the endpoint could not be reached (server set).';
 comment on column core.webhook_delivery.history is 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).';
+comment on column core.webhook_delivery.webhook_id is 'Webhook the event is delivered to.';
+comment on column core.webhook_delivery.event_id is 'Event delivered.';
+comment on column core.webhook_delivery.company_id is 'Company of the event, so the delivery is seen with that company''s rows.';
+comment on column core.webhook_delivery.delivered_at is 'When the endpoint accepted it (a 2xx answer); NULL until then.';
+comment on column core.webhook_delivery.last_error is 'Error of the last attempt (connection failure, or the first 500 characters of the response); empty after a success.';
 create index on core.webhook_delivery (next_attempt_at) where status in ('pending', 'delivering');
 create index on core.webhook_delivery (webhook_id, status);
 

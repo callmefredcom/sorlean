@@ -17,6 +17,15 @@ create table pos.payment_method (
   active     boolean not null default true
 );
 comment on table pos.payment_method is 'Way of paying at the register: cash, card terminal, customer account (pay_later), online. journal_id receives the money.';
+comment on column pos.payment_method.company_id is 'Company whose registers offer this way of paying.';
+comment on column pos.payment_method.name is 'Name shown on the till and on the receipt (Cash, Card, Customer account ...).';
+comment on column pos.payment_method.kind is '''cash'' = money in the drawer, gives the change and is counted at closing; ''bank'' = card terminal or other bank-settled payment; ''pay_later'' = put on the customer''s account, so the ticket needs a customer; ''online'' = paid through an online payment provider.';
+comment on column pos.payment_method.journal_id is 'Journal that receives the money: its default account takes the takings at session close and settles invoiced tickets. A cash journal needs profit and loss accounts for cash differences. Not needed for pay_later, which goes to the customer''s receivable account.';
+comment on column pos.payment_method.terminal is 'Card terminal integration this method drives, when the till talks to one (its provider or model code); NULL = the cashier types the amount.';
+comment on column pos.payment_method.terminal_config is 'Connection settings of that terminal (address, merchant id, keys), in the form the integration expects; {} = none.';
+comment on column pos.payment_method.split_transactions is 'Whether each payment made with this method is settled as its own transaction with the terminal or provider, instead of one amount per ticket.';
+comment on column pos.payment_method.sequence is 'Order of the methods on the till (lowest first); the first cash method in that order returns the change and books cash differences.';
+comment on column pos.payment_method.active is 'An inactive method is no longer offered on the till; its past payments are kept.';
 
 create table pos.category (
   like core._base including all,
@@ -27,6 +36,11 @@ create table pos.category (
   available_hours numrange
 );
 comment on table pos.category is 'Product category shown on the POS screen (catalog.product.pos_category_ids).';
+comment on column pos.category.name is 'Label of the chip on the till (Coffee, Pastries, Gifts ...).';
+comment on column pos.category.parent_id is 'Category this one is filed under, for a hierarchy of chips; NULL = top level.';
+comment on column pos.category.sequence is 'Order of the chips on the till (lowest first).';
+comment on column pos.category.color is 'Colour of the chip and of its product tiles, as an index in the till''s palette; 0 = the default colour.';
+comment on column pos.category.available_hours is 'Hours of the day during which the category is sold, as a range of hours (7 to 11.5 for a breakfast menu); NULL = all day.';
 
 create table pos.register (
   like core._base including all,
@@ -48,6 +62,20 @@ create table pos.register (
 );
 comment on table pos.register is 'A register / shop: its warehouse, price list, payment methods and behaviour options (settings: tips, presets, printers, cash rounding, bills & coins ...).';
 comment on column pos.register.is_restaurant is 'Tables, courses and kitchen tickets on the till. [label: Restaurant mode]';
+comment on column pos.register.company_id is 'Company the register sells for; its sessions and tickets belong to it.';
+comment on column pos.register.name is 'Name of the register or shop, shown in the overview and as the receipt heading when there is no receipt_header.';
+comment on column pos.register.warehouse_id is 'Warehouse the goods leave when a ticket is paid (and return to on a refund); NULL = nothing moves in stock.';
+comment on column pos.register.price_list_id is 'Price list the till prices with, which also gives the ticket currency; NULL = list prices in the company currency.';
+comment on column pos.register.sale_journal_id is 'Sales journal of the session close entries and of invoiced tickets; NULL = the company''s default sales journal.';
+comment on column pos.register.payment_method_ids is 'Payment methods offered on this till; the first cash one (by sequence) returns the change.';
+comment on column pos.register.team_id is 'Sales team the register''s sales are reported under.';
+comment on column pos.register.default_party_id is 'Customer to use for tickets on which the cashier names none (a walk-in customer party); NULL = such tickets stay anonymous.';
+comment on column pos.register.tax_regime_id is 'Tax regime that picks the default taxes of the lines; NULL = the company''s default regime.';
+comment on column pos.register.self_order_mode is 'How customers order by themselves: ''none'' = the cashier takes every order; ''qr_menu'' = a QR code shows the menu, the order is taken at the counter; ''mobile'' = customers order and pay from their phone; ''kiosk'' = a self-service screen takes the order.';
+comment on column pos.register.receipt_header is 'Text printed at the top of the receipt (shop name, address, VAT number); NULL = the register''s name.';
+comment on column pos.register.receipt_footer is 'Text printed at the bottom of the receipt (thanks, return policy); NULL = nothing.';
+comment on column pos.register.settings is 'Behaviour options of the till: tips (true/false), cash_rounding (0.05), bills (the notes the till suggests for cash, default 5, 10, 20, 50, 100), print_receipt, presets, printers.';
+comment on column pos.register.active is 'An inactive register cannot open a session; it is kept for its history.';
 
 create table pos.session (
   like core._base including all,
@@ -71,6 +99,14 @@ comment on column pos.session.cash_opening is '[action-only] Cash counted in the
 comment on column pos.session.cash_closing_counted is '[action-only] Cash counted in the drawer at closing (pos.session_close).';
 comment on column pos.session.cash_closing_expected is '[action-only] Cash the drawer should hold at closing: the opening count plus the cash payments (pos.session_close).';
 comment on column pos.session.journal_entry_id is '[action-only] The entry that posted the session (pos.session_close).';
+comment on column pos.session.company_id is 'Company of the register, set when the session is opened; copied to its tickets.';
+comment on column pos.session.register_id is 'Register the shift is on; only one session per register can be open.';
+comment on column pos.session.name is 'Session number (POS/ sequence), given when the session is opened.';
+comment on column pos.session.user_id is 'Cashier who opened the session.';
+comment on column pos.session.opened_at is 'When the session was opened.';
+comment on column pos.session.closed_at is 'When the session was closed; NULL while it is open.';
+comment on column pos.session.opening_note is 'Cashier''s remark at opening (who counted the float, anything unusual).';
+comment on column pos.session.closing_note is 'Cashier''s remark at closing, e.g. the reason for a cash difference.';
 create unique index session_one_open on pos.session (register_id) where state <> 'closed';
 
 create table pos.floor (
@@ -81,6 +117,10 @@ create table pos.floor (
   background text
 );
 comment on table pos.floor is 'Restaurant room layout.';
+comment on column pos.floor.register_id is 'Restaurant register the floor plan belongs to; deleted with it.';
+comment on column pos.floor.name is 'Name of the room or area (Main room, Terrace).';
+comment on column pos.floor.sequence is 'Order of the floors on the till (lowest first).';
+comment on column pos.floor.background is 'Background drawn behind the tables on the plan: a colour or the address of an image; NULL = plain.';
 
 create table pos.dining_table (
   like core._base including all,
@@ -92,6 +132,12 @@ create table pos.dining_table (
   active   boolean not null default true
 );
 comment on table pos.dining_table is 'Table of a restaurant floor (layout = position and size on the plan).';
+comment on column pos.dining_table.floor_id is 'Floor the table stands on; deleted with it.';
+comment on column pos.dining_table.name is 'Number or name of the table as the staff call it.';
+comment on column pos.dining_table.seats is 'Number of covers the table seats; the usual number of guests of its tickets.';
+comment on column pos.dining_table.shape is 'How the table is drawn on the plan: ''square'' or ''round''.';
+comment on column pos.dining_table.layout is 'Position and size of the table on the floor plan, as {x, y, width, height} in plan units; {} = not placed yet.';
+comment on column pos.dining_table.active is 'An inactive table is hidden from the plan but kept for the tickets it served.';
 
 create table pos.sale (
   like core._base including all,
@@ -127,6 +173,30 @@ comment on table pos.sale is 'A POS ticket. uuid is generated by the client so t
 comment on column pos.sale.state is '[action-only] draft -> paid (pos.sale_pay) -> done (session closed or invoiced), or cancelled.';
 comment on column pos.sale.gross_total is 'Total including tax (server computed).';
 comment on column pos.sale.paid_amount is 'Sum of payments (server computed).';
+comment on column pos.sale.company_id is 'Company of the session''s register, set from the session when the ticket is created.';
+comment on column pos.sale.session_id is 'Cashier session the ticket was rung up in; it must be open.';
+comment on column pos.sale.uuid is 'Identifier made by the till, so that a ticket pushed twice (pos.sale_sync) is stored once.';
+comment on column pos.sale.name is 'Ticket number, numbered per register (POS<register>/ sequence) when the ticket is created.';
+comment on column pos.sale.ordered_at is 'When the order was taken; an offline till sends its own time when it syncs later.';
+comment on column pos.sale.party_id is 'Customer, when known: needed to pay on account or to invoice the ticket; NULL = anonymous sale.';
+comment on column pos.sale.user_id is 'Cashier who rang up the ticket.';
+comment on column pos.sale.employee_id is 'Employee who served the ticket (the waiter), when that is not the signed-in cashier.';
+comment on column pos.sale.price_list_id is 'Price list the lines are priced with; the register''s unless the till says otherwise.';
+comment on column pos.sale.tax_regime_id is 'Tax regime that picks the lines'' default taxes; the register''s unless the till says otherwise.';
+comment on column pos.sale.currency_id is 'Currency of the amounts: the price list''s, else the company''s.';
+comment on column pos.sale.net_total is 'Sum of the lines before tax, in the ticket currency. Kept current by the database from the lines.';
+comment on column pos.sale.tax_total is 'Total tax of the lines, in the ticket currency. Kept current by the database from the lines.';
+comment on column pos.sale.tip_amount is 'Tip left by the customer, in the ticket currency; added to the total including tax and booked as tip income at session close.';
+comment on column pos.sale.to_invoice is 'Whether paying the ticket also creates and settles a customer invoice (needs a customer); otherwise the ticket is part of the session''s summarised entry.';
+comment on column pos.sale.invoice_id is 'Customer invoice (or credit note for a refund) created when a ticket to invoice was paid; set by the action.';
+comment on column pos.sale.table_id is 'Restaurant table the ticket is served at.';
+comment on column pos.sale.guests is 'Number of covers at the table.';
+comment on column pos.sale.service is 'How the order is served: ''counter'' = handed over at the counter; ''dine_in'' = eaten at a table; ''takeaway'' = packed to go; ''delivery'' = delivered to the customer.';
+comment on column pos.sale.source is 'Where the order was taken: ''pos'' = the cashier''s till; ''mobile'' = the customer''s phone; ''kiosk'' = a self-service screen; ''web'' = the website.';
+comment on column pos.sale.refund_of_id is 'For a refund ticket: the paid ticket whose goods come back (pos.sale_refund).';
+comment on column pos.sale.tracking_number is 'Short order number given to the customer to follow a takeaway or delivery order (called out or shown on a pick-up screen); NULL = none.';
+comment on column pos.sale.note is 'Remark on the ticket (gift wrapping, allergy); the reason of a cancellation is appended to it.';
+comment on column pos.sale.transfer_id is 'Stock transfer that moved the goods out when the ticket was paid, or back in for a refund; set by the action. NULL when nothing moved in stock.';
 create index on pos.sale (session_id);
 create index on pos.sale (party_id);
 
@@ -153,6 +223,19 @@ comment on table pos.sale_line is 'Line of a POS ticket. unit_price and tax_ids 
 comment on column pos.sale_line.is_reward is 'The line was added by a loyalty or promotion reward. [label: Reward line]';
 comment on column pos.sale_line.net_amount is 'Amount before tax (server computed).';
 comment on column pos.sale_line.gross_amount is 'Amount including tax (server computed).';
+comment on column pos.sale_line.sale_id is 'Ticket the line is on; deleted with it.';
+comment on column pos.sale_line.variant_id is 'Product variant sold.';
+comment on column pos.sale_line.name is 'Description printed on the receipt; the product name unless given.';
+comment on column pos.sale_line.quantity is 'Quantity sold, in the product''s unit; negative only on a refund line.';
+comment on column pos.sale_line.unit_price is 'Unit price before tax and discount, in the ticket currency; filled in by a trigger from the ticket''s price list for the quantity when not given.';
+comment on column pos.sale_line.discount is 'Discount on the line, as a percentage of the unit price (0-100).';
+comment on column pos.sale_line.tax_ids is 'Taxes applied to the line; filled in by a trigger from the product and the ticket''s tax regime when not given.';
+comment on column pos.sale_line.note is 'Instruction for the kitchen or the counter (no onions, gift wrap).';
+comment on column pos.sale_line.lot_names is 'Lot or serial numbers of the goods sold; written on the stock movement when the ticket is paid.';
+comment on column pos.sale_line.combo_parent_id is 'For a component of a combo (menu deal): the line of the combo product it is part of; deleted with it.';
+comment on column pos.sale_line.refund_of_line_id is 'For a refund line: the line of the paid ticket it takes back; variant, price, discount and taxes are copied from it.';
+comment on column pos.sale_line.course is 'Course of the meal the line belongs to (1 = first course, 2 = mains ...), so the kitchen fires dishes in order.';
+comment on column pos.sale_line.prep_state is 'Progress in the kitchen or at the bar: ''none'' = not sent (no preparation, or ticket unpaid); ''to_prepare'' = sent when the ticket is paid on a restaurant register; ''preparing''; ''ready'' = to be served; ''served''; ''cancelled''.';
 create index on pos.sale_line (sale_id);
 
 create table pos.payment (
@@ -167,6 +250,12 @@ create table pos.payment (
 );
 comment on table pos.payment is 'A payment on a POS ticket (negative amount with is_change = cash returned). The payments of a paid ticket change only through actions.';
 comment on column pos.payment.is_change is 'Cash handed back to the customer (a negative amount). [label: Change given]';
+comment on column pos.payment.sale_id is 'Ticket the payment settles; deleted with it.';
+comment on column pos.payment.payment_method_id is 'How the customer paid.';
+comment on column pos.payment.amount is 'Amount paid, in the ticket currency; negative when money goes back to the customer (change, refund).';
+comment on column pos.payment.paid_at is 'When the payment was taken.';
+comment on column pos.payment.transaction_ref is 'Reference of the card or online transaction, from the terminal or the provider; shown on the ticket.';
+comment on column pos.payment.card_info is 'What the terminal returned about the card (brand, last four digits, authorisation code), as the terminal gave it; NULL = not a card payment.';
 
 -- =====================================================================
 create function pos.refunded_qty(p_line_id bigint, p_except_line_id bigint default null) returns numeric language sql stable as $$

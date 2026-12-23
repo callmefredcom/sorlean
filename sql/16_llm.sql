@@ -27,6 +27,8 @@ comment on column core.llm_price.input_per_mtok is 'Price of one million prompt 
 comment on column core.llm_price.output_per_mtok is 'Price of one million completion tokens, in currency. NULL = unknown.';
 comment on column core.llm_price.source_url is 'Official page the price was read from.';
 comment on column core.llm_price.checked_on is 'Day the price was last checked against source_url.';
+comment on column core.llm_price.currency is 'ISO 4217 currency the prices are in (USD for most providers); core.llm_call.cost is in it.';
+comment on column core.llm_price.note is 'Remarks on the price: how it was read, cached-input rates, routing caveats.';
 
 -- Prices checked on the day this file was written; providers change them, so re-check source_url.
 insert into core.llm_price (model, provider, input_per_mtok, output_per_mtok, source_url, checked_on, note) values
@@ -62,6 +64,11 @@ comment on column core.llm_call.input_tokens is 'Prompt tokens as reported by th
 comment on column core.llm_call.output_tokens is 'Completion tokens as reported by the provider (usage.completion_tokens); NULL when it reported none.';
 comment on column core.llm_call.error_code is 'Short reason when status = error: http_<status>, network, bad_output.';
 comment on column core.llm_call.cost is 'Server computed at insert from core.llm_price (tokens x price per million), in that price''s currency. NULL when the price or the token counts are unknown; later price changes do not rewrite it.';
+comment on column core.llm_call.at is 'When the call was made.';
+comment on column core.llm_call.company_id is 'Active company of the request that made the call; its administrators see the row.';
+comment on column core.llm_call.model is 'Model requested, as the provider names it; priced through core.llm_price.model.';
+comment on column core.llm_call.latency_ms is 'Time the provider took to answer, in milliseconds; NULL when not measured.';
+comment on column core.llm_call.status is 'ok (an answer came back) or error (see error_code).';
 create index on core.llm_call (user_id, at desc);
 create index on core.llm_call (at desc);
 

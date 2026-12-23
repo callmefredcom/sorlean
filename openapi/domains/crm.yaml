@@ -1331,13 +1331,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: 'Title of the lead or opportunity: the deal or the need, as the salesperson names it.'
         type:
           type: string
           enum:
           - lead
           - opportunity
-          description: Type; see the allowed values.
+          description: lead = unqualified contact, not yet in the pipeline; opportunity = qualified deal worked through stages.
+            crm.lead_convert turns a lead into an opportunity.
           default: opportunity
         company_id:
           type:
@@ -1345,7 +1346,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lead it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -1359,17 +1361,18 @@ components:
           - 'null'
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Sales team working the lead; crm.assign_leads distributes within it. Id of a crm.team row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Pipeline stage, a core.stage row with scope crm.lead; the first stage when a lead is converted, the
+            won stage after crm.lead_won. Id of a core.stage row.
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: Urgency shown as stars, 0 (none) to 3 (highest); crm.assign_leads serves the highest first.
           default: 0
         party_id:
           type:
@@ -1377,94 +1380,96 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the opportunity is linked to; set by crm.lead_convert, which finds or creates it from the
+            contact details. Id of a core.party row.
         contact_name:
           type:
           - string
           - 'null'
-          description: Contact name.
+          description: Name of the contact person as captured on the lead; becomes a person party on conversion.
         company_name:
           type:
           - string
           - 'null'
-          description: Company name.
+          description: Name of the prospect's company as captured on the lead; becomes a company party on conversion.
         job_title:
           type:
           - string
           - 'null'
-          description: Job title.
+          description: Job title of the contact person.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address of the contact; crm.lead_convert matches an existing party by it.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Phone number of the contact.
         website:
           type:
           - string
           - 'null'
-          description: Website.
+          description: Website of the prospect's company.
         street:
           type:
           - string
           - 'null'
-          description: Street.
+          description: Street and number of the prospect's address.
         street2:
           type:
           - string
           - 'null'
-          description: Street2.
+          description: Second address line (building, floor, unit).
         zip:
           type:
           - string
           - 'null'
-          description: Zip.
+          description: Postal code of the prospect's address.
         city:
           type:
           - string
           - 'null'
-          description: City.
+          description: City of the prospect's address.
         region_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.region
-          description: Id of a core.region row.
+          description: State or province of the prospect's address. Id of a core.region row.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of the prospect's address. Id of a core.country row.
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language to write to the contact in, as a locale code such as fr; NULL = the company default.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Free notes on the need, the context and the next steps.
         expected_revenue:
           type: number
-          description: Expected revenue.
+          description: Revenue expected if the deal is won, in the company currency; weighted by probability in crm.pipeline.
           default: 0
         recurring_revenue:
           type: number
-          description: Recurring revenue.
+          description: Recurring revenue expected on top, in the company currency, over recurring_months; 0 = none.
           default: 0
         recurring_months:
           type:
           - integer
           - 'null'
-          description: Recurring months.
+          description: Number of months the recurring revenue is spread over (crm.pipeline derives the monthly amount); NULL
+            = not recurring.
         probability:
           type: number
           description: Estimated chance of winning, 0-100; set to 100/0 when won/lost.
@@ -1474,25 +1479,26 @@ components:
           - string
           - 'null'
           format: date
-          description: Deadline date.
+          description: Date by which the deal is expected to close.
         opened_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was opened.
+          description: 'When work on the lead started: set when it is assigned (crm.assign_leads) or converted. Counts towards
+            the member''s 30-day assignment capacity.'
         converted_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Converted timestamp.
+          description: When the lead was qualified into an opportunity (crm.lead_convert); NULL = never converted.
         closed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was closed.
+          description: When the deal was won or lost; cleared when it is reopened.
         status:
           type: string
           enum:
@@ -1513,32 +1519,33 @@ components:
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Marketing campaign the lead is attributed to. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the lead came from, a core.lookup code with scope marketing.source (e.g. website, referral).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Channel the lead came through, a core.lookup code with scope marketing.medium (e.g. email, social).
         referred_by:
           type:
           - string
           - 'null'
-          description: Referred by.
+          description: Name of the person or organisation that referred the lead.
         assigned_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: External partner (reseller, agency) the lead is handed to for follow-up; NULL = handled in-house. Id
+            of a core.party row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the lead: crm.lead_lost archives, crm.lead_reopen restores.'
           default: true
         deleted_at:
           type:
@@ -1575,13 +1582,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: 'Title of the lead or opportunity: the deal or the need, as the salesperson names it.'
         type:
           type: string
           enum:
           - lead
           - opportunity
-          description: Type; see the allowed values.
+          description: lead = unqualified contact, not yet in the pipeline; opportunity = qualified deal worked through stages.
+            crm.lead_convert turns a lead into an opportunity.
           default: opportunity
         company_id:
           type:
@@ -1589,7 +1597,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose lead it is (default: the request''s company); NULL = shared by every company, kept by
+            platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -1603,17 +1612,18 @@ components:
           - 'null'
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Sales team working the lead; crm.assign_leads distributes within it. Id of a crm.team row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Pipeline stage, a core.stage row with scope crm.lead; the first stage when a lead is converted, the
+            won stage after crm.lead_won. Id of a core.stage row.
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: Urgency shown as stars, 0 (none) to 3 (highest); crm.assign_leads serves the highest first.
           default: 0
         party_id:
           type:
@@ -1621,94 +1631,96 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the opportunity is linked to; set by crm.lead_convert, which finds or creates it from the
+            contact details. Id of a core.party row.
         contact_name:
           type:
           - string
           - 'null'
-          description: Contact name.
+          description: Name of the contact person as captured on the lead; becomes a person party on conversion.
         company_name:
           type:
           - string
           - 'null'
-          description: Company name.
+          description: Name of the prospect's company as captured on the lead; becomes a company party on conversion.
         job_title:
           type:
           - string
           - 'null'
-          description: Job title.
+          description: Job title of the contact person.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address of the contact; crm.lead_convert matches an existing party by it.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Phone number of the contact.
         website:
           type:
           - string
           - 'null'
-          description: Website.
+          description: Website of the prospect's company.
         street:
           type:
           - string
           - 'null'
-          description: Street.
+          description: Street and number of the prospect's address.
         street2:
           type:
           - string
           - 'null'
-          description: Street2.
+          description: Second address line (building, floor, unit).
         zip:
           type:
           - string
           - 'null'
-          description: Zip.
+          description: Postal code of the prospect's address.
         city:
           type:
           - string
           - 'null'
-          description: City.
+          description: City of the prospect's address.
         region_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.region
-          description: Id of a core.region row.
+          description: State or province of the prospect's address. Id of a core.region row.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of the prospect's address. Id of a core.country row.
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language to write to the contact in, as a locale code such as fr; NULL = the company default.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Free notes on the need, the context and the next steps.
         expected_revenue:
           type: number
-          description: Expected revenue.
+          description: Revenue expected if the deal is won, in the company currency; weighted by probability in crm.pipeline.
           default: 0
         recurring_revenue:
           type: number
-          description: Recurring revenue.
+          description: Recurring revenue expected on top, in the company currency, over recurring_months; 0 = none.
           default: 0
         recurring_months:
           type:
           - integer
           - 'null'
-          description: Recurring months.
+          description: Number of months the recurring revenue is spread over (crm.pipeline derives the monthly amount); NULL
+            = not recurring.
         probability:
           type: number
           description: Estimated chance of winning, 0-100; set to 100/0 when won/lost.
@@ -1718,25 +1730,26 @@ components:
           - string
           - 'null'
           format: date
-          description: Deadline date.
+          description: Date by which the deal is expected to close.
         opened_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was opened.
+          description: 'When work on the lead started: set when it is assigned (crm.assign_leads) or converted. Counts towards
+            the member''s 30-day assignment capacity.'
         converted_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Converted timestamp.
+          description: When the lead was qualified into an opportunity (crm.lead_convert); NULL = never converted.
         closed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was closed.
+          description: When the deal was won or lost; cleared when it is reopened.
         lost_reason:
           type:
           - string
@@ -1748,32 +1761,33 @@ components:
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Marketing campaign the lead is attributed to. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the lead came from, a core.lookup code with scope marketing.source (e.g. website, referral).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Channel the lead came through, a core.lookup code with scope marketing.medium (e.g. email, social).
         referred_by:
           type:
           - string
           - 'null'
-          description: Referred by.
+          description: Name of the person or organisation that referred the lead.
         assigned_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: External partner (reseller, agency) the lead is handed to for follow-up; NULL = handled in-house. Id
+            of a core.party row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the lead: crm.lead_lost archives, crm.lead_reopen restores.'
           default: true
         site_id:
           type:
@@ -1976,7 +1990,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Team name.
         company_id:
           type:
           - integer
@@ -1991,33 +2005,35 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Team leader. Id of a core.app_user row.
         uses_leads:
           type: boolean
-          description: Uses leads.
+          description: The team qualifies unqualified leads (type lead) before working them as opportunities.
           default: false
         uses_opportunities:
           type: boolean
-          description: Uses opportunities.
+          description: The team works a pipeline of opportunities.
           default: true
         invoiced_target:
           type:
           - number
           - 'null'
-          description: Invoiced target.
+          description: Monthly invoicing target of the team, in the company currency; NULL = no target.
         auto_assigns:
           type: boolean
-          description: Auto assigns.
+          description: crm.assign_leads distributes the team's unassigned open leads to its members; false = leads are assigned
+            by hand.
           default: false
         assignment_filter:
-          description: Assignment filter.
+          description: 'JSON filter describing which leads the team takes in automatic assignment; NULL = any lead. Informative:
+            crm.assign_leads goes by the lead''s team_id.'
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among teams (lowest first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the team: hidden from choices, kept for history.'
           default: true
       x-access:
         domain: crm
@@ -2031,7 +2047,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Team name.
         company_id:
           type:
           - integer
@@ -2046,33 +2062,35 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Team leader. Id of a core.app_user row.
         uses_leads:
           type: boolean
-          description: Uses leads.
+          description: The team qualifies unqualified leads (type lead) before working them as opportunities.
           default: false
         uses_opportunities:
           type: boolean
-          description: Uses opportunities.
+          description: The team works a pipeline of opportunities.
           default: true
         invoiced_target:
           type:
           - number
           - 'null'
-          description: Invoiced target.
+          description: Monthly invoicing target of the team, in the company currency; NULL = no target.
         auto_assigns:
           type: boolean
-          description: Auto assigns.
+          description: crm.assign_leads distributes the team's unassigned open leads to its members; false = leads are assigned
+            by hand.
           default: false
         assignment_filter:
-          description: Assignment filter.
+          description: 'JSON filter describing which leads the team takes in automatic assignment; NULL = any lead. Informative:
+            crm.assign_leads goes by the lead''s team_id.'
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among teams (lowest first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the team: hidden from choices, kept for history.'
           default: true
     CrmTeamMember:
       type: object
@@ -2115,21 +2133,23 @@ components:
           type: integer
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Team the salesperson belongs to. Id of a crm.team row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: The salesperson. Id of a core.app_user row.
         assignment_max:
           type: integer
-          description: Assignment max.
+          description: Most leads crm.assign_leads may give this member over a rolling 30 days; members are served least-loaded
+            first.
           default: 30
         assignment_filter:
-          description: Assignment filter.
+          description: 'JSON filter describing which of the team''s leads this member takes in automatic assignment; NULL
+            = any. Informative: crm.assign_leads goes by capacity only.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False takes the member out of the team and of automatic assignment without deleting the history.
           default: true
       x-access:
         domain: crm
@@ -2145,21 +2165,23 @@ components:
           type: integer
           format: int64
           x-references: crm.team
-          description: Id of a crm.team row.
+          description: Team the salesperson belongs to. Id of a crm.team row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: The salesperson. Id of a core.app_user row.
         assignment_max:
           type: integer
-          description: Assignment max.
+          description: Most leads crm.assign_leads may give this member over a rolling 30 days; members are served least-loaded
+            first.
           default: 30
         assignment_filter:
-          description: Assignment filter.
+          description: 'JSON filter describing which of the team''s leads this member takes in automatic assignment; NULL
+            = any. Informative: crm.assign_leads goes by capacity only.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False takes the member out of the team and of automatic assignment without deleting the history.
           default: true
   parameters:
     Id:

@@ -25,6 +25,20 @@ create table inventory.warehouse (
 );
 comment on table inventory.warehouse is 'A physical site holding stock. Creating one also creates its locations, transfer types and default supply route (inventory.warehouse_setup).';
 comment on column inventory.warehouse.stock_journal_id is 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id, else misc_journal_id.';
+comment on column inventory.warehouse.company_id is 'Company operating the site (default: the request''s company).';
+comment on column inventory.warehouse.name is 'Name of the site as shown to users (Main warehouse, Antwerp depot).';
+comment on column inventory.warehouse.code is 'Short code of the site, unique per company; names its root location and prefixes its transfer numbers (WH/IN/, WH/OUT/).';
+comment on column inventory.warehouse.party_id is 'Party carrying the postal address of the site, used on delivery documents; NULL = the company''s own address.';
+comment on column inventory.warehouse.receipt_steps is 'Steps goods go through on receipt: 1 straight into stock, 2 through the input location, 3 through input and quality control. Declares the flow; the supply rules of the site carry it out.';
+comment on column inventory.warehouse.delivery_steps is 'Steps goods go through on delivery: 1 shipped from stock, 2 picked to the output location then shipped, 3 picked, packed and shipped. Declares the flow; the supply rules of the site carry it out.';
+comment on column inventory.warehouse.root_location_id is 'Group location named after the code that holds every location of the site; created with the site.';
+comment on column inventory.warehouse.stock_location_id is 'Main internal location where goods are stored and where receipts and deliveries start by default; created with the site.';
+comment on column inventory.warehouse.input_location_id is 'Location where goods arrive before being put away, for sites receiving in 2 or 3 steps; NULL = receipts go straight into stock.';
+comment on column inventory.warehouse.output_location_id is 'Dock location where picked goods wait to be shipped, for sites delivering in 2 or 3 steps; NULL = deliveries ship from stock.';
+comment on column inventory.warehouse.resupplies_by_purchase is 'Needs in the site''s stock may raise purchase orders: a Buy rule is added to its default supply route when the site is created.';
+comment on column inventory.warehouse.resupplies_by_manufacturing is 'Needs in the site''s stock may raise production orders. Declares the policy; a manufacture rule on one of its routes carries it out.';
+comment on column inventory.warehouse.sequence is 'Display order among the company''s sites (lower first).';
+comment on column inventory.warehouse.active is 'False = the site is archived: hidden from lists and choices, its history kept.';
 
 create function inventory.warehouse_stock_journal() returns trigger language plpgsql as $$
 begin
@@ -58,6 +72,15 @@ comment on column inventory.location.company_id is 'Company whose location it is
 comment on column inventory.location.is_scrap is 'Goods moved here are written off. [label: Scrap location]';
 comment on column inventory.location.path is 'Full name from the root, e.g. WH/Stock/Shelf A (server maintained).';
 comment on column inventory.location.kind is 'internal = owned stock counted in on-hand; view = grouping node; others are virtual.';
+comment on column inventory.location.name is 'Short name of this level (Stock, Shelf A); the full path is kept in path.';
+comment on column inventory.location.parent_id is 'Location this one is inside; NULL for a root (a site''s group location or a virtual location). Stock of a location includes its descendants.';
+comment on column inventory.location.warehouse_id is 'Site the location belongs to; NULL for the virtual locations (vendors, customers, inventory loss, production, transit), which belong to the company.';
+comment on column inventory.location.barcode is 'Code printed on the location''s label and scanned to point at it; unique across locations.';
+comment on column inventory.location.removal_strategy is 'Which stock is reserved first from this location: fifo oldest received first, lifo newest first, fefo earliest expiry date first, closest and least_packages are declared but reserve as fifo. NULL = the product category''s strategy, else fifo.';
+comment on column inventory.location.storage_category_id is 'Capacity class of the location (maximum weight, mixing policy, capacities).';
+comment on column inventory.location.count_frequency_days is 'How often the location is to be counted, in days; NULL = no counting schedule.';
+comment on column inventory.location.last_counted_on is 'Date the location was last counted in full, entered by the operator.';
+comment on column inventory.location.active is 'False = the location is archived: no longer offered as a source or destination, its history kept.';
 create index on inventory.location (parent_id);
 alter table inventory.warehouse
   add foreign key (root_location_id) references inventory.location,
@@ -112,6 +135,19 @@ create table inventory.transfer_type (
   active     boolean not null default true
 );
 comment on table inventory.transfer_type is 'Kind of stock operation of a warehouse (Receipts, Delivery Orders, Internal Transfers, Manufacturing ...) with default locations and numbering.';
+comment on column inventory.transfer_type.company_id is 'Company whose operation type it is (default: the request''s company).';
+comment on column inventory.transfer_type.warehouse_id is 'Site the operation type belongs to; deleted with it. NULL = not tied to a site.';
+comment on column inventory.transfer_type.name is 'Name shown to operators (Receipts, Delivery Orders, Internal Transfers).';
+comment on column inventory.transfer_type.code is 'Nature of the operation: incoming goods received from vendors, outgoing goods delivered to customers, internal moves between the company''s own locations, manufacturing production moves, repair parts of repair orders, dropship vendor to customer without entering stock.';
+comment on column inventory.transfer_type.sequence_prefix is 'Prefix of the transfer numbers of this type, e.g. WH/OUT/; each type numbers its transfers on its own, from the prefix, when they are confirmed.';
+comment on column inventory.transfer_type.default_source_location_id is 'Location transfers of this type take goods from unless the document says otherwise (vendors for receipts, stock for deliveries).';
+comment on column inventory.transfer_type.default_dest_location_id is 'Location transfers of this type bring goods to unless the document says otherwise (stock for receipts, customers for deliveries).';
+comment on column inventory.transfer_type.reservation_timing is 'When stock is reserved for transfers of this type: at_confirm as soon as the transfer is confirmed, by_date likewise (meant to wait until the scheduled date nears), manual only when an operator checks availability.';
+comment on column inventory.transfer_type.backorder_policy is 'What becomes of quantities not moved when a transfer is validated: ask the operator, always put them on a backorder, never (they are cancelled). Guides the p_create_backorder choice of inventory.transfer_validate.';
+comment on column inventory.transfer_type.creates_lots is 'Operators may enter new lot or serial numbers on transfers of this type (lot_name on the lines): receipts and production, not deliveries.';
+comment on column inventory.transfer_type.uses_existing_lots is 'Operators may pick from lots already in stock on transfers of this type.';
+comment on column inventory.transfer_type.return_type_id is 'Operation type given to a return of a transfer of this type (a delivery returns as a receipt and vice versa); NULL = the same type.';
+comment on column inventory.transfer_type.active is 'False = the operation type is archived: no new transfers of this type, existing ones kept.';
 
 create table inventory.lot (
   like core._base including all,
@@ -126,6 +162,12 @@ create table inventory.lot (
 );
 comment on table inventory.lot is 'Lot or serial number of a tracked variant.';
 comment on column inventory.lot.company_id is 'Company whose lot it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column inventory.lot.variant_id is 'Product variant the lot or serial number belongs to; the number is unique per variant and company.';
+comment on column inventory.lot.name is 'The lot or serial number itself, as printed on the goods; what is scanned or typed to find it.';
+comment on column inventory.lot.ref is 'Reference of the lot outside the company, such as the vendor''s or manufacturer''s batch number.';
+comment on column inventory.lot.expires_on is 'Date after which the goods of the lot may no longer be used or sold; the fefo removal strategy reserves the earliest first. NULL = does not expire.';
+comment on column inventory.lot.best_before is 'Date up to which the goods keep their full quality, earlier than the expiry date; shown to operators, not used for reservation.';
+comment on column inventory.lot.note is 'Free remarks about the lot (quality, origin, inspection).';
 
 create table inventory.package_type (
   like core._base including all,
@@ -136,6 +178,14 @@ create table inventory.package_type (
   carrier_code text
 );
 comment on table inventory.package_type is 'Kind of container (pallet, box) with dimensions and capacity.';
+comment on column inventory.package_type.name is 'Name of the kind of container (Euro pallet, Carton box).';
+comment on column inventory.package_type.length is 'Outer length of the container, in centimetres.';
+comment on column inventory.package_type.width is 'Outer width of the container, in centimetres.';
+comment on column inventory.package_type.height is 'Outer height of the container, in centimetres.';
+comment on column inventory.package_type.base_weight is 'Weight of the empty container, in kilograms.';
+comment on column inventory.package_type.max_weight is 'Heaviest load the container may carry, in kilograms; NULL = no limit.';
+comment on column inventory.package_type.barcode is 'Code printed on containers of this kind and scanned to identify the kind.';
+comment on column inventory.package_type.carrier_code is 'Code the shipping carrier uses for this kind of packaging, sent when a shipment is declared to a provider; NULL = none.';
 
 create table inventory.package (
   like core._base including all,
@@ -149,6 +199,12 @@ create table inventory.package (
 );
 comment on table inventory.package is 'A physical container holding stock (may be nested).';
 comment on column inventory.package.company_id is 'Company whose package it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column inventory.package.name is 'Identifier of the package as printed on its label and scanned; unique across packages.';
+comment on column inventory.package.package_type_id is 'Kind of container (pallet, box) the package is; NULL = unspecified.';
+comment on column inventory.package.parent_id is 'Package this one is packed inside (a box on a pallet); NULL = top-level package.';
+comment on column inventory.package.location_id is 'Location where the package currently is; NULL = unknown or shipped.';
+comment on column inventory.package.shipping_weight is 'Weight of the package as declared to the carrier, contents included, in kilograms; NULL = not weighed.';
+comment on column inventory.package.tracking_ref is 'Tracking number the carrier gave this parcel; NULL = not shipped by a carrier.';
 
 create table inventory.stock_level (
   like core._base including all,
@@ -171,6 +227,14 @@ comment on column inventory.stock_level.quantity is '[action-only] On-hand quant
 comment on column inventory.stock_level.reserved_qty is '[action-only] Part of quantity reserved for confirmed stock movements (server maintained).';
 comment on column inventory.stock_level.owner_id is 'Party owning the goods when held in consignment; NULL = the company.';
 comment on column inventory.stock_level.counted_qty is 'Quantity entered during a stock count, applied by inventory.apply_count.';
+comment on column inventory.stock_level.company_id is 'Company whose stock the balance is.';
+comment on column inventory.stock_level.variant_id is 'Product variant counted by the balance.';
+comment on column inventory.stock_level.location_id is 'Internal or transit location holding the stock; one balance per variant, location, lot, package and owner.';
+comment on column inventory.stock_level.lot_id is 'Lot or serial number of the stock; NULL for untracked products.';
+comment on column inventory.stock_level.package_id is 'Package the stock is in; NULL = loose stock.';
+comment on column inventory.stock_level.received_at is 'When this balance was opened (first receipt of the variant, lot and package at the location); orders fifo and lifo reservation.';
+comment on column inventory.stock_level.count_due_on is 'Date the next count of this balance is due; cleared when the count is applied (inventory.adjust). NULL = none planned.';
+comment on column inventory.stock_level.count_user_id is 'Operator who last scanned a count on this balance (inventory.count_scan); cleared when the count is applied or thrown away.';
 create index on inventory.stock_level (location_id);
 
 create table inventory.supply_route (
@@ -183,6 +247,10 @@ create table inventory.supply_route (
 );
 comment on table inventory.supply_route is 'A named chain of rules describing how goods flow (deliver in 2 steps, buy, manufacture, dropship, to-order ...).';
 comment on column inventory.supply_route.company_id is 'Company whose route it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column inventory.supply_route.name is 'Name of the route as shown when choosing it (Pick then ship, Dropship, Make to order).';
+comment on column inventory.supply_route.selectable_on is 'Where the route can be chosen: product (switched on per product, inventory.product_supply_route), warehouse (a default route of a site, inventory.warehouse_supply_route). A route can also be forced on a sales order line.';
+comment on column inventory.supply_route.sequence is 'Display order (lower first); which rule serves a need is decided by the rules'' own sequence.';
+comment on column inventory.supply_route.active is 'False = the route is switched off: its rules are ignored when a need is replenished.';
 
 create table inventory.supply_rule (
   like core._base including all,
@@ -201,6 +269,19 @@ create table inventory.supply_rule (
   active     boolean not null default true
 );
 comment on table inventory.supply_rule is 'One step of a supply route. pull: a need at dest_location is served by a stock movement from source_location (from_stock = take from stock, to_order = trigger a further need at the source). buy / manufacture: the need creates a purchase order / production order. push: goods arriving at source_location are forwarded to dest_location.';
+comment on column inventory.supply_rule.route_id is 'Supply route the rule is a step of; deleted with it.';
+comment on column inventory.supply_rule.name is 'Name describing the step (WH: Stock → Customers, Buy, Make).';
+comment on column inventory.supply_rule.action is 'What serves the need: pull a stock movement from source_location to dest_location, buy a purchase order delivered to dest_location, manufacture a production order for dest_location, push forward goods arriving at source_location (declared; push rules are not applied yet).';
+comment on column inventory.supply_rule.source_location_id is 'Location a pull rule takes the goods from, where a to-order need is raised in turn; NULL for buy and manufacture rules.';
+comment on column inventory.supply_rule.dest_location_id is 'Location the rule brings goods to; the rule serves a need at this location or at any location inside it.';
+comment on column inventory.supply_rule.transfer_type_id is 'Operation type of the transfer a pull rule creates, or of the receipt of the purchase order a buy rule raises (a dropship type delivers to the customer directly).';
+comment on column inventory.supply_rule.supply_method is 'Where a pull rule finds the goods: from_stock reserves what the source holds; to_order raises a further need at the source and the movement waits for it; stock_then_order takes from stock while the source has enough available, else to order.';
+comment on column inventory.supply_rule.delay_days is 'Lead time of the step, in days: its movement is scheduled that many days before the date the need is wanted.';
+comment on column inventory.supply_rule.auto_validate is 'The transfer this rule creates is meant to be validated as soon as it is ready. Declared on the rule; the database does not validate it on its own yet.';
+comment on column inventory.supply_rule.warehouse_id is 'Site the rule belongs to; deleted with it. NULL = not tied to a site.';
+comment on column inventory.supply_rule.company_id is 'Company whose rule it is; NULL = shared by every company.';
+comment on column inventory.supply_rule.sequence is 'Order in which candidate rules are tried for a need (lower first), after routes forced on the line and the product''s routes have had priority over the site''s.';
+comment on column inventory.supply_rule.active is 'False = the rule is switched off and never serves a need.';
 
 create table inventory.product_supply_route (
   product_id bigint not null references catalog.product on delete cascade,
@@ -208,6 +289,8 @@ create table inventory.product_supply_route (
   primary key (product_id, route_id)
 );
 comment on table inventory.product_supply_route is 'Supply routes enabled on a product (in addition to its warehouse''s default supply routes).';
+comment on column inventory.product_supply_route.product_id is 'Product the route is switched on for; its rules are tried before the site''s default routes.';
+comment on column inventory.product_supply_route.route_id is 'Supply route enabled on the product.';
 
 create table inventory.warehouse_supply_route (
   warehouse_id bigint not null references inventory.warehouse on delete cascade,
@@ -215,6 +298,8 @@ create table inventory.warehouse_supply_route (
   primary key (warehouse_id, route_id)
 );
 comment on table inventory.warehouse_supply_route is 'Default supply routes of a warehouse.';
+comment on column inventory.warehouse_supply_route.warehouse_id is 'Site the route is a default of; needs in the site fall back to it when no forced or product route serves them.';
+comment on column inventory.warehouse_supply_route.route_id is 'Default supply route of the site.';
 
 create table inventory.carrier (
   like core._base including all,
@@ -239,6 +324,21 @@ create table inventory.carrier (
 comment on table inventory.carrier is 'Shipping method and how its price is computed: fixed, by rules (carrier_rate) or by an external provider (DHL, UPS, FedEx, Sendcloud ...). variant_id is the service product invoiced.';
 comment on column inventory.carrier.company_id is 'Company whose carrier it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column inventory.carrier.is_pickup is 'The customer collects the order; nothing is shipped. [label: In-store pickup]';
+comment on column inventory.carrier.name is 'Name of the shipping method as shown to customers and operators (Standard delivery, Express courier).';
+comment on column inventory.carrier.pricing is 'How the shipping price is found: fixed the fixed_price, rules the first matching carrier_rate, provider asked from the external provider (inventory.carrier_price then returns NULL).';
+comment on column inventory.carrier.provider is 'External shipping provider the method is integrated with (DHL, UPS, FedEx, Sendcloud ...) when pricing is provider; NULL when priced internally.';
+comment on column inventory.carrier.provider_config is 'Account and connection settings of the external provider, as a JSON object; empty when there is none.';
+comment on column inventory.carrier.variant_id is 'Service product put on the order as the delivery line and invoiced; required to set a carrier on a sales order.';
+comment on column inventory.carrier.fixed_price is 'Price of one shipment when pricing is fixed, in the company''s currency, before margin_percent.';
+comment on column inventory.carrier.margin_percent is 'Percentage (0-100) added to the computed price, fixed or by rules: price x (1 + margin / 100).';
+comment on column inventory.carrier.free_above is 'Order total, taxes included and in the company''s currency, from which shipping costs nothing; NULL = never free.';
+comment on column inventory.carrier.country_ids is 'Countries the method ships to; empty = everywhere.';
+comment on column inventory.carrier.zip_prefixes is 'Beginnings of the postcodes the method ships to (1000, 20, B-); empty = every postcode.';
+comment on column inventory.carrier.max_weight is 'Heaviest shipment the method takes, in kilograms; NULL = no limit. Declared for choosing a carrier, not checked by the price computation.';
+comment on column inventory.carrier.tracking_url is 'Web address of the carrier''s parcel tracking page, into which the transfer''s tracking_ref is put to build the link shown to the customer; NULL = no tracking.';
+comment on column inventory.carrier.is_published is 'Offered to customers at the website checkout; unpublished methods are chosen by staff only.';
+comment on column inventory.carrier.sequence is 'Order in which shipping methods are offered (lower first).';
+comment on column inventory.carrier.active is 'False = the method is archived: no longer offered, past shipments kept.';
 
 create table inventory.carrier_rate (
   like core._base including all,
@@ -251,6 +351,13 @@ create table inventory.carrier_rate (
   factor_variable text not null default 'weight' check (factor_variable in ('weight','volume','price','quantity'))
 );
 comment on table inventory.carrier_rate is 'Rate rule: when variable <= max_value, price = base_price + factor x factor_variable. First matching rule by sequence applies.';
+comment on column inventory.carrier_rate.carrier_id is 'Shipping method the rate rule belongs to; deleted with it.';
+comment on column inventory.carrier_rate.sequence is 'Order in which the rules of the method are tried (lower first); the first whose variable is within max_value gives the price.';
+comment on column inventory.carrier_rate.variable is 'Measure of the shipment compared with max_value: weight in kilograms, volume in the unit product volumes are kept in, price the order total taxes included, quantity the number of units.';
+comment on column inventory.carrier_rate.max_value is 'The rule applies while the shipment''s variable is at most this, in that variable''s unit.';
+comment on column inventory.carrier_rate.base_price is 'Fixed part of the price, in the company''s currency, before the method''s margin.';
+comment on column inventory.carrier_rate.factor is 'Price per unit of factor_variable, in the company''s currency, added to base_price; 0 = flat price.';
+comment on column inventory.carrier_rate.factor_variable is 'Measure the factor multiplies: weight in kilograms, volume, price the order total, or quantity the number of units.';
 
 create table inventory.batch (
   like core._base including all,
@@ -265,6 +372,15 @@ create table inventory.batch (
   dock       text
 );
 comment on table inventory.batch is 'Group of transfers processed together by one operator (batch or wave processing).';
+comment on column inventory.batch.company_id is 'Company whose batch it is (default: the request''s company).';
+comment on column inventory.batch.name is 'Name or number of the batch as given to the operator.';
+comment on column inventory.batch.kind is 'batch: whole transfers handed together to one operator; wave: the lines of several transfers grouped for one pass through the warehouse.';
+comment on column inventory.batch.owner_id is 'Operator the batch is assigned to.';
+comment on column inventory.batch.transfer_type_id is 'Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed.';
+comment on column inventory.batch.scheduled_at is 'When the batch is planned to be processed.';
+comment on column inventory.batch.state is 'draft being put together, in_progress handed to the operator, done every transfer processed, or cancelled. Set by the operator; the transfers keep their own states.';
+comment on column inventory.batch.vehicle_id is 'Company vehicle that takes the goods of the batch on its round; NULL = none.';
+comment on column inventory.batch.dock is 'Loading dock or door where the batch is prepared or loaded.';
 
 create table inventory.transfer (
   like core._base including all,
@@ -299,6 +415,27 @@ comment on table inventory.transfer is 'A stock operation document: receipt, del
 comment on column inventory.transfer.state is '[action-only] draft -> waiting (stock missing) / ready (reserved) -> done, or cancelled. Use inventory.transfer_confirm / transfer_validate / transfer_cancel.';
 comment on column inventory.transfer.group_key is 'Replenishment group: stock movements created for the same source document share it.';
 comment on column inventory.transfer.owner_id is 'Responsible operator.';
+comment on column inventory.transfer.company_id is 'Company whose stock operation it is (default: the request''s company).';
+comment on column inventory.transfer.name is 'Number of the transfer (WH/OUT/00012), taken from the operation type''s prefix when it is confirmed; NULL while draft.';
+comment on column inventory.transfer.transfer_type_id is 'Operation type: receipt, delivery, internal transfer, manufacturing ... with its defaults and numbering.';
+comment on column inventory.transfer.party_id is 'Customer the goods go to or vendor they come from; NULL for internal operations.';
+comment on column inventory.transfer.source_location_id is 'Location the goods leave; lines may name an exact location inside it.';
+comment on column inventory.transfer.dest_location_id is 'Location the goods go to; lines may name an exact location inside it (putaway).';
+comment on column inventory.transfer.scheduled_at is 'When the operation is planned; for a replenishment, the date the goods are wanted less the rule''s delay.';
+comment on column inventory.transfer.deadline_at is 'Latest moment the operation must be done by, promised to the customer or needed by production; NULL = none.';
+comment on column inventory.transfer.done_at is 'When the transfer was validated; NULL until then.';
+comment on column inventory.transfer.origin is 'Reference of the document that caused the transfer (sales order, purchase order, production order number, Return of ...).';
+comment on column inventory.transfer.priority is '0 normal, 1 urgent: shown first to operators.';
+comment on column inventory.transfer.ship_policy is 'partial: ready as soon as part of the goods is reserved, the rest can follow on a backorder; complete: ready only when every movement is fully reserved, so everything ships at once.';
+comment on column inventory.transfer.backorder_of_id is 'Transfer this one carries the remaining quantities of, created when that transfer was validated in part.';
+comment on column inventory.transfer.return_of_id is 'Done transfer this one sends back (customer return or return to vendor), created by inventory.transfer_return.';
+comment on column inventory.transfer.batch_id is 'Batch or wave the transfer is processed in; NULL = on its own.';
+comment on column inventory.transfer.carrier_id is 'Shipping method the goods are sent with; NULL = none or collected.';
+comment on column inventory.transfer.tracking_ref is 'Tracking number the carrier gave the shipment, shown to the customer through the carrier''s tracking page.';
+comment on column inventory.transfer.shipping_weight is 'Weight of the shipment as declared to the carrier, in kilograms; NULL = not weighed.';
+comment on column inventory.transfer.carrier_price is 'What the carrier charges for this shipment, a total in the company''s currency, as quoted or invoiced; entered by the operator.';
+comment on column inventory.transfer.note is 'Free remarks for the operators or printed on the delivery slip.';
+comment on column inventory.transfer.signed_by is 'Name of the person who signed for the goods on delivery; NULL = not signed.';
 create index on inventory.transfer (company_id, state, scheduled_at);
 create index on inventory.transfer (group_key);
 
@@ -337,6 +474,23 @@ comment on column inventory.movement.demand_qty is 'Quantity to move, in unit_id
 comment on column inventory.movement.done_qty is 'Quantity actually moved, in unit_id (server computed from movement lines when done).';
 comment on column inventory.movement.unit_cost is 'Unit cost in company currency for valuation (incoming: purchase price; outgoing: variant cost at that time).';
 comment on column inventory.movement.value is 'Stock value moved in company currency (server computed).';
+comment on column inventory.movement.company_id is 'Company whose stock moves (default: the request''s company).';
+comment on column inventory.movement.transfer_id is 'Transfer the movement is a line of; deleted with it. NULL for movements done on their own: adjustments, scrap, production.';
+comment on column inventory.movement.variant_id is 'Product variant moved.';
+comment on column inventory.movement.unit_id is 'Unit of demand_qty and done_qty, the document''s unit; stock itself is kept in the product unit.';
+comment on column inventory.movement.source_location_id is 'Location the goods leave; lines give the exact location inside it.';
+comment on column inventory.movement.dest_location_id is 'Location the goods go to; lines give the exact location inside it after putaway.';
+comment on column inventory.movement.scheduled_at is 'When the movement is planned; for a replenishment, the date the goods are wanted less the rule''s delay.';
+comment on column inventory.movement.done_at is 'When the movement was executed; NULL until done.';
+comment on column inventory.movement.description is 'Text shown for the movement, usually the line of the source document (sales order line, component).';
+comment on column inventory.movement.origin is 'Reference of the document that caused the movement (order or production order number, Reorder rule).';
+comment on column inventory.movement.group_key is 'Replenishment group: movements created for the same source document share it (sales.sales_order:12), and chained needs find each other by it.';
+comment on column inventory.movement.party_id is 'Customer the goods go to or vendor they come from; NULL for internal movements.';
+comment on column inventory.movement.supply_method is 'from_stock: reserves what the source location holds; to_order: a further need was raised at the source and this movement waits for it to be done.';
+comment on column inventory.movement.rule_id is 'Supply rule that created the movement through a route; NULL when made by hand, by an adjustment or by a return.';
+comment on column inventory.movement.returned_movement_id is 'Done movement this one sends back, on a return transfer; the quantity returned may not exceed what that movement moved.';
+comment on column inventory.movement.reason is 'Why stock was adjusted or scrapped, given to inventory.adjust or inventory.scrap (Stock count, damaged, expired).';
+comment on column inventory.movement.journal_entry_id is 'Stock valuation entry the movement posted (perpetual valuation); NULL for moves inside the company or periodic categories.';
 create index on inventory.movement (transfer_id);
 create index on inventory.movement (variant_id, state);
 create index on inventory.movement (group_key);
@@ -347,6 +501,8 @@ create table inventory.movement_link (
   primary key (from_movement_id, to_movement_id)
 );
 comment on table inventory.movement_link is 'Chains stock movements of a multi-step flow: to_movement waits for from_movement to be done.';
+comment on column inventory.movement_link.from_movement_id is 'Upstream step that must be done first (the pick before the shipment).';
+comment on column inventory.movement_link.to_movement_id is 'Downstream step that waits; its reservation is attempted again when the upstream movement is done.';
 
 create table inventory.movement_line (
   like core._base including all,
@@ -368,6 +524,18 @@ create table inventory.movement_line (
 comment on table inventory.movement_line is 'Detail of a stock movement: which lot/package from which exact location to which exact location, in the product''s unit. Created by reservation; operators set picked or add lines. lot_name creates the lot on validation.';
 comment on column inventory.movement_line.quantity is 'Quantity in the product unit.';
 comment on column inventory.movement_line.is_reserved is 'Server set: this line holds a reservation on the source stock level.';
+comment on column inventory.movement_line.movement_id is 'Stock movement the line details; deleted with it.';
+comment on column inventory.movement_line.company_id is 'Company whose stock the line moves.';
+comment on column inventory.movement_line.variant_id is 'Product variant moved, the movement''s.';
+comment on column inventory.movement_line.lot_id is 'Lot or serial number taken or received; NULL for untracked products or until lot_name creates it.';
+comment on column inventory.movement_line.lot_name is 'Lot or serial number typed by the operator for goods received or produced; the lot is created with this name when the movement is done.';
+comment on column inventory.movement_line.package_id is 'Package the goods are taken from at the source; NULL = loose stock.';
+comment on column inventory.movement_line.result_package_id is 'Package the goods are put into at the destination; NULL = they stay in package_id, or loose.';
+comment on column inventory.movement_line.owner_id is 'Party owning the goods when held in consignment; NULL = the company.';
+comment on column inventory.movement_line.source_location_id is 'Exact location the goods are taken from, inside the movement''s source.';
+comment on column inventory.movement_line.dest_location_id is 'Exact location the goods are put, inside the movement''s destination, chosen by the putaway rules.';
+comment on column inventory.movement_line.picked is 'The operator confirmed this line (scanned or ticked); when any line of a movement is picked, validating moves the picked lines only and drops the others.';
+comment on column inventory.movement_line.done_at is 'When the line was moved, set when the movement is done; NULL until then.';
 create index on inventory.movement_line (movement_id);
 create index on inventory.movement_line (lot_id);
 
@@ -388,6 +556,18 @@ create table inventory.reorder_rule (
   unique (variant_id, location_id)
 );
 comment on table inventory.reorder_rule is 'Min/max replenishment rule: when the forecast at location drops below min_qty, replenish up to max_qty (inventory.replenish).';
+comment on column inventory.reorder_rule.company_id is 'Company whose rule it is (default: the request''s company).';
+comment on column inventory.reorder_rule.variant_id is 'Product variant kept in stock by the rule; one rule per variant and location.';
+comment on column inventory.reorder_rule.warehouse_id is 'Site the rule replenishes; its default routes serve the need when the rule names no route.';
+comment on column inventory.reorder_rule.location_id is 'Location whose forecast is watched (with the locations inside it) and where the goods are brought.';
+comment on column inventory.reorder_rule.min_qty is 'Forecast quantity, in the product unit, below which the rule replenishes.';
+comment on column inventory.reorder_rule.max_qty is 'Quantity, in the product unit, the forecast is brought back up to; at least min_qty.';
+comment on column inventory.reorder_rule.multiple is 'The replenished quantity is rounded up to a multiple of this, in the product unit (pack of 12 = 12).';
+comment on column inventory.reorder_rule.trigger is 'auto: run by the scheduled job inventory.replenish(); manual: skipped by the scheduler, replenished by hand.';
+comment on column inventory.reorder_rule.route_id is 'Supply route forced for the replenishment; NULL = the product''s routes, then the site''s default routes.';
+comment on column inventory.reorder_rule.supplier_price_id is 'Preferred vendor price to buy from. Recorded on the rule; purchasing.replenish currently picks the vendor with purchasing.vendor_price.';
+comment on column inventory.reorder_rule.snoozed_until is 'The scheduler ignores the rule up to and including this date; NULL = not snoozed.';
+comment on column inventory.reorder_rule.active is 'False = the rule is switched off and never replenishes.';
 
 create table inventory.putaway_rule (
   like core._base including all,
@@ -401,6 +581,14 @@ create table inventory.putaway_rule (
   sequence    int not null default 10
 );
 comment on table inventory.putaway_rule is 'Where to store incoming goods: products of a variant/category arriving at in_location go to out_location.';
+comment on column inventory.putaway_rule.company_id is 'Company whose rule it is (default: the request''s company).';
+comment on column inventory.putaway_rule.in_location_id is 'Location goods arrive at: the rule applies to movement lines whose destination is this location.';
+comment on column inventory.putaway_rule.out_location_id is 'Location the goods are actually stored in, written on the movement line instead.';
+comment on column inventory.putaway_rule.variant_id is 'Product variant the rule applies to; NULL = any. A variant rule beats a category rule, which beats a generic one.';
+comment on column inventory.putaway_rule.category_id is 'Product category the rule applies to; NULL = any.';
+comment on column inventory.putaway_rule.package_type_id is 'Kind of package the rule is meant for; declared, not yet used to pick the rule.';
+comment on column inventory.putaway_rule.storage_category_id is 'Capacity class the goods are meant for; declared, not yet used to pick the rule.';
+comment on column inventory.putaway_rule.sequence is 'Order among rules of equal specificity (lower first).';
 
 create table inventory.storage_category (
   like core._base including all,
@@ -410,6 +598,10 @@ create table inventory.storage_category (
   capacities jsonb not null default '[]'
 );
 comment on table inventory.storage_category is 'Capacity class of locations: maximum weight, mixing policy and per-product or per-package-type capacities.';
+comment on column inventory.storage_category.name is 'Name of the capacity class (Heavy pallets, Small parts).';
+comment on column inventory.storage_category.max_weight is 'Heaviest total load a location of this class may hold, in kilograms; NULL = no limit.';
+comment on column inventory.storage_category.mixing is 'What may share a location of this class: empty only goods put in an empty location, same only one product at a time, mixed anything together.';
+comment on column inventory.storage_category.capacities is 'JSON array of what fits in one location of this class, per product variant or package type (a variant_id or package_type_id with a quantity); empty = no limit. Declared; not checked when stock is put away.';
 alter table inventory.location add foreign key (storage_category_id) references inventory.storage_category;
 alter table inventory.putaway_rule add foreign key (storage_category_id) references inventory.storage_category;
 
@@ -425,6 +617,11 @@ create table inventory.landed_cost (
 );
 comment on table inventory.landed_cost is 'Extra costs (freight, duties, insurance) spread over received goods to raise their stock value.';
 comment on column inventory.landed_cost.state is '[action-only] draft -> done (inventory.landed_cost_validate).';
+comment on column inventory.landed_cost.company_id is 'Company whose stock takes the costs (default: the request''s company).';
+comment on column inventory.landed_cost.name is 'Number of the landed cost (LC/...), given when it is validated; NULL while draft.';
+comment on column inventory.landed_cost.date is 'Date the costs are booked at; moved to the first open day when that period is locked.';
+comment on column inventory.landed_cost.transfer_ids is 'Receipts whose done stock movements share the costs.';
+comment on column inventory.landed_cost.vendor_bill_id is 'Vendor bill (freight, duties, insurance) the costs come from; NULL when entered without a bill.';
 
 create table inventory.landed_cost_line (
   like core._base including all,
@@ -438,6 +635,11 @@ create table inventory.landed_cost_line (
 comment on table inventory.landed_cost_line is 'One cost to allocate and the key used to split it across the received stock movements.';
 comment on column inventory.landed_cost.journal_entry_id is 'Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate.';
 comment on column inventory.landed_cost_line.account_id is 'Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost moves into stock (perpetual valuation).';
+comment on column inventory.landed_cost_line.landed_cost_id is 'Landed cost the line belongs to; deleted with it.';
+comment on column inventory.landed_cost_line.name is 'What the cost is (Freight and insurance, Import duties), shown on the valuation layers and the entry.';
+comment on column inventory.landed_cost_line.variant_id is 'Service product the cost was bought as, e.g. the freight product of the vendor bill; NULL = none.';
+comment on column inventory.landed_cost_line.amount is 'Total amount to spread over the received goods, in the company''s currency.';
+comment on column inventory.landed_cost_line.allocation_basis is 'How the amount is split across the movements: equal the same share each, by_quantity in proportion to the quantity received, by_value to the stock value received, by_weight to quantity x product weight, by_volume to quantity x product volume.';
 
 create table inventory.valuation_layer (
   like core._base including all,
@@ -464,6 +666,11 @@ comment on column inventory.valuation_layer.remaining_qty is 'For layers in: qua
 comment on column inventory.valuation_layer.remaining_value is 'For layers in: value of what is still on hand (the cost of the next units out under FIFO).';
 comment on column inventory.valuation_layer.bill_id is 'Vendor bill or credit note whose difference with the order price this layer books.';
 comment on column inventory.valuation_layer.journal_entry_id is 'Entry booking this change in the stock account (perpetual valuation).';
+comment on column inventory.valuation_layer.company_id is 'Company whose stock value changes.';
+comment on column inventory.valuation_layer.variant_id is 'Product variant whose value changes.';
+comment on column inventory.valuation_layer.movement_id is 'Stock movement that caused the change (goods in or out, or the receipt a landed cost is spread on); NULL for an opening or vendor-bill price difference.';
+comment on column inventory.valuation_layer.landed_cost_id is 'Landed cost whose share this layer adds to goods still on hand; NULL for other kinds.';
+comment on column inventory.valuation_layer.description is 'What the change is: the origin document or product name, Negative stock settled, or the landed cost line.';
 create index on inventory.valuation_layer (variant_id, company_id, date);
 create index on inventory.valuation_layer (variant_id, company_id) where remaining_qty <> 0;
 
@@ -477,6 +684,12 @@ create table inventory.barcode_rule (
   sequence int not null default 10
 );
 comment on table inventory.barcode_rule is 'How to interpret scanned barcodes (regex pattern -> meaning), incl. GS1 application identifiers and weight/price-embedded codes.';
+comment on column inventory.barcode_rule.name is 'Name of the rule (Weighted product, Price-embedded, Customer card).';
+comment on column inventory.barcode_rule.pattern is 'Regular expression a scanned code must match for the rule to apply; its groups capture the embedded value (weight, price, quantity).';
+comment on column inventory.barcode_rule.type is 'What a matching code means: product, lot, package or location identify one; weight, price or quantity carry that value in the code (scale labels); gs1 a GS1 code with application identifiers; coupon or discount a promotion code; cashier a cashier badge; client a customer card.';
+comment on column inventory.barcode_rule.encoding is 'Symbology the rule applies to (ean13, ean8, upca, code128 ...); any = whatever symbology the code was read in.';
+comment on column inventory.barcode_rule.alias is 'Code the matched code stands for, looked up instead of it; NULL = none.';
+comment on column inventory.barcode_rule.sequence is 'Order in which rules are tried (lower first); the first match applies.';
 
 -- =====================================================================
 -- Warehouse bootstrap

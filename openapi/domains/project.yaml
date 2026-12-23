@@ -1947,34 +1947,36 @@ components:
           type: integer
           format: int64
           x-references: project.project
-          description: Id of a project.project row.
+          description: Project the milestone belongs to. Id of a project.project row.
         name:
           type: string
-          description: Display name / title.
+          description: Milestone name.
         deadline:
           type:
           - string
           - 'null'
           format: date
-          description: Deadline.
+          description: Date the milestone is due.
         reached_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Reached timestamp.
+          description: When the milestone was reached (project.milestone_reach); NULL = not yet.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Sales order line a share of which is delivered when the milestone is reached. Id of a sales.sales_order_line
+            row.
         billing_percent:
           type:
           - number
           - 'null'
-          description: Billing percent.
+          description: Share of the sales order line delivered (made invoiceable) when the milestone is reached, percent 0-100;
+            NULL = reaching it delivers nothing.
       x-access:
         domain: project
         read: read
@@ -1989,34 +1991,36 @@ components:
           type: integer
           format: int64
           x-references: project.project
-          description: Id of a project.project row.
+          description: Project the milestone belongs to. Id of a project.project row.
         name:
           type: string
-          description: Display name / title.
+          description: Milestone name.
         deadline:
           type:
           - string
           - 'null'
           format: date
-          description: Deadline.
+          description: Date the milestone is due.
         reached_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Reached timestamp.
+          description: When the milestone was reached (project.milestone_reach); NULL = not yet.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Sales order line a share of which is delivered when the milestone is reached. Id of a sales.sales_order_line
+            row.
         billing_percent:
           type:
           - number
           - 'null'
-          description: Billing percent.
+          description: Share of the sales order line delivered (made invoiceable) when the milestone is reached, percent 0-100;
+            NULL = reaching it delivers nothing.
     ProjectProfitability:
       type: object
       description: Revenue, cost and margin per project from its analytic account.
@@ -2113,54 +2117,57 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company running the project (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Project name; also the name of its analytic account.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the project is about, free text.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the work is done for; copied onto new tasks and the analytic account. NULL = internal project.
+            Id of a core.party row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Project manager. Id of a core.app_user row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Stage of the project, a core.stage row with scope project.project. Id of a core.stage row.
         analytic_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.analytic_account
-          description: Id of a accounting.analytic_account row.
+          description: Analytic account the timesheets, costs and revenues of the project are booked on; created on the first
+            timesheet when missing. Id of a accounting.analytic_account row.
         visibility:
           type: string
           enum:
           - followers
           - employees
           - portal
-          description: Visibility.
+          description: 'Who sees the project and its tasks: followers = invited users only; employees = every internal user;
+            portal = also the customer''s portal users.'
           default: employees
         allows_timesheets:
           type: boolean
-          description: Allows timesheets.
+          description: Hours can be logged on the project's tasks (project.log_time); false refuses timesheets.
           default: true
         billing:
           type: string
@@ -2169,7 +2176,8 @@ components:
           - fixed_price
           - timesheets
           - milestones
-          description: Billing.
+          description: none = not billed; fixed_price = sold as a fixed-price service line; timesheets = hours logged are
+            delivered on the sales order line; milestones = reaching milestones delivers their share of the line.
           default: none
         sales_order_id:
           type:
@@ -2177,29 +2185,31 @@ components:
           - 'null'
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Sales order the project was sold on; set when a confirmed service line creates the project. Id of a
+            sales.sales_order row.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Sales order line the project's time is billed on, unless the task names its own. Id of a sales.sales_order_line
+            row.
         starts_on:
           type:
           - string
           - 'null'
           format: date
-          description: Starts date.
+          description: Planned first day of the project.
         ends_on:
           type:
           - string
           - 'null'
           format: date
-          description: Ends date.
+          description: Planned last day of the project.
         allocated_hours:
           type: number
-          description: Allocated hours.
+          description: Hours budgeted for the whole project; a project sold on a sales order gets the line's quantity.
           default: 0
         status:
           type: string
@@ -2210,11 +2220,12 @@ components:
           - on_hold
           - done
           - to_define
-          description: Status.
+          description: 'Health reported by the latest status update: on_track, at_risk, off_track, on_hold, done; to_define
+            = not yet reported. Kept current by the database from project.status_update.'
           default: on_track
         task_label:
           type: string
-          description: Task label.
+          description: Word used for the project's tasks in the interface, e.g. Tasks, Tickets, Jobs.
           default: Tasks
         rating_policy:
           type: string
@@ -2222,23 +2233,24 @@ components:
           - none
           - on_stage
           - periodic
-          description: Rating policy.
+          description: 'When customers are asked to rate the work: none = never; on_stage = when a task changes stage; periodic
+            = at regular intervals.'
           default: none
         is_template:
           type: boolean
-          description: True when template.
+          description: The project is a model for project.project_copy, not real work.
           default: false
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the project in kanban views; 0 = none.
           default: 0
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among projects (lowest first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the project: hidden from lists, kept with its tasks and timesheets.'
           default: true
         deleted_at:
           type:
@@ -2263,54 +2275,57 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company running the project (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Project name; also the name of its analytic account.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the project is about, free text.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the work is done for; copied onto new tasks and the analytic account. NULL = internal project.
+            Id of a core.party row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Project manager. Id of a core.app_user row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Stage of the project, a core.stage row with scope project.project. Id of a core.stage row.
         analytic_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.analytic_account
-          description: Id of a accounting.analytic_account row.
+          description: Analytic account the timesheets, costs and revenues of the project are booked on; created on the first
+            timesheet when missing. Id of a accounting.analytic_account row.
         visibility:
           type: string
           enum:
           - followers
           - employees
           - portal
-          description: Visibility.
+          description: 'Who sees the project and its tasks: followers = invited users only; employees = every internal user;
+            portal = also the customer''s portal users.'
           default: employees
         allows_timesheets:
           type: boolean
-          description: Allows timesheets.
+          description: Hours can be logged on the project's tasks (project.log_time); false refuses timesheets.
           default: true
         billing:
           type: string
@@ -2319,7 +2334,8 @@ components:
           - fixed_price
           - timesheets
           - milestones
-          description: Billing.
+          description: none = not billed; fixed_price = sold as a fixed-price service line; timesheets = hours logged are
+            delivered on the sales order line; milestones = reaching milestones delivers their share of the line.
           default: none
         sales_order_id:
           type:
@@ -2327,29 +2343,31 @@ components:
           - 'null'
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Sales order the project was sold on; set when a confirmed service line creates the project. Id of a
+            sales.sales_order row.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Sales order line the project's time is billed on, unless the task names its own. Id of a sales.sales_order_line
+            row.
         starts_on:
           type:
           - string
           - 'null'
           format: date
-          description: Starts date.
+          description: Planned first day of the project.
         ends_on:
           type:
           - string
           - 'null'
           format: date
-          description: Ends date.
+          description: Planned last day of the project.
         allocated_hours:
           type: number
-          description: Allocated hours.
+          description: Hours budgeted for the whole project; a project sold on a sales order gets the line's quantity.
           default: 0
         status:
           type: string
@@ -2360,11 +2378,12 @@ components:
           - on_hold
           - done
           - to_define
-          description: Status.
+          description: 'Health reported by the latest status update: on_track, at_risk, off_track, on_hold, done; to_define
+            = not yet reported. Kept current by the database from project.status_update.'
           default: on_track
         task_label:
           type: string
-          description: Task label.
+          description: Word used for the project's tasks in the interface, e.g. Tasks, Tickets, Jobs.
           default: Tasks
         rating_policy:
           type: string
@@ -2372,23 +2391,24 @@ components:
           - none
           - on_stage
           - periodic
-          description: Rating policy.
+          description: 'When customers are asked to rate the work: none = never; on_stage = when a task changes stage; periodic
+            = at regular intervals.'
           default: none
         is_template:
           type: boolean
-          description: True when template.
+          description: The project is a model for project.project_copy, not real work.
           default: false
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the project in kanban views; 0 = none.
           default: 0
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among projects (lowest first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the project: hidden from lists, kept with its tasks and timesheets.'
           default: true
     ProjectStatusUpdate:
       type: object
@@ -2431,10 +2451,10 @@ components:
           type: integer
           format: int64
           x-references: project.project
-          description: Id of a project.project row.
+          description: Project reported on; its status follows this update. Id of a project.project row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the report.
         status:
           type: string
           enum:
@@ -2443,28 +2463,29 @@ components:
           - off_track
           - on_hold
           - done
-          description: Status.
+          description: 'Health at the time of the report: on_track, at_risk (needs attention), off_track (behind), on_hold
+            (paused), done. Copied onto the project.'
         progress_percent:
           type:
           - integer
           - 'null'
-          description: Progress percent.
+          description: Completion of the project as estimated by the reporter, percent 0-100.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: 'The report itself: progress, risks and next steps.'
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'Who wrote the report (default: the current user). Id of a core.app_user row.'
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: 'Date the report covers (default: today).'
       x-access:
         domain: project
         read: read
@@ -2479,10 +2500,10 @@ components:
           type: integer
           format: int64
           x-references: project.project
-          description: Id of a project.project row.
+          description: Project reported on; its status follows this update. Id of a project.project row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the report.
         status:
           type: string
           enum:
@@ -2491,28 +2512,29 @@ components:
           - off_track
           - on_hold
           - done
-          description: Status.
+          description: 'Health at the time of the report: on_track, at_risk (needs attention), off_track (behind), on_hold
+            (paused), done. Copied onto the project.'
         progress_percent:
           type:
           - integer
           - 'null'
-          description: Progress percent.
+          description: Completion of the project as estimated by the reporter, percent 0-100.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: 'The report itself: progress, risks and next steps.'
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'Who wrote the report (default: the current user). Id of a core.app_user row.'
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: 'Date the report covers (default: today).'
     ProjectTask:
       type: object
       description: Unit of work in a project (or a private to-do when project_id is NULL). Stages are core.stage rows with
@@ -2565,22 +2587,23 @@ components:
           - 'null'
           format: int64
           x-references: project.project
-          description: Id of a project.project row.
+          description: Project the task belongs to; NULL = a private to-do. Id of a project.project row.
         name:
           type: string
-          description: Display name / title.
+          description: Task title.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Details of the work, free text; a task created from a sales order gets the line description.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Kanban stage, a core.stage row with scope project.task (the project's own stages first); defaults to
+            the first stage. Moving to a closed stage marks the task done. Id of a core.stage row.
         state:
           type: string
           enum:
@@ -2594,11 +2617,11 @@ components:
           readOnly: true
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: Urgency shown as stars, 0 (none) to 3 (highest).
           default: 0
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position within its stage column (lowest first).
           default: 10
         parent_id:
           type:
@@ -2606,21 +2629,22 @@ components:
           - 'null'
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: Parent task this one is a sub-task of; deleted with it. Id of a project.task row.
         milestone_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: project.milestone
-          description: Id of a project.milestone row.
+          description: Milestone the task contributes to. Id of a project.milestone row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the task is done for; defaults to the project's customer and goes onto its timesheets. Id
+            of a core.party row.
         owner_id:
           type:
           - integer
@@ -2633,12 +2657,12 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Deadline.
+          description: When the task is due; an open task past it is overdue in project.task_analysis.
         planned:
           type:
           - object
           - 'null'
-          description: Planned.
+          description: Planned start and end of the work, as a timestamp range (Gantt).
           properties:
             from:
               type:
@@ -2652,7 +2676,7 @@ components:
               format: date-time
         allocated_hours:
           type: number
-          description: Allocated hours.
+          description: Hours budgeted for the task; progress compares effective_hours with it.
           default: 0
         effective_hours:
           type: number
@@ -2662,37 +2686,39 @@ components:
           type:
           - string
           - 'null'
-          description: Recurrence as an RFC 5545 RRULE.
+          description: Recurrence of the task as an iCalendar RRULE (e.g. FREQ=WEEKLY;BYDAY=MO); NULL = one-off.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Sales order line the task's hours are billed on; defaults to the project's line. Id of a sales.sales_order_line
+            row.
         assigned_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Assigned timestamp.
+          description: When the task was last given a main assignee; filled in by the database when owner_id changes.
         closed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was closed.
+          description: When the task was done or cancelled; filled in by the database from state, cleared when the task is
+            reopened.
         is_template:
           type: boolean
-          description: True when template.
+          description: The task is a model (part of a template project), not real work.
           default: false
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the task card in kanban views; 0 = none.
           default: 0
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the task: hidden from lists and skipped when its project is copied.'
           default: true
         deleted_at:
           type:
@@ -2868,12 +2894,12 @@ components:
           type: integer
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: Task assigned. Id of a project.task row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Additional user assigned to the task, besides its owner. Id of a core.app_user row.
       x-access:
         domain: project
         read: read
@@ -2886,12 +2912,12 @@ components:
           type: integer
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: Task assigned. Id of a project.task row.
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Additional user assigned to the task, besides its owner. Id of a core.app_user row.
     ProjectTaskDependency:
       type: object
       description: task_id cannot start before depends_on_id is done.
@@ -2900,12 +2926,13 @@ components:
           type: integer
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: The task that waits. Id of a project.task row.
         depends_on_id:
           type: integer
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: The task that must be done (or cancelled) first; until then task_id is in state waiting. Id of a project.task
+            row.
       x-access:
         domain: project
         read: read
@@ -2918,12 +2945,13 @@ components:
           type: integer
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: The task that waits. Id of a project.task row.
         depends_on_id:
           type: integer
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: The task that must be done (or cancelled) first; until then task_id is in state waiting. Id of a project.task
+            row.
     ProjectTaskInput:
       type: object
       description: Writable fields of project.task.
@@ -2944,29 +2972,30 @@ components:
           - 'null'
           format: int64
           x-references: project.project
-          description: Id of a project.project row.
+          description: Project the task belongs to; NULL = a private to-do. Id of a project.project row.
         name:
           type: string
-          description: Display name / title.
+          description: Task title.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Details of the work, free text; a task created from a sales order gets the line description.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Kanban stage, a core.stage row with scope project.task (the project's own stages first); defaults to
+            the first stage. Moving to a closed stage marks the task done. Id of a core.stage row.
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: Urgency shown as stars, 0 (none) to 3 (highest).
           default: 0
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position within its stage column (lowest first).
           default: 10
         parent_id:
           type:
@@ -2974,21 +3003,22 @@ components:
           - 'null'
           format: int64
           x-references: project.task
-          description: Id of a project.task row.
+          description: Parent task this one is a sub-task of; deleted with it. Id of a project.task row.
         milestone_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: project.milestone
-          description: Id of a project.milestone row.
+          description: Milestone the task contributes to. Id of a project.milestone row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the task is done for; defaults to the project's customer and goes onto its timesheets. Id
+            of a core.party row.
         owner_id:
           type:
           - integer
@@ -3001,12 +3031,12 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Deadline.
+          description: When the task is due; an open task past it is overdue in project.task_analysis.
         planned:
           type:
           - object
           - 'null'
-          description: Planned.
+          description: Planned start and end of the work, as a timestamp range (Gantt).
           properties:
             from:
               type:
@@ -3020,43 +3050,45 @@ components:
               format: date-time
         allocated_hours:
           type: number
-          description: Allocated hours.
+          description: Hours budgeted for the task; progress compares effective_hours with it.
           default: 0
         rrule:
           type:
           - string
           - 'null'
-          description: Recurrence as an RFC 5545 RRULE.
+          description: Recurrence of the task as an iCalendar RRULE (e.g. FREQ=WEEKLY;BYDAY=MO); NULL = one-off.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Sales order line the task's hours are billed on; defaults to the project's line. Id of a sales.sales_order_line
+            row.
         assigned_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Assigned timestamp.
+          description: When the task was last given a main assignee; filled in by the database when owner_id changes.
         closed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was closed.
+          description: When the task was done or cancelled; filled in by the database from state, cleared when the task is
+            reopened.
         is_template:
           type: boolean
-          description: True when template.
+          description: The task is a model (part of a template project), not real work.
           default: false
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the task card in kanban views; 0 = none.
           default: 0
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the task: hidden from lists and skipped when its project is copied.'
           default: true
     ProjectTimesheet:
       type: object

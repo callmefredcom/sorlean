@@ -99,6 +99,9 @@ comment on column accounting.fiscal_year.result is '[action-only] Profit (positi
 comment on column accounting.fiscal_year.locked_until_before is '[action-only] The company''s books_locked_until before the closing, restored by accounting.fiscal_year_reopen.';
 comment on column accounting.fiscal_year.closed_at is '[action-only] When the year was closed (server set).';
 comment on column accounting.fiscal_year.closed_by is '[action-only] Who closed the year (server set).';
+comment on column accounting.fiscal_year.company_id is 'Company whose financial year it is (default: the request''s company).';
+comment on column accounting.fiscal_year.starts_on is 'First day of the year. Frozen with ends_on once the year is closing or closed; the years of a company never overlap.';
+comment on column accounting.fiscal_year.ends_on is 'Last day of the year (after starts_on): the closing entry is dated here and the books are locked up to it when the year is closed.';
 create unique index fiscal_year_company_name on accounting.fiscal_year (company_id, name);
 insert into core.search_field (entity, field, weight, position) values ('accounting.fiscal_year', 'name', 'A', 1);
 
@@ -177,6 +180,9 @@ create table accounting.book_closing (
   unique (book_id, fiscal_year_id)
 );
 comment on table accounting.book_closing is 'The closing of a fiscal year in an adjustment book (accounting.book_close_year): the entry moving the book''s results of the year to equity.';
+comment on column accounting.book_closing.book_id is 'Adjustment book whose year is closed.';
+comment on column accounting.book_closing.fiscal_year_id is 'Fiscal year closed in the book.';
+comment on column accounting.book_closing.journal_entry_id is 'Posted entry, dated the year end in the book''s journal, moving the book''s income and expense balances of the year to the result account.';
 create trigger book_closing_written_by_actions before insert or update or delete on accounting.book_closing for each row
   execute function accounting.written_by_actions('A book''s year is closed with accounting.book_close_year.');
 

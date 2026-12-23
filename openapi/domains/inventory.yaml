@@ -7123,10 +7123,11 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the rule (Weighted product, Price-embedded, Customer card).
         pattern:
           type: string
-          description: Pattern.
+          description: Regular expression a scanned code must match for the rule to apply; its groups capture the embedded
+            value (weight, price, quantity).
         type:
           type: string
           enum:
@@ -7142,19 +7143,22 @@ components:
           - cashier
           - client
           - discount
-          description: Type; see the allowed values.
+          description: 'What a matching code means: product, lot, package or location identify one; weight, price or quantity
+            carry that value in the code (scale labels); gs1 a GS1 code with application identifiers; coupon or discount a
+            promotion code; cashier a cashier badge; client a customer card.'
         encoding:
           type: string
-          description: Encoding.
+          description: Symbology the rule applies to (ean13, ean8, upca, code128 ...); any = whatever symbology the code was
+            read in.
           default: any
         alias:
           type:
           - string
           - 'null'
-          description: Alias.
+          description: Code the matched code stands for, looked up instead of it; NULL = none.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which rules are tried (lower first); the first match applies.
           default: 10
       x-access:
         domain: inventory
@@ -7168,10 +7172,11 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the rule (Weighted product, Price-embedded, Customer card).
         pattern:
           type: string
-          description: Pattern.
+          description: Regular expression a scanned code must match for the rule to apply; its groups capture the embedded
+            value (weight, price, quantity).
         type:
           type: string
           enum:
@@ -7187,19 +7192,22 @@ components:
           - cashier
           - client
           - discount
-          description: Type; see the allowed values.
+          description: 'What a matching code means: product, lot, package or location identify one; weight, price or quantity
+            carry that value in the code (scale labels); gs1 a GS1 code with application identifiers; coupon or discount a
+            promotion code; cashier a cashier badge; client a customer card.'
         encoding:
           type: string
-          description: Encoding.
+          description: Symbology the rule applies to (ean13, ean8, upca, code128 ...); any = whatever symbology the code was
+            read in.
           default: any
         alias:
           type:
           - string
           - 'null'
-          description: Alias.
+          description: Code the matched code stands for, looked up instead of it; NULL = none.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which rules are tried (lower first); the first match applies.
           default: 10
     InventoryBatch:
       type: object
@@ -7242,16 +7250,17 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose batch it is (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name or number of the batch as given to the operator.
         kind:
           type: string
           enum:
           - batch
           - wave
-          description: Variant of the record; see the allowed values.
+          description: 'batch: whole transfers handed together to one operator; wave: the lines of several transfers grouped
+            for one pass through the warehouse.'
           default: batch
         owner_id:
           type:
@@ -7259,20 +7268,21 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Operator the batch is assigned to. Id of a core.app_user row.
         transfer_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of a inventory.transfer_type
+            row.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: When the batch is planned to be processed.
         state:
           type: string
           enum:
@@ -7280,7 +7290,8 @@ components:
           - in_progress
           - done
           - cancelled
-          description: Life-cycle state.
+          description: draft being put together, in_progress handed to the operator, done every transfer processed, or cancelled.
+            Set by the operator; the transfers keep their own states.
           default: draft
         vehicle_id:
           type:
@@ -7288,12 +7299,12 @@ components:
           - 'null'
           format: int64
           x-references: hr.vehicle
-          description: Id of a hr.vehicle row.
+          description: Company vehicle that takes the goods of the batch on its round; NULL = none. Id of a hr.vehicle row.
         dock:
           type:
           - string
           - 'null'
-          description: Dock.
+          description: Loading dock or door where the batch is prepared or loaded.
       x-access:
         domain: inventory
         read: read
@@ -7308,16 +7319,17 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose batch it is (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name or number of the batch as given to the operator.
         kind:
           type: string
           enum:
           - batch
           - wave
-          description: Variant of the record; see the allowed values.
+          description: 'batch: whole transfers handed together to one operator; wave: the lines of several transfers grouped
+            for one pass through the warehouse.'
           default: batch
         owner_id:
           type:
@@ -7325,20 +7337,21 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Operator the batch is assigned to. Id of a core.app_user row.
         transfer_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of a inventory.transfer_type
+            row.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: When the batch is planned to be processed.
         state:
           type: string
           enum:
@@ -7346,7 +7359,8 @@ components:
           - in_progress
           - done
           - cancelled
-          description: Life-cycle state.
+          description: draft being put together, in_progress handed to the operator, done every transfer processed, or cancelled.
+            Set by the operator; the transfers keep their own states.
           default: draft
         vehicle_id:
           type:
@@ -7354,12 +7368,12 @@ components:
           - 'null'
           format: int64
           x-references: hr.vehicle
-          description: Id of a hr.vehicle row.
+          description: Company vehicle that takes the goods of the batch on its round; NULL = none. Id of a hr.vehicle row.
         dock:
           type:
           - string
           - 'null'
-          description: Dock.
+          description: Loading dock or door where the batch is prepared or loaded.
     InventoryCarrier:
       type: object
       description: 'Shipping method and how its price is computed: fixed, by rules (carrier_rate) or by an external provider
@@ -7400,7 +7414,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the shipping method as shown to customers and operators (Standard delivery, Express courier).
         company_id:
           type:
           - integer
@@ -7415,57 +7429,63 @@ components:
           - fixed
           - rules
           - provider
-          description: Pricing.
+          description: 'How the shipping price is found: fixed the fixed_price, rules the first matching carrier_rate, provider
+            asked from the external provider (inventory.carrier_price then returns NULL).'
           default: fixed
         provider:
           type:
           - string
           - 'null'
-          description: Provider.
+          description: External shipping provider the method is integrated with (DHL, UPS, FedEx, Sendcloud ...) when pricing
+            is provider; NULL when priced internally.
         provider_config:
-          description: Provider config.
+          description: Account and connection settings of the external provider, as a JSON object; empty when there is none.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Service product put on the order as the delivery line and invoiced; required to set a carrier on a
+            sales order. Id of a catalog.variant row.
         fixed_price:
           type: number
-          description: Fixed price.
+          description: Price of one shipment when pricing is fixed, in the company's currency, before margin_percent.
           default: 0
         margin_percent:
           type: number
-          description: Margin percent.
+          description: 'Percentage (0-100) added to the computed price, fixed or by rules: price x (1 + margin / 100).'
           default: 0
         free_above:
           type:
           - number
           - 'null'
-          description: Free above.
+          description: Order total, taxes included and in the company's currency, from which shipping costs nothing; NULL
+            = never free.
         country_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: core.country
-          description: Country ids.
+          description: Countries the method ships to; empty = everywhere.
         zip_prefixes:
           type: array
           items:
             type: string
-          description: Zip prefixes.
+          description: Beginnings of the postcodes the method ships to (1000, 20, B-); empty = every postcode.
         max_weight:
           type:
           - number
           - 'null'
-          description: Max weight.
+          description: Heaviest shipment the method takes, in kilograms; NULL = no limit. Declared for choosing a carrier,
+            not checked by the price computation.
         tracking_url:
           type:
           - string
           - 'null'
-          description: Tracking url.
+          description: Web address of the carrier's parcel tracking page, into which the transfer's tracking_ref is put to
+            build the link shown to the customer; NULL = no tracking.
         is_pickup:
           type: boolean
           x-label: In-store pickup
@@ -7473,15 +7493,15 @@ components:
           default: false
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Offered to customers at the website checkout; unpublished methods are chosen by staff only.
           default: false
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which shipping methods are offered (lower first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the method is archived: no longer offered, past shipments kept.'
           default: true
       x-access:
         domain: inventory
@@ -7495,7 +7515,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the shipping method as shown to customers and operators (Standard delivery, Express courier).
         company_id:
           type:
           - integer
@@ -7510,57 +7530,63 @@ components:
           - fixed
           - rules
           - provider
-          description: Pricing.
+          description: 'How the shipping price is found: fixed the fixed_price, rules the first matching carrier_rate, provider
+            asked from the external provider (inventory.carrier_price then returns NULL).'
           default: fixed
         provider:
           type:
           - string
           - 'null'
-          description: Provider.
+          description: External shipping provider the method is integrated with (DHL, UPS, FedEx, Sendcloud ...) when pricing
+            is provider; NULL when priced internally.
         provider_config:
-          description: Provider config.
+          description: Account and connection settings of the external provider, as a JSON object; empty when there is none.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Service product put on the order as the delivery line and invoiced; required to set a carrier on a
+            sales order. Id of a catalog.variant row.
         fixed_price:
           type: number
-          description: Fixed price.
+          description: Price of one shipment when pricing is fixed, in the company's currency, before margin_percent.
           default: 0
         margin_percent:
           type: number
-          description: Margin percent.
+          description: 'Percentage (0-100) added to the computed price, fixed or by rules: price x (1 + margin / 100).'
           default: 0
         free_above:
           type:
           - number
           - 'null'
-          description: Free above.
+          description: Order total, taxes included and in the company's currency, from which shipping costs nothing; NULL
+            = never free.
         country_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: core.country
-          description: Country ids.
+          description: Countries the method ships to; empty = everywhere.
         zip_prefixes:
           type: array
           items:
             type: string
-          description: Zip prefixes.
+          description: Beginnings of the postcodes the method ships to (1000, 20, B-); empty = every postcode.
         max_weight:
           type:
           - number
           - 'null'
-          description: Max weight.
+          description: Heaviest shipment the method takes, in kilograms; NULL = no limit. Declared for choosing a carrier,
+            not checked by the price computation.
         tracking_url:
           type:
           - string
           - 'null'
-          description: Tracking url.
+          description: Web address of the carrier's parcel tracking page, into which the transfer's tracking_ref is put to
+            build the link shown to the customer; NULL = no tracking.
         is_pickup:
           type: boolean
           x-label: In-store pickup
@@ -7568,15 +7594,15 @@ components:
           default: false
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Offered to customers at the website checkout; unpublished methods are chosen by staff only.
           default: false
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which shipping methods are offered (lower first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the method is archived: no longer offered, past shipments kept.'
           default: true
     InventoryCarrierRate:
       type: object
@@ -7620,10 +7646,11 @@ components:
           type: integer
           format: int64
           x-references: inventory.carrier
-          description: Id of a inventory.carrier row.
+          description: Shipping method the rate rule belongs to; deleted with it. Id of a inventory.carrier row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which the rules of the method are tried (lower first); the first whose variable is within
+            max_value gives the price.
           default: 10
         variable:
           type: string
@@ -7632,18 +7659,19 @@ components:
           - volume
           - price
           - quantity
-          description: Variable.
+          description: 'Measure of the shipment compared with max_value: weight in kilograms, volume in the unit product volumes
+            are kept in, price the order total taxes included, quantity the number of units.'
           default: weight
         max_value:
           type: number
-          description: Max value.
+          description: The rule applies while the shipment's variable is at most this, in that variable's unit.
         base_price:
           type: number
-          description: Base price.
+          description: Fixed part of the price, in the company's currency, before the method's margin.
           default: 0
         factor:
           type: number
-          description: Factor.
+          description: Price per unit of factor_variable, in the company's currency, added to base_price; 0 = flat price.
           default: 0
         factor_variable:
           type: string
@@ -7652,7 +7680,8 @@ components:
           - volume
           - price
           - quantity
-          description: Factor variable.
+          description: 'Measure the factor multiplies: weight in kilograms, volume, price the order total, or quantity the
+            number of units.'
           default: weight
       x-access:
         domain: inventory
@@ -7668,10 +7697,11 @@ components:
           type: integer
           format: int64
           x-references: inventory.carrier
-          description: Id of a inventory.carrier row.
+          description: Shipping method the rate rule belongs to; deleted with it. Id of a inventory.carrier row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which the rules of the method are tried (lower first); the first whose variable is within
+            max_value gives the price.
           default: 10
         variable:
           type: string
@@ -7680,18 +7710,19 @@ components:
           - volume
           - price
           - quantity
-          description: Variable.
+          description: 'Measure of the shipment compared with max_value: weight in kilograms, volume in the unit product volumes
+            are kept in, price the order total taxes included, quantity the number of units.'
           default: weight
         max_value:
           type: number
-          description: Max value.
+          description: The rule applies while the shipment's variable is at most this, in that variable's unit.
         base_price:
           type: number
-          description: Base price.
+          description: Fixed part of the price, in the company's currency, before the method's margin.
           default: 0
         factor:
           type: number
-          description: Factor.
+          description: Price per unit of factor_variable, in the company's currency, added to base_price; 0 = flat price.
           default: 0
         factor_variable:
           type: string
@@ -7700,7 +7731,8 @@ components:
           - volume
           - price
           - quantity
-          description: Factor variable.
+          description: 'Measure the factor multiplies: weight in kilograms, volume, price the order total, or quantity the
+            number of units.'
           default: weight
     InventoryLandedCost:
       type: object
@@ -7743,16 +7775,16 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose stock takes the costs (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Number of the landed cost (LC/...), given when it is validated; NULL while draft.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Date the costs are booked at; moved to the first open day when that period is locked.
         state:
           type: string
           enum:
@@ -7768,14 +7800,15 @@ components:
             type: integer
             format: int64
           x-references: inventory.transfer
-          description: Transfer ids.
+          description: Receipts whose done stock movements share the costs.
         vendor_bill_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: Vendor bill (freight, duties, insurance) the costs come from; NULL when entered without a bill. Id
+            of a accounting.journal_entry row.
         journal_entry_id:
           type:
           - integer
@@ -7798,30 +7831,31 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose stock takes the costs (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Number of the landed cost (LC/...), given when it is validated; NULL while draft.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Date the costs are booked at; moved to the first open day when that period is locked.
         transfer_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: inventory.transfer
-          description: Transfer ids.
+          description: Receipts whose done stock movements share the costs.
         vendor_bill_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: Vendor bill (freight, duties, insurance) the costs come from; NULL when entered without a bill. Id
+            of a accounting.journal_entry row.
         journal_entry_id:
           type:
           - integer
@@ -7871,20 +7905,21 @@ components:
           type: integer
           format: int64
           x-references: inventory.landed_cost
-          description: Id of a inventory.landed_cost row.
+          description: Landed cost the line belongs to; deleted with it. Id of a inventory.landed_cost row.
         name:
           type: string
-          description: Display name / title.
+          description: What the cost is (Freight and insurance, Import duties), shown on the valuation layers and the entry.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Service product the cost was bought as, e.g. the freight product of the vendor bill; NULL = none. Id
+            of a catalog.variant row.
         amount:
           type: number
-          description: Amount.
+          description: Total amount to spread over the received goods, in the company's currency.
         allocation_basis:
           type: string
           enum:
@@ -7893,7 +7928,9 @@ components:
           - by_value
           - by_weight
           - by_volume
-          description: Allocation basis.
+          description: 'How the amount is split across the movements: equal the same share each, by_quantity in proportion
+            to the quantity received, by_value to the stock value received, by_weight to quantity x product weight, by_volume
+            to quantity x product volume.'
           default: by_value
         account_id:
           type:
@@ -7917,20 +7954,21 @@ components:
           type: integer
           format: int64
           x-references: inventory.landed_cost
-          description: Id of a inventory.landed_cost row.
+          description: Landed cost the line belongs to; deleted with it. Id of a inventory.landed_cost row.
         name:
           type: string
-          description: Display name / title.
+          description: What the cost is (Freight and insurance, Import duties), shown on the valuation layers and the entry.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Service product the cost was bought as, e.g. the freight product of the vendor bill; NULL = none. Id
+            of a catalog.variant row.
         amount:
           type: number
-          description: Amount.
+          description: Total amount to spread over the received goods, in the company's currency.
         allocation_basis:
           type: string
           enum:
@@ -7939,7 +7977,9 @@ components:
           - by_value
           - by_weight
           - by_volume
-          description: Allocation basis.
+          description: 'How the amount is split across the movements: equal the same share each, by_quantity in proportion
+            to the quantity received, by_value to the stock value received, by_weight to quantity x product weight, by_volume
+            to quantity x product volume.'
           default: by_value
         account_id:
           type:
@@ -7989,14 +8029,15 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Short name of this level (Stock, Shelf A); the full path is kept in path.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location this one is inside; NULL for a root (a site's group location or a virtual location). Stock
+            of a location includes its descendants. Id of a inventory.location row.
         path:
           type: string
           description: Full name from the root, e.g. WH/Stock/Shelf A (server maintained).
@@ -8027,12 +8068,13 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the location belongs to; NULL for the virtual locations (vendors, customers, inventory loss, production,
+            transit), which belong to the company. Id of a inventory.warehouse row.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Code printed on the location's label and scanned to point at it; unique across locations.
         is_scrap:
           type: boolean
           x-label: Scrap location
@@ -8049,28 +8091,31 @@ components:
           - closest
           - least_packages
           - null
-          description: Removal strategy.
+          description: 'Which stock is reserved first from this location: fifo oldest received first, lifo newest first, fefo
+            earliest expiry date first, closest and least_packages are declared but reserve as fifo. NULL = the product category''s
+            strategy, else fifo.'
         storage_category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Id of a inventory.storage_category row.
+          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of a inventory.storage_category
+            row.
         count_frequency_days:
           type:
           - integer
           - 'null'
-          description: Count frequency days.
+          description: How often the location is to be counted, in days; NULL = no counting schedule.
         last_counted_on:
           type:
           - string
           - 'null'
           format: date
-          description: Last counted date.
+          description: Date the location was last counted in full, entered by the operator.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the location is archived: no longer offered as a source or destination, its history kept.'
           default: true
       x-access:
         domain: inventory
@@ -8084,14 +8129,15 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Short name of this level (Stock, Shelf A); the full path is kept in path.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location this one is inside; NULL for a root (a site's group location or a virtual location). Stock
+            of a location includes its descendants. Id of a inventory.location row.
         kind:
           type: string
           enum:
@@ -8118,12 +8164,13 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the location belongs to; NULL for the virtual locations (vendors, customers, inventory loss, production,
+            transit), which belong to the company. Id of a inventory.warehouse row.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Code printed on the location's label and scanned to point at it; unique across locations.
         is_scrap:
           type: boolean
           x-label: Scrap location
@@ -8140,28 +8187,31 @@ components:
           - closest
           - least_packages
           - null
-          description: Removal strategy.
+          description: 'Which stock is reserved first from this location: fifo oldest received first, lifo newest first, fefo
+            earliest expiry date first, closest and least_packages are declared but reserve as fifo. NULL = the product category''s
+            strategy, else fifo.'
         storage_category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Id of a inventory.storage_category row.
+          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of a inventory.storage_category
+            row.
         count_frequency_days:
           type:
           - integer
           - 'null'
-          description: Count frequency days.
+          description: How often the location is to be counted, in days; NULL = no counting schedule.
         last_counted_on:
           type:
           - string
           - 'null'
           format: date
-          description: Last counted date.
+          description: Date the location was last counted in full, entered by the operator.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the location is archived: no longer offered as a source or destination, its history kept.'
           default: true
     InventoryLot:
       type: object
@@ -8212,32 +8262,35 @@ components:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant the lot or serial number belongs to; the number is unique per variant and company.
+            Id of a catalog.variant row.
         name:
           type: string
-          description: Display name / title.
+          description: The lot or serial number itself, as printed on the goods; what is scanned or typed to find it.
         ref:
           type:
           - string
           - 'null'
-          description: External or internal reference.
+          description: Reference of the lot outside the company, such as the vendor's or manufacturer's batch number.
         expires_on:
           type:
           - string
           - 'null'
           format: date
-          description: Expires date.
+          description: Date after which the goods of the lot may no longer be used or sold; the fefo removal strategy reserves
+            the earliest first. NULL = does not expire.
         best_before:
           type:
           - string
           - 'null'
           format: date
-          description: Best before.
+          description: Date up to which the goods keep their full quality, earlier than the expiry date; shown to operators,
+            not used for reservation.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free remarks about the lot (quality, origin, inspection).
       x-access:
         domain: inventory
         read: read
@@ -8260,32 +8313,35 @@ components:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant the lot or serial number belongs to; the number is unique per variant and company.
+            Id of a catalog.variant row.
         name:
           type: string
-          description: Display name / title.
+          description: The lot or serial number itself, as printed on the goods; what is scanned or typed to find it.
         ref:
           type:
           - string
           - 'null'
-          description: External or internal reference.
+          description: Reference of the lot outside the company, such as the vendor's or manufacturer's batch number.
         expires_on:
           type:
           - string
           - 'null'
           format: date
-          description: Expires date.
+          description: Date after which the goods of the lot may no longer be used or sold; the fefo removal strategy reserves
+            the earliest first. NULL = does not expire.
         best_before:
           type:
           - string
           - 'null'
           format: date
-          description: Best before.
+          description: Date up to which the goods keep their full quality, earlier than the expiry date; shown to operators,
+            not used for reservation.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free remarks about the lot (quality, origin, inspection).
     InventoryMovement:
       type: object
       description: Planned or executed movement of one variant between two locations — the stock ledger. state done rows are
@@ -8328,24 +8384,26 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose stock moves (default: the request''s company). Id of a core.company row.'
         transfer_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer
-          description: Id of a inventory.transfer row.
+          description: 'Transfer the movement is a line of; deleted with it. NULL for movements done on their own: adjustments,
+            scrap, production. Id of a inventory.transfer row.'
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant moved. Id of a catalog.variant row.
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of demand_qty and done_qty, the document's unit; stock itself is kept in the product unit. Id
+            of a core.unit row.
         demand_qty:
           type: number
           description: Quantity to move, in unit_id.
@@ -8371,50 +8429,54 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods leave; lines give the exact location inside it. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods go to; lines give the exact location inside it after putaway. Id of a inventory.location
+            row.
         scheduled_at:
           type: string
           format: date-time
-          description: When it is planned to happen.
+          description: When the movement is planned; for a replenishment, the date the goods are wanted less the rule's delay.
         done_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When the movement was executed; NULL until done.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Text shown for the movement, usually the line of the source document (sales order line, component).
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Reference of the document that caused the movement (order or production order number, Reorder rule).
         group_key:
           type:
           - string
           - 'null'
-          description: Group key.
+          description: 'Replenishment group: movements created for the same source document share it (sales.sales_order:12),
+            and chained needs find each other by it.'
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the goods go to or vendor they come from; NULL for internal movements. Id of a core.party
+            row.
         supply_method:
           type: string
           enum:
           - from_stock
           - to_order
-          description: Supply method.
+          description: 'from_stock: reserves what the source location holds; to_order: a further need was raised at the source
+            and this movement waits for it to be done.'
           default: from_stock
         rule_id:
           type:
@@ -8422,7 +8484,8 @@ components:
           - 'null'
           format: int64
           x-references: inventory.supply_rule
-          description: Id of a inventory.supply_rule row.
+          description: Supply rule that created the movement through a route; NULL when made by hand, by an adjustment or
+            by a return. Id of a inventory.supply_rule row.
         unit_cost:
           type:
           - number
@@ -8451,19 +8514,22 @@ components:
           - 'null'
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Done movement this one sends back, on a return transfer; the quantity returned may not exceed what
+            that movement moved. Id of a inventory.movement row.
         reason:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: Why stock was adjusted or scrapped, given to inventory.adjust or inventory.scrap (Stock count, damaged,
+            expired).
         journal_entry_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: Stock valuation entry the movement posted (perpetual valuation); NULL for moves inside the company
+            or periodic categories. Id of a accounting.journal_entry row.
         sales_order_line_id:
           type:
           - integer
@@ -8500,14 +8566,16 @@ components:
           - 'null'
           format: int64
           x-references: mfg.bom_line
-          description: Id of a mfg.bom_line row.
+          description: Bill of materials line this component movement was made from; NULL when the component was added by
+            hand or the line was deleted. Id of a mfg.bom_line row.
         repair_order_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.repair_order
-          description: Id of a mfg.repair_order row.
+          description: Repair order the movement is a part of; deleted with it. NULL outside repairs. Id of a mfg.repair_order
+            row.
         repair_part_action:
           type:
           - string
@@ -8517,7 +8585,8 @@ components:
           - remove
           - recycle
           - null
-          description: Repair part action.
+          description: 'What the part does in the repair: add a part fitted and consumed, remove a part taken out of the repaired
+            product, recycle a part taken out and returned to stock.'
       x-access:
         domain: inventory
         read: read
@@ -8656,24 +8725,26 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose stock moves (default: the request''s company). Id of a core.company row.'
         transfer_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer
-          description: Id of a inventory.transfer row.
+          description: 'Transfer the movement is a line of; deleted with it. NULL for movements done on their own: adjustments,
+            scrap, production. Id of a inventory.transfer row.'
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant moved. Id of a catalog.variant row.
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of demand_qty and done_qty, the document's unit; stock itself is kept in the product unit. Id
+            of a core.unit row.
         demand_qty:
           type: number
           description: Quantity to move, in unit_id.
@@ -8682,50 +8753,54 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods leave; lines give the exact location inside it. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods go to; lines give the exact location inside it after putaway. Id of a inventory.location
+            row.
         scheduled_at:
           type: string
           format: date-time
-          description: When it is planned to happen.
+          description: When the movement is planned; for a replenishment, the date the goods are wanted less the rule's delay.
         done_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When the movement was executed; NULL until done.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Text shown for the movement, usually the line of the source document (sales order line, component).
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Reference of the document that caused the movement (order or production order number, Reorder rule).
         group_key:
           type:
           - string
           - 'null'
-          description: Group key.
+          description: 'Replenishment group: movements created for the same source document share it (sales.sales_order:12),
+            and chained needs find each other by it.'
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the goods go to or vendor they come from; NULL for internal movements. Id of a core.party
+            row.
         supply_method:
           type: string
           enum:
           - from_stock
           - to_order
-          description: Supply method.
+          description: 'from_stock: reserves what the source location holds; to_order: a further need was raised at the source
+            and this movement waits for it to be done.'
           default: from_stock
         rule_id:
           type:
@@ -8733,7 +8808,8 @@ components:
           - 'null'
           format: int64
           x-references: inventory.supply_rule
-          description: Id of a inventory.supply_rule row.
+          description: Supply rule that created the movement through a route; NULL when made by hand, by an adjustment or
+            by a return. Id of a inventory.supply_rule row.
         unit_cost:
           type:
           - number
@@ -8756,19 +8832,22 @@ components:
           - 'null'
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Done movement this one sends back, on a return transfer; the quantity returned may not exceed what
+            that movement moved. Id of a inventory.movement row.
         reason:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: Why stock was adjusted or scrapped, given to inventory.adjust or inventory.scrap (Stock count, damaged,
+            expired).
         journal_entry_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Id of a accounting.journal_entry row.
+          description: Stock valuation entry the movement posted (perpetual valuation); NULL for moves inside the company
+            or periodic categories. Id of a accounting.journal_entry row.
         sales_order_line_id:
           type:
           - integer
@@ -8805,14 +8884,16 @@ components:
           - 'null'
           format: int64
           x-references: mfg.bom_line
-          description: Id of a mfg.bom_line row.
+          description: Bill of materials line this component movement was made from; NULL when the component was added by
+            hand or the line was deleted. Id of a mfg.bom_line row.
         repair_order_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.repair_order
-          description: Id of a mfg.repair_order row.
+          description: Repair order the movement is a part of; deleted with it. NULL outside repairs. Id of a mfg.repair_order
+            row.
         repair_part_action:
           type:
           - string
@@ -8822,7 +8903,8 @@ components:
           - remove
           - recycle
           - null
-          description: Repair part action.
+          description: 'What the part does in the repair: add a part fitted and consumed, remove a part taken out of the repaired
+            product, recycle a part taken out and returned to stock.'
     InventoryMovementLine:
       type: object
       description: 'Detail of a stock movement: which lot/package from which exact location to which exact location, in the
@@ -8865,17 +8947,17 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Stock movement the line details; deleted with it. Id of a inventory.movement row.
         company_id:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose stock the line moves. Id of a core.company row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant moved, the movement's. Id of a catalog.variant row.
         quantity:
           type: number
           description: Quantity in the product unit.
@@ -8885,46 +8967,51 @@ components:
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Id of a inventory.lot row.
+          description: Lot or serial number taken or received; NULL for untracked products or until lot_name creates it. Id
+            of a inventory.lot row.
         lot_name:
           type:
           - string
           - 'null'
-          description: Lot name.
+          description: Lot or serial number typed by the operator for goods received or produced; the lot is created with
+            this name when the movement is done.
         package_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Id of a inventory.package row.
+          description: Package the goods are taken from at the source; NULL = loose stock. Id of a inventory.package row.
         result_package_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Id of a inventory.package row.
+          description: Package the goods are put into at the destination; NULL = they stay in package_id, or loose. Id of
+            a inventory.package row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party owning the goods when held in consignment; NULL = the company. Id of a core.party row.
         source_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Exact location the goods are taken from, inside the movement's source. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Exact location the goods are put, inside the movement's destination, chosen by the putaway rules. Id
+            of a inventory.location row.
         picked:
           type: boolean
-          description: Picked.
+          description: The operator confirmed this line (scanned or ticked); when any line of a movement is picked, validating
+            moves the picked lines only and drops the others.
           default: false
         is_reserved:
           type: boolean
@@ -8935,7 +9022,7 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When the line was moved, set when the movement is done; NULL until then.
       x-access:
         domain: inventory
         read: read
@@ -8950,17 +9037,17 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Stock movement the line details; deleted with it. Id of a inventory.movement row.
         company_id:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose stock the line moves. Id of a core.company row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant moved, the movement's. Id of a catalog.variant row.
         quantity:
           type: number
           description: Quantity in the product unit.
@@ -8970,53 +9057,58 @@ components:
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Id of a inventory.lot row.
+          description: Lot or serial number taken or received; NULL for untracked products or until lot_name creates it. Id
+            of a inventory.lot row.
         lot_name:
           type:
           - string
           - 'null'
-          description: Lot name.
+          description: Lot or serial number typed by the operator for goods received or produced; the lot is created with
+            this name when the movement is done.
         package_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Id of a inventory.package row.
+          description: Package the goods are taken from at the source; NULL = loose stock. Id of a inventory.package row.
         result_package_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Id of a inventory.package row.
+          description: Package the goods are put into at the destination; NULL = they stay in package_id, or loose. Id of
+            a inventory.package row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party owning the goods when held in consignment; NULL = the company. Id of a core.party row.
         source_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Exact location the goods are taken from, inside the movement's source. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Exact location the goods are put, inside the movement's destination, chosen by the putaway rules. Id
+            of a inventory.location row.
         picked:
           type: boolean
-          description: Picked.
+          description: The operator confirmed this line (scanned or ticked); when any line of a movement is picked, validating
+            moves the picked lines only and drops the others.
           default: false
         done_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When the line was moved, set when the movement is done; NULL until then.
     InventoryMovementLink:
       type: object
       description: 'Chains stock movements of a multi-step flow: to_movement waits for from_movement to be done.'
@@ -9025,12 +9117,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Upstream step that must be done first (the pick before the shipment). Id of a inventory.movement row.
         to_movement_id:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
+            Id of a inventory.movement row.
       x-access:
         domain: inventory
         read: read
@@ -9043,12 +9136,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Upstream step that must be done first (the pick before the shipment). Id of a inventory.movement row.
         to_movement_id:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
+            Id of a inventory.movement row.
     InventoryPackage:
       type: object
       description: A physical container holding stock (may be nested).
@@ -9088,28 +9182,30 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Identifier of the package as printed on its label and scanned; unique across packages.
         package_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Id of a inventory.package_type row.
+          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of a inventory.package_type
+            row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Id of a inventory.package row.
+          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of a inventory.package
+            row.
         location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location where the package currently is; NULL = unknown or shipped. Id of a inventory.location row.
         company_id:
           type:
           - integer
@@ -9122,12 +9218,12 @@ components:
           type:
           - number
           - 'null'
-          description: Shipping weight.
+          description: Weight of the package as declared to the carrier, contents included, in kilograms; NULL = not weighed.
         tracking_ref:
           type:
           - string
           - 'null'
-          description: Tracking ref.
+          description: Tracking number the carrier gave this parcel; NULL = not shipped by a carrier.
       x-access:
         domain: inventory
         read: read
@@ -9140,28 +9236,30 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Identifier of the package as printed on its label and scanned; unique across packages.
         package_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Id of a inventory.package_type row.
+          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of a inventory.package_type
+            row.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Id of a inventory.package row.
+          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of a inventory.package
+            row.
         location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location where the package currently is; NULL = unknown or shipped. Id of a inventory.location row.
         company_id:
           type:
           - integer
@@ -9174,12 +9272,12 @@ components:
           type:
           - number
           - 'null'
-          description: Shipping weight.
+          description: Weight of the package as declared to the carrier, contents included, in kilograms; NULL = not weighed.
         tracking_ref:
           type:
           - string
           - 'null'
-          description: Tracking ref.
+          description: Tracking number the carrier gave this parcel; NULL = not shipped by a carrier.
     InventoryPackageType:
       type: object
       description: Kind of container (pallet, box) with dimensions and capacity.
@@ -9219,42 +9317,43 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the kind of container (Euro pallet, Carton box).
         length:
           type:
           - number
           - 'null'
-          description: Length.
+          description: Outer length of the container, in centimetres.
         width:
           type:
           - number
           - 'null'
-          description: Width.
+          description: Outer width of the container, in centimetres.
         height:
           type:
           - number
           - 'null'
-          description: Height.
+          description: Outer height of the container, in centimetres.
         base_weight:
           type:
           - number
           - 'null'
-          description: Base weight.
+          description: Weight of the empty container, in kilograms.
         max_weight:
           type:
           - number
           - 'null'
-          description: Max weight.
+          description: Heaviest load the container may carry, in kilograms; NULL = no limit.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Code printed on containers of this kind and scanned to identify the kind.
         carrier_code:
           type:
           - string
           - 'null'
-          description: Carrier code.
+          description: Code the shipping carrier uses for this kind of packaging, sent when a shipment is declared to a provider;
+            NULL = none.
       x-access:
         domain: inventory
         read: read
@@ -9267,42 +9366,43 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the kind of container (Euro pallet, Carton box).
         length:
           type:
           - number
           - 'null'
-          description: Length.
+          description: Outer length of the container, in centimetres.
         width:
           type:
           - number
           - 'null'
-          description: Width.
+          description: Outer width of the container, in centimetres.
         height:
           type:
           - number
           - 'null'
-          description: Height.
+          description: Outer height of the container, in centimetres.
         base_weight:
           type:
           - number
           - 'null'
-          description: Base weight.
+          description: Weight of the empty container, in kilograms.
         max_weight:
           type:
           - number
           - 'null'
-          description: Max weight.
+          description: Heaviest load the container may carry, in kilograms; NULL = no limit.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Code printed on containers of this kind and scanned to identify the kind.
         carrier_code:
           type:
           - string
           - 'null'
-          description: Carrier code.
+          description: Code the shipping carrier uses for this kind of packaging, sent when a shipment is declared to a provider;
+            NULL = none.
     InventoryProductSupplyRoute:
       type: object
       description: Supply routes enabled on a product (in addition to its warehouse's default supply routes).
@@ -9311,12 +9411,13 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the route is switched on for; its rules are tried before the site's default routes. Id of a
+            catalog.product row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Supply route enabled on the product. Id of a inventory.supply_route row.
       x-access:
         domain: inventory
         read: read
@@ -9329,12 +9430,13 @@ components:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the route is switched on for; its rules are tried before the site's default routes. Id of a
+            catalog.product row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Supply route enabled on the product. Id of a inventory.supply_route row.
     InventoryPutawayRule:
       type: object
       description: 'Where to store incoming goods: products of a variant/category arriving at in_location go to out_location.'
@@ -9376,48 +9478,53 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose rule it is (default: the request''s company). Id of a core.company row.'
         in_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: 'Location goods arrive at: the rule applies to movement lines whose destination is this location. Id
+            of a inventory.location row.'
         out_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods are actually stored in, written on the movement line instead. Id of a inventory.location
+            row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant the rule applies to; NULL = any. A variant rule beats a category rule, which beats
+            a generic one. Id of a catalog.variant row.
         category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Product category the rule applies to; NULL = any. Id of a catalog.category row.
         package_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Id of a inventory.package_type row.
+          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of a inventory.package_type
+            row.
         storage_category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Id of a inventory.storage_category row.
+          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of a inventory.storage_category
+            row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order among rules of equal specificity (lower first).
           default: 10
       x-access:
         domain: inventory
@@ -9433,48 +9540,53 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose rule it is (default: the request''s company). Id of a core.company row.'
         in_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: 'Location goods arrive at: the rule applies to movement lines whose destination is this location. Id
+            of a inventory.location row.'
         out_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods are actually stored in, written on the movement line instead. Id of a inventory.location
+            row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant the rule applies to; NULL = any. A variant rule beats a category rule, which beats
+            a generic one. Id of a catalog.variant row.
         category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.category
-          description: Id of a catalog.category row.
+          description: Product category the rule applies to; NULL = any. Id of a catalog.category row.
         package_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Id of a inventory.package_type row.
+          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of a inventory.package_type
+            row.
         storage_category_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Id of a inventory.storage_category row.
+          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of a inventory.storage_category
+            row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order among rules of equal specificity (lower first).
           default: 10
     InventoryReorderRule:
       type: object
@@ -9518,40 +9630,44 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose rule it is (default: the request''s company). Id of a core.company row.'
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant kept in stock by the rule; one rule per variant and location. Id of a catalog.variant
+            row.
         warehouse_id:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of a
+            inventory.warehouse row.
         location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location whose forecast is watched (with the locations inside it) and where the goods are brought.
+            Id of a inventory.location row.
         min_qty:
           type: number
-          description: Min qty.
+          description: Forecast quantity, in the product unit, below which the rule replenishes.
           default: 0
         max_qty:
           type: number
-          description: Max qty.
+          description: Quantity, in the product unit, the forecast is brought back up to; at least min_qty.
           default: 0
         multiple:
           type: number
-          description: Multiple.
+          description: The replenished quantity is rounded up to a multiple of this, in the product unit (pack of 12 = 12).
           default: 1
         trigger:
           type: string
           enum:
           - auto
           - manual
-          description: Trigger.
+          description: 'auto: run by the scheduled job inventory.replenish(); manual: skipped by the scheduler, replenished
+            by hand.'
           default: auto
         route_id:
           type:
@@ -9559,23 +9675,25 @@ components:
           - 'null'
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Supply route forced for the replenishment; NULL = the product's routes, then the site's default routes.
+            Id of a inventory.supply_route row.
         supplier_price_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.supplier_price
-          description: Id of a catalog.supplier_price row.
+          description: Preferred vendor price to buy from. Recorded on the rule; purchasing.replenish currently picks the
+            vendor with purchasing.vendor_price. Id of a catalog.supplier_price row.
         snoozed_until:
           type:
           - string
           - 'null'
           format: date
-          description: Snoozed until.
+          description: The scheduler ignores the rule up to and including this date; NULL = not snoozed.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = the rule is switched off and never replenishes.
           default: true
       x-access:
         domain: inventory
@@ -9591,40 +9709,44 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose rule it is (default: the request''s company). Id of a core.company row.'
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant kept in stock by the rule; one rule per variant and location. Id of a catalog.variant
+            row.
         warehouse_id:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of a
+            inventory.warehouse row.
         location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location whose forecast is watched (with the locations inside it) and where the goods are brought.
+            Id of a inventory.location row.
         min_qty:
           type: number
-          description: Min qty.
+          description: Forecast quantity, in the product unit, below which the rule replenishes.
           default: 0
         max_qty:
           type: number
-          description: Max qty.
+          description: Quantity, in the product unit, the forecast is brought back up to; at least min_qty.
           default: 0
         multiple:
           type: number
-          description: Multiple.
+          description: The replenished quantity is rounded up to a multiple of this, in the product unit (pack of 12 = 12).
           default: 1
         trigger:
           type: string
           enum:
           - auto
           - manual
-          description: Trigger.
+          description: 'auto: run by the scheduled job inventory.replenish(); manual: skipped by the scheduler, replenished
+            by hand.'
           default: auto
         route_id:
           type:
@@ -9632,23 +9754,25 @@ components:
           - 'null'
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Supply route forced for the replenishment; NULL = the product's routes, then the site's default routes.
+            Id of a inventory.supply_route row.
         supplier_price_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.supplier_price
-          description: Id of a catalog.supplier_price row.
+          description: Preferred vendor price to buy from. Recorded on the rule; purchasing.replenish currently picks the
+            vendor with purchasing.vendor_price. Id of a catalog.supplier_price row.
         snoozed_until:
           type:
           - string
           - 'null'
           format: date
-          description: Snoozed until.
+          description: The scheduler ignores the rule up to and including this date; NULL = not snoozed.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = the rule is switched off and never replenishes.
           default: true
     InventoryStockLevel:
       type: object
@@ -9692,31 +9816,32 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose stock the balance is. Id of a core.company row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant counted by the balance. Id of a catalog.variant row.
         location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Internal or transit location holding the stock; one balance per variant, location, lot, package and
+            owner. Id of a inventory.location row.
         lot_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Id of a inventory.lot row.
+          description: Lot or serial number of the stock; NULL for untracked products. Id of a inventory.lot row.
         package_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Id of a inventory.package row.
+          description: Package the stock is in; NULL = loose stock. Id of a inventory.package row.
         owner_id:
           type:
           - integer
@@ -9737,7 +9862,8 @@ components:
         received_at:
           type: string
           format: date-time
-          description: Received timestamp.
+          description: When this balance was opened (first receipt of the variant, lot and package at the location); orders
+            fifo and lifo reservation.
         counted_qty:
           type:
           - number
@@ -9748,14 +9874,16 @@ components:
           - string
           - 'null'
           format: date
-          description: Count due date.
+          description: Date the next count of this balance is due; cleared when the count is applied (inventory.adjust). NULL
+            = none planned.
         count_user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Operator who last scanned a count on this balance (inventory.count_scan); cleared when the count is
+            applied or thrown away. Id of a core.app_user row.
       x-access:
         domain: inventory
         read: read
@@ -10008,22 +10136,24 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the capacity class (Heavy pallets, Small parts).
         max_weight:
           type:
           - number
           - 'null'
-          description: Max weight.
+          description: Heaviest total load a location of this class may hold, in kilograms; NULL = no limit.
         mixing:
           type: string
           enum:
           - empty
           - same
           - mixed
-          description: Mixing.
+          description: 'What may share a location of this class: empty only goods put in an empty location, same only one
+            product at a time, mixed anything together.'
           default: mixed
         capacities:
-          description: Capacities.
+          description: JSON array of what fits in one location of this class, per product variant or package type (a variant_id
+            or package_type_id with a quantity); empty = no limit. Declared; not checked when stock is put away.
       x-access:
         domain: inventory
         read: read
@@ -10036,22 +10166,24 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the capacity class (Heavy pallets, Small parts).
         max_weight:
           type:
           - number
           - 'null'
-          description: Max weight.
+          description: Heaviest total load a location of this class may hold, in kilograms; NULL = no limit.
         mixing:
           type: string
           enum:
           - empty
           - same
           - mixed
-          description: Mixing.
+          description: 'What may share a location of this class: empty only goods put in an empty location, same only one
+            product at a time, mixed anything together.'
           default: mixed
         capacities:
-          description: Capacities.
+          description: JSON array of what fits in one location of this class, per product variant or package type (a variant_id
+            or package_type_id with a quantity); empty = no limit. Declared; not checked when stock is put away.
     InventorySupplyRoute:
       type: object
       description: A named chain of rules describing how goods flow (deliver in 2 steps, buy, manufacture, dropship, to-order
@@ -10092,7 +10224,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the route as shown when choosing it (Pick then ship, Dropship, Make to order).
         company_id:
           type:
           - integer
@@ -10105,14 +10237,16 @@ components:
           type: array
           items:
             type: string
-          description: Selectable date.
+          description: 'Where the route can be chosen: product (switched on per product, inventory.product_supply_route),
+            warehouse (a default route of a site, inventory.warehouse_supply_route). A route can also be forced on a sales
+            order line.'
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order (lower first); which rule serves a need is decided by the rules' own sequence.
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the route is switched off: its rules are ignored when a need is replenished.'
           default: true
       x-access:
         domain: inventory
@@ -10126,7 +10260,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the route as shown when choosing it (Pick then ship, Dropship, Make to order).
         company_id:
           type:
           - integer
@@ -10139,14 +10273,16 @@ components:
           type: array
           items:
             type: string
-          description: Selectable date.
+          description: 'Where the route can be chosen: product (switched on per product, inventory.product_supply_route),
+            warehouse (a default route of a site, inventory.warehouse_supply_route). A route can also be forced on a sales
+            order line.'
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order (lower first); which rule serves a need is decided by the rules' own sequence.
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the route is switched off: its rules are ignored when a need is replenished.'
           default: true
     InventorySupplyRule:
       type: object
@@ -10191,10 +10327,10 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Supply route the rule is a step of; deleted with it. Id of a inventory.supply_route row.
         name:
           type: string
-          description: Display name / title.
+          description: 'Name describing the step (WH: Stock → Customers, Buy, Make).'
         action:
           type: string
           enum:
@@ -10202,41 +10338,50 @@ components:
           - push
           - buy
           - manufacture
-          description: Action.
+          description: 'What serves the need: pull a stock movement from source_location to dest_location, buy a purchase
+            order delivered to dest_location, manufacture a production order for dest_location, push forward goods arriving
+            at source_location (declared; push rules are not applied yet).'
         source_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location a pull rule takes the goods from, where a to-order need is raised in turn; NULL for buy and
+            manufacture rules. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the rule brings goods to; the rule serves a need at this location or at any location inside
+            it. Id of a inventory.location row.
         transfer_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type of the transfer a pull rule creates, or of the receipt of the purchase order a buy rule
+            raises (a dropship type delivers to the customer directly). Id of a inventory.transfer_type row.
         supply_method:
           type: string
           enum:
           - from_stock
           - to_order
           - stock_then_order
-          description: Supply method.
+          description: 'Where a pull rule finds the goods: from_stock reserves what the source holds; to_order raises a further
+            need at the source and the movement waits for it; stock_then_order takes from stock while the source has enough
+            available, else to order.'
           default: from_stock
         delay_days:
           type: integer
-          description: Delay days.
+          description: 'Lead time of the step, in days: its movement is scheduled that many days before the date the need
+            is wanted.'
           default: 0
         auto_validate:
           type: boolean
-          description: Auto validate.
+          description: The transfer this rule creates is meant to be validated as soon as it is ready. Declared on the rule;
+            the database does not validate it on its own yet.
           default: false
         warehouse_id:
           type:
@@ -10244,21 +10389,22 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose rule it is; NULL = shared by every company. Id of a core.company row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which candidate rules are tried for a need (lower first), after routes forced on the line
+            and the product's routes have had priority over the site's.
           default: 20
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = the rule is switched off and never serves a need.
           default: true
       x-access:
         domain: inventory
@@ -10274,10 +10420,10 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Supply route the rule is a step of; deleted with it. Id of a inventory.supply_route row.
         name:
           type: string
-          description: Display name / title.
+          description: 'Name describing the step (WH: Stock → Customers, Buy, Make).'
         action:
           type: string
           enum:
@@ -10285,41 +10431,50 @@ components:
           - push
           - buy
           - manufacture
-          description: Action.
+          description: 'What serves the need: pull a stock movement from source_location to dest_location, buy a purchase
+            order delivered to dest_location, manufacture a production order for dest_location, push forward goods arriving
+            at source_location (declared; push rules are not applied yet).'
         source_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location a pull rule takes the goods from, where a to-order need is raised in turn; NULL for buy and
+            manufacture rules. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the rule brings goods to; the rule serves a need at this location or at any location inside
+            it. Id of a inventory.location row.
         transfer_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type of the transfer a pull rule creates, or of the receipt of the purchase order a buy rule
+            raises (a dropship type delivers to the customer directly). Id of a inventory.transfer_type row.
         supply_method:
           type: string
           enum:
           - from_stock
           - to_order
           - stock_then_order
-          description: Supply method.
+          description: 'Where a pull rule finds the goods: from_stock reserves what the source holds; to_order raises a further
+            need at the source and the movement waits for it; stock_then_order takes from stock while the source has enough
+            available, else to order.'
           default: from_stock
         delay_days:
           type: integer
-          description: Delay days.
+          description: 'Lead time of the step, in days: its movement is scheduled that many days before the date the need
+            is wanted.'
           default: 0
         auto_validate:
           type: boolean
-          description: Auto validate.
+          description: The transfer this rule creates is meant to be validated as soon as it is ready. Declared on the rule;
+            the database does not validate it on its own yet.
           default: false
         warehouse_id:
           type:
@@ -10327,21 +10482,22 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose rule it is; NULL = shared by every company. Id of a core.company row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order in which candidate rules are tried for a need (lower first), after routes forced on the line
+            and the product's routes have had priority over the site's.
           default: 20
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = the rule is switched off and never serves a need.
           default: true
     InventoryTransfer:
       type: object
@@ -10385,17 +10541,19 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose stock operation it is (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Number of the transfer (WH/OUT/00012), taken from the operation type's prefix when it is confirmed;
+            NULL while draft.
         transfer_type_id:
           type: integer
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: 'Operation type: receipt, delivery, internal transfer, manufacturing ... with its defaults and numbering.
+            Id of a inventory.transfer_type row.'
         state:
           type: string
           enum:
@@ -10414,38 +10572,42 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the goods go to or vendor they come from; NULL for internal operations. Id of a core.party
+            row.
         source_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods leave; lines may name an exact location inside it. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of a inventory.location
+            row.
         scheduled_at:
           type: string
           format: date-time
-          description: When it is planned to happen.
+          description: When the operation is planned; for a replenishment, the date the goods are wanted less the rule's delay.
         deadline_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Deadline.
+          description: Latest moment the operation must be done by, promised to the customer or needed by production; NULL
+            = none.
         done_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When the transfer was validated; NULL until then.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Reference of the document that caused the transfer (sales order, purchase order, production order number,
+            Return of ...).
         group_key:
           type:
           - string
@@ -10456,14 +10618,15 @@ components:
           enum:
           - 0
           - 1
-          description: Priority (higher = more urgent).
+          description: '0 normal, 1 urgent: shown first to operators.'
           default: 0
         ship_policy:
           type: string
           enum:
           - partial
           - complete
-          description: Ship policy.
+          description: 'partial: ready as soon as part of the goods is reserved, the rest can follow on a backorder; complete:
+            ready only when every movement is fully reserved, so everything ships at once.'
           default: partial
         backorder_of_id:
           type:
@@ -10471,14 +10634,16 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer
-          description: Id of a inventory.transfer row.
+          description: Transfer this one carries the remaining quantities of, created when that transfer was validated in
+            part. Id of a inventory.transfer row.
         return_of_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer
-          description: Id of a inventory.transfer row.
+          description: Done transfer this one sends back (customer return or return to vendor), created by inventory.transfer_return.
+            Id of a inventory.transfer row.
         owner_id:
           type:
           - integer
@@ -10492,39 +10657,41 @@ components:
           - 'null'
           format: int64
           x-references: inventory.batch
-          description: Id of a inventory.batch row.
+          description: Batch or wave the transfer is processed in; NULL = on its own. Id of a inventory.batch row.
         carrier_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Id of a inventory.carrier row.
+          description: Shipping method the goods are sent with; NULL = none or collected. Id of a inventory.carrier row.
         tracking_ref:
           type:
           - string
           - 'null'
-          description: Tracking ref.
+          description: Tracking number the carrier gave the shipment, shown to the customer through the carrier's tracking
+            page.
         shipping_weight:
           type:
           - number
           - 'null'
-          description: Shipping weight.
+          description: Weight of the shipment as declared to the carrier, in kilograms; NULL = not weighed.
         carrier_price:
           type:
           - number
           - 'null'
-          description: Carrier price.
+          description: What the carrier charges for this shipment, a total in the company's currency, as quoted or invoiced;
+            entered by the operator.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free remarks for the operators or printed on the delivery slip.
         signed_by:
           type:
           - string
           - 'null'
-          description: Signed by.
+          description: Name of the person who signed for the goods on delivery; NULL = not signed.
         accounting_date:
           type:
           - string
@@ -10548,55 +10715,61 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose stock operation it is (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Number of the transfer (WH/OUT/00012), taken from the operation type's prefix when it is confirmed;
+            NULL while draft.
         transfer_type_id:
           type: integer
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: 'Operation type: receipt, delivery, internal transfer, manufacturing ... with its defaults and numbering.
+            Id of a inventory.transfer_type row.'
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the goods go to or vendor they come from; NULL for internal operations. Id of a core.party
+            row.
         source_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods leave; lines may name an exact location inside it. Id of a inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of a inventory.location
+            row.
         scheduled_at:
           type: string
           format: date-time
-          description: When it is planned to happen.
+          description: When the operation is planned; for a replenishment, the date the goods are wanted less the rule's delay.
         deadline_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Deadline.
+          description: Latest moment the operation must be done by, promised to the customer or needed by production; NULL
+            = none.
         done_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When the transfer was validated; NULL until then.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Reference of the document that caused the transfer (sales order, purchase order, production order number,
+            Return of ...).
         group_key:
           type:
           - string
@@ -10607,14 +10780,15 @@ components:
           enum:
           - 0
           - 1
-          description: Priority (higher = more urgent).
+          description: '0 normal, 1 urgent: shown first to operators.'
           default: 0
         ship_policy:
           type: string
           enum:
           - partial
           - complete
-          description: Ship policy.
+          description: 'partial: ready as soon as part of the goods is reserved, the rest can follow on a backorder; complete:
+            ready only when every movement is fully reserved, so everything ships at once.'
           default: partial
         backorder_of_id:
           type:
@@ -10622,14 +10796,16 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer
-          description: Id of a inventory.transfer row.
+          description: Transfer this one carries the remaining quantities of, created when that transfer was validated in
+            part. Id of a inventory.transfer row.
         return_of_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.transfer
-          description: Id of a inventory.transfer row.
+          description: Done transfer this one sends back (customer return or return to vendor), created by inventory.transfer_return.
+            Id of a inventory.transfer row.
         owner_id:
           type:
           - integer
@@ -10643,39 +10819,41 @@ components:
           - 'null'
           format: int64
           x-references: inventory.batch
-          description: Id of a inventory.batch row.
+          description: Batch or wave the transfer is processed in; NULL = on its own. Id of a inventory.batch row.
         carrier_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Id of a inventory.carrier row.
+          description: Shipping method the goods are sent with; NULL = none or collected. Id of a inventory.carrier row.
         tracking_ref:
           type:
           - string
           - 'null'
-          description: Tracking ref.
+          description: Tracking number the carrier gave the shipment, shown to the customer through the carrier's tracking
+            page.
         shipping_weight:
           type:
           - number
           - 'null'
-          description: Shipping weight.
+          description: Weight of the shipment as declared to the carrier, in kilograms; NULL = not weighed.
         carrier_price:
           type:
           - number
           - 'null'
-          description: Carrier price.
+          description: What the carrier charges for this shipment, a total in the company's currency, as quoted or invoiced;
+            entered by the operator.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free remarks for the operators or printed on the delivery slip.
         signed_by:
           type:
           - string
           - 'null'
-          description: Signed by.
+          description: Name of the person who signed for the goods on delivery; NULL = not signed.
         accounting_date:
           type:
           - string
@@ -10725,17 +10903,18 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose operation type it is (default: the request''s company). Id of a core.company row.'
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse
+            row.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown to operators (Receipts, Delivery Orders, Internal Transfers).
         code:
           type: string
           enum:
@@ -10745,31 +10924,37 @@ components:
           - manufacturing
           - repair
           - dropship
-          description: Short unique code.
+          description: 'Nature of the operation: incoming goods received from vendors, outgoing goods delivered to customers,
+            internal moves between the company''s own locations, manufacturing production moves, repair parts of repair orders,
+            dropship vendor to customer without entering stock.'
         sequence_prefix:
           type: string
-          description: Sequence prefix.
+          description: Prefix of the transfer numbers of this type, e.g. WH/OUT/; each type numbers its transfers on its own,
+            from the prefix, when they are confirmed.
         default_source_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location transfers of this type take goods from unless the document says otherwise (vendors for receipts,
+            stock for deliveries). Id of a inventory.location row.
         default_dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location transfers of this type bring goods to unless the document says otherwise (stock for receipts,
+            customers for deliveries). Id of a inventory.location row.
         reservation_timing:
           type: string
           enum:
           - at_confirm
           - manual
           - by_date
-          description: Reservation timing.
+          description: 'When stock is reserved for transfers of this type: at_confirm as soon as the transfer is confirmed,
+            by_date likewise (meant to wait until the scheduled date nears), manual only when an operator checks availability.'
           default: at_confirm
         backorder_policy:
           type: string
@@ -10777,15 +10962,17 @@ components:
           - ask
           - always
           - never
-          description: Backorder policy.
+          description: 'What becomes of quantities not moved when a transfer is validated: ask the operator, always put them
+            on a backorder, never (they are cancelled). Guides the p_create_backorder choice of inventory.transfer_validate.'
           default: ask
         creates_lots:
           type: boolean
-          description: Creates lots.
+          description: 'Operators may enter new lot or serial numbers on transfers of this type (lot_name on the lines): receipts
+            and production, not deliveries.'
           default: false
         uses_existing_lots:
           type: boolean
-          description: Uses existing lots.
+          description: Operators may pick from lots already in stock on transfers of this type.
           default: true
         return_type_id:
           type:
@@ -10793,10 +10980,11 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type given to a return of a transfer of this type (a delivery returns as a receipt and vice
+            versa); NULL = the same type. Id of a inventory.transfer_type row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
           default: true
       x-access:
         domain: inventory
@@ -10812,17 +11000,18 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose operation type it is (default: the request''s company). Id of a core.company row.'
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse
+            row.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown to operators (Receipts, Delivery Orders, Internal Transfers).
         code:
           type: string
           enum:
@@ -10832,31 +11021,37 @@ components:
           - manufacturing
           - repair
           - dropship
-          description: Short unique code.
+          description: 'Nature of the operation: incoming goods received from vendors, outgoing goods delivered to customers,
+            internal moves between the company''s own locations, manufacturing production moves, repair parts of repair orders,
+            dropship vendor to customer without entering stock.'
         sequence_prefix:
           type: string
-          description: Sequence prefix.
+          description: Prefix of the transfer numbers of this type, e.g. WH/OUT/; each type numbers its transfers on its own,
+            from the prefix, when they are confirmed.
         default_source_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location transfers of this type take goods from unless the document says otherwise (vendors for receipts,
+            stock for deliveries). Id of a inventory.location row.
         default_dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location transfers of this type bring goods to unless the document says otherwise (stock for receipts,
+            customers for deliveries). Id of a inventory.location row.
         reservation_timing:
           type: string
           enum:
           - at_confirm
           - manual
           - by_date
-          description: Reservation timing.
+          description: 'When stock is reserved for transfers of this type: at_confirm as soon as the transfer is confirmed,
+            by_date likewise (meant to wait until the scheduled date nears), manual only when an operator checks availability.'
           default: at_confirm
         backorder_policy:
           type: string
@@ -10864,15 +11059,17 @@ components:
           - ask
           - always
           - never
-          description: Backorder policy.
+          description: 'What becomes of quantities not moved when a transfer is validated: ask the operator, always put them
+            on a backorder, never (they are cancelled). Guides the p_create_backorder choice of inventory.transfer_validate.'
           default: ask
         creates_lots:
           type: boolean
-          description: Creates lots.
+          description: 'Operators may enter new lot or serial numbers on transfers of this type (lot_name on the lines): receipts
+            and production, not deliveries.'
           default: false
         uses_existing_lots:
           type: boolean
-          description: Uses existing lots.
+          description: Operators may pick from lots already in stock on transfers of this type.
           default: true
         return_type_id:
           type:
@@ -10880,10 +11077,11 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type given to a return of a transfer of this type (a delivery returns as a receipt and vice
+            versa); NULL = the same type. Id of a inventory.transfer_type row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
           default: true
     InventoryValuationLayer:
       type: object
@@ -10928,12 +11126,12 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose stock value changes. Id of a core.company row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant whose value changes. Id of a catalog.variant row.
         date:
           type: string
           format: date
@@ -10972,14 +11170,16 @@ components:
           - 'null'
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Stock movement that caused the change (goods in or out, or the receipt a landed cost is spread on);
+            NULL for an opening or vendor-bill price difference. Id of a inventory.movement row.
         landed_cost_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.landed_cost
-          description: Id of a inventory.landed_cost row.
+          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of a inventory.landed_cost
+            row.
         bill_id:
           type:
           - integer
@@ -11000,7 +11200,8 @@ components:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: 'What the change is: the origin document or product name, Negative stock settled, or the landed cost
+            line.'
       x-access:
         domain: inventory
         read: read
@@ -11015,12 +11216,12 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose stock value changes. Id of a core.company row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant whose value changes. Id of a catalog.variant row.
         date:
           type: string
           format: date
@@ -11054,14 +11255,16 @@ components:
           - 'null'
           format: int64
           x-references: inventory.movement
-          description: Id of a inventory.movement row.
+          description: Stock movement that caused the change (goods in or out, or the receipt a landed cost is spread on);
+            NULL for an opening or vendor-bill price difference. Id of a inventory.movement row.
         landed_cost_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.landed_cost
-          description: Id of a inventory.landed_cost row.
+          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of a inventory.landed_cost
+            row.
         bill_id:
           type:
           - integer
@@ -11082,7 +11285,8 @@ components:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: 'What the change is: the origin document or product name, Negative stock settled, or the landed cost
+            line.'
     InventoryWarehouse:
       type: object
       description: A physical site holding stock. Creating one also creates its locations, transfer types and default supply
@@ -11125,27 +11329,31 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company operating the site (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the site as shown to users (Main warehouse, Antwerp depot).
         code:
           type: string
-          description: Short unique code.
+          description: Short code of the site, unique per company; names its root location and prefixes its transfer numbers
+            (WH/IN/, WH/OUT/).
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party carrying the postal address of the site, used on delivery documents; NULL = the company's own
+            address. Id of a core.party row.
         receipt_steps:
           type: integer
-          description: Receipt steps.
+          description: 'Steps goods go through on receipt: 1 straight into stock, 2 through the input location, 3 through
+            input and quality control. Declares the flow; the supply rules of the site carry it out.'
           default: 1
         delivery_steps:
           type: integer
-          description: Delivery steps.
+          description: 'Steps goods go through on delivery: 1 shipped from stock, 2 picked to the output location then shipped,
+            3 picked, packed and shipped. Declares the flow; the supply rules of the site carry it out.'
           default: 1
         root_location_id:
           type:
@@ -11153,43 +11361,49 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Group location named after the code that holds every location of the site; created with the site. Id
+            of a inventory.location row.
         stock_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Main internal location where goods are stored and where receipts and deliveries start by default; created
+            with the site. Id of a inventory.location row.
         input_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location where goods arrive before being put away, for sites receiving in 2 or 3 steps; NULL = receipts
+            go straight into stock. Id of a inventory.location row.
         output_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Dock location where picked goods wait to be shipped, for sites delivering in 2 or 3 steps; NULL = deliveries
+            ship from stock. Id of a inventory.location row.
         resupplies_by_purchase:
           type: boolean
-          description: Resupplies by purchase.
+          description: 'Needs in the site''s stock may raise purchase orders: a Buy rule is added to its default supply route
+            when the site is created.'
           default: true
         resupplies_by_manufacturing:
           type: boolean
-          description: Resupplies by manufacturing.
+          description: Needs in the site's stock may raise production orders. Declares the policy; a manufacture rule on one
+            of its routes carries it out.
           default: true
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among the company's sites (lower first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the site is archived: hidden from lists and choices, its history kept.'
           default: true
         stock_journal_id:
           type:
@@ -11214,27 +11428,31 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company operating the site (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the site as shown to users (Main warehouse, Antwerp depot).
         code:
           type: string
-          description: Short unique code.
+          description: Short code of the site, unique per company; names its root location and prefixes its transfer numbers
+            (WH/IN/, WH/OUT/).
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party carrying the postal address of the site, used on delivery documents; NULL = the company's own
+            address. Id of a core.party row.
         receipt_steps:
           type: integer
-          description: Receipt steps.
+          description: 'Steps goods go through on receipt: 1 straight into stock, 2 through the input location, 3 through
+            input and quality control. Declares the flow; the supply rules of the site carry it out.'
           default: 1
         delivery_steps:
           type: integer
-          description: Delivery steps.
+          description: 'Steps goods go through on delivery: 1 shipped from stock, 2 picked to the output location then shipped,
+            3 picked, packed and shipped. Declares the flow; the supply rules of the site carry it out.'
           default: 1
         root_location_id:
           type:
@@ -11242,43 +11460,49 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Group location named after the code that holds every location of the site; created with the site. Id
+            of a inventory.location row.
         stock_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Main internal location where goods are stored and where receipts and deliveries start by default; created
+            with the site. Id of a inventory.location row.
         input_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location where goods arrive before being put away, for sites receiving in 2 or 3 steps; NULL = receipts
+            go straight into stock. Id of a inventory.location row.
         output_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Dock location where picked goods wait to be shipped, for sites delivering in 2 or 3 steps; NULL = deliveries
+            ship from stock. Id of a inventory.location row.
         resupplies_by_purchase:
           type: boolean
-          description: Resupplies by purchase.
+          description: 'Needs in the site''s stock may raise purchase orders: a Buy rule is added to its default supply route
+            when the site is created.'
           default: true
         resupplies_by_manufacturing:
           type: boolean
-          description: Resupplies by manufacturing.
+          description: Needs in the site's stock may raise production orders. Declares the policy; a manufacture rule on one
+            of its routes carries it out.
           default: true
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among the company's sites (lower first).
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = the site is archived: hidden from lists and choices, its history kept.'
           default: true
         stock_journal_id:
           type:
@@ -11297,12 +11521,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the route is a default of; needs in the site fall back to it when no forced or product route serves
+            them. Id of a inventory.warehouse row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Default supply route of the site. Id of a inventory.supply_route row.
       x-access:
         domain: inventory
         read: read
@@ -11315,12 +11540,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Site the route is a default of; needs in the site fall back to it when no forced or product route serves
+            them. Id of a inventory.warehouse row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Id of a inventory.supply_route row.
+          description: Default supply route of the site. Id of a inventory.supply_route row.
   parameters:
     Id:
       name: id

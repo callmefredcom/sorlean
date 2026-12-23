@@ -113,6 +113,12 @@ create table core.currency (
   active    boolean not null default true
 );
 comment on table core.currency is 'ISO 4217 currency.';
+comment on column core.currency.code is 'ISO 4217 code (EUR, USD, GBP).';
+comment on column core.currency.name is 'Name of the currency in English.';
+comment on column core.currency.symbol is 'Symbol printed with amounts (€, $, £).';
+comment on column core.currency.decimals is 'Decimal places amounts in this currency are rounded to (0-6: 2 for most, 0 for JPY, 3 for BHD).';
+comment on column core.currency.symbol_position is 'Where the symbol goes when an amount is formatted: before (€ 10.00) or after (10.00 €).';
+comment on column core.currency.active is 'Whether the currency may be chosen for new companies, price lists and documents.';
 
 create table core.country (
   like core._base including all,
@@ -126,6 +132,12 @@ create table core.country (
 );
 comment on table core.country is 'ISO 3166 country. `groups` holds group codes such as EU, SEPA.';
 comment on column core.country.groups is 'Country group codes (EU, SEPA, ...), used by tax regimes and price lists.';
+comment on column core.country.code is 'ISO 3166-1 alpha-2 code (BE, FR, US).';
+comment on column core.country.name is 'Name of the country in English.';
+comment on column core.country.currency_id is 'Official currency of the country, proposed for parties and price lists there.';
+comment on column core.country.phone_code is 'International dialling code without the plus sign (32 for Belgium).';
+comment on column core.country.vat_label is 'What the country calls its VAT or sales tax on documents (TVA, BTW, GST ...); VAT when empty.';
+comment on column core.country.address_format is 'Layout of a postal address in the country, one line per row, with placeholders {street}, {street2}, {zip}, {city}, {region_code}, {region_name}, {country_name}, {country_code} (core.format_address). NULL = the generic layout.';
 
 create table core.region (
   like core._base including all,
@@ -135,6 +147,9 @@ create table core.region (
   unique (country_id, code)
 );
 comment on table core.region is 'State / province / region; also used for cities and districts via extra.';
+comment on column core.region.country_id is 'Country the region belongs to.';
+comment on column core.region.code is 'Code of the region within its country (ISO 3166-2 part, e.g. VLG, CA); unique per country.';
+comment on column core.region.name is 'Name of the region.';
 
 create table core.language (
   like core._base including all,
@@ -147,6 +162,13 @@ create table core.language (
   active boolean not null default true
 );
 comment on table core.language is 'Installed language and its number/date formats.';
+comment on column core.language.code is 'Language code as used in app.lang, core.app_user.lang and core.translation.lang (en_US, fr_BE).';
+comment on column core.language.name is 'Name of the language, in English and in the language itself.';
+comment on column core.language.direction is 'Writing direction: ltr (left to right) or rtl (right to left, e.g. Arabic, Hebrew).';
+comment on column core.language.date_format is 'Pattern dates are displayed in for this language (YYYY-MM-DD, DD/MM/YYYY).';
+comment on column core.language.decimal_point is 'Character separating the integer and decimal parts of a number (. or ,).';
+comment on column core.language.thousands_sep is 'Character grouping thousands in a number (, . or a space; empty for none).';
+comment on column core.language.active is 'Whether the language is offered to users.';
 
 create table core.lookup (
   like core._base including all,
@@ -159,6 +181,10 @@ create table core.lookup (
 );
 comment on table core.lookup is 'Small configurable value lists, discriminated by scope (e.g. party.industry, crm.lost_reason, hr.departure_reason, inventory.scrap_reason, marketing.medium).';
 comment on column core.lookup.scope is 'List identifier, conventionally domain.name (e.g. crm.lost_reason).';
+comment on column core.lookup.code is 'Stable code of the value, stored on the rows that use it (e.g. crm.lead.lost_reason); unique within the scope.';
+comment on column core.lookup.name is 'Label shown to users.';
+comment on column core.lookup.sequence is 'Display order within the list, lowest first.';
+comment on column core.lookup.active is 'Whether the value may still be chosen; inactive values stay on the rows that hold them.';
 
 create table core.stage (
   like core._base including all,
@@ -173,6 +199,15 @@ create table core.stage (
   active    boolean not null default true
 );
 comment on table core.stage is 'Kanban pipeline stage for any staged entity. scope = entity (crm.lead, project.task, hr.applicant, mfg.maintenance_request, marketing.event ...); scope_id optionally narrows to one team/project.';
+comment on column core.stage.scope is 'Entity the stage belongs to, as schema.table (crm.lead, project.task, hr.applicant, mfg.maintenance_request, marketing.event).';
+comment on column core.stage.scope_id is 'Narrows the stage to one team, project or pipeline of the scope (its id); NULL = applies to every record of the scope.';
+comment on column core.stage.name is 'Name of the stage, the kanban column''s title.';
+comment on column core.stage.sequence is 'Order of the stage in the pipeline, lowest first; the first open stage is the default one.';
+comment on column core.stage.is_closed is 'Reaching the stage closes the record (a task moved here is done).';
+comment on column core.stage.is_won is 'The stage that marks success: a lead won or an applicant hired moves to the first stage with this flag.';
+comment on column core.stage.folded is 'Show the stage''s column collapsed on the kanban board.';
+comment on column core.stage.mail_template_id is 'Message template (comms.template) meant for records entering the stage; NULL = none. Nothing sends it by itself.';
+comment on column core.stage.active is 'Whether the stage is offered; inactive stages keep the records already in them.';
 create index on core.stage (scope, scope_id, sequence);
 
 create table core.tag (
@@ -186,6 +221,10 @@ create table core.tag (
 );
 comment on table core.tag is 'Free-form label, discriminated by scope (entity name).';
 comment on column core.tag.company_id is 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column core.tag.scope is 'Entity the tag applies to, as schema.table (core.party, web.blog_post); a name is unique within a scope and company.';
+comment on column core.tag.name is 'Text of the tag.';
+comment on column core.tag.color is 'Colour of the tag''s badge, as an index in the client''s palette (0 = default).';
+comment on column core.tag.parent_id is 'Parent tag, for grouping tags in a hierarchy; deleting a parent removes its children.';
 
 create table core.tagging (
   tag_id    bigint not null references core.tag on delete cascade,
@@ -194,6 +233,9 @@ create table core.tagging (
   primary key (entity, entity_id, tag_id)
 );
 comment on table core.tagging is 'Attaches a tag to any row (polymorphic).';
+comment on column core.tagging.tag_id is 'Tag attached to the row.';
+comment on column core.tagging.entity is 'Table of the tagged row, as schema.table (the tag''s scope).';
+comment on column core.tagging.entity_id is 'The tagged row.';
 create index on core.tagging (tag_id);
 
 -- ---------------------------------------------------------------------
@@ -247,6 +289,30 @@ comment on column core.party.phone is 'Primary phone number; further numbers go 
 comment on column core.party.additional_emails is 'Secondary e-mail addresses (searchable).';
 comment on column core.party.additional_phones is 'Secondary phone numbers (searchable).';
 comment on column core.party.deleted_at is 'When the row was moved to the trash (server set). NULL = live.';
+comment on column core.party.kind is 'company (an organisation) or person (an individual: a contact of a company when parent_id is set, else a private customer or supplier).';
+comment on column core.party.address_type is 'Role of a child row under its parent: contact (a person), invoice (billing address), delivery (shipping address) or other. Sales documents pick the parent''s invoice and delivery addresses by it; contact for a top-level party.';
+comment on column core.party.name is 'Name of the organisation or person.';
+comment on column core.party.ref is 'Internal reference or customer/supplier number; used as the party code in accounting exports.';
+comment on column core.party.vat is 'VAT identification number with its country prefix (BE0123456789), printed on documents and used for VAT returns and e-invoices.';
+comment on column core.party.company_registry is 'Registration number in the national company register (Crossroads Bank number, SIREN, Companies House number); printed on invoices and used in statutory exports.';
+comment on column core.party.website is 'Web site address.';
+comment on column core.party.job_title is 'Position of a contact person at their company.';
+comment on column core.party.street is 'Street and number.';
+comment on column core.party.street2 is 'Second address line (building, floor, PO box).';
+comment on column core.party.zip is 'Postal code.';
+comment on column core.party.city is 'City or town.';
+comment on column core.party.region_id is 'State, province or region of the address.';
+comment on column core.party.country_id is 'Country of the address; chooses the address layout and the tax regime applied to the party.';
+comment on column core.party.latitude is 'Latitude of the address in decimal degrees (WGS 84), for maps.';
+comment on column core.party.longitude is 'Longitude of the address in decimal degrees (WGS 84, positive east), for maps.';
+comment on column core.party.lang is 'Language code the party''s documents and e-mails are written in; NULL = the company''s default.';
+comment on column core.party.tz is 'IANA time zone of the party (Europe/Brussels), for scheduling with them; NULL = unknown.';
+comment on column core.party.is_customer is 'Whether the party buys from the company; ticked by hand, when a lead is converted or when an online order is placed.';
+comment on column core.party.is_supplier is 'Whether the party supplies the company; ticked by hand, filters supplier lists and requests for quotation.';
+comment on column core.party.is_employee is 'Whether the party is a member of staff; set when an employee record is created for them (hr.employee).';
+comment on column core.party.note is 'Internal free-text notes about the party, not printed on documents.';
+comment on column core.party.barcode is 'Barcode identifying the party (loyalty or badge card), scanned at the point of sale or at events; unique.';
+comment on column core.party.active is 'Whether the party is in use; an archived party stays on its documents but is not proposed for new ones.';
 create index on core.party using gin (name gin_trgm_ops);
 create index on core.party (email);
 create index on core.party (parent_id);
@@ -296,6 +362,18 @@ comment on column core.company.investment_account_code is 'Code of the parent''s
 comment on table core.company is 'A legal entity that keeps its own books. Branches are companies with parent_id. Company options live in `settings` (keys documented in core.setting_definition). | flags: audited';
 comment on column core.company.settings is 'Per-company options and default accounts/journals, keyed by setting code.';
 comment on column core.company.books_locked_until is 'No journal entry may be posted or changed on or before this date.';
+comment on column core.company.name is 'Legal name of the company, unique across the installation.';
+comment on column core.company.party_id is 'The company''s own party card: address, VAT number and bank accounts live there, and documents to it are addressed to it.';
+comment on column core.company.parent_id is 'Parent company of the group: a branch or a subsidiary consolidated under it (ownership_percent, consolidation_method). NULL = top of the group.';
+comment on column core.company.currency_id is 'Currency the books are kept in; amounts in other currencies convert to it at core.currency_rate.';
+comment on column core.company.country_id is 'Country the company is established in: drives the localisation pack, the tax regimes and the address layout.';
+comment on column core.company.fiscal_year_end_month is 'Month (1-12) the fiscal year ends in; with fiscal_year_end_day it defines the fiscal years (accounting.fiscal_year_ensure).';
+comment on column core.company.fiscal_year_end_day is 'Day of that month the fiscal year ends on (31 for calendar years; shortened to the month''s last day when needed).';
+comment on column core.company.sales_locked_until is 'No sales-journal entry (customer invoice or credit note) may be posted or changed on or before this date, on top of books_locked_until. NULL = no lock.';
+comment on column core.company.purchases_locked_until is 'No purchase-journal entry (vendor bill or refund) may be posted or changed on or before this date, on top of books_locked_until. NULL = no lock.';
+comment on column core.company.tax_locked_until is 'Entries carrying VAT tags dated on or before this date can no longer be posted, reset or cancelled; moved forward when a VAT return is filed (accounting.vat_filing_mark_submitted). NULL = no lock.';
+comment on column core.company.tax_calculation_rounding is 'How tax on a document is rounded: per_line (each line''s tax rounded, then summed) or globally (summed per tax, then rounded once).';
+comment on column core.company.active is 'Whether the company is in use; an inactive company keeps its records.';
 alter table core.party add foreign key (company_id) references core.company;
 alter table core.tag add foreign key (company_id) references core.company;
 
@@ -320,6 +398,16 @@ comment on table core.app_user is 'Someone or something that can sign in: employ
 comment on column core.app_user.kind is 'internal = staff; portal = external customer/supplier limited to own documents; agent = AI agent acting through API keys.';
 comment on column core.app_user.password_hash is 'crypt() hash; never returned by the API.';
 comment on column core.app_user.principal_id is '[action-only] For an agent, the person who answers for it (core.user_set_principal): every change the agent makes records them in core.audit_log.principal_id.';
+comment on column core.app_user.login is 'Sign-in name, unique across the installation and case-insensitive; core.user_invite derives it from the e-mail address.';
+comment on column core.app_user.party_id is 'The person (or, for an agent or the system, the party) behind the user: name, e-mail and phone live there. Through the API it must be a contact the writer can see.';
+comment on column core.app_user.company_id is 'Home company: the company requests run in by default; the others come from core.user_company.';
+comment on column core.app_user.lang is 'Language code for the interface and translated values (core.language.code), set as app.lang for each request. NULL = the default language.';
+comment on column core.app_user.tz is 'IANA time zone the user''s dates and times are shown in (Europe/Brussels).';
+comment on column core.app_user.signature is 'Signature text for the messages the user writes, kept for clients to append.';
+comment on column core.app_user.notification_channel is 'Where messages addressed to the user are delivered: email (to their address) or inbox (inside the application only).';
+comment on column core.app_user.preferences is 'Personal settings as a JSON object; notifications.muted lists the event topics the user silenced (core.notification_mute).';
+comment on column core.app_user.last_login_at is 'When the user last signed in (set when a magic sign-in link is redeemed). NULL = never.';
+comment on column core.app_user.active is 'Whether the user may sign in. Deactivating stops their API keys and sessions at once and cancels pending sign-in links; their records and history stay (core.user_set_active).';
 alter table core.party add foreign key (owner_id) references core.app_user;
 
 create table core.user_company (
@@ -328,6 +416,8 @@ create table core.user_company (
   primary key (user_id, company_id)
 );
 comment on table core.user_company is 'Companies a user is allowed to work in.';
+comment on column core.user_company.user_id is 'User given access.';
+comment on column core.user_company.company_id is 'Company the user may work in besides their home company.';
 
 create table core.credential (
   like core._base including all,
@@ -344,6 +434,12 @@ create unique index credential_api_key_hash on core.credential (secret_hash) whe
 comment on table core.credential is 'Extra sign-in factors and API keys. Agents authenticate with kind = api_key.';
 comment on column core.credential.secret_hash is 'Hash of the secret; never returned by the API.';
 comment on column core.credential.scope is 'Optional restriction of an API key to listed domains and levels, e.g. "sales:write inventory:read" (write implies read; * means every domain). The key can then do at most that, and never more than its user''s roles. NULL: the user''s roles.';
+comment on column core.credential.user_id is 'User the key or factor belongs to and acts as.';
+comment on column core.credential.kind is 'api_key = a bearer key the API authenticates with (its hash in secret_hash); totp, passkey, oauth and ldap = other sign-in factors, described in public_data.';
+comment on column core.credential.name is 'Label given to the key or factor (e.g. CI deploy key); magic-link session keys are named magic link <date>.';
+comment on column core.credential.public_data is 'Non-secret details of the factor (a passkey''s id and public key, an OAuth provider and subject ...) as a JSON object; empty for an API key.';
+comment on column core.credential.expires_at is 'When the key stops working; NULL = never. Magic-link session keys expire after 7 days.';
+comment on column core.credential.last_used_at is 'When the key last authenticated a request, kept current by the database (at most once a minute). NULL = never used.';
 
 create table core.role (
   like core._base including all,
@@ -352,6 +448,9 @@ create table core.role (
   description text
 );
 comment on table core.role is 'Named bundle of permissions, e.g. sales_user, accountant, inventory_manager.';
+comment on column core.role.code is 'Stable identifier of the role (admin, sales_user), used by core.user_invite and core.user_set_roles.';
+comment on column core.role.name is 'Name shown to users.';
+comment on column core.role.description is 'What the role is for, in a sentence.';
 
 create table core.role_grant (
   role_id bigint not null references core.role on delete cascade,
@@ -361,6 +460,10 @@ create table core.role_grant (
   primary key (role_id, domain, level)
 );
 comment on table core.role_grant is 'What a role may do in one domain (= schema name, or * for all) at one level (read < write < admin) and for which rows — scope all, own (rows the user owns: owner_id / own employee) or party (rows of the user''s own company, for portal users). A role may hold e.g. read/all plus write/own in the same domain. Enforced by row-level security.';
+comment on column core.role_grant.role_id is 'Role receiving the grant.';
+comment on column core.role_grant.domain is 'Domain granted: a schema name (sales, hr) or * for every domain.';
+comment on column core.role_grant.level is 'Access level: read (see rows), write (also create, change, delete and run actions) or admin (also configure the domain and design its workflows). Each includes the lower ones.';
+comment on column core.role_grant.scope is 'Which rows: all (every row of the user''s companies), own (rows the user owns through owner_id, user_id or their employee record, plus rows with no owner) or party (rows of the user''s own company as customer or supplier, for portal users).';
 
 create table core.user_role (
   user_id bigint not null references core.app_user on delete cascade,
@@ -368,6 +471,8 @@ create table core.user_role (
   primary key (user_id, role_id)
 );
 comment on table core.user_role is 'Roles held by a user.';
+comment on column core.user_role.user_id is 'User holding the role.';
+comment on column core.user_role.role_id is 'Role held.';
 
 create function core.scope_allows(p_scope text, p_domain text, p_level text) returns boolean language sql immutable parallel safe as $$
   select p_scope is null or exists (
@@ -412,6 +517,8 @@ create unlogged table core.trusted_call (
   depth int not null
 );
 comment on table core.trusted_call is 'Internal: how many trusted inner calls the current transaction has open (core.trust_begin / core.trust_end). Only definer functions can touch it, so no caller can fake trust. | flags: internal';
+comment on column core.trusted_call.xid is 'The transaction holding the bracket (pg_current_xact_id).';
+comment on column core.trusted_call.depth is 'How many trust brackets are open in that transaction: trust_begin adds one, trust_end takes one away and removes the row at 0.';
 
 create function core.trust_begin() returns void language sql as $$
   insert into core.trusted_call as t (xid, depth) values (pg_current_xact_id(), 1)
@@ -457,6 +564,14 @@ create table core.rls_rule (
   parent_col text
 );
 comment on table core.rls_rule is 'The row-level security rule generated for each table by core.apply_conventions(): the same predicates are installed as RLS policies (for direct reads/writes) and evaluated by core.require_row (inside action functions, which run with definer rights).';
+comment on column core.rls_rule.entity is 'Table the rule secures, as schema.table.';
+comment on column core.rls_rule.domain is 'Domain (schema name) whose grants decide access to the table.';
+comment on column core.rls_rule.read_level is 'Grant level needed to read rows: read, or admin for administrator-only tables, or write for private tables.';
+comment on column core.rls_rule.write_level is 'Grant level needed to insert, change or delete rows: write, or admin for configuration and security tables.';
+comment on column core.rls_rule.read_expr is 'SQL predicate of the select policy, evaluated as the current user: a row is visible when it holds.';
+comment on column core.rls_rule.write_expr is 'SQL predicate of the insert, update and delete policies: a row may be written when it holds.';
+comment on column core.rls_rule.parent is 'For a child table (NOT NULL cascading foreign key), the parent table whose rule decides access, as schema.table; NULL otherwise.';
+comment on column core.rls_rule.parent_col is 'Column of the child table that references the parent; NULL when there is no parent.';
 
 create function core.require_row(p_entity text, p_id bigint, p_level text default 'write') returns void language plpgsql stable as $$
 declare r core.rls_rule; v_ok boolean; v_parent_id bigint; v_entity text := p_entity;
@@ -520,6 +635,8 @@ create table core.setting (
   value jsonb not null
 );
 comment on table core.setting is 'Global key/value configuration.';
+comment on column core.setting.key is 'Setting code: a global key of core.setting_definition (trash_retention_days, activity_retention_days); schema_version is the database''s own.';
+comment on column core.setting.value is 'Value as JSON (a number, a string or an object), read as the setting''s data type.';
 
 create table core.sequence (
   like core._base including all,
@@ -533,6 +650,13 @@ create table core.sequence (
   unique nulls not distinct (company_id, code, period)
 );
 comment on table core.sequence is 'Gapless document numbering. prefix may contain {year}, {yy}, {month}. One row per (company, code, period).';
+comment on column core.sequence.company_id is 'Company the numbering belongs to; NULL = a sequence shared by every company.';
+comment on column core.sequence.code is 'What is numbered, as domain.document (sales.order, accounting.INV); the row with an empty period holds the settings.';
+comment on column core.sequence.prefix is 'Text before the number, where {year}, {yy} and {month} are replaced from the document date (INV/{year}/).';
+comment on column core.sequence.padding is 'Minimum digits of the number, left-padded with zeros (5 gives 00042).';
+comment on column core.sequence.reset is 'When numbering restarts at 1: never, yearly or monthly; a counter row per period then holds its next number.';
+comment on column core.sequence.period is 'Period a counter row belongs to: empty for the settings row, YYYY for yearly or YYYY-MM for monthly numbering. Kept by the database.';
+comment on column core.sequence.next_number is 'Number the next document gets; kept current by the database (gapless, the row locked until commit).';
 
 create function core.next_number(p_code text, p_company_id bigint default core.company_id(), p_date date default current_date,
                                  p_default_prefix text default null, p_default_reset text default 'never')
@@ -583,6 +707,12 @@ create table core.custom_field (
 comment on table core.custom_field is 'Declares a key allowed in <entity>.extra: user-defined fields and country-specific (localisation) fields. Values are type-checked on write; a field that needs indexing or heavy filtering can be promoted to a real column (core.custom_field_promote).';
 comment on column core.custom_field.options is 'For select and multiselect: JSON array of the allowed values. For reference: {"entity": "schema.table"}.';
 comment on column core.custom_field.required is 'The key must be present in extra (enforced for fields without a country).';
+comment on column core.custom_field.entity is 'Table the field belongs to, as schema.table (e.g. core.party).';
+comment on column core.custom_field.key is 'Key of the value in that table''s extra: a lower-case identifier of at most 63 characters, which becomes the column name if the field is promoted.';
+comment on column core.custom_field.label is 'Name shown to users.';
+comment on column core.custom_field.data_type is 'Type values are checked against: text, number, boolean, date (YYYY-MM-DD), datetime (ISO 8601), select or multiselect (one or several of options), reference (the id of a row of options.entity) or json (anything).';
+comment on column core.custom_field.country_id is 'For a localisation field, the country whose pack declared it; NULL = a user-defined field. Required is enforced only for fields without a country.';
+comment on column core.custom_field.help is 'Explanation shown with the field; becomes part of the column''s description when the field is promoted.';
 
 create function core.check_extra() returns trigger language plpgsql as $$
 declare v_entity text := tg_table_schema || '.' || tg_table_name; k text; v jsonb; f core.custom_field; v_ok boolean;
@@ -730,6 +860,10 @@ create table core.search_field (
   primary key (entity, field)
 );
 comment on table core.search_field is 'Columns that feed the full-text search document of an entity, with their weight (A = most important). The column at the lowest position is the label shown in search results. core.apply_conventions() turns these rows into a generated search_vector column with a GIN index; change the rows and re-run it.';
+comment on column core.search_field.entity is 'Table searched, as schema.table.';
+comment on column core.search_field.field is 'Column whose text feeds the search document (array columns are joined).';
+comment on column core.search_field.weight is 'Importance of the column in ranking: A (highest: names, codes), B, C or D (lowest: descriptions).';
+comment on column core.search_field.position is 'Order of the columns; the one with the lowest position is the label shown in search results.';
 
 create function core.search_query(p_text text) returns tsquery language sql immutable parallel safe as $$
   select case when count(*) = 0 then null else to_tsquery('simple', string_agg(quote_literal(t) || ':*', ' & ')) end
@@ -747,6 +881,11 @@ create table core.field_permission (
   primary key (role_id, entity, field)
 );
 comment on table core.field_permission is 'Restricts one column of one entity for a role (can_read / can_update false). A user is restricted only when every role giving them access to the entity''s domain restricts the field. Enforced by the API gateway (projection and write checks); row-level security stays the database''s job.';
+comment on column core.field_permission.role_id is 'Role the restriction applies to.';
+comment on column core.field_permission.entity is 'Table of the column, as schema.table.';
+comment on column core.field_permission.field is 'Name of the restricted column.';
+comment on column core.field_permission.can_read is 'False hides the column from holders of the role: left out of responses, not filterable, and its changes in the audit log hidden from them.';
+comment on column core.field_permission.can_update is 'False makes the column read-only for holders of the role (they still read it when can_read is true).';
 
 create function core.field_restrictions() returns jsonb language sql stable security definer set search_path = core, pg_temp as $$
   with mine as (select g.role_id, g.domain, g.level from core.user_role ur join core.role_grant g using (role_id) where ur.user_id = core.uid()),
@@ -788,6 +927,11 @@ create table core.translation (
   primary key (entity, entity_id, field, lang)
 );
 comment on table core.translation is 'Translated value of a text column for one row and language; the base column holds the default language.';
+comment on column core.translation.entity is 'Table of the translated row, as schema.table.';
+comment on column core.translation.entity_id is 'The translated row.';
+comment on column core.translation.field is 'Column translated (name, description ...).';
+comment on column core.translation.lang is 'Language of the value (core.language.code).';
+comment on column core.translation.value is 'Text in that language; core.t returns it for the request''s language, else the base column.';
 
 create function core.t(p_entity text, p_id bigint, p_field text, p_default text, p_lang text default current_setting('app.lang', true))
 returns text language sql stable as $$
@@ -825,6 +969,13 @@ comment on column core.attachment.is_public is 'Anyone may fetch the file withou
 comment on column core.attachment.sequence is 'Order within its record and slot: the lowest comes first (a product''s main image). core.attachments_reorder sets it.';
 comment on column core.attachment.access_token is 'Secret that opens the file without signing in; never returned by the API.';
 comment on column core.attachment.alt_text is 'Text alternative for an image, read aloud by screen readers and shown when the image cannot load.';
+comment on column core.attachment.entity is 'Table of the record the file is attached to, as schema.table. NULL = a loose file attached to nothing.';
+comment on column core.attachment.entity_id is 'The record the file is attached to; NULL for a loose file.';
+comment on column core.attachment.field is 'Slot on the record the file fills (image, logo, photo ...), whose rules are in core.attachment_slot. NULL = a plain attachment outside any slot.';
+comment on column core.attachment.name is 'File name shown to users and sent on download.';
+comment on column core.attachment.mime_type is 'Media type of the file (image/png, application/pdf ...); a slot accepts only its listed types. Updated from the upload.';
+comment on column core.attachment.size_bytes is 'Size of the file in bytes, set from the upload; a slot refuses files over its max_bytes.';
+comment on column core.attachment.sha256 is 'SHA-256 digest of the content in hex, set from the upload, to detect duplicates and verify downloads.';
 create index on core.attachment (entity, entity_id);
 
 create table core.audit_log (
@@ -850,6 +1001,12 @@ comment on column core.audit_log.txid is 'The database transaction the change wa
 comment on column core.audit_log.credential_id is 'API key the change was made with (core.credential; the id stays here after the key is deleted). Empty for jobs and the database''s own maintenance.';
 comment on column core.audit_log.principal_id is 'When user_id is an agent, the person who answered for it at the time (core.app_user.principal_id): the agent drafted, this person is accountable.';
 comment on column core.audit_log.cause is 'Why it happened: the API action (sales.order_confirm), the direct write (POST /sales/sales_orders), the job (job:core.purge_trash) or the virtual team step (team:confirm) of the request; empty for the database''s own maintenance.';
+comment on column core.audit_log.at is 'When the change was recorded.';
+comment on column core.audit_log.user_id is 'User whose request made the change (core.app_user); empty for jobs and the database''s own maintenance.';
+comment on column core.audit_log.entity is 'Table of the changed row, as schema.table.';
+comment on column core.audit_log.entity_id is 'The changed row.';
+comment on column core.audit_log.operation is 'insert (the row was created; changes is empty), update (the changed columns) or delete (every column of the removed row).';
+comment on column core.audit_log.changes is 'For an update, each changed column with its old and new value ({column: old-and-new pair}); for a delete, the whole removed row; empty for an insert. Secret and no-audit columns are left out; a restricted field goes in an entry of its own.';
 
 create function core.audit() returns trigger language plpgsql security definer set search_path = core, pg_temp as $$
 -- trigger arguments: columns never to log (secrets and [no-audit] columns, set by core.apply_conventions)
@@ -930,6 +1087,13 @@ create index on core.event (company_id, id);
 create index on core.event (txid);
 comment on column core.event.txid is 'The database transaction it was emitted in, shared with the audit entries and other events of the same action.';
 comment on column core.event.cause is 'Why it happened: the API action, direct write, job or virtual team step of the request (see core.audit_log.cause).';
+comment on column core.event.occurred_at is 'When the event was emitted.';
+comment on column core.event.topic is 'What happened, as domain.entity.verb (sales.sales_order.confirmed); core.event_topics lists them.';
+comment on column core.event.entity is 'Table of the record the event is about, as schema.table.';
+comment on column core.event.entity_id is 'The record the event is about.';
+comment on column core.event.company_id is 'Company the event belongs to: the one the emitting action gave, else the request''s active company. Webhooks, workflows and notifications are filtered by it.';
+comment on column core.event.user_id is 'User whose request caused the event (core.app_user); empty for jobs.';
+comment on column core.event.payload is 'Details of the event as a JSON object, as the emitting action chose them (the new state, the id of a document created ...).';
 
 create table core.hook (
   topic    text not null,
@@ -938,6 +1102,9 @@ create table core.hook (
   primary key (topic, handler)
 );
 comment on table core.hook is 'In-database subscribers: when an event with this topic is emitted, handler(entity_id bigint, payload jsonb) runs in the same transaction. This is how domains react to each other without hard dependencies (e.g. project creates tasks when a sales order is confirmed).';
+comment on column core.hook.topic is 'Event topic that runs the handler (exact match, e.g. sales.sales_order.confirmed).';
+comment on column core.hook.handler is 'SQL function to call, as schema.function, taking (entity_id bigint, payload jsonb); it runs trusted, in the emitting transaction.';
+comment on column core.hook.sequence is 'Order the handlers of one topic run in, lowest first (then by name).';
 
 create function core.emit(p_topic text, p_entity text, p_entity_id bigint, p_payload jsonb default '{}', p_company_id bigint default null)
 returns void language plpgsql security definer set search_path = core, pg_temp as $$
@@ -977,6 +1144,8 @@ create table core.notification_rule (
 );
 comment on table core.notification_rule is 'Business events shown as notifications to the holders of a role: topic_pattern is matched with SQL LIKE (sales.sales_order.confirmed, or sales.% for a whole domain), like webhooks. Each person can mute a kind for themselves (core.notification_mute); core.notifications_since returns what the current user is notified of.';
 comment on column core.notification_rule.topic_pattern is 'Event topics this rule covers, as an SQL LIKE pattern: an exact topic (accounting.payment.posted) or a prefix with % (hr.%).';
+comment on column core.notification_rule.role_id is 'Role whose holders are notified.';
+comment on column core.notification_rule.active is 'Whether the rule is in force.';
 
 create function core.notification_patterns() returns text[] language sql stable security definer set search_path = core, pg_temp as $$
   select coalesce(array_agg(distinct n.topic_pattern), '{}')
@@ -1056,6 +1225,11 @@ comment on column core.webhook.secret is 'Key of the HMAC-SHA256 signature sent 
 comment on column core.webhook.last_event_id is 'Highest event id delivered so far; deliveries move it forward.';
 comment on column core.webhook.failure_count is 'Failed delivery attempts since the last success; a success sets it back to 0.';
 comment on column core.webhook.company_id is 'The company whose events it receives. Set to the request''s company when left empty: only the schema owner registers a webhook for every company.';
+comment on column core.webhook.name is 'Name of the subscription.';
+comment on column core.webhook.topic_pattern is 'Event topics to deliver, as an SQL LIKE pattern (sales.sales_order.confirmed, or sales.% for a whole domain).';
+comment on column core.webhook.url is 'HTTPS endpoint each event is POSTed to as JSON.';
+comment on column core.webhook.headers is 'Extra HTTP headers sent with every delivery, as a JSON object {name: value} (an Authorization header for the receiver, say); the X-Sorlean-* headers cannot be overridden.';
+comment on column core.webhook.active is 'Whether events are queued and delivered to it; events emitted while it is paused are not queued (core.webhook_replay catches up).';
 
 create function core.webhook_company() returns trigger language plpgsql as $$
 begin
@@ -1074,6 +1248,12 @@ create table core.automation (
   active        boolean not null default true
 );
 comment on table core.automation is 'Rule "when an event matching topic_pattern occurs (and condition holds on the payload), run action".';
+comment on column core.automation.name is 'Name of the rule.';
+comment on column core.automation.topic_pattern is 'Event topics the rule reacts to, as an SQL LIKE pattern (sales.sales_order.confirmed, or sales.%).';
+comment on column core.automation.condition is 'Condition on the event payload that must hold for the action to run, as JSON; NULL = always.';
+comment on column core.automation.action is 'What to run: call_function (a SQL function), create_activity (schedule an activity), send_template (send a comms.template), webhook (POST to a URL) or update_record (change the record''s columns); details in config.';
+comment on column core.automation.config is 'Parameters of the action as a JSON object (function name, template, URL, columns to set ...).';
+comment on column core.automation.active is 'Whether the rule is in force.';
 
 create table core.job (
   like core._base including all,
@@ -1087,6 +1267,14 @@ create table core.job (
   active      boolean not null default true
 );
 comment on table core.job is 'Scheduled SQL command (usually a function call), run by core.run_due_jobs() from pg_cron or any external ticker. The command is fixed: only the schema owner (the SQL files, definer functions such as core.custom_field_promote, an operator in psql) may set it; API callers can pause a job or move next_run_at, never change what it runs.';
+comment on column core.job.name is 'Unique name of the job, conventionally domain.function (core.purge_trash); what it changes carries the audit cause job:<name>.';
+comment on column core.job.command is 'SQL statement the job runs, usually a function call. Fixed by the schema: it cannot be set or changed through the API.';
+comment on column core.job.schedule is 'Interval between runs, counted from the end of each run (1 day, 1 minute). NULL = one-off: it runs once at next_run_at (an hour later again if it failed).';
+comment on column core.job.next_run_at is 'When the job is next due; move it to now to run the job at the next tick. Kept current by the database after each run.';
+comment on column core.job.last_run_at is 'When the job last ran, whether it succeeded or failed. NULL = never.';
+comment on column core.job.last_status is 'Outcome of the last run: ok, or failed (see last_error; a failed run changed nothing). NULL = never run.';
+comment on column core.job.last_error is 'Error message of the last run when it failed; cleared by a successful run.';
+comment on column core.job.active is 'Whether the job runs; pausing it is how an administrator stops a job.';
 
 -- A job's command runs with the privileges of whoever calls run_due_jobs (an owner session on hosted installs), so it must
 -- never be writable through the API: an administrator could otherwise schedule any SQL. Commands come from the SQL files
@@ -1131,6 +1319,11 @@ create table core.idempotency_key (
   created_at timestamptz not null default now()
 );
 comment on table core.idempotency_key is 'Stored responses of mutating API calls keyed by the Idempotency-Key header so agents can retry safely. The key is claimed before the work runs, so concurrent retries wait for the first and get its response.';
+comment on column core.idempotency_key.key is 'The caller''s Idempotency-Key header prefixed with their user id (<user_id>:<key>), so keys never clash between users.';
+comment on column core.idempotency_key.user_id is 'User who made the call; only they see and reuse the key.';
+comment on column core.idempotency_key.operation is 'Request the key was first used for, as method and path (POST /sales/sales_orders); reusing the key for another one is refused (idempotency_key_reused).';
+comment on column core.idempotency_key.request_hash is 'SHA-256 of the first request (operation, query and body); a retry with a different body is refused.';
+comment on column core.idempotency_key.response is 'Status and body of the first call, returned to every retry. NULL while the first call is still running (retries wait for it).';
 
 -- ---------------------------------------------------------------------
 -- Soft delete (tables with a deleted_at column)
@@ -1204,6 +1397,10 @@ create table core.unit (
 );
 comment on table core.unit is 'Unit of measure or packaging. 1 of this unit = factor x reference unit; units convert when they share the same root.';
 comment on column core.unit.factor is 'How many reference units one of this unit contains (root units have factor 1 and no reference).';
+comment on column core.unit.name is 'Name of the unit (Unit, Dozen, kg, Litre); unique.';
+comment on column core.unit.reference_unit_id is 'Unit this one is defined against (Dozen against Unit); NULL = a root unit. Units convert only through a common root.';
+comment on column core.unit.rounding is 'Precision quantities in this unit are expressed to (0.01; 1 for whole pieces).';
+comment on column core.unit.active is 'Whether the unit may be chosen on new products and lines.';
 
 create function core.unit_root(p_unit_id bigint, out root_id bigint, out root_factor numeric) language sql stable as $$
   with recursive up as (
@@ -1238,6 +1435,10 @@ create table core.currency_rate (
   unique nulls not distinct (currency_id, company_id, valid_from)
 );
 comment on table core.currency_rate is 'Exchange rate: units of currency per 1 unit of the company currency, valid from a date.';
+comment on column core.currency_rate.currency_id is 'Currency the rate is quoted for.';
+comment on column core.currency_rate.company_id is 'Company whose own rate it is (it wins over a shared one); NULL = a rate shared by every company, kept by platform administrators.';
+comment on column core.currency_rate.valid_from is 'First day the rate applies; the latest rate on or before a date is used.';
+comment on column core.currency_rate.rate is 'Units of the currency per 1 unit of the company currency (1.08 for USD when the books are in EUR); 1 when no rate is found.';
 
 create function core.rate(p_currency_id bigint, p_company_id bigint, p_date date default current_date) returns numeric language sql stable as $$
   select coalesce((select rate from core.currency_rate
@@ -1269,6 +1470,11 @@ create table core.work_calendar (
 );
 comment on table core.work_calendar is 'Working schedule (weekly pattern) used for employees, work centres and lead-time maths.';
 comment on column core.work_calendar.company_id is 'Company whose calendar it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column core.work_calendar.name is 'Name of the schedule (Standard 38h, Night shift).';
+comment on column core.work_calendar.tz is 'IANA time zone the slots'' times are in (Europe/Brussels).';
+comment on column core.work_calendar.hours_per_day is 'Hours a full working day counts for; turns leave hours into days.';
+comment on column core.work_calendar.flexible is 'Flexible hours: staff work their hours_per_day without fixed slots. Informational.';
+comment on column core.work_calendar.active is 'Whether the calendar may be assigned.';
 
 create table core.work_calendar_slot (
   like core._base including all,
@@ -1280,6 +1486,11 @@ create table core.work_calendar_slot (
   check (to_time > from_time)
 );
 comment on table core.work_calendar_slot is 'One working interval of a calendar on an ISO weekday (1 = Monday).';
+comment on column core.work_calendar_slot.calendar_id is 'Calendar the interval belongs to.';
+comment on column core.work_calendar_slot.weekday is 'ISO weekday, 1 = Monday to 7 = Sunday.';
+comment on column core.work_calendar_slot.from_time is 'Start of the working interval, local time of the calendar''s zone.';
+comment on column core.work_calendar_slot.to_time is 'End of the working interval (after from_time), local time of the calendar''s zone.';
+comment on column core.work_calendar_slot.week_parity is 'For two-week patterns: 0 = even ISO weeks only, 1 = odd weeks only; NULL = every week.';
 
 create table core.resource (
   like core._base including all,
@@ -1293,6 +1504,12 @@ create table core.resource (
 );
 comment on table core.resource is 'Something schedulable: a person or a machine.';
 comment on column core.resource.company_id is 'Company whose resource it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column core.resource.name is 'Name of the person or machine.';
+comment on column core.resource.kind is 'human (a person, usually linked to a user and an employee) or material (a machine or work centre).';
+comment on column core.resource.calendar_id is 'Working calendar the resource follows; NULL = none (always available).';
+comment on column core.resource.user_id is 'User the human resource is; set when the resource is created for an employee.';
+comment on column core.resource.efficiency is 'Working efficiency in percent of the nominal pace (100 = nominal). Informational.';
+comment on column core.resource.active is 'Whether the resource may be scheduled.';
 
 create table core.time_off (
   like core._base including all,
@@ -1305,6 +1522,11 @@ create table core.time_off (
 );
 comment on table core.time_off is 'Non-working period: public holiday (resource_id NULL) or absence of one resource.';
 comment on column core.time_off.company_id is 'Company the period applies to (default: the request''s company); NULL = every company, kept by platform administrators.';
+comment on column core.time_off.calendar_id is 'Calendar the period applies to (a public holiday of that calendar); NULL = every calendar.';
+comment on column core.time_off.resource_id is 'Resource absent during the period (a leave); NULL = a public holiday for everyone on the calendar.';
+comment on column core.time_off.name is 'Reason or holiday name (Easter Monday, Annual leave).';
+comment on column core.time_off.kind is 'leave (one resource''s absence, created from an approved hr.leave), public_holiday (closed for everyone) or other.';
+comment on column core.time_off.period is 'Start and end of the non-working time, as a timestamp range; working hours inside it do not count.';
 create index on core.time_off using gist (period);
 
 create function core.work_hours(p_calendar_id bigint, p_from timestamptz, p_to timestamptz, p_resource_id bigint default null)
@@ -1336,6 +1558,9 @@ create table core.bank (
   country_id bigint references core.country
 );
 comment on table core.bank is 'Financial institution.';
+comment on column core.bank.name is 'Name of the bank.';
+comment on column core.bank.bic is 'BIC / SWIFT code of the bank, written in SEPA payment files (checked by accounting.bic_check).';
+comment on column core.bank.country_id is 'Country the bank is established in.';
 
 create table core.party_bank_account (
   like core._base including all,
@@ -1351,6 +1576,13 @@ create table core.party_bank_account (
 );
 comment on table core.party_bank_account is 'Bank account (IBAN or local number) of a party or of the company itself. | flags: audited';
 comment on column core.party_bank_account.trusted is '[action-only] Confirmed by a second person (core.party_bank_account_trust): a credit transfer only pays a confirmed account. Changing the account number, bank or party clears it.';
+comment on column core.party_bank_account.party_id is 'Owner of the account: a party, or the company''s own party card for the company''s accounts. Changing it clears trusted.';
+comment on column core.party_bank_account.bank_id is 'Bank holding the account; its BIC goes in SEPA files. Changing it clears trusted.';
+comment on column core.party_bank_account.account_number is 'IBAN or local account number; an IBAN is validated when used in a SEPA mandate or credit transfer. Changing it clears trusted.';
+comment on column core.party_bank_account.holder_name is 'Name of the account holder as the bank knows it, when it differs from the party''s name (written in SEPA files).';
+comment on column core.party_bank_account.currency_id is 'Currency the account is kept in; NULL = not stated.';
+comment on column core.party_bank_account.company_id is 'Company that holds the account, for the company''s own accounts (a bank journal points at them); NULL = a party''s account, seen by whoever sees the party.';
+comment on column core.party_bank_account.active is 'Whether the account may be used for new payments.';
 
 create table core.report_template (
   like core._base including all,
@@ -1363,6 +1595,13 @@ create table core.report_template (
   company_id bigint references core.company
 );
 comment on table core.report_template is 'Printable document template (invoice, delivery slip, label ...) rendered by the API layer.';
+comment on column core.report_template.code is 'Unique code the template is requested by (invoice, delivery_slip ...).';
+comment on column core.report_template.name is 'Name shown when choosing a template.';
+comment on column core.report_template.entity is 'Table the template renders a row of, as schema.table.';
+comment on column core.report_template.engine is 'How body is rendered: html (HTML to PDF), typst (Typst markup to PDF), xlsx (a spreadsheet) or zpl (Zebra label printer language).';
+comment on column core.report_template.body is 'Source of the template in the engine''s language, with placeholders for the row''s fields.';
+comment on column core.report_template.paper is 'Page setup as a JSON object: format (A4, Letter, a label size) and orientation (portrait or landscape).';
+comment on column core.report_template.company_id is 'Company whose template it is; NULL = shared by every company.';
 
 create table core.saved_filter (
   like core._base including all,
@@ -1373,6 +1612,11 @@ create table core.saved_filter (
   is_default boolean not null default false
 );
 comment on table core.saved_filter is 'A named list query (filter/sort/fields) for an entity, private or shared (user_id NULL). Also stores dashboards definitions.';
+comment on column core.saved_filter.user_id is 'User the filter is private to; NULL = shared with everyone, kept by platform administrators.';
+comment on column core.saved_filter.entity is 'Table the filter lists, as schema.table.';
+comment on column core.saved_filter.name is 'Name shown among the list''s saved filters.';
+comment on column core.saved_filter.query is 'The list query as a JSON object (filter, sort, fields) in the API''s list grammar, or a dashboard''s definition.';
+comment on column core.saved_filter.is_default is 'Apply this filter when the entity''s list opens.';
 
 create table core.device (
   like core._base including all,
@@ -1384,6 +1628,12 @@ create table core.device (
   active boolean not null default true
 );
 comment on table core.device is 'Peripheral hardware reachable by the application.';
+comment on column core.device.name is 'Name of the device as staff know it (Till 1 receipt printer).';
+comment on column core.device.kind is 'printer, scale, scanner, display (customer-facing screen), payment_terminal, camera, iot_box (a local hub driving other devices) or other.';
+comment on column core.device.identifier is 'Hardware or network identifier: serial number, MAC or IP address, printer queue name.';
+comment on column core.device.connection is 'How to reach the device, as a JSON object (driver, host, port, protocol options).';
+comment on column core.device.company_id is 'Company the device belongs to; NULL = usable by every company.';
+comment on column core.device.active is 'Whether the device is in service.';
 
 create table core.certificate (
   like core._base including all,
@@ -1398,3 +1648,10 @@ create table core.certificate (
 );
 comment on table core.certificate is 'X.509 certificates and keys used for e-invoicing and signatures.';
 comment on column core.certificate.pem is 'PEM content; private keys are never returned by the API.';
+comment on column core.certificate.name is 'Name the certificate or key is known by.';
+comment on column core.certificate.company_id is 'Company that owns it; NULL = available to every company.';
+comment on column core.certificate.kind is 'What pem holds: certificate (an X.509 certificate), private_key (used to sign) or public_key (used to verify).';
+comment on column core.certificate.password_secret is 'Passphrase of an encrypted private key, for the signing process.';
+comment on column core.certificate.valid_from is 'Start of the validity period stated in the certificate.';
+comment on column core.certificate.valid_to is 'End of the validity period stated in the certificate; renew it before then.';
+comment on column core.certificate.serial_number is 'Serial number of the certificate as issued by its authority.';

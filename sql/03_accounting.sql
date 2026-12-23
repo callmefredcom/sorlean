@@ -26,6 +26,13 @@ create table accounting.account (
 comment on table accounting.account is 'General ledger account of one company''s chart of accounts. | flags: audited';
 comment on column accounting.account.is_reconcilable is 'Lines on this account can be matched against each other (always true for receivable/payable).';
 comment on column accounting.account.tags is 'Free reporting tags used by financial report lines.';
+comment on column accounting.account.company_id is 'Company whose chart of accounts the account belongs to (default: the request''s company).';
+comment on column accounting.account.code is 'Account number in the chart of accounts, unique per company; statutory statements and rules match on its leading digits.';
+comment on column accounting.account.name is 'Account name as shown in the chart and on reports.';
+comment on column accounting.account.type is 'Nature of the account: receivable and payable (party accounts whose lines are matched against payments), liquidity and credit_card (bank, cash and card accounts), current_asset, non_current_asset, prepaid_expense and fixed_asset (other assets), current_liability and non_current_liability (other debts), equity and current_year_result (equity), income, other_income, expense, other_expense, depreciation and cost_of_sales (profit and loss), memorandum (off balance sheet). Statements place accounts by it.';
+comment on column accounting.account.currency_id is 'Currency a bank or card account is kept in when it is not the company''s: its balance is revalued at the closing rate at period end. NULL = company currency.';
+comment on column accounting.account.note is 'Free note for the accountant about what is booked on the account.';
+comment on column accounting.account.active is 'Whether the account can still be used on new lines; an archived account (false) blocks posting and keeps its history.';
 
 create function accounting.setting_id(p_company_id bigint, p_key text) returns bigint language sql stable as
 $$ select (settings ->> p_key)::bigint from core.company where id = p_company_id $$;
@@ -66,11 +73,26 @@ create table accounting.book (
   unique (company_id, code)
 );
 comment on table accounting.book is 'An adjustment book (e.g. IFRS): its journals (accounting.journal.book_id) hold the adjustments that turn the statutory figures into this book''s. Reports given p_book show statutory entries plus that book''s. | flags: audited';
+comment on column accounting.book.company_id is 'Company whose adjustment book it is (default: the request''s company).';
+comment on column accounting.book.code is 'Short code of the book, unique per company (e.g. IFRS).';
+comment on column accounting.book.name is 'Name of the book (e.g. IFRS adjustments, Group reporting).';
+comment on column accounting.book.description is 'What the book''s adjustments are for and which standard they restate the statutory figures to.';
 alter table accounting.journal add foreign key (book_id) references accounting.book;
 comment on column accounting.journal.default_account_id is 'Income/expense default for sale/purchase journals; the liquidity account for bank/cash journals.';
 comment on column accounting.journal.hash_chain is 'Chain posted entries with a SHA-256 hash (inalterability requirement in some countries). accounting.integrity_check verifies the chain.';
 comment on column accounting.journal.last_integrity_hash is '[action-only] Hash of the last entry chained in this journal: the next one posted chains from it.';
 comment on column accounting.journal.integrity_seq is '[action-only] How many entries the journal''s hash chain holds (the integrity_seq of the last one).';
+comment on column accounting.journal.company_id is 'Company whose journal it is (default: the request''s company).';
+comment on column accounting.journal.code is 'Short code of the journal, unique per company (e.g. SAL, PUR, BNK); the prefix of the numbers of its entries.';
+comment on column accounting.journal.name is 'Name of the journal (e.g. Customer invoices, Main bank account).';
+comment on column accounting.journal.type is 'What the journal records: sale (customer invoices and credit notes), purchase (vendor bills and refunds), bank and cash (money accounts: payments and statement lines go through them), credit (a credit card account), general (miscellaneous entries). Lock dates and payments depend on it.';
+comment on column accounting.journal.suspense_account_id is 'Bank and cash journals: account taking the part of a statement line matched to nothing when no write-off account is given, and a POS cash difference when no profit or loss account is set.';
+comment on column accounting.journal.profit_account_id is 'Cash journals: account credited with the cash surplus found when a POS session is closed.';
+comment on column accounting.journal.loss_account_id is 'Cash journals: account debited with the cash shortage found when a POS session is closed.';
+comment on column accounting.journal.currency_id is 'Currency of a bank or cash account kept in another currency than the company''s; statement lines without a currency are in it. NULL = company currency.';
+comment on column accounting.journal.bank_account_id is 'Bank journals: the company''s own bank account (IBAN) the journal books. Checked against imported statements; the company''s account in SEPA files, bank feeds and e-invoices.';
+comment on column accounting.journal.sequence is 'Order of the journals in lists (lowest first); the first active bank journal with a bank account is the company''s main one, printed on e-invoices.';
+comment on column accounting.journal.active is 'Whether the journal can still take new entries; false archives it and keeps its entries.';
 
 create table accounting.tax (
   like core._base including all,
@@ -102,6 +124,21 @@ comment on column accounting.tax.affects_later_taxes is 'Following taxes (by seq
 comment on column accounting.tax.tax_point is 'When the tax becomes due: invoice, or payment (cash basis: the tax waits on transition_account_id and moves, with its report tags, to the final account in proportion to each payment).';
 comment on column accounting.tax.transition_account_id is 'Cash-basis taxes (tax_point payment): account holding the tax between invoice and payment. Required for those taxes.';
 comment on column accounting.tax.base_tags_invoice is 'Tax-report grid tags put on the base line of invoices.';
+comment on column accounting.tax.company_id is 'Company whose tax it is (default: the request''s company).';
+comment on column accounting.tax.name is 'Name of the tax, unique per company and usage (e.g. VAT 21%).';
+comment on column accounting.tax.label is 'Short label printed on invoices instead of the name (e.g. 21%); NULL = the name.';
+comment on column accounting.tax.usage is 'Side the tax applies to: sale (customer invoices and credit notes), purchase (vendor bills and refunds), none (not proposed by default, e.g. the child of a group tax).';
+comment on column accounting.tax.computation is 'How the amount is computed: percent (a percentage of the base), fixed (an amount per unit times the quantity), gross_percent (a percentage of the price including the tax, base/(1-rate)), group (applies the child taxes together).';
+comment on column accounting.tax.amount is 'Rate in percent (0-100) for percent and gross_percent, amount per unit in the document currency for fixed, unused for group. Negative for a withholding tax.';
+comment on column accounting.tax.tax_included is 'Whether unit prices on the lines already include this tax; the base is then solved from the price.';
+comment on column accounting.tax.affected_by_earlier_taxes is 'Whether earlier taxes in the sequence that affect later taxes are added to this tax''s base (a tax on tax).';
+comment on column accounting.tax.tax_group is 'Group the tax is shown under on documents and reports, so that taxes of one group read as one total (e.g. VAT, Excise); default Taxes.';
+comment on column accounting.tax.scope is 'What the tax is meant for: goods or service; NULL = both. Informational, helps pick the right tax on a product.';
+comment on column accounting.tax.base_tags_refund is 'VAT return grid tags put on the base line of credit notes and refunds (base_tags_invoice for invoices).';
+comment on column accounting.tax.country_id is 'Country whose VAT the tax is (set by the localisation pack); NULL = not tied to a country.';
+comment on column accounting.tax.legal_notes is 'Legal mention the tax requires on the invoice (exemption article, reverse charge ...); also gives the e-invoice its exemption reason and tax category.';
+comment on column accounting.tax.sequence is 'Order in which the taxes of a line are computed and shown (lowest first); matters for taxes affecting later ones.';
+comment on column accounting.tax.active is 'Whether the tax can still be put on new lines and is proposed by default; false archives it.';
 
 create table accounting.tax_distribution (
   like core._base including all,
@@ -112,6 +149,11 @@ create table accounting.tax_distribution (
   tags        text[] not null default '{}'
 );
 comment on table accounting.tax_distribution is 'Where the tax amount is booked: share (factor_percent), account and tax-report tags, separately for invoices and refunds. No account = same account as the taxed line (non-deductible).';
+comment on column accounting.tax_distribution.tax_id is 'Tax whose amount the row distributes; removed with it.';
+comment on column accounting.tax_distribution.document_type is 'Which documents the row applies to: invoice (invoices, bills and receipts) or refund (credit notes).';
+comment on column accounting.tax_distribution.factor_percent is 'Share of the tax amount booked by this row, in percent (100 = all of it); several rows can split a tax, a negative share books a reverse-charge counterpart.';
+comment on column accounting.tax_distribution.account_id is 'Account the share is booked on; NULL = the same account as the taxed line (non-deductible tax added to the cost).';
+comment on column accounting.tax_distribution.tags is 'VAT return grid tags put on the tax line booked from this row.';
 
 create table accounting.tax_regime (
   like core._base including all,
@@ -129,6 +171,18 @@ create table accounting.tax_regime (
   active     boolean not null default true
 );
 comment on table accounting.tax_regime is 'Tax/account mapping applied for a class of parties (e.g. intra-EU B2B, export).';
+comment on column accounting.tax_regime.company_id is 'Company whose regime it is (default: the request''s company).';
+comment on column accounting.tax_regime.name is 'Name of the regime (e.g. Intra-Community B2B, Export).';
+comment on column accounting.tax_regime.applies_automatically is 'Whether the regime is detected from the party''s country, VAT number and postal code when a document is created; false = chosen by hand only.';
+comment on column accounting.tax_regime.requires_vat_number is 'Whether automatic detection needs the party to have a VAT number and be in another country than the company (intra-Community B2B).';
+comment on column accounting.tax_regime.country_id is 'Country of the delivery address the regime applies to; NULL = any country, or the country group.';
+comment on column accounting.tax_regime.country_group is 'Group of countries (core.country.groups, e.g. eu) the regime applies to when no single country is set; NULL = any.';
+comment on column accounting.tax_regime.zip_from is 'Start of the range of postal codes the regime applies to, with zip_to (regions taxed differently); NULL = any postal code.';
+comment on column accounting.tax_regime.zip_to is 'End of the range of postal codes the regime applies to, with zip_from.';
+comment on column accounting.tax_regime.foreign_vat is 'VAT number the company is registered under in the regime''s country (a foreign registration); NULL = none. Informational, nothing in the database reads it yet.';
+comment on column accounting.tax_regime.note is 'Note on the regime: what it covers and its legal basis; the localisation pack fills it for the regimes it creates.';
+comment on column accounting.tax_regime.sequence is 'Order of the regimes in lists and the tie-breaker of automatic detection when several match equally (lowest first).';
+comment on column accounting.tax_regime.active is 'Whether the regime can still be chosen or detected; false archives it.';
 
 create table accounting.tax_regime_rule (
   like core._base including all,
@@ -139,6 +193,10 @@ create table accounting.tax_regime_rule (
   unique (tax_regime_id, kind, source_id, target_id)
 );
 comment on table accounting.tax_regime_rule is 'Replacement rule of a tax regime: source tax -> target tax (NULL = no tax), or source account -> target account.';
+comment on column accounting.tax_regime_rule.tax_regime_id is 'Tax regime the rule belongs to; removed with it.';
+comment on column accounting.tax_regime_rule.kind is 'What the rule replaces: tax (source and target are accounting.tax ids) or account (accounting.account ids).';
+comment on column accounting.tax_regime_rule.source_id is 'Tax or account (by kind) the product or category default would give, which the regime replaces.';
+comment on column accounting.tax_regime_rule.target_id is 'Tax or account (by kind) used instead; NULL on a tax rule = the tax is dropped (no tax).';
 
 create table accounting.payment_term (
   like core._base including all,
@@ -153,6 +211,9 @@ comment on table accounting.payment_term is 'Conditions under which an invoice f
 comment on column accounting.payment_term.company_id is 'Company whose payment term it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column accounting.payment_term.early_discount_percent is 'Early-payment discount: percentage taken off the invoice (base and tax alike) when it is paid in full within early_discount_days of the invoice date.';
 comment on column accounting.payment_term.early_discount_days is 'Days after the invoice date during which the early-payment discount applies.';
+comment on column accounting.payment_term.name is 'Name of the term as shown on documents (e.g. 30 days end of month).';
+comment on column accounting.payment_term.note is 'Text explaining the term, printed on the invoice.';
+comment on column accounting.payment_term.active is 'Whether the term can still be chosen on new documents; false archives it.';
 
 create table accounting.payment_term_line (
   like core._base including all,
@@ -164,6 +225,12 @@ create table accounting.payment_term_line (
   end_of_month boolean not null default false
 );
 comment on table accounting.payment_term_line is 'One instalment: a percentage or fixed amount due N days after the invoice date (optionally end of month). The last line takes the remainder.';
+comment on column accounting.payment_term_line.term_id is 'Payment term the instalment belongs to; removed with it.';
+comment on column accounting.payment_term_line.sequence is 'Order of the instalments (lowest first); the last one takes whatever is left of the total.';
+comment on column accounting.payment_term_line.value is 'How amount is read: percent (a percentage of the document total, tax included) or fixed (an amount in the document currency).';
+comment on column accounting.payment_term_line.amount is 'Share of the instalment: a percentage of the total (default 100) or a fixed amount, by value. Ignored on the last line, which takes the remainder.';
+comment on column accounting.payment_term_line.days is 'Days after the invoice date the instalment falls due (0 = on the invoice date).';
+comment on column accounting.payment_term_line.end_of_month is 'Whether the due date is moved to the last day of the month reached after adding days.';
 
 create table accounting.party_terms (
   like core._base including all,
@@ -184,6 +251,18 @@ create table accounting.party_terms (
 );
 comment on column accounting.party_terms.withholding_tax_id is 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding).';
 comment on table accounting.party_terms is 'Per-company commercial settings of a party: accounts, payment terms, tax regime, price list, credit limit.';
+comment on column accounting.party_terms.party_id is 'Party (customer or vendor) the settings are for; one row per party and company.';
+comment on column accounting.party_terms.company_id is 'Company the settings apply in (default: the request''s company).';
+comment on column accounting.party_terms.receivable_account_id is 'Receivable account of this customer''s invoices and payments; NULL = the company setting receivable_account_id.';
+comment on column accounting.party_terms.payable_account_id is 'Payable account of this vendor''s bills and payments; NULL = the company setting payable_account_id.';
+comment on column accounting.party_terms.customer_payment_term_id is 'Payment term given by default to the party''s sales orders and customer invoices; NULL = none.';
+comment on column accounting.party_terms.supplier_payment_term_id is 'Payment term given by default to the party''s purchase orders and vendor bills; NULL = none.';
+comment on column accounting.party_terms.tax_regime_id is 'Tax regime of the party''s documents; NULL = detected from its country and VAT number when a document is created.';
+comment on column accounting.party_terms.price_list_id is 'Price list applied to the party''s sales orders by default; it also sets their currency. NULL = the list price.';
+comment on column accounting.party_terms.supplier_currency_id is 'Currency the vendor bills in: the default currency of purchase orders from this party; NULL = the company currency.';
+comment on column accounting.party_terms.credit_limit is 'Most the customer may owe, in company currency: confirming a sales order that would take its open receivables above it is refused. NULL = no limit.';
+comment on column accounting.party_terms.invoice_send_method is 'How the customer receives invoices: email, post (printed and mailed), peppol (e-invoice through the Peppol network), edi (another electronic connector), manual (handed over outside the system). NULL = not decided.';
+comment on column accounting.party_terms.peppol_endpoint is 'Peppol electronic address of the party as "scheme:id" (e.g. 0208:0123456789); NULL = derived from its VAT number.';
 
 create table accounting.category_account (
   like core._base including all,
@@ -200,6 +279,12 @@ create table accounting.category_account (
 comment on table accounting.category_account is 'Default accounts of a product category in one company.';
 comment on column accounting.category_account.stock_input_account_id is 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit it, at the order price. Empty: the company setting, else receipts are booked against the stock variation account.';
 comment on column accounting.category_account.price_difference_account_id is 'Where a vendor bill''s difference with the order price goes when the goods are no longer in stock (perpetual valuation). Empty: the company setting, else the stock variation account.';
+comment on column accounting.category_account.category_id is 'Product category the default accounts are for; a subcategory inherits from the nearest ancestor that has one set.';
+comment on column accounting.category_account.company_id is 'Company the defaults apply in (default: the request''s company); each company has its own accounts.';
+comment on column accounting.category_account.income_account_id is 'Account credited by the product lines of customer invoices for products of this category; NULL = the company setting income_account_id.';
+comment on column accounting.category_account.expense_account_id is 'Account debited by the product lines of vendor bills for products of this category; NULL = the company setting expense_account_id.';
+comment on column accounting.category_account.stock_valuation_account_id is 'Account holding the value of the stock on hand of this category (perpetual valuation); NULL = the company setting of the same name.';
+comment on column accounting.category_account.stock_variation_account_id is 'Other side of deliveries, consumption, counts and scrap of this category (perpetual valuation); NULL = the company setting of the same name.';
 
 create table accounting.product_tax (
   product_id bigint not null references catalog.product on delete cascade,
@@ -207,6 +292,8 @@ create table accounting.product_tax (
   primary key (product_id, tax_id)
 );
 comment on table accounting.product_tax is 'Default customer (usage sale) and vendor (usage purchase) taxes of a product.';
+comment on column accounting.product_tax.product_id is 'Product the tax applies to by default; removed with it.';
+comment on column accounting.product_tax.tax_id is 'Tax applied by default to the product''s lines: on customer invoices if its usage is sale, on vendor bills if purchase; removed with the tax.';
 
 create table accounting.journal_entry (
   like core._base including all,
@@ -282,6 +369,26 @@ comment on column accounting.journal_entry.payment_status is 'Server computed fr
 comment on column accounting.journal_entry.early_discount_on is 'Last day the early-payment discount of the payment term applies (server computed).';
 comment on column accounting.journal_entry.early_discount_total is 'Amount in document currency that settles the invoice in full when paid on or before early_discount_on (server computed).';
 comment on column accounting.journal_entry.owner_id is 'Salesperson / buyer responsible for the document.';
+comment on column accounting.journal_entry.company_id is 'Company whose books the entry is in (default: the request''s company).';
+comment on column accounting.journal_entry.journal_id is 'Journal the entry is recorded and numbered in; frozen once posted.';
+comment on column accounting.journal_entry.type is 'What the entry is: entry (a free journal entry whose debits and credits are written by hand), customer_invoice, customer_credit_note and customer_receipt (sales side), vendor_bill, vendor_credit_note and vendor_receipt (purchase side). For the documents you write the product lines and the rest is derived; only an entry can carry reverse_on.';
+comment on column accounting.journal_entry.ref is 'Free reference: on a vendor bill the vendor''s invoice number (the same number twice from one vendor blocks posting), elsewhere a memo or the source document. Can be changed after posting.';
+comment on column accounting.journal_entry.date is 'Accounting date: the day the entry counts in the ledger and the period it belongs to (default: today, or the invoice date of an invoice). Must be after the lock date; frozen once posted.';
+comment on column accounting.journal_entry.invoiced_on is 'Invoice date printed on the document; due dates and the exchange rate are computed from it. Set to the posting day if empty when posted. NULL on free entries.';
+comment on column accounting.journal_entry.due_on is 'Date the whole document is due: the latest instalment of the payment term, kept current from the receivable or payable lines while the invoice is a draft. Free text on a free entry.';
+comment on column accounting.journal_entry.delivered_on is 'Date the goods or services were delivered, stated on the invoice (the delivery date of the e-invoice). Can be changed after posting.';
+comment on column accounting.journal_entry.party_id is 'Customer or vendor of the document; a free entry can leave it empty. Frozen once posted.';
+comment on column accounting.journal_entry.shipping_party_id is 'Delivery address (a party) of a customer invoice when it differs from the invoiced party; its country decides the tax regime.';
+comment on column accounting.journal_entry.payment_term_id is 'Payment term that splits the document into instalments and gives their due dates (default: the party''s customer or supplier term).';
+comment on column accounting.journal_entry.tax_regime_id is 'Tax regime that maps the default taxes and accounts of the lines (default: the party''s regime, else detected from its country and VAT number).';
+comment on column accounting.journal_entry.currency_id is 'Currency of the document and its totals (default: the company currency); its rate is frozen in currency_rate. Frozen once posted.';
+comment on column accounting.journal_entry.payment_reference is 'Structured communication the customer quotes when paying (OGM, RF or the invoice number, per the company setting payment_reference_scheme); given to a customer invoice when posted if empty. Bank matching looks for it.';
+comment on column accounting.journal_entry.party_bank_account_id is 'Bank account the document is to be paid to: the company''s account printed on a customer invoice or e-invoice (default: the main bank journal''s), the vendor''s on a bill. Can be changed after posting.';
+comment on column accounting.journal_entry.origin is 'Source document the entry comes from (sales order, purchase order, payroll run, closing ...), by its number or name. Can be changed after posting.';
+comment on column accounting.journal_entry.terms_note is 'Terms and conditions text printed at the bottom of the invoice (the note of the e-invoice).';
+comment on column accounting.journal_entry.incoterm is 'Incoterm of the delivery (EXW, DAP ...) printed on the invoice; informational.';
+comment on column accounting.journal_entry.reversed_entry_id is 'Entry this one reverses: the invoice a credit note cancels, the original of an automatic or exchange-difference reversal. Set when the reversal is created.';
+comment on column accounting.journal_entry.sent_at is 'When the invoice was sent to the customer (by e-mail, post or e-invoicing); NULL = not sent yet. Can be set after posting.';
 create index on accounting.journal_entry (company_id, type, state, date);
 create index on accounting.journal_entry (party_id);
 
@@ -333,6 +440,26 @@ comment on column accounting.journal_line.balance_due is 'Unreconciled part of b
 comment on column accounting.journal_line.matching_ref is 'Shared code of a fully reconciled group of lines (server computed).';
 comment on column accounting.journal_line.net_amount is 'Line amount before tax (server computed).';
 comment on column accounting.journal_line.gross_amount is 'Line amount including tax (server computed).';
+comment on column accounting.journal_line.journal_entry_id is 'Entry the line belongs to; a line stays on the entry it was created on.';
+comment on column accounting.journal_line.company_id is 'Company of the entry; copied from it when the line is saved.';
+comment on column accounting.journal_line.date is 'Accounting date of the line, copied from the entry when the line is saved and when it is posted; ledgers and balances filter on it.';
+comment on column accounting.journal_line.sequence is 'Order of the lines on the document (lowest first); generated tax lines take 9000 and receivable or payable lines 9900 and up.';
+comment on column accounting.journal_line.kind is 'Role of the line: entry (a debit or credit written by hand), product (an invoice line: variant, quantity, price, discount, taxes), tax (generated from the product lines'' taxes), payment_term (the generated receivable or payable instalment), rounding (cash rounding of the total), section and note (headings and text, no amounts).';
+comment on column accounting.journal_line.account_id is 'General ledger account debited or credited; on a product line defaulted from the product category and the tax regime. Empty only on section and note lines.';
+comment on column accounting.journal_line.party_id is 'Party the line concerns (default: the entry''s party); partner ledgers and matching group lines by it.';
+comment on column accounting.journal_line.name is 'Label of the line (default: the product name on a product line, the tax name on a tax line). Can be changed after posting.';
+comment on column accounting.journal_line.debit is 'Amount debited in company currency, 0 or more; a line is either a debit or a credit. On product lines computed from quantity, unit price, discount and the entry''s rate.';
+comment on column accounting.journal_line.credit is 'Amount credited in company currency, 0 or more; a line is either a debit or a credit. On product lines computed from quantity, unit price, discount and the entry''s rate.';
+comment on column accounting.journal_line.currency_id is 'Currency of foreign_amount: the document currency on invoice lines, else the company currency unless given.';
+comment on column accounting.journal_line.variant_id is 'Product variant sold or bought on a product line; gives the default account, taxes and label.';
+comment on column accounting.journal_line.unit_id is 'Unit the quantity is expressed in (default: the product''s unit).';
+comment on column accounting.journal_line.quantity is 'Quantity of the product line in unit_id (default 1); the net amount is unit_price times quantity less the discount.';
+comment on column accounting.journal_line.unit_price is 'Price per unit in the document currency before discount; tax excluded unless the tax is price-included.';
+comment on column accounting.journal_line.discount is 'Discount on the product line in percent (0-100) of unit_price times quantity.';
+comment on column accounting.journal_line.tax_base is 'On a tax line: the amount the tax was computed on, in the document currency.';
+comment on column accounting.journal_line.tax_tags is 'VAT return grid tags the line feeds: the taxes'' base tags on a product line (invoice or refund tags by document type), the distribution''s tags on a tax line. Kept current by the database.';
+comment on column accounting.journal_line.due_on is 'Due date of a receivable or payable instalment, from the payment term and the invoice date; ageing and matching order use it. Can be changed after posting.';
+comment on column accounting.journal_line.foreign_balance_due is 'Unreconciled part of foreign_amount in the line currency; kept current by matching, 0 on accounts that are not reconcilable.';
 create index on accounting.journal_line (journal_entry_id);
 create index on accounting.journal_line (account_id, date);
 create index on accounting.journal_line (party_id, account_id) where balance_due <> 0;
@@ -354,6 +481,15 @@ comment on table accounting.reconciliation is 'A (partial) match between a debit
 create index on accounting.reconciliation (debit_line_id);
 create index on accounting.reconciliation (credit_line_id);
 comment on column accounting.reconciliation.cash_basis_entry_id is 'Entry that released the cash-basis taxes of the matched invoices in proportion to this match (reversed when the match is undone).';
+comment on column accounting.reconciliation.company_id is 'Company of the two matched lines.';
+comment on column accounting.reconciliation.debit_line_id is 'Line on the debit side of the match (the invoice line of a receivable, the payment of a payable).';
+comment on column accounting.reconciliation.credit_line_id is 'Line on the credit side of the match (the payment of a receivable, the bill line of a payable).';
+comment on column accounting.reconciliation.amount is 'Matched amount in company currency, positive; taken off the balance due of both lines.';
+comment on column accounting.reconciliation.debit_amount_currency is 'Part of the debit line''s foreign_balance_due the match settles, in that line''s currency.';
+comment on column accounting.reconciliation.credit_amount_currency is 'Part of the credit line''s foreign_balance_due the match settles, in that line''s currency, as a positive amount.';
+comment on column accounting.reconciliation.exchange_difference is 'Realised exchange gain or loss in company currency when the two sides were booked at different rates; positive = a loss on the debit line side, 0 = none.';
+comment on column accounting.reconciliation.exchange_entry_id is 'Entry that booked exchange_difference against the exchange gain or loss account; reversed when the match is undone.';
+comment on column accounting.reconciliation.max_date is 'Date of the match: the later of the two lines'' dates, the settlement date used for the exchange entry and the partner ledger.';
 
 create table accounting.payment_method (
   like core._base including all,
@@ -365,6 +501,12 @@ create table accounting.payment_method (
   sequence   int not null default 10
 );
 comment on table accounting.payment_method is 'A way of paying through a journal (manual, check, SEPA credit transfer, card terminal ...).';
+comment on column accounting.payment_method.journal_id is 'Bank, cash or card journal the method pays through; removed with it.';
+comment on column accounting.payment_method.code is 'Technical code of the method: manual (a transfer registered by hand), sepa_ct (SEPA credit transfer, gathered in payment batches), or a connector''s code.';
+comment on column accounting.payment_method.name is 'Name shown when registering a payment (e.g. SEPA credit transfer).';
+comment on column accounting.payment_method.direction is 'inbound = used for money received; outbound = used for money paid out.';
+comment on column accounting.payment_method.outstanding_account_id is 'Account the payment is booked on instead of the journal''s bank account until the bank statement confirms it (outstanding receipts or payments); NULL = the bank account directly.';
+comment on column accounting.payment_method.sequence is 'Order of a journal''s methods in lists (lowest first).';
 
 create table accounting.payment (
   like core._base including all,
@@ -388,6 +530,22 @@ create table accounting.payment (
 );
 comment on table accounting.payment is 'Money received from (inbound) or sent to (outbound) a party, with its own journal entry. Normally created by accounting.register_payment. | flags: audited';
 comment on column accounting.payment.state is '[action-only] draft -> posted (accounting.payment_post) -> cancelled. Once posted, only the memo and the check number change.';
+comment on column accounting.payment.company_id is 'Company receiving or paying the money (default: the request''s company).';
+comment on column accounting.payment.name is 'Number of the payment: the number of its journal entry, set when posted.';
+comment on column accounting.payment.direction is 'inbound = money received by the company; outbound = money paid out.';
+comment on column accounting.payment.counterparty_kind is 'Whose balance the payment settles: customer (the receivable account) or supplier (the payable account). A refund to a customer is outbound with kind customer.';
+comment on column accounting.payment.party_id is 'Customer or vendor the payment comes from or goes to.';
+comment on column accounting.payment.amount is 'Amount paid in currency_id, 0 or more; direction gives the sign.';
+comment on column accounting.payment.currency_id is 'Currency the payment is made in; converted to company currency at the rate of the payment date.';
+comment on column accounting.payment.date is 'Date of the payment (default: today): the date of its journal entry and of the exchange rate.';
+comment on column accounting.payment.journal_id is 'Bank, cash or credit-card journal the money goes through; its default account is the liquidity side unless the payment method has an outstanding account.';
+comment on column accounting.payment.payment_method_id is 'How the payment is made within the journal (manual transfer, SEPA credit transfer ...); NULL = booked straight on the journal''s account.';
+comment on column accounting.payment.memo is 'Free wording of the payment, the label of its journal entry (default: the numbers of the invoices it pays). Can be changed after posting.';
+comment on column accounting.payment.journal_entry_id is 'Journal entry booked when the payment is posted: liquidity account against the party''s receivable or payable account.';
+comment on column accounting.payment.counterpart_account_id is 'Receivable or payable account the payment is booked against; filled in when posted with the party''s or the company''s account by counterparty_kind unless given.';
+comment on column accounting.payment.party_bank_account_id is 'Bank account of the party the money goes to; must belong to the party. SEPA credit transfers pay to it (default: the party''s confirmed active account).';
+comment on column accounting.payment.check_number is 'Number of the cheque, for payments by cheque. Can be changed after posting.';
+comment on column accounting.payment.transaction_id is 'Online payment transaction (card, wallet) that produced the payment; NULL for payments registered by hand.';
 
 create table accounting.bank_statement_line (
   like core._base including all,
@@ -412,6 +570,17 @@ create table accounting.bank_statement_line (
 comment on table accounting.bank_statement_line is 'One transaction of a bank or cash account as imported from the bank; matched to invoices/payments with accounting.statement_line_reconcile. statement_ref groups lines of one statement.';
 comment on column accounting.bank_statement_line.is_reconciled is '[action-only] Set when the line has been matched.';
 comment on column accounting.bank_statement_line.journal_entry_id is '[action-only] Entry the line is reconciled with (accounting.statement_line_reconcile, matching_rule_apply; cleared by bank_line_unreconcile).';
+comment on column accounting.bank_statement_line.company_id is 'Company whose bank or cash account the line belongs to (default: the request''s company).';
+comment on column accounting.bank_statement_line.journal_id is 'Bank or cash journal of the account the transaction was made on; its default account receives the money when the line is booked.';
+comment on column accounting.bank_statement_line.statement_ref is 'Reference of the statement the line belongs to (the bank''s statement number); filled in from accounting.bank_statement when the line is attached to one.';
+comment on column accounting.bank_statement_line.date is 'Booking date of the transaction at the bank; the date of the entry booked for it.';
+comment on column accounting.bank_statement_line.label is 'Wording of the transaction as the bank gives it (communication, counterparty, description); the label of the entry booked for it and what matching rules read.';
+comment on column accounting.bank_statement_line.party_id is 'Counterparty identified on the line (customer or vendor), from its bank account or the matching; NULL = not identified yet.';
+comment on column accounting.bank_statement_line.amount is 'Signed amount in the account''s currency: positive = money received, negative = money paid out.';
+comment on column accounting.bank_statement_line.currency_id is 'Currency of amount; NULL = the journal''s currency, else the company''s.';
+comment on column accounting.bank_statement_line.foreign_amount is 'Original amount of a transaction made in another currency than the account''s, before the bank converted it; NULL = same currency as the account.';
+comment on column accounting.bank_statement_line.foreign_currency_id is 'Currency of foreign_amount; NULL = the transaction was in the account''s currency.';
+comment on column accounting.bank_statement_line.details is 'Other data the bank gave about the transaction, as JSON (transaction code, bank reference, end-to-end id, value date ...); {} = none.';
 
 create table accounting.bank_statement_link (
   like core._base including all,
@@ -421,6 +590,9 @@ create table accounting.bank_statement_link (
   unique (statement_line_id, journal_entry_id)
 );
 comment on table accounting.bank_statement_link is 'Every entry a reconciled bank statement line stands for: the payments it links (one bank debit can settle several) or the entry booked for it. An entry belongs to one statement line. Written by the reconciliation actions only.';
+comment on column accounting.bank_statement_link.company_id is 'Company of the statement line and the entry.';
+comment on column accounting.bank_statement_link.statement_line_id is 'Reconciled bank statement line.';
+comment on column accounting.bank_statement_link.journal_entry_id is 'Entry the statement line stands for: a payment it settles, or the entry booked for it. An entry belongs to one statement line.';
 create index on accounting.bank_statement_link (journal_entry_id);
 
 create table accounting.matching_rule (
@@ -434,6 +606,11 @@ create table accounting.matching_rule (
   active    boolean not null default true
 );
 comment on table accounting.matching_rule is 'Bank reconciliation rule: match = conditions on statement lines (label contains, amount range, party, journal); lines = counterpart entries to propose [{account_id, percent|amount, tax_ids, label}].';
+comment on column accounting.matching_rule.company_id is 'Company whose bank lines the rule applies to (default: the request''s company).';
+comment on column accounting.matching_rule.name is 'Name of the rule (e.g. Bank charges); the label of the counterpart it proposes.';
+comment on column accounting.matching_rule.trigger is 'How the rule acts on a statement line it matches: manual (offered as a suggestion when asked), auto_suggest (proposed with its counterpart lines, ranked higher), auto_validate (booked and reconciled without review; needs conditions and lines).';
+comment on column accounting.matching_rule.sequence is 'Order in which the rules are tried on a statement line (lowest first).';
+comment on column accounting.matching_rule.active is 'Whether the rule is still applied; false switches it off and keeps it.';
 
 create table accounting.analytic_dimension (
   like core._base including all,
@@ -443,6 +620,10 @@ create table accounting.analytic_dimension (
   color     smallint not null default 0
 );
 comment on table accounting.analytic_dimension is 'An analytic dimension (Projects, Departments ...). applicability says where a distribution on this plan is optional/mandatory/unavailable.';
+comment on column accounting.analytic_dimension.name is 'Name of the dimension (plan), e.g. Projects, Departments.';
+comment on column accounting.analytic_dimension.parent_id is 'Parent dimension when plans are nested; NULL = a top-level plan.';
+comment on column accounting.analytic_dimension.applicability is 'JSON saying where a distribution on this plan is optional, mandatory or unavailable, per kind of document (e.g. {"invoice": "mandatory"}); {} = optional everywhere. Read by screens and agents, not enforced by the database.';
+comment on column accounting.analytic_dimension.color is 'Colour index used to show the plan''s accounts and tags in the interface; 0 = none.';
 
 create table accounting.analytic_account (
   like core._base including all,
@@ -455,6 +636,11 @@ create table accounting.analytic_account (
 );
 comment on table accounting.analytic_account is 'Cost/profit centre within a plan: a project, department, contract ...';
 comment on column accounting.analytic_account.company_id is 'Company whose analytic account it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column accounting.analytic_account.dimension_id is 'Analytic dimension (plan) the account belongs to, e.g. Projects or Departments.';
+comment on column accounting.analytic_account.name is 'Name of the cost or profit centre.';
+comment on column accounting.analytic_account.code is 'Short reference of the analytic account for imports and reports; optional.';
+comment on column accounting.analytic_account.party_id is 'Customer or partner the analytic account follows, when it tracks one client or contract.';
+comment on column accounting.analytic_account.active is 'Whether the analytic account can still receive entries and distributions; false archives it and keeps its history.';
 
 create table accounting.analytic_entry (
   like core._base including all,
@@ -472,6 +658,18 @@ create table accounting.analytic_entry (
   category   text not null default 'other' check (category in ('other','invoice','vendor_bill','timesheet','manufacturing','expense','allocation'))
 );
 comment on table accounting.analytic_entry is 'Analytic entry: an amount (positive = revenue, negative = cost) and/or a quantity (hours for timesheets) on an analytic account. Generated from posted journal lines; timesheets are rows with category timesheet.';
+comment on column accounting.analytic_entry.account_id is 'Analytic account the amount or quantity is booked on.';
+comment on column accounting.analytic_entry.company_id is 'Company the entry belongs to (default: the request''s company).';
+comment on column accounting.analytic_entry.date is 'Date of the entry: the journal entry''s date when generated from a posted line, the day the hours were worked for a timesheet.';
+comment on column accounting.analytic_entry.name is 'Label of the entry: the journal line''s label (else the entry number) when generated, the description for a timesheet; ''/'' when none.';
+comment on column accounting.analytic_entry.amount is 'Amount in company currency, positive = revenue, negative = cost: the line''s share of debit minus credit with the sign reversed when generated from a posted line, minus hours times hourly cost for a timesheet.';
+comment on column accounting.analytic_entry.quantity is 'Quantity that goes with the amount: the share of the product line''s quantity when generated from it, hours for a timesheet; 0 when none.';
+comment on column accounting.analytic_entry.unit_id is 'Unit of quantity: the product line''s unit, Hour for a timesheet; NULL = no unit.';
+comment on column accounting.analytic_entry.party_id is 'Customer or vendor of the journal line or project the entry comes from.';
+comment on column accounting.analytic_entry.owner_id is 'User the entry is attributed to: the employee''s user for a timesheet.';
+comment on column accounting.analytic_entry.variant_id is 'Product variant of the journal line the entry comes from.';
+comment on column accounting.analytic_entry.journal_line_id is 'Posted journal line the entry was generated from through its analytic distribution; removed with it when the entry goes back to draft. NULL for timesheets, allocations and manual entries.';
+comment on column accounting.analytic_entry.category is 'Where the entry comes from: invoice (a customer invoice or credit note), vendor_bill (a bill or vendor credit note), timesheet (hours logged on a task), manufacturing (production costs), expense (employee expenses), allocation (a period-end allocation run), other (manual entries and free journal entries).';
 create index on accounting.analytic_entry (account_id, date);
 
 create table accounting.analytic_rule (
@@ -485,6 +683,11 @@ create table accounting.analytic_rule (
 );
 comment on table accounting.analytic_rule is 'Rule proposing an analytic distribution for lines matching party/product/category/account prefix.';
 comment on column accounting.analytic_rule.company_id is 'Company whose analytic rule it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column accounting.analytic_rule.party_id is 'Party whose lines the rule applies to; NULL = any party.';
+comment on column accounting.analytic_rule.product_id is 'Product whose lines the rule applies to; NULL = any product.';
+comment on column accounting.analytic_rule.category_id is 'Product category whose lines the rule applies to; NULL = any category.';
+comment on column accounting.analytic_rule.account_code_prefix is 'Leading digits of the general ledger accounts the rule applies to (e.g. 61 for every 61xxxx account); NULL = any account.';
+comment on column accounting.analytic_rule.distribution is 'Analytic distribution the rule proposes, {"<analytic_account_id>": percent}, the percentages adding up to 100.';
 
 create table accounting.report_line (
   like core._base including all,
@@ -502,6 +705,17 @@ create table accounting.report_line (
   unique (report, code)
 );
 comment on table accounting.report_line is 'Line of a configurable financial statement (balance_sheet, profit_loss, tax_return ...): sums posted items whose account type / code prefix / account tag / tax tag matches. Evaluated by accounting.financial_report.';
+comment on column accounting.report_line.report is 'Statement the line belongs to: balance_sheet_<pack> and profit_loss_<pack> for a localisation pack''s statutory layouts, tax_grids_<pack> for its VAT return grids, or a custom report name.';
+comment on column accounting.report_line.code is 'Code of the line, unique within the report (a statutory line number or a VAT grid); parent_code points to it.';
+comment on column accounting.report_line.name is 'Heading of the line as printed on the statement; translated per language.';
+comment on column accounting.report_line.parent_code is 'Code of the line this one rolls up into; the parent totals its children. NULL = a top-level line.';
+comment on column accounting.report_line.sequence is 'Order of the lines within the report (lowest first).';
+comment on column accounting.report_line.account_types is 'Account types (accounting.account.type) whose balances the line sums; empty = not matched by type.';
+comment on column accounting.report_line.account_code_prefixes is 'Leading digits of the account codes the line sums (e.g. 70 for every 70xxxx account); the longest prefix wins when several lines match. Empty = not matched by code.';
+comment on column accounting.report_line.account_tags is 'Account tags (accounting.account.tags) the line sums; a tagged account goes to this line before any match by code or type. Empty = not matched by tag.';
+comment on column accounting.report_line.tax_tags is 'VAT return grid tags (journal_line.tax_tags) whose amounts the line sums; empty = not a tax line.';
+comment on column accounting.report_line.sign is '1 shows the balance as debit minus credit; -1 reverses it so that income, liabilities and equity read as positive amounts.';
+comment on column accounting.report_line.country_id is 'Country whose statutory statement or VAT return the line belongs to; NULL = a report not tied to a country.';
 
 create table accounting.edi_document (
   like core._base including all,
@@ -520,6 +734,19 @@ create table accounting.edi_document (
   sent_at    timestamptz
 );
 comment on table accounting.edi_document is 'Electronic exchange of a document with a tax authority or network (Peppol, Factur-X, FatturaPA, ZATCA, SII, e-way bill ...). format names the connector; payloads are attachments.';
+comment on column accounting.edi_document.company_id is 'Company sending or receiving the document (default: the request''s company).';
+comment on column accounting.edi_document.journal_entry_id is 'Invoice or credit note the document carries; removed with it.';
+comment on column accounting.edi_document.entity is 'Table of the record the document is about (accounting.journal_entry for an e-invoice), with entity_id.';
+comment on column accounting.edi_document.entity_id is 'Id of the record named by entity.';
+comment on column accounting.edi_document.format is 'Format and connector of the exchange: peppol_bis3 (UBL e-invoice), factur_x (CII XML), or another connector''s name.';
+comment on column accounting.edi_document.direction is 'outgoing = a document the company sends (an invoice to a customer or an authority); incoming = one it receives.';
+comment on column accounting.edi_document.state is 'Where the exchange stands: to_send waits for the connector; sent is handed over to the network; accepted and rejected are the receiver''s answer; to_cancel asks the connector to withdraw it; cancelled is withdrawn; error failed and can be queued again.';
+comment on column accounting.edi_document.external_id is 'Identifier the network or authority gave the document once sent (message or submission id).';
+comment on column accounting.edi_document.attachment_id is 'Attachment holding the generated payload (the XML file) of the document.';
+comment on column accounting.edi_document.request is 'What was handed to the connector, as JSON: file name, receiver endpoint and SHA-256 of the payload.';
+comment on column accounting.edi_document.response is 'Answer of the network or authority, as JSON, once received; NULL = none yet.';
+comment on column accounting.edi_document.error is 'Why the exchange failed (state error); cleared when the document is queued again.';
+comment on column accounting.edi_document.sent_at is 'When the connector handed the document over to the network; NULL = not sent yet.';
 
 create table accounting.payment_provider (
   like core._base including all,
@@ -542,6 +769,17 @@ comment on table accounting.payment_provider is 'Online payment service configur
 comment on column accounting.payment_provider.supported_country_ids is 'Countries where the provider is offered; empty = all. [references core.country]';
 comment on column accounting.payment_provider.supported_currency_ids is 'Currencies the provider accepts; empty = all. [references core.currency]';
 comment on column accounting.payment_provider.credentials is 'API keys and secrets; never returned by the API.';
+comment on column accounting.payment_provider.company_id is 'Company whose provider account it is (default: the request''s company).';
+comment on column accounting.payment_provider.code is 'Technical code of the provider (stripe, adyen, mollie, paypal, wire ...), unique per company; names the connector.';
+comment on column accounting.payment_provider.name is 'Name shown to the shopper at checkout.';
+comment on column accounting.payment_provider.state is 'disabled = not offered; test = offered against the provider''s test environment, no real money moves; enabled = live.';
+comment on column accounting.payment_provider.journal_id is 'Bank journal that receives the money of confirmed transactions; a payment cannot be booked without it.';
+comment on column accounting.payment_provider.payment_methods is 'Payment methods the provider offers (card, bancontact, ideal, transfer ...), as codes; empty = none advertised.';
+comment on column accounting.payment_provider.captures_manually is 'Whether an authorised amount is captured by hand later (the transaction waits in authorized) instead of at once.';
+comment on column accounting.payment_provider.allows_saved_cards is 'Whether shoppers may save a payment method at this provider for later charges (accounting.payment_token).';
+comment on column accounting.payment_provider.min_amount is 'Smallest amount the provider is offered for at checkout; NULL = no minimum.';
+comment on column accounting.payment_provider.max_amount is 'Largest amount the provider is offered for at checkout; NULL = no maximum.';
+comment on column accounting.payment_provider.sequence is 'Order of the providers at checkout (lowest first).';
 
 create table accounting.payment_token (
   like core._base including all,
@@ -553,6 +791,12 @@ create table accounting.payment_token (
   active      boolean not null default true
 );
 comment on table accounting.payment_token is 'Saved payment method of a customer at a provider (tokenised card, mandate).';
+comment on column accounting.payment_token.provider_id is 'Payment provider the method is saved at; removed with it.';
+comment on column accounting.payment_token.party_id is 'Customer the saved method belongs to; removed with them.';
+comment on column accounting.payment_token.method is 'Kind of payment method saved (card, sepa_debit ...), as the provider''s code.';
+comment on column accounting.payment_token.display is 'What the customer sees to recognise it (e.g. Visa **** 4242).';
+comment on column accounting.payment_token.provider_ref is 'Token or mandate reference the provider gave; charges are made with it, the card details stay at the provider.';
+comment on column accounting.payment_token.active is 'Whether the saved method can still be charged; false when the customer removed it or it expired.';
 
 create table accounting.payment_transaction (
   like core._base including all,
@@ -575,6 +819,21 @@ create table accounting.payment_transaction (
 );
 comment on table accounting.payment_transaction is 'One online payment attempt for a document (entity = sales.sales_order or accounting.journal_entry). When done, accounting.transaction_done books the payment.';
 comment on column accounting.payment_transaction.state is '[action-only] draft -> pending -> authorized -> done, or cancelled / error.';
+comment on column accounting.payment_transaction.company_id is 'Company receiving the online payment (default: the request''s company).';
+comment on column accounting.payment_transaction.provider_id is 'Payment provider the transaction goes through.';
+comment on column accounting.payment_transaction.reference is 'Unique reference of the transaction given to the provider and shown to the shopper; the memo of the payment it books.';
+comment on column accounting.payment_transaction.provider_ref is 'Identifier of the transaction at the provider (charge or payment intent id), set when it is confirmed.';
+comment on column accounting.payment_transaction.amount is 'Amount of the transaction in currency_id; the amount of the payment booked when it is done.';
+comment on column accounting.payment_transaction.currency_id is 'Currency the shopper pays in.';
+comment on column accounting.payment_transaction.party_id is 'Customer paying; NULL for an anonymous shopper.';
+comment on column accounting.payment_transaction.token_id is 'Saved payment method charged (operation saved_card); NULL otherwise.';
+comment on column accounting.payment_transaction.operation is 'How the payment is taken: redirect (the shopper is sent to the provider''s page), direct (card details entered on the site), saved_card (a saved token is charged), offline (bank transfer or another payment outside the provider), validation (a check charge to save a card), refund (money returned on a source transaction).';
+comment on column accounting.payment_transaction.state_message is 'Message from the provider explaining the state, mainly the reason of an error or a cancellation.';
+comment on column accounting.payment_transaction.entity is 'Table of the document paid: sales.sales_order (a web order, confirmed when the transaction is done) or accounting.journal_entry (an invoice, reconciled when done).';
+comment on column accounting.payment_transaction.entity_id is 'Id of the order or invoice named by entity.';
+comment on column accounting.payment_transaction.payment_id is 'Payment booked when the transaction is done.';
+comment on column accounting.payment_transaction.source_transaction_id is 'For a refund: the transaction whose money is returned.';
+comment on column accounting.payment_transaction.provider_data is 'Data exchanged with the provider about the transaction (chosen method, session id, webhook payload), as JSON; {} = none.';
 alter table accounting.payment add foreign key (transaction_id) references accounting.payment_transaction;
 
 -- =====================================================================

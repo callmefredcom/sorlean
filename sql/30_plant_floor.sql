@@ -23,6 +23,12 @@ create unique index plant_code on mfg.plant (company_id, code) where code is not
 comment on table mfg.plant is 'A production site: the building, its warehouse, its working calendar and local time zone. Production lines, shifts and work centres belong to one. | flags: audited';
 comment on column mfg.plant.warehouse_id is 'The warehouse whose stock the plant consumes and produces into.';
 comment on column mfg.plant.timezone is 'IANA name (Europe/Brussels): shifts and OEE days are reckoned in the plant''s local time.';
+comment on column mfg.plant.company_id is 'Company the plant belongs to (default: the request''s company).';
+comment on column mfg.plant.name is 'Name of the site, e.g. Antwerp plant.';
+comment on column mfg.plant.code is 'Short code unique within the company, e.g. ANT; NULL = none.';
+comment on column mfg.plant.calendar_id is 'Working calendar of the site; NULL = the company''s default.';
+comment on column mfg.plant.address is 'Postal address of the site, as free text.';
+comment on column mfg.plant.active is 'False = closed or archived, kept for history.';
 
 create table mfg.production_line (
   like core._base including all,
@@ -36,6 +42,13 @@ create table mfg.production_line (
 );
 create index on mfg.production_line (plant_id);
 comment on table mfg.production_line is 'A line or cell of a plant: the ordered group of work centres a product flows through. A plant may also hold stand-alone work centres (a workshop) outside any line.';
+comment on column mfg.production_line.company_id is 'Company the line belongs to (default: the request''s company); must be the plant''s.';
+comment on column mfg.production_line.plant_id is 'Plant the line is in.';
+comment on column mfg.production_line.name is 'Name of the line or cell, e.g. Booth line.';
+comment on column mfg.production_line.code is 'Short code, e.g. L1; NULL = none.';
+comment on column mfg.production_line.sequence is 'Order of the line among the plant''s lines on the floor screen: the lowest comes first.';
+comment on column mfg.production_line.calendar_id is 'Working calendar of the line; NULL = the plant''s.';
+comment on column mfg.production_line.active is 'False = stopped or archived, kept for history.';
 
 alter table mfg.work_center
   add column plant_id bigint references mfg.plant on delete set null,
@@ -45,6 +58,7 @@ create index on mfg.work_center (line_id);
 create index on mfg.work_center (plant_id);
 comment on column mfg.work_center.plant_id is 'The plant the station stands in. Set from the line when a line is given; a stand-alone station names only its plant.';
 comment on column mfg.work_center.line_id is 'The production line the station belongs to, and its position on it (sequence).';
+comment on column mfg.work_center.sequence is 'Position of the station on its production line, the lowest first; also the order on the floor screen.';
 
 create function mfg.work_center_place() returns trigger language plpgsql as $$
 declare l mfg.production_line;
@@ -76,6 +90,14 @@ create table mfg.shift (
 );
 create index on mfg.shift (plant_id);
 comment on table mfg.shift is 'A working period of a plant (or of the whole company when plant_id is empty): a name, start and end time in the plant''s time zone, and the ISO weekdays (1 = Monday) it runs on. A shift whose end is before its start crosses midnight. Time logs and OEE are attributed to the shift running when they start.';
+comment on column mfg.shift.company_id is 'Company the shift belongs to (default: the request''s company).';
+comment on column mfg.shift.plant_id is 'Plant the shift runs in; NULL = company-wide, used where the plant has no shift of its own.';
+comment on column mfg.shift.name is 'Name of the shift, e.g. Morning.';
+comment on column mfg.shift.code is 'Short code, e.g. M; NULL = none.';
+comment on column mfg.shift.start_time is 'Time of day the shift starts, in the plant''s time zone.';
+comment on column mfg.shift.end_time is 'Time of day the shift ends, in the plant''s time zone; earlier than start_time = the shift crosses midnight.';
+comment on column mfg.shift.weekdays is 'ISO weekdays the shift runs on, 1 = Monday to 7 = Sunday (an overnight shift is attributed to the day it starts).';
+comment on column mfg.shift.active is 'False = no longer run; time logs are not attributed to it.';
 
 create function mfg.shift_at(p_at timestamptz default now(), p_plant_id bigint default null, p_company_id bigint default core.company_id())
 returns bigint language sql stable as $$
@@ -110,6 +132,11 @@ create table mfg.downtime_reason (
 );
 comment on table mfg.downtime_reason is 'Why a work centre stops. Unplanned reasons (a breakdown, a changeover, waiting for material) count against availability; planned ones (scheduled maintenance, no production scheduled) are taken out of the planned time instead.';
 comment on column mfg.downtime_reason.planned is 'Planned downtime is not an availability loss: the station was never expected to run.';
+comment on column mfg.downtime_reason.company_id is 'Company whose reason it is (default: the request''s company).';
+comment on column mfg.downtime_reason.code is 'Short code passed to mfg.downtime_start, e.g. BRK; unique within the company.';
+comment on column mfg.downtime_reason.name is 'Reason as shown on the floor, e.g. Waiting for material.';
+comment on column mfg.downtime_reason.category is 'Kind of stop: breakdown = equipment failure; setup = preparing the station; changeover = switching product; material = waiting for components; no_operator = nobody to run it; quality = stopped for a quality problem; planned = scheduled stop; other.';
+comment on column mfg.downtime_reason.active is 'False = no longer offered when reporting a stop; past logs keep it.';
 
 alter table mfg.time_log drop constraint time_log_loss_type_check;
 alter table mfg.time_log add constraint time_log_loss_type_check check (loss_type in ('productive','performance','quality','availability','planned'));
@@ -140,6 +167,14 @@ create table mfg.output_log (
 create index on mfg.output_log (work_center_id, at);
 comment on table mfg.output_log is 'What an operation produced, reported from the floor: good units and scrap with its reason, by whom and on which shift. The work order''s produced and scrap quantities are the sums (mfg.work_order_output).';
 comment on column mfg.output_log.scrap_reason_id is 'A core.lookup of scope inventory.scrap_reason (the same reasons the warehouse uses).';
+comment on column mfg.output_log.work_order_id is 'Operation the output was reported on.';
+comment on column mfg.output_log.work_center_id is 'Station that produced it (the work order''s station at the time).';
+comment on column mfg.output_log.user_id is 'Operator who reported it (default: the current user).';
+comment on column mfg.output_log.shift_id is 'Shift running at the station when it was reported, set by the action; NULL = outside every shift.';
+comment on column mfg.output_log.at is 'When the output was reported; OEE counts it in that day and period.';
+comment on column mfg.output_log.good_qty is 'Good units reported, in the production order''s unit.';
+comment on column mfg.output_log.scrap_qty is 'Units rejected, in the production order''s unit; a scrap reason is required when above zero.';
+comment on column mfg.output_log.note is 'Free-text note from the operator, e.g. what went wrong with the scrapped units.';
 
 alter table mfg.work_order add column scrap_qty numeric not null default 0;
 comment on column mfg.work_order.scrap_qty is 'Units rejected at this operation, reported through mfg.work_order_output (server computed).';

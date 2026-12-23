@@ -6267,32 +6267,36 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the plan as HR officers know it.
         leave_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.leave_type
-          description: Id of a hr.leave_type row.
+          description: Leave type the plan is meant to accrue; informative, as the allocation that follows the plan carries
+            the type credited. Id of a hr.leave_type row.
         levels:
-          description: Levels.
+          description: 'Tiers by seniority: JSON array of {after_months, amount, unit (day or hour, 8 hours = 1 day), frequency
+            (daily, weekly, monthly, yearly), cap}. hr.accrue_leaves applies the highest tier reached since the employee''s
+            first contract and never credits beyond cap.'
         carryover:
           type: string
           enum:
           - none
           - all
           - capped
-          description: Carryover.
+          description: 'What happens to unused days at year end: ''none'' they lapse, ''all'' they are kept, ''capped'' they
+            are kept up to carryover_cap. Informative: no job applies it yet.'
           default: all
         carryover_cap:
           type:
           - number
           - 'null'
-          description: Carryover cap.
+          description: Most days carried over to the next year when carryover is 'capped'; NULL otherwise.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Only active plans are credited by the daily accrual job.
           default: true
       x-access:
         domain: hr
@@ -6306,32 +6310,36 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the plan as HR officers know it.
         leave_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.leave_type
-          description: Id of a hr.leave_type row.
+          description: Leave type the plan is meant to accrue; informative, as the allocation that follows the plan carries
+            the type credited. Id of a hr.leave_type row.
         levels:
-          description: Levels.
+          description: 'Tiers by seniority: JSON array of {after_months, amount, unit (day or hour, 8 hours = 1 day), frequency
+            (daily, weekly, monthly, yearly), cap}. hr.accrue_leaves applies the highest tier reached since the employee''s
+            first contract and never credits beyond cap.'
         carryover:
           type: string
           enum:
           - none
           - all
           - capped
-          description: Carryover.
+          description: 'What happens to unused days at year end: ''none'' they lapse, ''all'' they are kept, ''capped'' they
+            are kept up to carryover_cap. Informative: no job applies it yet.'
           default: all
         carryover_cap:
           type:
           - number
           - 'null'
-          description: Carryover cap.
+          description: Most days carried over to the next year when carryover is 'capped'; NULL otherwise.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Only active plans are credited by the daily accrual job.
           default: true
     HrApplicant:
       type: object
@@ -6384,46 +6392,48 @@ components:
           - 'null'
           format: int64
           x-references: hr.job
-          description: Id of a hr.job row.
+          description: Job opening applied to; NULL for a spontaneous application. Id of a hr.job row.
         name:
           type: string
-          description: Display name / title.
+          description: Full name of the candidate.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address of the candidate; becomes the private e-mail of the employee on hiring.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Phone number of the candidate; becomes the private phone of the employee on hiring.
         linkedin:
           type:
           - string
           - 'null'
-          description: Linkedin.
+          description: URL of the candidate's LinkedIn profile.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Contact card of the candidate when they already exist as a party; reused as the employee's party on
+            hiring. Id of a core.party row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Recruitment pipeline stage (core.stage, scope hr.applicant); hr.applicant_hire moves the applicant
+            to the won stage. Id of a core.stage row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Recruiter in charge of the applicant. Id of a core.app_user row.
         interviewer_ids:
           type: array
           items:
@@ -6437,49 +6447,51 @@ components:
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: 'Department the candidate would join (default: the job''s); becomes the employee''s department on hiring.
+            Id of a hr.department row.'
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: Rating of the candidate from 0 (not rated) to 3 (excellent), shown as stars.
           default: 0
         salary_expected:
           type:
           - number
           - 'null'
-          description: Salary expected.
+          description: Salary the candidate asks for, in the company's currency per month (the default wage period of contracts).
         salary_proposed:
           type:
           - number
           - 'null'
-          description: Salary proposed.
+          description: Salary offered to the candidate, in the company's currency per month; becomes the wage of the draft
+            contract hr.applicant_hire creates unless another is given.
         available_on:
           type:
           - string
           - 'null'
           format: date
-          description: Available date.
+          description: Date from which the candidate can start.
         degree:
           type:
           - string
           - 'null'
-          description: Degree.
+          description: Highest degree of the candidate, a core.lookup code (scope hr.degree).
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the candidate came from (website, referral, job board ...), a core.lookup code (scope marketing.source).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Channel the source reached them through (organic, social, event ...), a core.lookup code (scope marketing.medium).
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Recruitment campaign the application is attributed to. Id of a marketing.campaign row.
         status:
           type: string
           enum:
@@ -6493,10 +6505,10 @@ components:
           type:
           - string
           - 'null'
-          description: Refuse reason.
+          description: Why the candidate was refused, a core.lookup code (scope hr.refuse_reason); set by hr.applicant_refuse.
         in_talent_pool:
           type: boolean
-          description: In talent pool.
+          description: Keep the candidate on file for future openings, even when refused for this one.
           default: false
         employee_id:
           type:
@@ -6504,15 +6516,15 @@ components:
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee created from the candidate by hr.applicant_hire; NULL until hired. Id of a hr.employee row.
         summary:
           type:
           - string
           - 'null'
-          description: Summary.
+          description: 'Recruiter''s notes on the candidate: profile, interviews, impressions.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived; hr.applicant_refuse archives the applicant it refuses.
           default: true
       x-flags:
       - private
@@ -6540,46 +6552,48 @@ components:
           - 'null'
           format: int64
           x-references: hr.job
-          description: Id of a hr.job row.
+          description: Job opening applied to; NULL for a spontaneous application. Id of a hr.job row.
         name:
           type: string
-          description: Display name / title.
+          description: Full name of the candidate.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address of the candidate; becomes the private e-mail of the employee on hiring.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Phone number of the candidate; becomes the private phone of the employee on hiring.
         linkedin:
           type:
           - string
           - 'null'
-          description: Linkedin.
+          description: URL of the candidate's LinkedIn profile.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Contact card of the candidate when they already exist as a party; reused as the employee's party on
+            hiring. Id of a core.party row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Recruitment pipeline stage (core.stage, scope hr.applicant); hr.applicant_hire moves the applicant
+            to the won stage. Id of a core.stage row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Recruiter in charge of the applicant. Id of a core.app_user row.
         interviewer_ids:
           type: array
           items:
@@ -6593,57 +6607,59 @@ components:
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: 'Department the candidate would join (default: the job''s); becomes the employee''s department on hiring.
+            Id of a hr.department row.'
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: Rating of the candidate from 0 (not rated) to 3 (excellent), shown as stars.
           default: 0
         salary_expected:
           type:
           - number
           - 'null'
-          description: Salary expected.
+          description: Salary the candidate asks for, in the company's currency per month (the default wage period of contracts).
         salary_proposed:
           type:
           - number
           - 'null'
-          description: Salary proposed.
+          description: Salary offered to the candidate, in the company's currency per month; becomes the wage of the draft
+            contract hr.applicant_hire creates unless another is given.
         available_on:
           type:
           - string
           - 'null'
           format: date
-          description: Available date.
+          description: Date from which the candidate can start.
         degree:
           type:
           - string
           - 'null'
-          description: Degree.
+          description: Highest degree of the candidate, a core.lookup code (scope hr.degree).
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the candidate came from (website, referral, job board ...), a core.lookup code (scope marketing.source).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Channel the source reached them through (organic, social, event ...), a core.lookup code (scope marketing.medium).
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Recruitment campaign the application is attributed to. Id of a marketing.campaign row.
         refuse_reason:
           type:
           - string
           - 'null'
-          description: Refuse reason.
+          description: Why the candidate was refused, a core.lookup code (scope hr.refuse_reason); set by hr.applicant_refuse.
         in_talent_pool:
           type: boolean
-          description: In talent pool.
+          description: Keep the candidate on file for future openings, even when refused for this one.
           default: false
         employee_id:
           type:
@@ -6651,15 +6667,15 @@ components:
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee created from the candidate by hr.applicant_hire; NULL until hired. Id of a hr.employee row.
         summary:
           type:
           - string
           - 'null'
-          description: Summary.
+          description: 'Recruiter''s notes on the candidate: profile, interviews, impressions.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived; hr.applicant_refuse archives the applicant it refuses.
           default: true
     HrAttendance:
       type: object
@@ -6702,22 +6718,23 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee who clocked in. Id of a hr.employee row.
         checked_in_at:
           type: string
           format: date-time
-          description: Checked in timestamp.
+          description: When the employee clocked in.
         checked_out_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Checked out timestamp.
+          description: When the employee clocked out; NULL while still in (an employee has at most one open attendance).
         worked_hours:
           type:
           - number
           - 'null'
-          description: Worked hours.
+          description: Hours between check-in and check-out, to two decimals; kept current by the database, NULL while still
+            in.
           readOnly: true
         overtime_hours:
           type: number
@@ -6738,7 +6755,8 @@ components:
           - systray
           - manual
           - technical
-          description: Check in method.
+          description: 'How the check-in was recorded: ''kiosk'' the attendance kiosk, ''systray'' the desktop tray app, ''manual''
+            entered in the client, ''technical'' by an integration.'
           default: manual
         check_out_method:
           type:
@@ -6751,9 +6769,11 @@ components:
           - technical
           - auto
           - null
-          description: Check out method.
+          description: 'How the check-out was recorded: the same values as check_in_method, plus ''auto'' when closed automatically;
+            NULL while still in.'
         location:
-          description: Location.
+          description: Where the clocking happened as reported by the device (free-form JSON, such as coordinates or a kiosk
+            name); NULL when not captured.
         company_id:
           type: integer
           format: int64
@@ -6776,17 +6796,17 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee who clocked in. Id of a hr.employee row.
         checked_in_at:
           type: string
           format: date-time
-          description: Checked in timestamp.
+          description: When the employee clocked in.
         checked_out_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Checked out timestamp.
+          description: When the employee clocked out; NULL while still in (an employee has at most one open attendance).
         overtime_status:
           type: string
           enum:
@@ -6802,7 +6822,8 @@ components:
           - systray
           - manual
           - technical
-          description: Check in method.
+          description: 'How the check-in was recorded: ''kiosk'' the attendance kiosk, ''systray'' the desktop tray app, ''manual''
+            entered in the client, ''technical'' by an integration.'
           default: manual
         check_out_method:
           type:
@@ -6815,9 +6836,11 @@ components:
           - technical
           - auto
           - null
-          description: Check out method.
+          description: 'How the check-out was recorded: the same values as check_in_method, plus ''auto'' when closed automatically;
+            NULL while still in.'
         location:
-          description: Location.
+          description: Where the clocking happened as reported by the device (free-form JSON, such as coordinates or a kiosk
+            name); NULL when not captured.
     HrContract:
       type: object
       description: 'Employment terms of an employee over a period (one row per version: position, schedule and wage as of
@@ -6860,18 +6883,19 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company employing under this contract (default: the request''s company). Id of a core.company row.'
         employee_id:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee the contract is with. Id of a hr.employee row.
         name:
           type: string
-          description: Display name / title.
+          description: Reference of this contract version, typically the employee and the start month.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Period the version covers; open-ended for a permanent contract. hr.employee_depart closes it on the
+            departure date and a daily job expires a running contract once it has ended.
           properties:
             from:
               type:
@@ -6888,15 +6912,15 @@ components:
           - string
           - 'null'
           format: date
-          description: Trial ends date.
+          description: Last day of the probation period; NULL when there is none.
         kind:
           type:
           - string
           - 'null'
-          description: Variant of the record; see the allowed values.
+          description: Type of contract (permanent, fixed_term, interim ...), a free code also used for hr.job.contract_kind.
         wage:
           type: number
-          description: Wage.
+          description: Gross wage per wage_period, in the company's currency.
           default: 0
         wage_period:
           type: string
@@ -6905,7 +6929,7 @@ components:
           - day
           - month
           - year
-          description: Wage period.
+          description: 'Period the wage is for: ''hour'', ''day'', ''month'' or ''year''.'
           default: month
         department_id:
           type:
@@ -6913,21 +6937,22 @@ components:
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department under this version; NULL = the employee's department. Id of a hr.department row.
         job_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.job
-          description: Id of a hr.job row.
+          description: Job position under this version; NULL = the employee's job. Id of a hr.job row.
         calendar_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working schedule under this version; while the contract is running it overrides the employee's calendar
+            for time-off days and overtime. NULL = the employee's calendar. Id of a core.work_calendar row.
         state:
           type: string
           enum:
@@ -6935,7 +6960,8 @@ components:
           - running
           - expired
           - cancelled
-          description: Life-cycle state.
+          description: '''draft'' being prepared, ''running'' in force, ''expired'' ended (by hr.employee_depart or the daily
+            job once valid is past), ''cancelled'' never took effect. Draft and running contracts of an employee cannot overlap.'
           default: draft
       x-flags:
       - private
@@ -6953,18 +6979,19 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company employing under this contract (default: the request''s company). Id of a core.company row.'
         employee_id:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee the contract is with. Id of a hr.employee row.
         name:
           type: string
-          description: Display name / title.
+          description: Reference of this contract version, typically the employee and the start month.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Period the version covers; open-ended for a permanent contract. hr.employee_depart closes it on the
+            departure date and a daily job expires a running contract once it has ended.
           properties:
             from:
               type:
@@ -6981,15 +7008,15 @@ components:
           - string
           - 'null'
           format: date
-          description: Trial ends date.
+          description: Last day of the probation period; NULL when there is none.
         kind:
           type:
           - string
           - 'null'
-          description: Variant of the record; see the allowed values.
+          description: Type of contract (permanent, fixed_term, interim ...), a free code also used for hr.job.contract_kind.
         wage:
           type: number
-          description: Wage.
+          description: Gross wage per wage_period, in the company's currency.
           default: 0
         wage_period:
           type: string
@@ -6998,7 +7025,7 @@ components:
           - day
           - month
           - year
-          description: Wage period.
+          description: 'Period the wage is for: ''hour'', ''day'', ''month'' or ''year''.'
           default: month
         department_id:
           type:
@@ -7006,21 +7033,22 @@ components:
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department under this version; NULL = the employee's department. Id of a hr.department row.
         job_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.job
-          description: Id of a hr.job row.
+          description: Job position under this version; NULL = the employee's job. Id of a hr.job row.
         calendar_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working schedule under this version; while the contract is running it overrides the employee's calendar
+            for time-off days and overtime. NULL = the employee's calendar. Id of a core.work_calendar row.
         state:
           type: string
           enum:
@@ -7028,7 +7056,8 @@ components:
           - running
           - expired
           - cancelled
-          description: Life-cycle state.
+          description: '''draft'' being prepared, ''running'' in force, ''expired'' ended (by hr.employee_depart or the daily
+            job once valid is past), ''cancelled'' never took effect. Draft and running contracts of an employee cannot overlap.'
           default: draft
     HrDepartment:
       type: object
@@ -7077,28 +7106,28 @@ components:
             kept by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the department.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department this one is part of; NULL = top level. Id of a hr.department row.
         manager_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee heading the department. Id of a hr.employee row.
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the department's badge in the client; 0 = none.
           default: 0
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived, hidden from pickers.
           default: true
       x-access:
         domain: hr
@@ -7120,28 +7149,28 @@ components:
             kept by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the department.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department this one is part of; NULL = top level. Id of a hr.department row.
         manager_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee heading the department. Id of a hr.employee row.
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the department's badge in the client; 0 = none.
           default: 0
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived, hidden from pickers.
           default: true
     HrEmployee:
       type: object
@@ -7184,93 +7213,100 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the person works for (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Full name as shown in the directory.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User account of the employee; links their own time off, expenses, attendances and lunch to them. Id
+            of a core.app_user row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Contact card of the person; taken from the user account or created by the database when the employee
+            is created. Id of a core.party row.
         resource_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.resource
-          description: Id of a core.resource row.
+          description: Schedulable resource of the person (core.resource, kind human) that carries their absences and planning;
+            created by the database when the employee is created. Id of a core.resource row.
         department_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department the employee belongs to. Id of a hr.department row.
         job_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.job
-          description: Id of a hr.job row.
+          description: Job position held. Id of a hr.job row.
         job_title:
           type:
           - string
           - 'null'
-          description: Job title.
+          description: Title as displayed, which may differ from the job position's name.
         manager_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: 'Direct manager: approves the employee''s time off, expenses and overtime and places them in the org
+            chart. Id of a hr.employee row.'
         coach_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Colleague mentoring the employee (onboarding, development); no approval rights. Id of a hr.employee
+            row.
         leave_approver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who approves the employee's time off, besides the manager and HR; NULL = the manager or HR only.
+            Id of a core.app_user row.
         expense_approver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who approves the employee's expenses, besides the manager and HR; NULL = the manager or HR only.
+            Id of a core.app_user row.
         work_email:
           type:
           - string
           - 'null'
-          description: Work email.
+          description: Professional e-mail address; also identifies the employee in payroll imports.
         work_phone:
           type:
           - string
           - 'null'
-          description: Work phone.
+          description: Professional phone number.
         work_location:
           type:
           - string
           - 'null'
-          description: Work location.
+          description: Usual place of work (site or office name).
         work_location_kind:
           type:
           - string
@@ -7280,19 +7316,21 @@ components:
           - home
           - other
           - null
-          description: Work location kind.
+          description: '''office'' at a company site, ''home'' remote, ''other'' elsewhere (client site, on the road).'
         calendar_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working schedule of the employee unless a running contract sets another; gives the days and hours of
+            a time-off request and the overtime of a day. NULL = no schedule (calendar days are counted instead). Id of a
+            core.work_calendar row.
         tz:
           type:
           - string
           - 'null'
-          description: IANA time zone.
+          description: IANA time zone the employee works in (Europe/Brussels), for showing their times; NULL = not set.
         kind:
           type: string
           enum:
@@ -7302,13 +7340,14 @@ components:
           - trainee
           - contractor
           - freelance
-          description: Variant of the record; see the allowed values.
+          description: 'Employment status: ''employee'' on payroll, ''worker'' blue-collar on payroll, ''student'' student
+            job, ''trainee'' intern, ''contractor'' external under contract, ''freelance'' self-employed.'
           default: employee
         badge_code:
           type:
           - string
           - 'null'
-          description: Badge code.
+          description: Code on the employee's badge, unique; identifies them at the kiosk and in payroll imports.
         pin:
           type:
           - string
@@ -7323,21 +7362,21 @@ components:
           type:
           - string
           - 'null'
-          description: Departure reason.
+          description: Why the employee left, a core.lookup code (scope hr.departure_reason); set by hr.employee_depart.
         departed_on:
           type:
           - string
           - 'null'
           format: date
-          description: Departed date.
+          description: Last day of employment, set by hr.employee_depart; NULL while employed.
         departure_note:
           type:
           - string
           - 'null'
-          description: Departure note.
+          description: Free notes on the departure, set by hr.employee_depart.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = has left the company (archived); hr.employee_depart clears it once the departure date has passed.
           default: true
       x-flags:
       - audited
@@ -7355,93 +7394,100 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the person works for (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Full name as shown in the directory.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User account of the employee; links their own time off, expenses, attendances and lunch to them. Id
+            of a core.app_user row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Contact card of the person; taken from the user account or created by the database when the employee
+            is created. Id of a core.party row.
         resource_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.resource
-          description: Id of a core.resource row.
+          description: Schedulable resource of the person (core.resource, kind human) that carries their absences and planning;
+            created by the database when the employee is created. Id of a core.resource row.
         department_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department the employee belongs to. Id of a hr.department row.
         job_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.job
-          description: Id of a hr.job row.
+          description: Job position held. Id of a hr.job row.
         job_title:
           type:
           - string
           - 'null'
-          description: Job title.
+          description: Title as displayed, which may differ from the job position's name.
         manager_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: 'Direct manager: approves the employee''s time off, expenses and overtime and places them in the org
+            chart. Id of a hr.employee row.'
         coach_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Colleague mentoring the employee (onboarding, development); no approval rights. Id of a hr.employee
+            row.
         leave_approver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who approves the employee's time off, besides the manager and HR; NULL = the manager or HR only.
+            Id of a core.app_user row.
         expense_approver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who approves the employee's expenses, besides the manager and HR; NULL = the manager or HR only.
+            Id of a core.app_user row.
         work_email:
           type:
           - string
           - 'null'
-          description: Work email.
+          description: Professional e-mail address; also identifies the employee in payroll imports.
         work_phone:
           type:
           - string
           - 'null'
-          description: Work phone.
+          description: Professional phone number.
         work_location:
           type:
           - string
           - 'null'
-          description: Work location.
+          description: Usual place of work (site or office name).
         work_location_kind:
           type:
           - string
@@ -7451,19 +7497,21 @@ components:
           - home
           - other
           - null
-          description: Work location kind.
+          description: '''office'' at a company site, ''home'' remote, ''other'' elsewhere (client site, on the road).'
         calendar_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working schedule of the employee unless a running contract sets another; gives the days and hours of
+            a time-off request and the overtime of a day. NULL = no schedule (calendar days are counted instead). Id of a
+            core.work_calendar row.
         tz:
           type:
           - string
           - 'null'
-          description: IANA time zone.
+          description: IANA time zone the employee works in (Europe/Brussels), for showing their times; NULL = not set.
         kind:
           type: string
           enum:
@@ -7473,13 +7521,14 @@ components:
           - trainee
           - contractor
           - freelance
-          description: Variant of the record; see the allowed values.
+          description: 'Employment status: ''employee'' on payroll, ''worker'' blue-collar on payroll, ''student'' student
+            job, ''trainee'' intern, ''contractor'' external under contract, ''freelance'' self-employed.'
           default: employee
         badge_code:
           type:
           - string
           - 'null'
-          description: Badge code.
+          description: Code on the employee's badge, unique; identifies them at the kiosk and in payroll imports.
         pin:
           type:
           - string
@@ -7494,21 +7543,21 @@ components:
           type:
           - string
           - 'null'
-          description: Departure reason.
+          description: Why the employee left, a core.lookup code (scope hr.departure_reason); set by hr.employee_depart.
         departed_on:
           type:
           - string
           - 'null'
           format: date
-          description: Departed date.
+          description: Last day of employment, set by hr.employee_depart; NULL while employed.
         departure_note:
           type:
           - string
           - 'null'
-          description: Departure note.
+          description: Free notes on the departure, set by hr.employee_depart.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = has left the company (archived); hr.employee_depart clears it once the departure date has passed.
           default: true
     HrEmployeePrivate:
       type: object
@@ -7518,95 +7567,96 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee the confidential data belongs to; one row per employee. Id of a hr.employee row.
         birthday:
           type:
           - string
           - 'null'
           format: date
-          description: Birthday.
+          description: Date of birth.
         gender:
           type:
           - string
           - 'null'
-          description: Gender.
+          description: Gender as declared by the employee, free text.
         marital_status:
           type:
           - string
           - 'null'
-          description: Marital status.
+          description: Marital status (single, married, cohabiting ...), free text.
         nationality_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of nationality. Id of a core.country row.
         identification_no:
           type:
           - string
           - 'null'
-          description: Identification no.
+          description: National identification or social security number.
         passport_no:
           type:
           - string
           - 'null'
-          description: Passport no.
+          description: Passport number.
         work_permit_number:
           type:
           - string
           - 'null'
-          description: Work permit number.
+          description: Work permit number of a foreign national; NULL when none is needed.
         permit_expires_on:
           type:
           - string
           - 'null'
           format: date
-          description: Permit expires date.
+          description: Expiry date of the work permit.
         private_email:
           type:
           - string
           - 'null'
-          description: Private email.
+          description: Personal e-mail address; filled from the applicant's e-mail on hiring.
         private_phone:
           type:
           - string
           - 'null'
-          description: Private phone.
+          description: Personal phone number; filled from the applicant's phone on hiring.
         private_address:
-          description: Private address.
+          description: Home address as a JSON object (street, zip, city, country ...).
         emergency_contact:
           type:
           - string
           - 'null'
-          description: Emergency contact.
+          description: Name of the person to contact in an emergency.
         emergency_phone:
           type:
           - string
           - 'null'
-          description: Emergency phone.
+          description: Phone number of the emergency contact.
         bank_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party_bank_account
-          description: Id of a core.party_bank_account row.
+          description: Bank account of the employee's party that salary and expense reimbursements are paid to. Id of a core.party_bank_account
+            row.
         children:
           type:
           - integer
           - 'null'
-          description: Children.
+          description: Number of dependent children.
         education:
           type:
           - string
           - 'null'
-          description: Education.
+          description: Highest education level or diploma, free text.
         km_home_work:
           type:
           - integer
           - 'null'
-          description: Km home work.
+          description: Distance from home to the workplace in kilometres (commuting allowance).
         extra:
           description: Extra.
       x-access:
@@ -7621,95 +7671,96 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee the confidential data belongs to; one row per employee. Id of a hr.employee row.
         birthday:
           type:
           - string
           - 'null'
           format: date
-          description: Birthday.
+          description: Date of birth.
         gender:
           type:
           - string
           - 'null'
-          description: Gender.
+          description: Gender as declared by the employee, free text.
         marital_status:
           type:
           - string
           - 'null'
-          description: Marital status.
+          description: Marital status (single, married, cohabiting ...), free text.
         nationality_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of nationality. Id of a core.country row.
         identification_no:
           type:
           - string
           - 'null'
-          description: Identification no.
+          description: National identification or social security number.
         passport_no:
           type:
           - string
           - 'null'
-          description: Passport no.
+          description: Passport number.
         work_permit_number:
           type:
           - string
           - 'null'
-          description: Work permit number.
+          description: Work permit number of a foreign national; NULL when none is needed.
         permit_expires_on:
           type:
           - string
           - 'null'
           format: date
-          description: Permit expires date.
+          description: Expiry date of the work permit.
         private_email:
           type:
           - string
           - 'null'
-          description: Private email.
+          description: Personal e-mail address; filled from the applicant's e-mail on hiring.
         private_phone:
           type:
           - string
           - 'null'
-          description: Private phone.
+          description: Personal phone number; filled from the applicant's phone on hiring.
         private_address:
-          description: Private address.
+          description: Home address as a JSON object (street, zip, city, country ...).
         emergency_contact:
           type:
           - string
           - 'null'
-          description: Emergency contact.
+          description: Name of the person to contact in an emergency.
         emergency_phone:
           type:
           - string
           - 'null'
-          description: Emergency phone.
+          description: Phone number of the emergency contact.
         bank_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party_bank_account
-          description: Id of a core.party_bank_account row.
+          description: Bank account of the employee's party that salary and expense reimbursements are paid to. Id of a core.party_bank_account
+            row.
         children:
           type:
           - integer
           - 'null'
-          description: Children.
+          description: Number of dependent children.
         education:
           type:
           - string
           - 'null'
-          description: Education.
+          description: Highest education level or diploma, free text.
         km_home_work:
           type:
           - integer
           - 'null'
-          description: Km home work.
+          description: Distance from home to the workplace in kilometres (commuting allowance).
         extra:
           description: Extra.
     HrExpense:
@@ -7754,51 +7805,52 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that bears the expense (default: the request''s company). Id of a core.company row.'
         employee_id:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee claiming the expense. Id of a hr.employee row.
         name:
           type: string
-          description: Display name / title.
+          description: What was bought, as shown on the claim and on the bill it is posted as.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Date of the expense; the date of the bill when posted.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Expense product bought (a variant that can be expensed); gives the default expense account. NULL for
+            a free-form expense. Id of a catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity bought, for information; total is the amount claimed and the bill has one line.
           default: 1
         total:
           type: number
-          description: Total.
+          description: Amount claimed, tax included, in the expense's currency; the posted bill backs the taxes out of it.
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the expense was paid in. Id of a core.currency row.
         tax_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: accounting.tax
-          description: Ids of accounting.tax rows applied.
+          description: Taxes included in the total (accounting.tax ids), backed out when posting.
         paid_by:
           type: string
           enum:
           - employee
           - company
-          description: Paid by.
+          description: '''employee'' paid out of pocket, to be reimbursed; ''company'' paid with a company card or account.'
           default: employee
         state:
           type: string
@@ -7826,14 +7878,15 @@ components:
           type:
           - string
           - 'null'
-          description: Refuse reason.
+          description: Why the expense was refused, set by hr.expense_refuse; the employee corrects it and submits again.
         account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Id of a accounting.account row.
+          description: Expense account to book on; NULL = the product's expense account, else the company's expense_account_id
+            setting. Id of a accounting.account row.
         journal_entry_id:
           type:
           - integer
@@ -7844,19 +7897,20 @@ components:
           readOnly: true
           x-changed-by: action
         analytic_distribution:
-          description: Analytic distribution.
+          description: 'Share per analytic account: {"<analytic_account_id>": percent}; copied to the bill line when posted.'
         reinvoice_sales_order_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Sales order the expense is to be re-invoiced to the customer on; NULL = not re-invoiced. Id of a sales.sales_order
+            row.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free notes for the approver.
       x-flags:
       - audited
       - private
@@ -7874,78 +7928,81 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that bears the expense (default: the request''s company). Id of a core.company row.'
         employee_id:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee claiming the expense. Id of a hr.employee row.
         name:
           type: string
-          description: Display name / title.
+          description: What was bought, as shown on the claim and on the bill it is posted as.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Date of the expense; the date of the bill when posted.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Expense product bought (a variant that can be expensed); gives the default expense account. NULL for
+            a free-form expense. Id of a catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity bought, for information; total is the amount claimed and the bill has one line.
           default: 1
         total:
           type: number
-          description: Total.
+          description: Amount claimed, tax included, in the expense's currency; the posted bill backs the taxes out of it.
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the expense was paid in. Id of a core.currency row.
         tax_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: accounting.tax
-          description: Ids of accounting.tax rows applied.
+          description: Taxes included in the total (accounting.tax ids), backed out when posting.
         paid_by:
           type: string
           enum:
           - employee
           - company
-          description: Paid by.
+          description: '''employee'' paid out of pocket, to be reimbursed; ''company'' paid with a company card or account.'
           default: employee
         refuse_reason:
           type:
           - string
           - 'null'
-          description: Refuse reason.
+          description: Why the expense was refused, set by hr.expense_refuse; the employee corrects it and submits again.
         account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Id of a accounting.account row.
+          description: Expense account to book on; NULL = the product's expense account, else the company's expense_account_id
+            setting. Id of a accounting.account row.
         analytic_distribution:
-          description: Analytic distribution.
+          description: 'Share per analytic account: {"<analytic_account_id>": percent}; copied to the bill line when posted.'
         reinvoice_sales_order_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Sales order the expense is to be re-invoiced to the customer on; NULL = not re-invoiced. Id of a sales.sales_order
+            row.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free notes for the approver.
     HrJob:
       type: object
       description: Job position, and — when is_recruiting — an opening applicants can apply to. owner_id is the recruiter.
@@ -7993,37 +8050,39 @@ components:
             kept by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Title of the position.
         department_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department the position belongs to. Id of a hr.department row.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Description of the role; shown on the website's careers page when the opening is published.
         requirements:
           type:
           - string
           - 'null'
-          description: Requirements.
+          description: Expected profile (experience, languages, licences); published with the description.
         required_skills:
-          description: Required skills.
+          description: Skills expected for the position, a JSON array (hr.skill ids); informative, not interpreted by the
+            database.
         openings:
           type: integer
-          description: Openings.
+          description: Positions still to fill; hr.applicant_hire takes one off.
           default: 0
         is_recruiting:
           type: boolean
-          description: True when recruiting.
+          description: The position is open for applications.
           default: false
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: The opening is listed on the company's public careers page (web.jobs_list) while also recruiting and
+            active.
           default: false
         owner_id:
           type:
@@ -8031,22 +8090,23 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Recruiter in charge of the opening. Id of a core.app_user row.
         location_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Site where the job is based: a party whose address is the workplace. Id of a core.party row.'
         contract_kind:
           type:
           - string
           - 'null'
-          description: Contract kind.
+          description: Type of contract offered (permanent, fixed_term ...), a free code shared with hr.contract.kind; published
+            with the opening.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived; archived positions are not published.
           default: true
       x-access:
         domain: hr
@@ -8068,37 +8128,39 @@ components:
             kept by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Title of the position.
         department_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.department
-          description: Id of a hr.department row.
+          description: Department the position belongs to. Id of a hr.department row.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Description of the role; shown on the website's careers page when the opening is published.
         requirements:
           type:
           - string
           - 'null'
-          description: Requirements.
+          description: Expected profile (experience, languages, licences); published with the description.
         required_skills:
-          description: Required skills.
+          description: Skills expected for the position, a JSON array (hr.skill ids); informative, not interpreted by the
+            database.
         openings:
           type: integer
-          description: Openings.
+          description: Positions still to fill; hr.applicant_hire takes one off.
           default: 0
         is_recruiting:
           type: boolean
-          description: True when recruiting.
+          description: The position is open for applications.
           default: false
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: The opening is listed on the company's public careers page (web.jobs_list) while also recruiting and
+            active.
           default: false
         owner_id:
           type:
@@ -8106,22 +8168,23 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Recruiter in charge of the opening. Id of a core.app_user row.
         location_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Site where the job is based: a party whose address is the workplace. Id of a core.party row.'
         contract_kind:
           type:
           - string
           - 'null'
-          description: Contract kind.
+          description: Type of contract offered (permanent, fixed_term ...), a free code shared with hr.contract.kind; published
+            with the opening.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived; archived positions are not published.
           default: true
     HrLeave:
       type: object
@@ -8165,20 +8228,21 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company of the employee; filled in by a trigger. Id of a core.company row.
         employee_id:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee requesting the time off. Id of a hr.employee row.
         leave_type_id:
           type: integer
           format: int64
           x-references: hr.leave_type
-          description: Id of a hr.leave_type row.
+          description: Kind of absence requested; sets the allocation, approval and balance rules. Id of a hr.leave_type row.
         period:
           type: object
-          description: Time period covered.
+          description: Start and end of the absence; days and hours are computed from the working schedule over it. Active
+            requests of an employee cannot overlap.
           properties:
             from:
               type:
@@ -8214,7 +8278,7 @@ components:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: Reason given by the employee, or the refusal reason set by hr.leave_refuse.
         approved_by:
           type:
           - integer
@@ -8240,7 +8304,8 @@ components:
           - 'null'
           format: int64
           x-references: core.time_off
-          description: Id of a core.time_off row.
+          description: Absence written to the employee's calendar (core.time_off) on final approval; removed on refusal or
+            cancellation. Id of a core.time_off row.
       x-flags:
       - private
       x-access:
@@ -8290,18 +8355,20 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee the days are granted to. Id of a hr.employee row.
         leave_type_id:
           type: integer
           format: int64
           x-references: hr.leave_type
-          description: Id of a hr.leave_type row.
+          description: Leave type the days may be taken as. Id of a hr.leave_type row.
         days:
           type: number
-          description: Days.
+          description: Days granted for the period, always in days whatever the type's unit; increased by the daily accrual
+            job when the allocation follows a plan.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: 'Period in which the days may be taken (default: from 1 January this year, open-ended); hr.employee_depart
+            closes it. Only allocations valid today count in the balance.'
           properties:
             from:
               type:
@@ -8329,18 +8396,19 @@ components:
           - 'null'
           format: int64
           x-references: hr.accrual_plan
-          description: Id of a hr.accrual_plan row.
+          description: Accrual plan crediting days to the allocation over time; NULL = a fixed grant. Id of a hr.accrual_plan
+            row.
         last_accrual_on:
           type:
           - string
           - 'null'
           format: date
-          description: Last accrual date.
+          description: Date the accrual job last credited the allocation; set by hr.accrue_leaves.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free notes (why the days are granted).
         company_id:
           type: integer
           format: int64
@@ -8363,18 +8431,20 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee the days are granted to. Id of a hr.employee row.
         leave_type_id:
           type: integer
           format: int64
           x-references: hr.leave_type
-          description: Id of a hr.leave_type row.
+          description: Leave type the days may be taken as. Id of a hr.leave_type row.
         days:
           type: number
-          description: Days.
+          description: Days granted for the period, always in days whatever the type's unit; increased by the daily accrual
+            job when the allocation follows a plan.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: 'Period in which the days may be taken (default: from 1 January this year, open-ended); hr.employee_depart
+            closes it. Only allocations valid today count in the balance.'
           properties:
             from:
               type:
@@ -8392,18 +8462,19 @@ components:
           - 'null'
           format: int64
           x-references: hr.accrual_plan
-          description: Id of a hr.accrual_plan row.
+          description: Accrual plan crediting days to the allocation over time; NULL = a fixed grant. Id of a hr.accrual_plan
+            row.
         last_accrual_on:
           type:
           - string
           - 'null'
           format: date
-          description: Last accrual date.
+          description: Date the accrual job last credited the allocation; set by hr.accrue_leaves.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free notes (why the days are granted).
     HrLeaveBalance:
       type: object
       description: 'Time-off balance per employee and leave type for the current year: allocated, taken, pending, remaining
@@ -8463,20 +8534,21 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company of the employee; filled in by a trigger. Id of a core.company row.
         employee_id:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee requesting the time off. Id of a hr.employee row.
         leave_type_id:
           type: integer
           format: int64
           x-references: hr.leave_type
-          description: Id of a hr.leave_type row.
+          description: Kind of absence requested; sets the allocation, approval and balance rules. Id of a hr.leave_type row.
         period:
           type: object
-          description: Time period covered.
+          description: Start and end of the absence; days and hours are computed from the working schedule over it. Active
+            requests of an employee cannot overlap.
           properties:
             from:
               type:
@@ -8492,14 +8564,15 @@ components:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: Reason given by the employee, or the refusal reason set by hr.leave_refuse.
         time_off_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.time_off
-          description: Id of a core.time_off row.
+          description: Absence written to the employee's calendar (core.time_off) on final approval; removed on refusal or
+            cancellation. Id of a core.time_off row.
     HrLeaveType:
       type: object
       description: Kind of absence (paid time off, sick leave ...) and its approval rules.
@@ -8547,7 +8620,7 @@ components:
             kept by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the leave type (Paid time off, Sick leave ...).
         kind:
           type: string
           enum:
@@ -8556,11 +8629,13 @@ components:
           - sick
           - compensatory
           - other
-          description: Variant of the record; see the allowed values.
+          description: 'Nature of the absence: ''paid'' paid leave, ''unpaid'' unpaid leave, ''sick'' sickness, ''compensatory''
+            recovery of overtime, ''other''.'
           default: paid
         requires_allocation:
           type: boolean
-          description: Requires allocation.
+          description: A request needs an approved allocation with enough days left; false = not counted against a balance
+            (sickness, unpaid leave).
           default: true
         approval:
           type: string
@@ -8569,7 +8644,8 @@ components:
           - manager
           - hr
           - both
-          description: Approval.
+          description: '''none'' requests are approved on creation; ''manager'' and ''hr'' one approval by the manager, the
+            designated approver or an HR officer; ''both'' double validation, two approvals in turn.'
           default: manager
         unit:
           type: string
@@ -8577,27 +8653,27 @@ components:
           - day
           - half_day
           - hour
-          description: Unit.
+          description: 'Granularity requests are taken in: ''day'', ''half_day'' or ''hour''. Balances are always in days.'
           default: day
         allows_negative:
           type: boolean
-          description: Allows negative.
+          description: Requests may exceed the remaining balance, down to max_negative below zero.
           default: false
         max_negative:
           type: number
-          description: Max negative.
+          description: Days the balance may go below zero when allows_negative.
           default: 0
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the type in calendars; 0 = none.
           default: 0
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among leave types, lowest first.
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived; inactive types are left out of balances and pickers.
           default: true
       x-access:
         domain: hr
@@ -8619,7 +8695,7 @@ components:
             kept by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the leave type (Paid time off, Sick leave ...).
         kind:
           type: string
           enum:
@@ -8628,11 +8704,13 @@ components:
           - sick
           - compensatory
           - other
-          description: Variant of the record; see the allowed values.
+          description: 'Nature of the absence: ''paid'' paid leave, ''unpaid'' unpaid leave, ''sick'' sickness, ''compensatory''
+            recovery of overtime, ''other''.'
           default: paid
         requires_allocation:
           type: boolean
-          description: Requires allocation.
+          description: A request needs an approved allocation with enough days left; false = not counted against a balance
+            (sickness, unpaid leave).
           default: true
         approval:
           type: string
@@ -8641,7 +8719,8 @@ components:
           - manager
           - hr
           - both
-          description: Approval.
+          description: '''none'' requests are approved on creation; ''manager'' and ''hr'' one approval by the manager, the
+            designated approver or an HR officer; ''both'' double validation, two approvals in turn.'
           default: manager
         unit:
           type: string
@@ -8649,27 +8728,27 @@ components:
           - day
           - half_day
           - hour
-          description: Unit.
+          description: 'Granularity requests are taken in: ''day'', ''half_day'' or ''hour''. Balances are always in days.'
           default: day
         allows_negative:
           type: boolean
-          description: Allows negative.
+          description: Requests may exceed the remaining balance, down to max_negative below zero.
           default: false
         max_negative:
           type: number
-          description: Max negative.
+          description: Days the balance may go below zero when allows_negative.
           default: 0
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour index of the type in calendars; 0 = none.
           default: 0
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order among leave types, lowest first.
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = archived; inactive types are left out of balances and pickers.
           default: true
     HrLunchBalance:
       type: object
@@ -8729,30 +8808,32 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company of the order (default: the request''s company). Id of a core.company row.'
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'User who ordered (default: the current user); their lunch wallet is charged. Id of a core.app_user
+            row.'
         product_id:
           type: integer
           format: int64
           x-references: hr.lunch_product
-          description: Id of a hr.lunch_product row.
+          description: Dish ordered. Id of a hr.lunch_product row.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Day the lunch is for.
         quantity:
           type: number
-          description: Quantity.
+          description: Number of portions.
           default: 1
         toppings:
-          description: Toppings.
+          description: Extras chosen among the supplier's toppings, a JSON array copied from hr.lunch_supplier.toppings.
         price:
           type: number
-          description: Price.
+          description: Total to pay for the order (dish and extras, for the quantity), in the company's currency; debited
+            from the wallet while ordered, sent or confirmed.
           default: 0
         state:
           type: string
@@ -8762,13 +8843,14 @@ components:
           - sent
           - confirmed
           - cancelled
-          description: Life-cycle state.
+          description: '''new'' in the basket, ''ordered'' placed by the user, ''sent'' passed on to the supplier, ''confirmed''
+            received, ''cancelled''. Ordered, sent and confirmed orders count against the wallet.'
           default: new
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Instructions for the supplier (no onions ...).
       x-flags:
       - private
       x-access:
@@ -8785,30 +8867,32 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company of the order (default: the request''s company). Id of a core.company row.'
         user_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'User who ordered (default: the current user); their lunch wallet is charged. Id of a core.app_user
+            row.'
         product_id:
           type: integer
           format: int64
           x-references: hr.lunch_product
-          description: Id of a hr.lunch_product row.
+          description: Dish ordered. Id of a hr.lunch_product row.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Day the lunch is for.
         quantity:
           type: number
-          description: Quantity.
+          description: Number of portions.
           default: 1
         toppings:
-          description: Toppings.
+          description: Extras chosen among the supplier's toppings, a JSON array copied from hr.lunch_supplier.toppings.
         price:
           type: number
-          description: Price.
+          description: Total to pay for the order (dish and extras, for the quantity), in the company's currency; debited
+            from the wallet while ordered, sent or confirmed.
           default: 0
         state:
           type: string
@@ -8818,13 +8902,14 @@ components:
           - sent
           - confirmed
           - cancelled
-          description: Life-cycle state.
+          description: '''new'' in the basket, ''ordered'' placed by the user, ''sent'' passed on to the supplier, ''confirmed''
+            received, ''cancelled''. Ordered, sent and confirmed orders count against the wallet.'
           default: new
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Instructions for the supplier (no onions ...).
     HrLunchProduct:
       type: object
       description: Dish offered by a lunch supplier.
@@ -8866,27 +8951,27 @@ components:
           type: integer
           format: int64
           x-references: hr.lunch_supplier
-          description: Id of a hr.lunch_supplier row.
+          description: Supplier offering the dish. Id of a hr.lunch_supplier row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the dish.
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Menu section (sandwich, salad, drink ...), free text.
         price:
           type: number
-          description: Price.
+          description: Price of one portion, in the company's currency.
           default: 0
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Ingredients or description shown when ordering.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = no longer on the menu.
           default: true
       x-access:
         domain: hr
@@ -8902,27 +8987,27 @@ components:
           type: integer
           format: int64
           x-references: hr.lunch_supplier
-          description: Id of a hr.lunch_supplier row.
+          description: Supplier offering the dish. Id of a hr.lunch_supplier row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the dish.
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Menu section (sandwich, salad, drink ...), free text.
         price:
           type: number
-          description: Price.
+          description: Price of one portion, in the company's currency.
           default: 0
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Ingredients or description shown when ordering.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = no longer on the menu.
           default: true
     HrLunchSupplier:
       type: object
@@ -8973,40 +9058,41 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Contact card of the vendor (address, phone and e-mail the orders go to). Id of a core.party row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the vendor as shown when ordering.
         weekdays:
           type: array
           items:
             type: integer
-          description: Weekdays.
+          description: ISO weekdays the vendor takes orders for, 1 = Monday to 7 = Sunday (default Monday to Friday).
         order_deadline:
           type:
           - string
           - 'null'
           format: time
-          description: Order deadline.
+          description: Time of day after which orders for the day are no longer taken; NULL = no cut-off.
         delivery:
           type: string
           enum:
           - delivery
           - pickup
-          description: Delivery.
+          description: '''delivery'' the vendor delivers to the office, ''pickup'' someone collects the order.'
           default: delivery
         send_by:
           type: string
           enum:
           - phone
           - email
-          description: Send by.
+          description: 'How the day''s orders are passed to the vendor: ''phone'' or ''email''.'
           default: phone
         toppings:
-          description: Toppings.
+          description: Extras users may add to the vendor's dishes, a JSON array of items (name and price); the chosen ones
+            are copied to the order.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = no longer ordered from.
           default: true
       x-access:
         domain: hr
@@ -9030,40 +9116,41 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Contact card of the vendor (address, phone and e-mail the orders go to). Id of a core.party row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the vendor as shown when ordering.
         weekdays:
           type: array
           items:
             type: integer
-          description: Weekdays.
+          description: ISO weekdays the vendor takes orders for, 1 = Monday to 7 = Sunday (default Monday to Friday).
         order_deadline:
           type:
           - string
           - 'null'
           format: time
-          description: Order deadline.
+          description: Time of day after which orders for the day are no longer taken; NULL = no cut-off.
         delivery:
           type: string
           enum:
           - delivery
           - pickup
-          description: Delivery.
+          description: '''delivery'' the vendor delivers to the office, ''pickup'' someone collects the order.'
           default: delivery
         send_by:
           type: string
           enum:
           - phone
           - email
-          description: Send by.
+          description: 'How the day''s orders are passed to the vendor: ''phone'' or ''email''.'
           default: phone
         toppings:
-          description: Toppings.
+          description: Extras users may add to the vendor's dishes, a JSON array of items (name and price); the chosen ones
+            are copied to the order.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = no longer ordered from.
           default: true
     HrLunchTopup:
       type: object
@@ -9106,19 +9193,19 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User whose lunch wallet is credited. Id of a core.app_user row.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Day of the top-up.
         amount:
           type: number
-          description: Amount.
+          description: Amount added to the wallet, in the company's currency; negative to take money back.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the top-up is (cash received, payroll deduction, correction ...).
       x-flags:
       - private
       x-access:
@@ -9135,19 +9222,19 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User whose lunch wallet is credited. Id of a core.app_user row.
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Day of the top-up.
         amount:
           type: number
-          description: Amount.
+          description: Amount added to the wallet, in the company's currency; negative to take money back.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the top-up is (cash received, payroll deduction, correction ...).
     HrOrgChart:
       type: object
       description: Reporting hierarchy of active employees with depth and path from the top.
@@ -9243,25 +9330,28 @@ components:
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee who has the skill; NULL when the row is an applicant's (exactly one of the two is set). Hiring
+            moves an applicant's skills to the new employee. Id of a hr.employee row.
         applicant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.applicant
-          description: Id of a hr.applicant row.
+          description: Applicant who has the skill; NULL when the row is an employee's. Cleared by hr.applicant_hire, which
+            moves the skill to the new employee. Id of a hr.applicant row.
         skill_id:
           type: integer
           format: int64
           x-references: hr.skill
-          description: Id of a hr.skill row.
+          description: Skill assessed. Id of a hr.skill row.
         progress:
           type: integer
-          description: Progress.
+          description: Proficiency from 0 to 100, read against the skill type's levels (default 25 Beginner to 100 Expert).
         valid:
           type: object
-          description: Period during which the row applies.
+          description: 'Period the assessment holds (default: from today, open-ended); close it and add a row to record a
+            new level while keeping the history.'
           properties:
             from:
               type:
@@ -9299,25 +9389,28 @@ components:
           - 'null'
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee who has the skill; NULL when the row is an applicant's (exactly one of the two is set). Hiring
+            moves an applicant's skills to the new employee. Id of a hr.employee row.
         applicant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: hr.applicant
-          description: Id of a hr.applicant row.
+          description: Applicant who has the skill; NULL when the row is an employee's. Cleared by hr.applicant_hire, which
+            moves the skill to the new employee. Id of a hr.applicant row.
         skill_id:
           type: integer
           format: int64
           x-references: hr.skill
-          description: Id of a hr.skill row.
+          description: Skill assessed. Id of a hr.skill row.
         progress:
           type: integer
-          description: Progress.
+          description: Proficiency from 0 to 100, read against the skill type's levels (default 25 Beginner to 100 Expert).
         valid:
           type: object
-          description: Period during which the row applies.
+          description: 'Period the assessment holds (default: from today, open-ended); close it and add a row to record a
+            new level while keeping the history.'
           properties:
             from:
               type:
@@ -9370,7 +9463,7 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee whose résumé it is. Id of a hr.employee row.
         kind:
           type: string
           enum:
@@ -9379,16 +9472,17 @@ components:
           - certification
           - internal
           - training
-          description: Variant of the record; see the allowed values.
+          description: '''experience'' past job, ''education'' studies, ''certification'' certificate obtained, ''internal''
+            position held in the company, ''training'' course followed.'
           default: experience
         name:
           type: string
-          description: Display name / title.
+          description: 'Title of the entry: job and employer, degree and school, course name.'
         period:
           type:
           - object
           - 'null'
-          description: Time period covered.
+          description: Dates the entry covers, open-ended when ongoing; NULL when unknown.
           properties:
             from:
               type:
@@ -9404,14 +9498,15 @@ components:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Details of the entry (responsibilities, achievements, grade).
         course_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.course
-          description: Id of a web.course row.
+          description: E-learning course (web.course) the entry records; NULL for entries that are not a course. Id of a web.course
+            row.
         company_id:
           type: integer
           format: int64
@@ -9434,7 +9529,7 @@ components:
           type: integer
           format: int64
           x-references: hr.employee
-          description: Id of a hr.employee row.
+          description: Employee whose résumé it is. Id of a hr.employee row.
         kind:
           type: string
           enum:
@@ -9443,16 +9538,17 @@ components:
           - certification
           - internal
           - training
-          description: Variant of the record; see the allowed values.
+          description: '''experience'' past job, ''education'' studies, ''certification'' certificate obtained, ''internal''
+            position held in the company, ''training'' course followed.'
           default: experience
         name:
           type: string
-          description: Display name / title.
+          description: 'Title of the entry: job and employer, degree and school, course name.'
         period:
           type:
           - object
           - 'null'
-          description: Time period covered.
+          description: Dates the entry covers, open-ended when ongoing; NULL when unknown.
           properties:
             from:
               type:
@@ -9468,14 +9564,15 @@ components:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Details of the entry (responsibilities, achievements, grade).
         course_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.course
-          description: Id of a web.course row.
+          description: E-learning course (web.course) the entry records; NULL for entries that are not a course. Id of a web.course
+            row.
     HrSkill:
       type: object
       description: A skill within a type.
@@ -9517,10 +9614,11 @@ components:
           type: integer
           format: int64
           x-references: hr.skill_type
-          description: Id of a hr.skill_type row.
+          description: Skill type (family) the skill belongs to, which gives its proficiency scale. Id of a hr.skill_type
+            row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the skill, unique within its type.
       x-access:
         domain: hr
         read: read
@@ -9535,10 +9633,11 @@ components:
           type: integer
           format: int64
           x-references: hr.skill_type
-          description: Id of a hr.skill_type row.
+          description: Skill type (family) the skill belongs to, which gives its proficiency scale. Id of a hr.skill_type
+            row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the skill, unique within its type.
     HrSkillType:
       type: object
       description: Family of skills (Languages, Programming ...) with its proficiency scale.
@@ -9578,12 +9677,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the family (Languages, Software ...), unique.
         levels:
-          description: Levels.
+          description: Proficiency scale, a JSON array of {name, progress} with progress from 0 to 100 as stored in hr.person_skill.progress
+            (default Beginner 25, Intermediate 50, Advanced 75, Expert 100).
         is_certification:
           type: boolean
-          description: True when certification.
+          description: Skills of this type are certifications held rather than graded abilities.
           default: false
       x-access:
         domain: hr
@@ -9597,12 +9697,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the family (Languages, Software ...), unique.
         levels:
-          description: Levels.
+          description: Proficiency scale, a JSON array of {name, progress} with progress from 0 to 100 as stored in hr.person_skill.progress
+            (default Beginner 25, Intermediate 50, Advanced 75, Expert 100).
         is_certification:
           type: boolean
-          description: True when certification.
+          description: Skills of this type are certifications held rather than graded abilities.
           default: false
     HrVehicle:
       type: object
@@ -9651,111 +9752,112 @@ components:
             by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the vehicle as shown in the fleet (model and use).
         license_plate:
           type:
           - string
           - 'null'
-          description: License plate.
+          description: Registration plate, unique.
         vin:
           type:
           - string
           - 'null'
-          description: Vin.
+          description: Vehicle identification (chassis) number.
         brand:
           type:
           - string
           - 'null'
-          description: Brand.
+          description: Make (Ford, Renault ...).
         model:
           type:
           - string
           - 'null'
-          description: Model.
+          description: Model and version.
         model_year:
           type:
           - integer
           - 'null'
-          description: Model year.
+          description: Model year of the vehicle.
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Kind of vehicle (car, van, truck, bike ...), free text.
         driver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Current driver, a party (usually an employee's); changes of driver are logged in hr.vehicle_log. Id
+            of a core.party row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Fleet manager responsible for the vehicle. Id of a core.app_user row.
         state:
           type:
           - string
           - 'null'
-          description: Life-cycle state.
+          description: 'Fleet status, a core.lookup code (scope hr.vehicle_state: new request, registered, downgraded ...).'
         acquired_on:
           type:
           - string
           - 'null'
           format: date
-          description: Acquired date.
+          description: Date the vehicle entered the fleet.
         odometer:
           type: number
-          description: Odometer.
+          description: Latest mileage reading, in odometer_unit, entered by hand; readings are kept in hr.vehicle_log.
           default: 0
         odometer_unit:
           type: string
           enum:
           - km
           - mi
-          description: Odometer unit.
+          description: 'Unit of the mileage: ''km'' kilometres or ''mi'' miles.'
           default: km
         fuel_type:
           type:
           - string
           - 'null'
-          description: Fuel type.
+          description: Fuel or energy (diesel, petrol, electric, hybrid ...), free text.
         transmission:
           type:
           - string
           - 'null'
-          description: Transmission.
+          description: Gearbox (manual, automatic), free text.
         co2:
           type:
           - number
           - 'null'
-          description: Co2.
+          description: CO2 emissions in g/km, for taxation and reporting.
         horsepower:
           type:
           - integer
           - 'null'
-          description: Horsepower.
+          description: Engine power in horsepower.
         seats:
           type:
           - integer
           - 'null'
-          description: Seats.
+          description: Number of seats.
         catalog_value:
           type:
           - number
           - 'null'
-          description: Catalog value.
+          description: List price when new, in the company's currency (basis for benefit-in-kind taxation).
         residual_value:
           type:
           - number
           - 'null'
-          description: Residual value.
+          description: Expected value at the end of the lease or of its use, in the company's currency.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = has left the fleet (archived).
           default: true
       x-access:
         domain: hr
@@ -9777,111 +9879,112 @@ components:
             by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the vehicle as shown in the fleet (model and use).
         license_plate:
           type:
           - string
           - 'null'
-          description: License plate.
+          description: Registration plate, unique.
         vin:
           type:
           - string
           - 'null'
-          description: Vin.
+          description: Vehicle identification (chassis) number.
         brand:
           type:
           - string
           - 'null'
-          description: Brand.
+          description: Make (Ford, Renault ...).
         model:
           type:
           - string
           - 'null'
-          description: Model.
+          description: Model and version.
         model_year:
           type:
           - integer
           - 'null'
-          description: Model year.
+          description: Model year of the vehicle.
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Kind of vehicle (car, van, truck, bike ...), free text.
         driver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Current driver, a party (usually an employee's); changes of driver are logged in hr.vehicle_log. Id
+            of a core.party row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Fleet manager responsible for the vehicle. Id of a core.app_user row.
         state:
           type:
           - string
           - 'null'
-          description: Life-cycle state.
+          description: 'Fleet status, a core.lookup code (scope hr.vehicle_state: new request, registered, downgraded ...).'
         acquired_on:
           type:
           - string
           - 'null'
           format: date
-          description: Acquired date.
+          description: Date the vehicle entered the fleet.
         odometer:
           type: number
-          description: Odometer.
+          description: Latest mileage reading, in odometer_unit, entered by hand; readings are kept in hr.vehicle_log.
           default: 0
         odometer_unit:
           type: string
           enum:
           - km
           - mi
-          description: Odometer unit.
+          description: 'Unit of the mileage: ''km'' kilometres or ''mi'' miles.'
           default: km
         fuel_type:
           type:
           - string
           - 'null'
-          description: Fuel type.
+          description: Fuel or energy (diesel, petrol, electric, hybrid ...), free text.
         transmission:
           type:
           - string
           - 'null'
-          description: Transmission.
+          description: Gearbox (manual, automatic), free text.
         co2:
           type:
           - number
           - 'null'
-          description: Co2.
+          description: CO2 emissions in g/km, for taxation and reporting.
         horsepower:
           type:
           - integer
           - 'null'
-          description: Horsepower.
+          description: Engine power in horsepower.
         seats:
           type:
           - integer
           - 'null'
-          description: Seats.
+          description: Number of seats.
         catalog_value:
           type:
           - number
           - 'null'
-          description: Catalog value.
+          description: List price when new, in the company's currency (basis for benefit-in-kind taxation).
         residual_value:
           type:
           - number
           - 'null'
-          description: Residual value.
+          description: Expected value at the end of the lease or of its use, in the company's currency.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: false = has left the fleet (archived).
           default: true
     HrVehicleLog:
       type: object
@@ -9925,7 +10028,7 @@ components:
           type: integer
           format: int64
           x-references: hr.vehicle
-          description: Id of a hr.vehicle row.
+          description: Vehicle the entry is about. Id of a hr.vehicle row.
         kind:
           type: string
           enum:
@@ -9933,16 +10036,17 @@ components:
           - service
           - contract
           - assignment
-          description: Variant of the record; see the allowed values.
+          description: '''odometer'' mileage reading, ''service'' maintenance or repair, ''contract'' lease, insurance or
+            other recurring contract, ''assignment'' change of driver.'
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Date of the reading, service or assignment; start date of a contract.
         period:
           type:
           - object
           - 'null'
-          description: Time period covered.
+          description: Term of a contract (kind contract); NULL for other entries.
           properties:
             from:
               type:
@@ -9958,27 +10062,27 @@ components:
           type:
           - number
           - 'null'
-          description: Odometer.
+          description: Mileage read, in the vehicle's odometer_unit (a reading, or the mileage at a service).
         service_type:
           type:
           - string
           - 'null'
-          description: Service type.
+          description: 'Nature of a service, a core.lookup code (scope hr.service_type: maintenance, tyres ...).'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: 'Short description of the entry: what was done, the contract, the reading.'
         amount:
           type:
           - number
           - 'null'
-          description: Amount.
+          description: One-off cost of the service or contract, in the company's currency.
         recurring_amount:
           type:
           - number
           - 'null'
-          description: Recurring amount.
+          description: Instalment of a contract, in the company's currency, due every recurring_frequency.
         recurring_frequency:
           type:
           - string
@@ -9989,21 +10093,21 @@ components:
           - monthly
           - yearly
           - null
-          description: Recurring frequency.
+          description: 'How often the instalment is due: ''daily'', ''weekly'', ''monthly'' or ''yearly''.'
         vendor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Garage, lessor or insurer the service or contract is with. Id of a core.party row.
         driver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Driver assigned (kind assignment). Id of a core.party row.
         state:
           type: string
           enum:
@@ -10012,13 +10116,14 @@ components:
           - done
           - expired
           - cancelled
-          description: Life-cycle state.
+          description: '''new'' planned, ''running'' contract in force or service under way, ''done'' completed (the default),
+            ''expired'' contract ended, ''cancelled''.'
           default: done
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free notes.
       x-access:
         domain: hr
         read: read
@@ -10033,7 +10138,7 @@ components:
           type: integer
           format: int64
           x-references: hr.vehicle
-          description: Id of a hr.vehicle row.
+          description: Vehicle the entry is about. Id of a hr.vehicle row.
         kind:
           type: string
           enum:
@@ -10041,16 +10146,17 @@ components:
           - service
           - contract
           - assignment
-          description: Variant of the record; see the allowed values.
+          description: '''odometer'' mileage reading, ''service'' maintenance or repair, ''contract'' lease, insurance or
+            other recurring contract, ''assignment'' change of driver.'
         date:
           type: string
           format: date
-          description: Date of the record.
+          description: Date of the reading, service or assignment; start date of a contract.
         period:
           type:
           - object
           - 'null'
-          description: Time period covered.
+          description: Term of a contract (kind contract); NULL for other entries.
           properties:
             from:
               type:
@@ -10066,27 +10172,27 @@ components:
           type:
           - number
           - 'null'
-          description: Odometer.
+          description: Mileage read, in the vehicle's odometer_unit (a reading, or the mileage at a service).
         service_type:
           type:
           - string
           - 'null'
-          description: Service type.
+          description: 'Nature of a service, a core.lookup code (scope hr.service_type: maintenance, tyres ...).'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: 'Short description of the entry: what was done, the contract, the reading.'
         amount:
           type:
           - number
           - 'null'
-          description: Amount.
+          description: One-off cost of the service or contract, in the company's currency.
         recurring_amount:
           type:
           - number
           - 'null'
-          description: Recurring amount.
+          description: Instalment of a contract, in the company's currency, due every recurring_frequency.
         recurring_frequency:
           type:
           - string
@@ -10097,21 +10203,21 @@ components:
           - monthly
           - yearly
           - null
-          description: Recurring frequency.
+          description: 'How often the instalment is due: ''daily'', ''weekly'', ''monthly'' or ''yearly''.'
         vendor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Garage, lessor or insurer the service or contract is with. Id of a core.party row.
         driver_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Driver assigned (kind assignment). Id of a core.party row.
         state:
           type: string
           enum:
@@ -10120,13 +10226,14 @@ components:
           - done
           - expired
           - cancelled
-          description: Life-cycle state.
+          description: '''new'' planned, ''running'' contract in force or service under way, ''done'' completed (the default),
+            ''expired'' contract ended, ''cancelled''.'
           default: done
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free notes.
   parameters:
     Id:
       name: id

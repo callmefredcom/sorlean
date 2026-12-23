@@ -65,6 +65,7 @@ comment on column accounting.bank_feed.last_error is '[action-only] code: messag
 comment on column accounting.bank_feed.account_external_id is '[action-only] The provider''s id of the bank account fetched (Enable Banking account uid). Chosen by IBAN when the consent covers several accounts.';
 comment on column accounting.bank_feed.accounts is '[action-only] Accounts covered by the consent: [{uid, iban, currency, name}].';
 comment on column accounting.bank_feed.consent_token is '[action-only] One-time value sent to the bank as the authorization state and checked when the person comes back; never returned by the API.';
+comment on column accounting.bank_feed.company_id is 'Company of the bank journal, set from it by accounting.bank_feed_create.';
 
 create unique index bank_feed_journal_live on accounting.bank_feed (journal_id) where state <> 'revoked';
 

@@ -14,6 +14,12 @@ create table catalog.category (
 );
 comment on table catalog.category is 'Internal product category driving costing, inventory valuation and default accounts (see accounting.category_account).';
 comment on column catalog.category.company_id is 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column catalog.category.name is 'Category name as shown in lists and on the product.';
+comment on column catalog.category.parent_id is 'Parent category; NULL = a root. Price rules on a category also apply to its subcategories.';
+comment on column catalog.category.costing_method is 'How the variants'' cost is kept: standard = typed by hand on the variant; average = weighted average recomputed on each receipt; fifo = valuation layers consumed oldest first. Changed only while none of the category''s products is in stock.';
+comment on column catalog.category.valuation is 'periodic = stock movements do not post; stock is booked at closing. perpetual = every stock movement posts a journal entry on the company''s stock journal and accounts. Changed only while none of the category''s products is in stock.';
+comment on column catalog.category.removal_strategy is 'Default order in which stock is reserved for the category''s products, unless the source location has its own: fifo = oldest received first; lifo = newest first; fefo = earliest expiry first; closest and least_packages are accepted but reserve as fifo today.';
+comment on column catalog.category.package_reservation is 'How reservation treats a package holding more than is needed: full = the whole package is reserved; partial = only the quantity needed. Not applied by the reservation code yet.';
 
 create table catalog.product (
   like core._base including all,
@@ -60,6 +66,33 @@ comment on column catalog.product.deleted_at is 'When the row was moved to the t
 comment on column catalog.product.kind is 'goods = physical; service = intangible; combo = bundle chosen from catalog.combo.';
 comment on column catalog.product.is_stocked is 'Track on-hand quantity in inventory (goods only).';
 comment on column catalog.product.service_creates is 'What confirming a sale of this service creates automatically.';
+comment on column catalog.product.name is 'Product name as shown to users; the default line description on orders and invoices.';
+comment on column catalog.product.tracking is 'none = quantities only; lot = each receipt or production gets a lot number; serial = every unit has its own serial number.';
+comment on column catalog.product.category_id is 'Internal category giving the costing method, valuation, removal strategy and default accounts; NULL = standard cost, periodic valuation, company accounts.';
+comment on column catalog.product.unit_id is 'Unit of measure the product is counted in: quantities on stock levels, sales_price and the variants'' cost are per this unit.';
+comment on column catalog.product.purchase_unit_id is 'Unit proposed on purchase order lines (a box, a pallet); NULL = unit_id.';
+comment on column catalog.product.sales_price is 'List price per product unit in company currency; catalog.price starts from it (plus variant and option extras) before price list rules.';
+comment on column catalog.product.description is 'Internal description for staff; not printed on documents.';
+comment on column catalog.product.sales_description is 'Text appended to the line description on quotes, sales orders and invoices.';
+comment on column catalog.product.purchase_description is 'Text appended to the line description on purchase orders and vendor bills.';
+comment on column catalog.product.can_sell is 'May be put on quotes, sales orders and tickets.';
+comment on column catalog.product.can_purchase is 'May be put on purchase orders and vendor bills.';
+comment on column catalog.product.can_expense is 'Employees may claim it on expense reports.';
+comment on column catalog.product.can_rent is 'May be rented out rather than sold.';
+comment on column catalog.product.invoicing_basis is 'What a sale of it invoices: order = the ordered quantity as soon as the order is confirmed; delivery = the quantity delivered so far (for a service: the timesheets).';
+comment on column catalog.product.billing_basis is 'What a purchase of it bills: purchase = the ordered quantity; receipt = the quantity received so far.';
+comment on column catalog.product.delivery_lead_days is 'Days between order and promised delivery; the default lead time of a sales order line (0 = not set on the line).';
+comment on column catalog.product.weight is 'Weight of one product unit (same unit as the carriers'' rate rules; kg in the demo); summed for shipping prices and landed-cost allocation. A variant''s own weight overrides it.';
+comment on column catalog.product.volume is 'Volume of one product unit (same unit as the carriers'' rate rules); summed for shipping prices and landed-cost allocation. A variant''s own volume overrides it.';
+comment on column catalog.product.hs_code is 'Harmonised System (customs tariff) code printed on export documents. NULL = not classified.';
+comment on column catalog.product.country_of_origin_id is 'Country of manufacture declared to customs.';
+comment on column catalog.product.sequence is 'Display order among products in lists and on the till: the lowest comes first.';
+comment on column catalog.product.is_published is 'Shown in the online shop (together with can_sell and active).';
+comment on column catalog.product.web_description is 'Description shown on the product''s shop page.';
+comment on column catalog.product.web_slug is 'URL slug of the product''s shop page (/shop/<slug>); NULL = its id is used.';
+comment on column catalog.product.ribbon is 'Short badge shown on the product''s shop card, e.g. New or Sale; NULL = none.';
+comment on column catalog.product.owner_id is 'Product manager responsible for it.';
+comment on column catalog.product.active is 'False = archived: hidden from lists and no longer offered, kept for history.';
 create index on catalog.product using gin (name gin_trgm_ops);
 
 create table catalog.variant (
@@ -78,6 +111,13 @@ create table catalog.variant (
 comment on table catalog.variant is 'Concrete stock-keeping unit of a product (one per attribute combination; every product has at least one). This is what order lines and stock movements reference.';
 comment on column catalog.variant.cost is 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO (set directly only while none is in stock).';
 comment on column catalog.variant.combination is 'Sorted comma-separated attribute value ids; empty for a single-variant product.';
+comment on column catalog.variant.product_id is 'Product the variant belongs to.';
+comment on column catalog.variant.sku is 'Internal reference (stock-keeping unit code) printed on documents when the vendor has none.';
+comment on column catalog.variant.barcode is 'Barcode scanned at the till and in the warehouse; unique across all variants. Packaging barcodes live in catalog.product_unit.';
+comment on column catalog.variant.extra_price is 'Amount added to the product''s sales_price for this variant, in company currency, on top of the option extras of its attribute values.';
+comment on column catalog.variant.weight is 'Weight of one product unit of this variant; NULL = the product''s weight.';
+comment on column catalog.variant.volume is 'Volume of one product unit of this variant; NULL = the product''s volume.';
+comment on column catalog.variant.active is 'False = no longer offered (the placeholder variant is retired once real combinations are generated); kept for history.';
 create unique index on catalog.variant (barcode) where barcode is not null;
 create index on catalog.variant (sku);
 
@@ -99,6 +139,10 @@ create table catalog.attribute (
 );
 comment on table catalog.attribute is 'Product characteristic such as Size or Colour. variant_policy never = option recorded on the order line only.';
 comment on column catalog.attribute.company_id is 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column catalog.attribute.name is 'Attribute name, e.g. Size or Colour.';
+comment on column catalog.attribute.display is 'How a user or shopper picks a value: radio = radio buttons; pills = buttons in a row; select = drop-down; color = colour swatches from the values'' html_color; multi = several values at once; image = one picture per value.';
+comment on column catalog.attribute.variant_policy is 'always = catalog.generate_variants creates one variant per combination of its values; dynamic = meant for variants created when a combination is first ordered (today only always creates variants); never = no variant, the chosen value is recorded on the order line only.';
+comment on column catalog.attribute.sequence is 'Order of the attribute among a product''s attributes, in option pickers and in the variant label (Oak · 160 cm): the lowest comes first.';
 
 create table catalog.attribute_value (
   like core._base including all,
@@ -112,6 +156,11 @@ create table catalog.attribute_value (
 );
 comment on table catalog.attribute_value is 'Possible value of an attribute (e.g. Red).';
 comment on column catalog.attribute_value.is_custom is 'The customer types the value when ordering. [label: Free text]';
+comment on column catalog.attribute_value.attribute_id is 'Attribute the value belongs to.';
+comment on column catalog.attribute_value.name is 'The value as shown, e.g. Red or XL; unique within its attribute.';
+comment on column catalog.attribute_value.sequence is 'Order of the value among the attribute''s values: the lowest comes first.';
+comment on column catalog.attribute_value.html_color is 'CSS colour of the swatch (#rrggbb or a colour name) when the attribute is displayed as color; NULL = none.';
+comment on column catalog.attribute_value.default_price_extra is 'Surcharge proposed as product_option.extra_price when the value is offered on a product, in company currency.';
 
 create table catalog.product_option (
   like core._base including all,
@@ -122,6 +171,10 @@ create table catalog.product_option (
   unique (product_id, attribute_value_id)
 );
 comment on table catalog.product_option is 'Attribute value offered on a product, with its price surcharge and incompatible values.';
+comment on column catalog.product_option.product_id is 'Product offering the value.';
+comment on column catalog.product_option.attribute_value_id is 'Attribute value offered on the product.';
+comment on column catalog.product_option.extra_price is 'Added by catalog.price to the price of every variant having this value, in company currency.';
+comment on column catalog.product_option.excluded_with is 'Attribute values (catalog.attribute_value) that cannot be chosen together with this one on this product; empty = compatible with all. Not applied by catalog.generate_variants.';
 
 create table catalog.variant_attribute_value (
   variant_id bigint not null references catalog.variant on delete cascade,
@@ -129,6 +182,8 @@ create table catalog.variant_attribute_value (
   primary key (variant_id, attribute_value_id)
 );
 comment on table catalog.variant_attribute_value is 'Attribute values that define a variant.';
+comment on column catalog.variant_attribute_value.variant_id is 'The variant.';
+comment on column catalog.variant_attribute_value.attribute_value_id is 'One of the attribute values that make up the variant; together they form its combination.';
 
 create table catalog.combo (
   like core._base including all,
@@ -137,6 +192,7 @@ create table catalog.combo (
 );
 comment on table catalog.combo is 'A choice group inside a combo product ("pick one drink").';
 comment on column catalog.combo.company_id is 'Company whose choice group it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column catalog.combo.name is 'Name of the choice group as shown when ordering, e.g. Drink.';
 
 create table catalog.combo_item (
   like core._base including all,
@@ -145,6 +201,9 @@ create table catalog.combo_item (
   extra_price numeric not null default 0
 );
 comment on table catalog.combo_item is 'Selectable variant within a combo choice.';
+comment on column catalog.combo_item.combo_id is 'Choice group the item can be picked from.';
+comment on column catalog.combo_item.variant_id is 'Variant offered as this choice.';
+comment on column catalog.combo_item.extra_price is 'Added to the combo product''s price when this choice is picked, in company currency.';
 
 create table catalog.product_combo (
   product_id bigint not null references catalog.product on delete cascade,
@@ -153,6 +212,9 @@ create table catalog.product_combo (
   primary key (product_id, combo_id)
 );
 comment on table catalog.product_combo is 'Choice groups that make up a combo product.';
+comment on column catalog.product_combo.product_id is 'The combo product (kind = combo) made of the choice groups.';
+comment on column catalog.product_combo.combo_id is 'A choice group the buyer picks one item from.';
+comment on column catalog.product_combo.sequence is 'Order of the choice groups when ordering the combo: the lowest comes first.';
 
 create table catalog.price_list (
   like core._base including all,
@@ -167,6 +229,13 @@ create table catalog.price_list (
 );
 comment on table catalog.price_list is 'Set of pricing rules in one currency, assigned to customers, websites or POS.';
 comment on column catalog.price_list.company_id is 'Company whose price list it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column catalog.price_list.name is 'Price list name as shown to users and, when selectable online, to shoppers.';
+comment on column catalog.price_list.currency_id is 'Currency of the list: its fixed prices and computed prices are in it, and orders using the list take it.';
+comment on column catalog.price_list.country_groups is 'Country group codes (core.country.groups, set by the localisation packs) the list is meant for; empty = every country.';
+comment on column catalog.price_list.sequence is 'Order of preference among price lists: the lowest comes first.';
+comment on column catalog.price_list.is_selectable_online is 'Shoppers may switch to this price list in the online shop.';
+comment on column catalog.price_list.promo_code is 'Code a shopper types to switch to this price list; NULL = none.';
+comment on column catalog.price_list.active is 'False = archived: no longer offered, kept for the orders that used it.';
 
 create table catalog.price_rule (
   like core._base including all,
@@ -188,6 +257,21 @@ create table catalog.price_rule (
   check (method <> 'fixed' or fixed_price is not null)
 );
 comment on table catalog.price_rule is 'One pricing rule; the most specific matching rule wins (variant > product > category > all, then highest min_qty). discount/formula: price = base x (1 - percent/100) + surcharge, rounded, clamped to margins over cost.';
+comment on column catalog.price_rule.price_list_id is 'Price list the rule belongs to.';
+comment on column catalog.price_rule.product_id is 'Product the rule applies to (all its variants); NULL = not restricted by product.';
+comment on column catalog.price_rule.variant_id is 'Variant the rule applies to; NULL = not restricted by variant.';
+comment on column catalog.price_rule.category_id is 'Category (with its subcategories) the rule applies to; NULL = not restricted by category. A rule with no product, variant or category applies to everything.';
+comment on column catalog.price_rule.min_qty is 'Minimum quantity, in the product unit, from which the rule applies; among the matching rules the highest minimum wins.';
+comment on column catalog.price_rule.valid is 'Dates the rule applies on; unbounded by default.';
+comment on column catalog.price_rule.method is 'fixed = the price is fixed_price; discount = percent off the base; formula = base x (1 - percent/100), rounded, plus surcharge, clamped to the margins (discount is computed the same way).';
+comment on column catalog.price_rule.base is 'What a discount or formula starts from: sales_price = list price plus variant and option extras; cost = the variant''s cost; price_list = the price under base_price_list_id.';
+comment on column catalog.price_rule.base_price_list_id is 'Price list the base price is taken from when base = price_list.';
+comment on column catalog.price_rule.fixed_price is 'Unit price when method = fixed, in the list''s currency; NULL otherwise.';
+comment on column catalog.price_rule.percent is 'Discount off the base, 0-100 (negative = markup).';
+comment on column catalog.price_rule.surcharge is 'Amount added after rounding, in the list''s currency (negative = deducted).';
+comment on column catalog.price_rule.rounding is 'Multiple the discounted base is rounded to before the surcharge, e.g. 0.05 or 1; NULL or 0 = no rounding.';
+comment on column catalog.price_rule.min_margin is 'Lowest allowed margin over the variant''s cost, in the list''s currency: the price is raised to cost + min_margin. NULL = no floor.';
+comment on column catalog.price_rule.max_margin is 'Highest allowed margin over the variant''s cost, in the list''s currency: the price is capped at cost + max_margin. NULL = no cap.';
 create index on catalog.price_rule (price_list_id, variant_id, product_id, category_id);
 
 create table catalog.supplier_price (
@@ -220,6 +304,12 @@ create table catalog.product_unit (
   unique nulls not distinct (product_id, variant_id, unit_id)
 );
 comment on table catalog.product_unit is 'Additional unit or packaging a product may be sold/bought in (box of 6, pallet) with its own barcode.';
+comment on column catalog.product_unit.product_id is 'Product the unit or packaging is for.';
+comment on column catalog.product_unit.variant_id is 'Variant the packaging is for; NULL = every variant of the product.';
+comment on column catalog.product_unit.unit_id is 'The unit or packaging (core.unit, e.g. Box of 6) convertible to the product unit.';
+comment on column catalog.product_unit.barcode is 'Barcode on the packaging: scanning it means one of this unit. Unique across packagings.';
+comment on column catalog.product_unit.can_sell is 'Offered as a unit on sales order lines.';
+comment on column catalog.product_unit.can_purchase is 'Offered as a unit on purchase order lines.';
 
 -- ---------------------------------------------------------------------
 create function catalog.price(
@@ -304,3 +394,13 @@ end $$;
 comment on function catalog.generate_variants(bigint) is '@action Create the missing variants for every combination of the product''s attribute values (attributes with variant_policy = always). Returns the number of variants created.';
 comment on column catalog.supplier_price.price is 'Vendor price per product unit of measure (catalog.product.unit_id), in currency_id.';
 comment on column catalog.supplier_price.min_qty is 'Minimum quantity (product unit) from which this price applies.';
+comment on column catalog.supplier_price.party_id is 'Vendor selling the product.';
+comment on column catalog.supplier_price.product_id is 'Product the vendor sells.';
+comment on column catalog.supplier_price.variant_id is 'Variant the price is for; NULL = every variant of the product (a variant-specific entry wins).';
+comment on column catalog.supplier_price.supplier_sku is 'The vendor''s own product reference, printed on purchase order lines instead of our SKU.';
+comment on column catalog.supplier_price.supplier_name is 'The vendor''s own product name, printed on purchase order lines instead of ours.';
+comment on column catalog.supplier_price.discount is 'Percent off price, 0-100, applied when the purchase line is priced.';
+comment on column catalog.supplier_price.currency_id is 'Currency of price; converted to the purchase order''s currency on the order date.';
+comment on column catalog.supplier_price.lead_days is 'Days between ordering and the planned receipt; sets the purchase line''s planned date.';
+comment on column catalog.supplier_price.valid is 'Dates the entry applies on; unbounded by default.';
+comment on column catalog.supplier_price.sequence is 'Order of preference among the product''s vendors: the lowest is the default vendor.';

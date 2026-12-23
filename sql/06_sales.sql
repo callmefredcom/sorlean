@@ -16,6 +16,13 @@ create table sales.quote_template (
 );
 comment on table sales.quote_template is 'Reusable quotation skeleton. lines = [{variant_id, quantity, name, is_optional}] copied onto a new quotation.';
 comment on column sales.quote_template.company_id is 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column sales.quote_template.name is 'Template name, shown when choosing a template for a quotation.';
+comment on column sales.quote_template.validity_days is 'Days a quotation made from the template stays valid, used to fill its valid_until; NULL = no expiry.';
+comment on column sales.quote_template.note is 'Terms and conditions copied into the quotation''s note.';
+comment on column sales.quote_template.requires_signature is 'Quotations made from the template must be signed by the customer before confirmation.';
+comment on column sales.quote_template.prepayment_percent is 'Down payment asked on quotations made from the template, as a percentage (0-100) of the untaxed total; NULL = none.';
+comment on column sales.quote_template.lines is 'Lines put on a new quotation: a JSON array of {variant_id, quantity, name, is_optional} objects.';
+comment on column sales.quote_template.active is 'False archives the template: no longer offered for new quotations.';
 
 create table sales.sales_order (
   like core._base including all,
@@ -70,6 +77,36 @@ comment on column sales.sales_order.gross_total is 'Total including tax (server 
 comment on column sales.sales_order.invoicing_status is 'Server computed: nothing, to_invoice, invoiced, upsell (delivered more than ordered).';
 comment on column sales.sales_order.delivery_status is 'Server computed: nothing, pending, partial, full.';
 comment on column sales.sales_order.is_locked is '[action-only] A locked order cannot be changed. Confirming locks it; sales.order_set_locked locks or unlocks it (unlocking needs sales admin rights).';
+comment on column sales.sales_order.company_id is 'Company that issues the quotation / order (default: the request''s company).';
+comment on column sales.sales_order.party_id is 'Customer the order is for (a company or one of its contacts); the account holder''s terms, credit limit and loyalty card apply.';
+comment on column sales.sales_order.invoice_party_id is 'Party the invoice is addressed to; defaults to the customer''s invoice address, else the customer.';
+comment on column sales.sales_order.shipping_party_id is 'Party / address the goods are delivered to; defaults to the customer''s delivery address, else the customer. Used to detect the tax regime.';
+comment on column sales.sales_order.ordered_at is 'Date of the quotation, set to the confirmation time by sales.order_confirm; prices and the exchange rate are taken on this date.';
+comment on column sales.sales_order.valid_until is 'Last day the quotation can be accepted, printed on the document; NULL = no expiry.';
+comment on column sales.sales_order.promised_at is 'Delivery date promised to the customer; the delivery is scheduled on it, else on each line''s lead time.';
+comment on column sales.sales_order.price_list_id is 'Price list the lines are priced with; defaults from the customer''s terms. NULL = the products'' list price in the company currency.';
+comment on column sales.sales_order.currency_id is 'Currency of the document''s prices and totals; defaults from the price list, else the company currency.';
+comment on column sales.sales_order.currency_rate is 'Units of document currency per 1 unit of company currency, frozen at the order date.';
+comment on column sales.sales_order.payment_term_id is 'Payment terms carried onto the invoice; defaults from the customer''s terms.';
+comment on column sales.sales_order.tax_regime_id is 'Tax regime deciding the taxes of the lines; defaults from the customer''s terms, else detected from the company and the delivery address.';
+comment on column sales.sales_order.team_id is 'Sales team credited with the sale; defaults to the salesperson''s team.';
+comment on column sales.sales_order.lead_id is 'Opportunity the quotation answers; confirming the order marks it won.';
+comment on column sales.sales_order.campaign_id is 'Marketing campaign the sale is attributed to.';
+comment on column sales.sales_order.source is 'Where the sale came from, a core.lookup code with scope marketing.source (e.g. website, referral).';
+comment on column sales.sales_order.medium is 'Channel the sale came through, a core.lookup code with scope marketing.medium (e.g. email, organic).';
+comment on column sales.sales_order.warehouse_id is 'Warehouse the goods are delivered from; defaults to the company''s first warehouse. NULL = no delivery is created.';
+comment on column sales.sales_order.ship_policy is 'partial = deliver what is available and back-order the rest; complete = deliver everything at once, when all of it is reserved.';
+comment on column sales.sales_order.carrier_id is 'Shipping method; sales.order_set_delivery sets it and adds the delivery charge line.';
+comment on column sales.sales_order.client_ref is 'Customer''s own reference (their purchase order number); copied onto the invoice as its reference.';
+comment on column sales.sales_order.origin is 'Source document the order comes from, for traceability.';
+comment on column sales.sales_order.note is 'Terms and conditions or remarks printed on the document.';
+comment on column sales.sales_order.template_id is 'Quotation template the quotation was started from.';
+comment on column sales.sales_order.requires_signature is 'The customer must sign the quotation before it can be confirmed.';
+comment on column sales.sales_order.signed_by is 'Name of the person who signed the quotation; cleared when it is reset to draft.';
+comment on column sales.sales_order.signed_at is 'When the customer signed the quotation; NULL = not signed. Cleared when it is reset to draft.';
+comment on column sales.sales_order.prepayment_percent is 'Down payment asked of the customer, as a percentage (0-100) of the untaxed total; NULL = none. Invoice it with sales.order_create_invoice and that percentage.';
+comment on column sales.sales_order.analytic_account_id is 'Analytic account the whole order is booked on; invoice lines without their own distribution get 100% of it.';
+comment on column sales.sales_order.access_token is 'Secret of the customer''s link to the order (web.order_view), generated on creation.';
 create index on sales.sales_order (company_id, state, ordered_at desc);
 create index on sales.sales_order (party_id);
 
@@ -115,6 +152,19 @@ comment on column sales.sales_order_line.gross_amount is 'Amount including tax (
 comment on column sales.sales_order_line.delivered_qty is 'Delivered quantity: from done stock movements for goods, from timesheets/milestones or manual for services.';
 comment on column sales.sales_order_line.invoiced_qty is 'Quantity on non-cancelled invoices (server computed).';
 comment on column sales.sales_order_line.unit_cost is 'Cost at the time of sale, for margin.';
+comment on column sales.sales_order_line.order_id is 'Quotation / order the line belongs to.';
+comment on column sales.sales_order_line.sequence is 'Position of the line on the document (lowest first).';
+comment on column sales.sales_order_line.kind is 'product = a priced product line; section = a heading; note = free text. Sections and notes carry no quantity or amount.';
+comment on column sales.sales_order_line.variant_id is 'Product variant sold; required on a product line unless it is a down payment.';
+comment on column sales.sales_order_line.name is 'Description printed on the document; defaults to the SKU in brackets, the product name and the product''s sales description.';
+comment on column sales.sales_order_line.quantity is 'Quantity ordered, in unit_id; 0 on sections, notes and down-payment lines.';
+comment on column sales.sales_order_line.unit_id is 'Unit of measure of the quantity; defaults to the product''s unit.';
+comment on column sales.sales_order_line.discount is 'Discount on the unit price, percent 0-100.';
+comment on column sales.sales_order_line.lead_days is 'Days between confirmation and the planned delivery of the line; defaults to the product''s delivery lead time. The order''s promised date takes precedence.';
+comment on column sales.sales_order_line.delivered_manually is 'The delivered quantity is set by hand or by timesheets and milestones rather than from stock movements; set by them when they update it.';
+comment on column sales.sales_order_line.is_optional is 'The line is an option the customer may add; printed as such on the quotation.';
+comment on column sales.sales_order_line.linked_line_id is 'Line this one is an option or add-on of; deleted with it.';
+comment on column sales.sales_order_line.analytic_distribution is 'Share per analytic account carried onto the invoice line: {"<analytic_account_id>": percent}; NULL = the order''s analytic account.';
 create index on sales.sales_order_line (order_id);
 
 alter table inventory.movement add column sales_order_line_id bigint references sales.sales_order_line on delete set null;
@@ -144,6 +194,17 @@ create table sales.loyalty_program (
 );
 comment on table sales.loyalty_program is 'Promotion engine program: loyalty points, coupons, promo codes, automatic promotions, gift cards, e-wallets. Rules say how points are earned; rewards say what points buy.';
 comment on column sales.loyalty_program.company_id is 'Company whose program it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column sales.loyalty_program.name is 'Programme name; the reward line carries it when the reward has no description.';
+comment on column sales.loyalty_program.type is 'loyalty = points earned on orders and spent on rewards; coupon = single-use codes handed out; promotion = automatic discount; promo_code = discount unlocked by a code; gift_card and ewallet = prepaid money spent as payment; buy_x_get_y = free product with a purchase; next_order_coupon = code issued for the next purchase.';
+comment on column sales.loyalty_program.trigger is 'auto = applies on its own when its rules are met; with_code = the customer enters a rule''s code or a card code (sales.apply_code).';
+comment on column sales.loyalty_program.currency_id is 'Currency the money-valued points of gift cards and e-wallets are counted in; NULL = the company currency.';
+comment on column sales.loyalty_program.valid is 'Date range during which the programme can be used; unbounded by default.';
+comment on column sales.loyalty_program.max_usage is 'Maximum number of times the programme can be applied in total; NULL = unlimited.';
+comment on column sales.loyalty_program.usage_count is 'Times the programme has been applied so far; increased by sales.apply_code.';
+comment on column sales.loyalty_program.channels is 'Sales channels the programme applies to, among sales (quotations and orders), pos (tills) and web (online shop).';
+comment on column sales.loyalty_program.price_list_ids is 'Price lists the programme is restricted to; empty = any price list.';
+comment on column sales.loyalty_program.points_label is 'Word used for the points in front of customers, e.g. points, stamps, euros.';
+comment on column sales.loyalty_program.active is 'False suspends the programme: its codes and cards are refused.';
 
 create table sales.loyalty_rule (
   like core._base including all,
@@ -157,6 +218,14 @@ create table sales.loyalty_rule (
   points       numeric not null default 1
 );
 comment on table sales.loyalty_rule is 'Earning condition: when the order meets the minimums on matching products (optionally unlocked by a promo code), grant points.';
+comment on column sales.loyalty_rule.program_id is 'Programme the rule earns points for.';
+comment on column sales.loyalty_rule.code is 'Promo code that unlocks the rule (sales.apply_code), unique across programmes; NULL = the rule applies without a code.';
+comment on column sales.loyalty_rule.min_qty is 'Minimum quantity of matching products the order must contain for the rule to apply.';
+comment on column sales.loyalty_rule.min_amount is 'Minimum order total including tax, in the order currency, for the rule to apply; 0 = none.';
+comment on column sales.loyalty_rule.product_ids is 'Products the rule counts; empty = every product.';
+comment on column sales.loyalty_rule.category_id is 'Product category the rule counts; NULL = every category.';
+comment on column sales.loyalty_rule.points_mode is 'per_order = points granted once per order; per_money = points per unit of company currency spent; per_unit = points per product unit bought.';
+comment on column sales.loyalty_rule.points is 'Points granted per order, per unit of currency or per unit bought, as points_mode says.';
 
 create table sales.loyalty_reward (
   like core._base including all,
@@ -175,6 +244,17 @@ create table sales.loyalty_reward (
 );
 comment on table sales.loyalty_reward is 'What points can be exchanged for: a discount, a free product or free shipping. line_variant_id is the service product used for the discount line.';
 comment on column sales.loyalty_reward.discount_product_ids is 'Products the reward''s discount applies to; empty = the whole order. [references catalog.product]';
+comment on column sales.loyalty_reward.program_id is 'Programme whose points buy the reward.';
+comment on column sales.loyalty_reward.type is 'discount = an amount or percentage off; product = a free product added to the order; shipping = free delivery.';
+comment on column sales.loyalty_reward.required_points is 'Points debited from the card to claim the reward once; a code applies the programme''s cheapest reward.';
+comment on column sales.loyalty_reward.discount is 'Size of the discount as discount_mode says: a percentage (0-100), an amount per point, or a fixed amount in the order currency.';
+comment on column sales.loyalty_reward.discount_mode is 'percent = discount is a percentage of the untaxed total; per_point = discount is an amount per point on the card; per_order = discount is a fixed amount.';
+comment on column sales.loyalty_reward.discount_scope is 'order = the whole order; cheapest = the cheapest line only; specific = the products in discount_product_ids.';
+comment on column sales.loyalty_reward.max_discount is 'Cap on the discount amount, in the order currency; NULL = no cap.';
+comment on column sales.loyalty_reward.reward_variant_id is 'Variant given away by a product reward.';
+comment on column sales.loyalty_reward.reward_qty is 'Quantity of the free product added by a product reward.';
+comment on column sales.loyalty_reward.line_variant_id is 'Service variant the discount line is booked on (its income account and taxes).';
+comment on column sales.loyalty_reward.description is 'Text of the reward line on the order; NULL = the programme name.';
 
 create table sales.loyalty_card (
   like core._base including all,
@@ -186,6 +266,12 @@ create table sales.loyalty_card (
   active     boolean not null default true
 );
 comment on table sales.loyalty_card is 'A customer''s balance in a program: loyalty card, single coupon, gift card or e-wallet (points = money for the last two).';
+comment on column sales.loyalty_card.program_id is 'Programme the card belongs to.';
+comment on column sales.loyalty_card.party_id is 'Customer (account holder) the card belongs to; NULL = anonymous card, usable by whoever enters its code.';
+comment on column sales.loyalty_card.code is 'Code the customer enters to use the card (sales.apply_code); a random 16-character hex string unless given.';
+comment on column sales.loyalty_card.points is 'Current balance: points for loyalty programmes, money in the company currency for gift cards and e-wallets. Raised by sales.grant_points, lowered by sales.apply_code.';
+comment on column sales.loyalty_card.expires_on is 'Last day the card can be used; NULL = never expires.';
+comment on column sales.loyalty_card.active is 'False blocks the card: its code is refused.';
 
 create table sales.loyalty_history (
   like core._base including all,
@@ -197,6 +283,12 @@ create table sales.loyalty_history (
   description text
 );
 comment on table sales.loyalty_history is 'Ledger of points earned and spent on a card, per source document.';
+comment on column sales.loyalty_history.card_id is 'Card the points moved on.';
+comment on column sales.loyalty_history.entity is 'Kind of document that earned or spent the points, as schema.table (e.g. sales.sales_order).';
+comment on column sales.loyalty_history.entity_id is 'Id of that document.';
+comment on column sales.loyalty_history.issued is 'Points credited to the card by the document.';
+comment on column sales.loyalty_history.used is 'Points debited from the card by the document.';
+comment on column sales.loyalty_history.description is 'Reference of the document, e.g. the order number.';
 
 -- =====================================================================
 -- Line and order maintenance

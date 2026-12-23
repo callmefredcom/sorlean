@@ -128,6 +128,9 @@ create table core.storage_purge (
   queued_at   timestamptz not null default now()
 );
 comment on table core.storage_purge is 'Internal: object-storage keys of deleted or replaced attachments, waiting for the gateway to delete the objects. | flags: internal';
+comment on column core.storage_purge.storage_key is 'Key of the object in the bucket, as it was on the attachment.';
+comment on column core.storage_purge.is_public is 'Whether the object is in the public bucket (a public attachment) rather than the private one, so the gateway deletes it from the right place.';
+comment on column core.storage_purge.queued_at is 'When the attachment was deleted or its object replaced.';
 
 create function core.storage_purge_queue() returns trigger language plpgsql security definer set search_path = core, pg_temp as $$
 begin

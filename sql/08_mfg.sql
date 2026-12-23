@@ -21,6 +21,18 @@ create table mfg.work_center (
 );
 comment on table mfg.work_center is 'Machine or work station where operations are performed, with capacity and hourly cost.';
 comment on column mfg.work_center.alternative_ids is 'Work centres that can take over when this one is busy. [label: Alternative work centres] [references mfg.work_center]';
+comment on column mfg.work_center.company_id is 'Company the work centre belongs to (default: the request''s company).';
+comment on column mfg.work_center.name is 'Name of the machine or station.';
+comment on column mfg.work_center.code is 'Short code shown on the floor screen and in schedules; NULL = none.';
+comment on column mfg.work_center.resource_id is 'Schedulable resource (core.resource) the station is planned as; NULL = not scheduled as a resource.';
+comment on column mfg.work_center.calendar_id is 'Working hours of the station; NULL = the company''s default calendar.';
+comment on column mfg.work_center.capacity is 'How many BoM batches the station processes at once: an operation''s expected time is its duration x ceil(batches / capacity).';
+comment on column mfg.work_center.efficiency_percent is 'Speed against the standard, percent: expected minutes are scaled by 100 / efficiency_percent (100 = standard, 50 = twice as long).';
+comment on column mfg.work_center.cost_per_hour is 'Hourly cost of the station in company currency; the work-order time x this rate goes into the actual production cost.';
+comment on column mfg.work_center.setup_minutes is 'Minutes added to every work order at this station before the operation starts.';
+comment on column mfg.work_center.cleanup_minutes is 'Minutes added to every work order at this station after the operation ends.';
+comment on column mfg.work_center.oee_target is 'Target overall equipment effectiveness, percent (0-100), shown against the measured OEE on the floor screen.';
+comment on column mfg.work_center.active is 'False = archived: no longer planned on, kept for history.';
 
 create table mfg.bom (
   like core._base including all,
@@ -40,6 +52,18 @@ create table mfg.bom (
 );
 comment on table mfg.bom is 'Bill of materials: recipe to make `quantity` of a product (or one variant). kit = sold as its components; subcontract = made by a vendor from supplied components.';
 comment on column mfg.bom.subcontractor_ids is 'Suppliers who may make the product under this bill of materials. [references core.party]';
+comment on column mfg.bom.company_id is 'Company whose bill of materials it is; NULL = usable by every company.';
+comment on column mfg.bom.product_id is 'Product the bill of materials makes.';
+comment on column mfg.bom.variant_id is 'Variant it makes; NULL = every variant of the product (a variant-specific bill is preferred when one exists).';
+comment on column mfg.bom.code is 'Reference of the bill of materials, e.g. BOM-BOOTH; NULL = none.';
+comment on column mfg.bom.type is 'manufacture = made in-house by a production order; kit = never stocked, sold and delivered as its components; subcontract = made by a vendor from components we supply.';
+comment on column mfg.bom.quantity is 'Quantity of the product one batch of the bill produces, in unit_id; component quantities are per this batch.';
+comment on column mfg.bom.unit_id is 'Unit of quantity.';
+comment on column mfg.bom.consumption is 'How far the components actually consumed may differ from the bill: strict = not at all; warning = allowed with a warning; flexible = freely. Not enforced by the production actions yet.';
+comment on column mfg.bom.ready_when is 'When the work orders may start: all_available = once every component is reserved; first_operation = once the first operation''s components are. Not applied by the production actions yet.';
+comment on column mfg.bom.lead_days is 'Manufacturing lead time in days: a production order created by replenishment is planned to start this many days before the need.';
+comment on column mfg.bom.sequence is 'Order of preference among the product''s bills of materials: the lowest is picked when none is given.';
+comment on column mfg.bom.active is 'False = archived: no longer picked for production, kept for history.';
 
 create table mfg.bom_operation (
   like core._base including all,
@@ -54,6 +78,13 @@ create table mfg.bom_operation (
 );
 comment on table mfg.bom_operation is 'Routing step of a BoM: an operation at a work centre with its standard duration for one BoM batch.';
 comment on column mfg.bom_operation.blocked_by_ids is 'Operations that must finish before this one starts. [references mfg.bom_operation]';
+comment on column mfg.bom_operation.bom_id is 'Bill of materials the routing step belongs to.';
+comment on column mfg.bom_operation.name is 'Name of the operation, e.g. Assembly, copied to the work orders.';
+comment on column mfg.bom_operation.work_center_id is 'Station where the operation is performed.';
+comment on column mfg.bom_operation.sequence is 'Order of the operations: the lowest is the first work order to become ready.';
+comment on column mfg.bom_operation.duration_minutes is 'Standard minutes to perform the operation for one batch of the bill, before the station''s setup, cleanup, capacity and efficiency.';
+comment on column mfg.bom_operation.duration_mode is 'manual = duration_minutes is typed; from_history = meant to be computed from the actual time of past work orders (not computed yet).';
+comment on column mfg.bom_operation.instructions is 'Work instructions shown to the operator on the work order; NULL = none.';
 
 create table mfg.bom_line (
   like core._base including all,
@@ -68,6 +99,13 @@ create table mfg.bom_line (
 );
 comment on table mfg.bom_line is 'Component of a BoM. only_for_attribute_value_ids restricts the line to finished variants having those attribute values.';
 comment on column mfg.bom_line.only_for_attribute_value_ids is 'The component is used only for variants having these attribute values. [label: Only for variants with] [references catalog.attribute_value]';
+comment on column mfg.bom_line.bom_id is 'Bill of materials the component belongs to.';
+comment on column mfg.bom_line.variant_id is 'Component variant consumed; a variant with a kit bill is exploded into its own components.';
+comment on column mfg.bom_line.quantity is 'Quantity consumed per batch of the bill (mfg.bom.quantity), in unit_id.';
+comment on column mfg.bom_line.unit_id is 'Unit of quantity.';
+comment on column mfg.bom_line.sequence is 'Order of the components on the bill and on the production order: the lowest comes first.';
+comment on column mfg.bom_line.operation_id is 'Routing step that consumes the component; NULL = consumed by the order as a whole.';
+comment on column mfg.bom_line.cost_share is 'Weight of the component when a cost is apportioned over the components; NULL = none. Not used by mfg.bom_cost or mfg.production_done, which value components at their variant cost.';
 
 create table mfg.bom_byproduct (
   like core._base including all,
@@ -78,6 +116,11 @@ create table mfg.bom_byproduct (
   cost_share_percent numeric not null default 0 check (cost_share_percent between 0 and 100)
 );
 comment on table mfg.bom_byproduct is 'Secondary output of a BoM and the share of production cost it absorbs.';
+comment on column mfg.bom_byproduct.bom_id is 'Bill of materials producing the by-product.';
+comment on column mfg.bom_byproduct.variant_id is 'By-product variant received when the order is completed.';
+comment on column mfg.bom_byproduct.quantity is 'Quantity produced per batch of the bill (mfg.bom.quantity), in unit_id.';
+comment on column mfg.bom_byproduct.unit_id is 'Unit of quantity.';
+comment on column mfg.bom_byproduct.cost_share_percent is 'Share of the actual production cost booked on the by-product, 0-100; the finished product takes the rest.';
 
 create table mfg.production_order (
   like core._base including all,
@@ -114,6 +157,31 @@ comment on column mfg.production_order.accounting_date is 'Date the stock value 
 comment on table mfg.production_order is 'Manufacturing order: produce a quantity of a variant from a BoM. Confirmation creates component stock movements and work orders; completion consumes components and receives the finished product at its real cost. | flags: audited';
 comment on column mfg.production_order.state is '[action-only] draft -> confirmed -> in_progress -> done, or cancelled. Use mfg.production_confirm / production_done / production_cancel.';
 comment on column mfg.production_order.unit_cost is 'Actual cost per unit produced (components + work centre time + extra), set on completion.';
+comment on column mfg.production_order.company_id is 'Company producing (default: the request''s company).';
+comment on column mfg.production_order.name is 'Order number (WH/MO/...), assigned when the order is confirmed; unbuild orders are numbered UB/.';
+comment on column mfg.production_order.kind is 'manufacture = make the product from its components; unbuild = take a product apart into its components (mfg.unbuild); subcontract = made by a vendor from supplied components.';
+comment on column mfg.production_order.variant_id is 'Variant to produce (or to unbuild).';
+comment on column mfg.production_order.quantity is 'Quantity to produce, in unit_id. On completion it becomes the quantity actually made; the remainder goes to a backorder.';
+comment on column mfg.production_order.unit_id is 'Unit of quantity and produced_qty; NULL until confirmation, when the bill''s unit is taken.';
+comment on column mfg.production_order.produced_qty is 'Quantity produced so far, in unit_id: set to the quantity made when the order is completed.';
+comment on column mfg.production_order.bom_id is 'Bill of materials used; NULL = the product''s preferred bill is picked at confirmation.';
+comment on column mfg.production_order.warehouse_id is 'Warehouse producing; NULL = the company''s first active warehouse, set at confirmation.';
+comment on column mfg.production_order.source_location_id is 'Location the components are taken from; NULL = the warehouse''s stock location, set at confirmation.';
+comment on column mfg.production_order.dest_location_id is 'Location the finished product and by-products are received into; NULL = the warehouse''s stock location, set at confirmation.';
+comment on column mfg.production_order.planned_start is 'When production is planned to start; components are scheduled for this moment.';
+comment on column mfg.production_order.planned_end is 'When production is planned to end; NULL until confirmation, when it is computed from the operations'' durations.';
+comment on column mfg.production_order.deadline_at is 'When the product is needed by (the demand date, for replenishment orders); NULL = none.';
+comment on column mfg.production_order.started_at is 'When the first work order was started; NULL = not started.';
+comment on column mfg.production_order.finished_at is 'When the order was completed; NULL = not finished.';
+comment on column mfg.production_order.owner_id is 'Person responsible for the order.';
+comment on column mfg.production_order.origin is 'Source document or replenishment group that asked for it; the finished-product movement is linked to the to-order demand carrying this key. NULL = created by hand.';
+comment on column mfg.production_order.group_key is 'Replenishment group shared by the order''s stock movements; set at confirmation when empty.';
+comment on column mfg.production_order.lot_id is 'Lot or serial the finished product is received into; set on completion when a new lot is created. NULL = none.';
+comment on column mfg.production_order.priority is '0 = normal, 1 = urgent (shown first on the floor).';
+comment on column mfg.production_order.subcontractor_id is 'Vendor making the product when kind = subcontract.';
+comment on column mfg.production_order.backorder_of_id is 'Order this one continues: created for the remainder when that order was completed for less than its quantity.';
+comment on column mfg.production_order.extra_cost is 'Additional cost (tooling, energy, subcontracting fee) added to the actual production cost, in company currency.';
+comment on column mfg.production_order.note is 'Free-text note for the production team.';
 create index on mfg.production_order (company_id, state, planned_start);
 
 create table mfg.work_order (
@@ -134,6 +202,15 @@ create table mfg.work_order (
 comment on table mfg.work_order is 'One operation of a production order to perform at a work centre.';
 comment on column mfg.work_order.state is '[action-only] pending -> ready -> in_progress -> done. Use mfg.work_order_start / work_order_stop / work_order_finish.';
 comment on column mfg.work_order.actual_minutes is 'Sum of logged time (server computed).';
+comment on column mfg.work_order.production_id is 'Production order the operation belongs to.';
+comment on column mfg.work_order.operation_id is 'Routing step of the bill it was created from; NULL = added by hand or the step was deleted.';
+comment on column mfg.work_order.name is 'Name of the operation, copied from the routing step.';
+comment on column mfg.work_order.work_center_id is 'Station performing it.';
+comment on column mfg.work_order.sequence is 'Order of the operations in the production order: the lowest comes first.';
+comment on column mfg.work_order.expected_minutes is 'Standard minutes for the whole order, computed at confirmation: setup + cleanup + duration x ceil(batches / capacity) x 100 / efficiency of the station.';
+comment on column mfg.work_order.planned is 'Planned time window of the operation; NULL = not scheduled. Set by hand or by a scheduler, not by the production actions.';
+comment on column mfg.work_order.started_at is 'When an operator first started it; NULL = not started.';
+comment on column mfg.work_order.finished_at is 'When it was finished; NULL = not finished.';
 
 create table mfg.time_log (
   like core._base including all,
@@ -146,6 +223,12 @@ create table mfg.time_log (
   reason     text
 );
 comment on table mfg.time_log is 'Time spent (or lost) at a work centre, the basis for work-order duration, labour cost and OEE.';
+comment on column mfg.time_log.work_order_id is 'Work order the time was spent on; NULL for downtime of the station as a whole.';
+comment on column mfg.time_log.work_center_id is 'Station where the time was spent or lost.';
+comment on column mfg.time_log.user_id is 'Operator working, or the person who reported the stop; NULL = unknown.';
+comment on column mfg.time_log.started_at is 'When the work or the stop began.';
+comment on column mfg.time_log.ended_at is 'When it ended; NULL = still running (the operator is working, or the station is still down).';
+comment on column mfg.time_log.reason is 'Free-text reason of a lost-time log: for downtime the reason''s name or the note given, with the note given when it ended appended.';
 
 alter table inventory.movement
   add column production_id bigint references mfg.production_order on delete cascade,
@@ -155,6 +238,9 @@ alter table inventory.movement
   add column repair_part_action text check (repair_part_action in ('add','remove','recycle'));
 comment on column inventory.movement.production_id is 'Production order whose output (finished or by-product) this stock movement receives.';
 comment on column inventory.movement.consumed_in_production_id is 'Production order consuming this component stock movement.';
+comment on column inventory.movement.bom_line_id is 'Bill of materials line this component movement was made from; NULL when the component was added by hand or the line was deleted.';
+comment on column inventory.movement.repair_order_id is 'Repair order the movement is a part of; deleted with it. NULL outside repairs.';
+comment on column inventory.movement.repair_part_action is 'What the part does in the repair: add a part fitted and consumed, remove a part taken out of the repaired product, recycle a part taken out and returned to stock.';
 create index on inventory.movement (production_id) where production_id is not null;
 create index on inventory.movement (consumed_in_production_id) where consumed_in_production_id is not null;
 
@@ -176,6 +262,18 @@ create table mfg.repair_order (
 );
 comment on table mfg.repair_order is 'Repair of a customer''s or own product. Parts are stock movements with repair_order_id (add = consumed, remove = taken out, recycle = returned to stock); labour is invoiced through the linked sales order.';
 comment on column mfg.repair_order.state is '[action-only] draft -> confirmed -> under_repair -> done, or cancelled. Use mfg.repair_set_state.';
+comment on column mfg.repair_order.company_id is 'Company doing the repair (default: the request''s company).';
+comment on column mfg.repair_order.name is 'Repair number (RO/...), assigned when the order is confirmed.';
+comment on column mfg.repair_order.party_id is 'Customer whose product is repaired; NULL = own stock.';
+comment on column mfg.repair_order.variant_id is 'Product being repaired.';
+comment on column mfg.repair_order.lot_id is 'Lot or serial number of the unit repaired; NULL = none.';
+comment on column mfg.repair_order.quantity is 'Units repaired, in the product unit.';
+comment on column mfg.repair_order.location_id is 'Location the repaired product is held at and parts are taken from.';
+comment on column mfg.repair_order.under_warranty is 'Repair covered by warranty: parts and labour are not charged.';
+comment on column mfg.repair_order.sales_order_id is 'Sales order through which the repair is invoiced; NULL = not invoiced.';
+comment on column mfg.repair_order.owner_id is 'Technician responsible for the repair.';
+comment on column mfg.repair_order.scheduled_at is 'When the repair is planned to take place; NULL = not scheduled.';
+comment on column mfg.repair_order.note is 'Description of the fault and the work done.';
 alter table inventory.movement add foreign key (repair_order_id) references mfg.repair_order on delete cascade;
 
 create table mfg.equipment (
@@ -202,6 +300,24 @@ create table mfg.equipment (
 );
 comment on table mfg.equipment is 'Maintainable asset: machine, tool, vehicle, IT device.';
 comment on column mfg.equipment.company_id is 'Company whose equipment it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column mfg.equipment.name is 'Name of the machine, tool, vehicle or device.';
+comment on column mfg.equipment.category is 'Free-text class, e.g. Machine, Vehicle, Computer.';
+comment on column mfg.equipment.serial_no is 'Manufacturer''s serial number.';
+comment on column mfg.equipment.model is 'Manufacturer''s model or type designation.';
+comment on column mfg.equipment.work_center_id is 'Station the equipment is installed at; breakdowns reported on the floor name it. NULL = not on a station.';
+comment on column mfg.equipment.owner_id is 'User responsible for the equipment.';
+comment on column mfg.equipment.technician_id is 'Default technician for its maintenance requests.';
+comment on column mfg.equipment.team is 'Maintenance team in charge, as free text.';
+comment on column mfg.equipment.vendor_id is 'Supplier the equipment was bought from.';
+comment on column mfg.equipment.vendor_ref is 'The supplier''s reference (quote, invoice or asset number).';
+comment on column mfg.equipment.location is 'Where the equipment stands, as free text.';
+comment on column mfg.equipment.cost is 'Purchase cost in company currency.';
+comment on column mfg.equipment.effective_on is 'Date the equipment was put into service.';
+comment on column mfg.equipment.warranty_until is 'Last day of the manufacturer''s warranty; NULL = none or unknown.';
+comment on column mfg.equipment.scrapped_on is 'Date the equipment was scrapped; NULL = still in service.';
+comment on column mfg.equipment.expected_mtbf_days is 'Expected mean time between failures in days, used to plan preventive maintenance; not computed from the requests.';
+comment on column mfg.equipment.note is 'Free-text notes.';
+comment on column mfg.equipment.active is 'False = archived, kept for history.';
 
 create table mfg.maintenance_request (
   like core._base including all,
@@ -224,6 +340,21 @@ create table mfg.maintenance_request (
 );
 comment on table mfg.maintenance_request is 'Request to fix (corrective) or service (preventive, optionally recurring via RRULE) a piece of equipment. Stages are core.stage rows with scope mfg.maintenance_request.';
 comment on column mfg.maintenance_request.company_id is 'Company whose request it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column mfg.maintenance_request.name is 'Subject of the request, e.g. Breakdown at Assembly line.';
+comment on column mfg.maintenance_request.equipment_id is 'Equipment to fix or service; NULL = the request concerns a station as a whole.';
+comment on column mfg.maintenance_request.work_center_id is 'Station affected; set from the downtime when the request is raised from one.';
+comment on column mfg.maintenance_request.kind is 'corrective = fix something that broke; preventive = scheduled service, possibly recurring (rrule).';
+comment on column mfg.maintenance_request.stage_id is 'Pipeline stage (core.stage with scope mfg.maintenance_request); a closed stage ends the request.';
+comment on column mfg.maintenance_request.priority is '0 (lowest) to 3 (highest); a request raised from a breakdown gets 2.';
+comment on column mfg.maintenance_request.owner_id is 'Technician the request is assigned to.';
+comment on column mfg.maintenance_request.requested_by is 'User who raised the request (default: the current user).';
+comment on column mfg.maintenance_request.team is 'Maintenance team in charge, as free text.';
+comment on column mfg.maintenance_request.scheduled_at is 'When the intervention is planned; NULL = not scheduled.';
+comment on column mfg.maintenance_request.duration_hours is 'Planned duration of the intervention in hours; NULL = unknown.';
+comment on column mfg.maintenance_request.closed_at is 'When the request was closed; NULL = still open.';
+comment on column mfg.maintenance_request.rrule is 'iCalendar recurrence rule (RRULE) of a recurring preventive service; NULL = one-off. Occurrences are not generated by the database.';
+comment on column mfg.maintenance_request.description is 'What is wrong or what the service consists of.';
+comment on column mfg.maintenance_request.active is 'False = archived, kept for history.';
 
 -- =====================================================================
 create function mfg.find_bom(p_variant_id bigint, p_company_id bigint default core.company_id(), p_types text[] default '{manufacture,subcontract}')

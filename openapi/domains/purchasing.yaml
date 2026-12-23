@@ -1328,19 +1328,20 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that holds the agreement (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Reference of the agreement.
         kind:
           type: string
           enum:
           - blanket
           - template
           - call_for_tender
-          description: Variant of the record; see the allowed values.
+          description: blanket = agreed prices and quantities called off by purchase orders over time; template = reusable
+            lines for recurring orders; call_for_tender = request sent to several vendors to compare offers.
           default: blanket
         party_id:
           type:
@@ -1348,17 +1349,18 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor the agreement is made with; NULL for a template or a call for tender not yet awarded. Id of
+            a core.party row.
         currency_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of the agreed unit prices; NULL = the company currency. Id of a core.currency row.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Date range during which orders can be placed under the agreement; unbounded by default.
           properties:
             from:
               type:
@@ -1376,7 +1378,7 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Buyer responsible for the agreement. Id of a core.app_user row.
         state:
           type: string
           enum:
@@ -1384,15 +1386,16 @@ components:
           - confirmed
           - done
           - cancelled
-          description: Life-cycle state.
+          description: draft = being negotiated; confirmed = in force, orders can refer to it; done = fulfilled or expired;
+            cancelled = void.
           default: draft
         lines:
-          description: Line items (JSON array).
+          description: 'Agreed items: a JSON array of {variant_id, quantity, unit_price, unit_id} objects, prices in currency_id.'
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and remarks on the agreement.
       x-access:
         domain: purchasing
         read: read
@@ -1407,19 +1410,20 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that holds the agreement (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Reference of the agreement.
         kind:
           type: string
           enum:
           - blanket
           - template
           - call_for_tender
-          description: Variant of the record; see the allowed values.
+          description: blanket = agreed prices and quantities called off by purchase orders over time; template = reusable
+            lines for recurring orders; call_for_tender = request sent to several vendors to compare offers.
           default: blanket
         party_id:
           type:
@@ -1427,17 +1431,18 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor the agreement is made with; NULL for a template or a call for tender not yet awarded. Id of
+            a core.party row.
         currency_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of the agreed unit prices; NULL = the company currency. Id of a core.currency row.
         valid:
           type: object
-          description: Period during which the row applies.
+          description: Date range during which orders can be placed under the agreement; unbounded by default.
           properties:
             from:
               type:
@@ -1455,7 +1460,7 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Buyer responsible for the agreement. Id of a core.app_user row.
         state:
           type: string
           enum:
@@ -1463,15 +1468,16 @@ components:
           - confirmed
           - done
           - cancelled
-          description: Life-cycle state.
+          description: draft = being negotiated; confirmed = in force, orders can refer to it; done = fulfilled or expired;
+            cancelled = void.
           default: draft
         lines:
-          description: Line items (JSON array).
+          description: 'Agreed items: a JSON array of {variant_id, quantity, unit_price, unit_id} objects, prices in currency_id.'
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and remarks on the agreement.
     PurchasingOrderAnalysis:
       type: object
       description: Purchase order lines flattened for analysis with amounts in company currency and vendor delivery delay.
@@ -1643,12 +1649,12 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that buys (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Order number, assigned on creation.
         state:
           type: string
           enum:
@@ -1669,45 +1675,50 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor the order is placed with (a company or one of its contacts); the account holder's terms apply.
+            Id of a core.party row.
         supplier_ref:
           type:
           - string
           - 'null'
-          description: Supplier ref.
+          description: Vendor's own reference for the order (their quotation or order number).
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of the order's prices and totals; defaults from the vendor's terms, else the company currency.
+            Id of a core.currency row.
         currency_rate:
           type: number
-          description: Currency rate.
+          description: Units of document currency per 1 unit of company currency, frozen at the order date.
           default: 1
         ordered_at:
           type: string
           format: date-time
-          description: Order date.
+          description: Date of the request for quotation / order; vendor prices and the exchange rate are taken on this date.
         planned_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Planned timestamp.
+          description: Expected receipt date; the receipt is scheduled on it. When not given, filled in by the database with
+            the earliest planned date of the lines.
         payment_term_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Id of a accounting.payment_term row.
+          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of a accounting.payment_term
+            row.
         tax_regime_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Id of a accounting.tax_regime row.
+          description: Tax regime deciding the taxes of the lines; defaults from the vendor's terms, else detected from the
+            company and the vendor. Id of a accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -1721,43 +1732,47 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type of the receipt created on confirmation; defaults to the company's first incoming type.
+            NULL = no receipt is created. Id of a inventory.transfer_type row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of a
+            inventory.location row.
         dropship_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the vendor ships the goods to directly (drop-shipping); NULL = delivered to the company. Id
+            of a core.party row.
         agreement_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: purchasing.agreement
-          description: Id of a purchasing.agreement row.
+          description: Purchase agreement the order is placed under. Id of a purchasing.agreement row.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Source documents that caused the order (sales order numbers, reorder rules), comma-separated; filled
+            in by stock rules for replenishment orders.
         incoterm:
           type:
           - string
           - 'null'
-          description: Incoterm.
+          description: 'Incoterm code agreed with the vendor (e.g. EXW, DAP): who pays transport and bears the risk.'
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and remarks printed on the document.
         net_total:
           type: number
           description: Total before tax (server computed).
@@ -1820,55 +1835,60 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company that buys (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Order number, assigned on creation.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor the order is placed with (a company or one of its contacts); the account holder's terms apply.
+            Id of a core.party row.
         supplier_ref:
           type:
           - string
           - 'null'
-          description: Supplier ref.
+          description: Vendor's own reference for the order (their quotation or order number).
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency of the order's prices and totals; defaults from the vendor's terms, else the company currency.
+            Id of a core.currency row.
         currency_rate:
           type: number
-          description: Currency rate.
+          description: Units of document currency per 1 unit of company currency, frozen at the order date.
           default: 1
         ordered_at:
           type: string
           format: date-time
-          description: Order date.
+          description: Date of the request for quotation / order; vendor prices and the exchange rate are taken on this date.
         planned_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Planned timestamp.
+          description: Expected receipt date; the receipt is scheduled on it. When not given, filled in by the database with
+            the earliest planned date of the lines.
         payment_term_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Id of a accounting.payment_term row.
+          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of a accounting.payment_term
+            row.
         tax_regime_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Id of a accounting.tax_regime row.
+          description: Tax regime deciding the taxes of the lines; defaults from the vendor's terms, else detected from the
+            company and the vendor. Id of a accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -1882,43 +1902,47 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Id of a inventory.transfer_type row.
+          description: Operation type of the receipt created on confirmation; defaults to the company's first incoming type.
+            NULL = no receipt is created. Id of a inventory.transfer_type row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of a
+            inventory.location row.
         dropship_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer the vendor ships the goods to directly (drop-shipping); NULL = delivered to the company. Id
+            of a core.party row.
         agreement_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: purchasing.agreement
-          description: Id of a purchasing.agreement row.
+          description: Purchase agreement the order is placed under. Id of a purchasing.agreement row.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Source documents that caused the order (sales order numbers, reorder rules), comma-separated; filled
+            in by stock rules for replenishment orders.
         incoterm:
           type:
           - string
           - 'null'
-          description: Incoterm.
+          description: 'Incoterm code agreed with the vendor (e.g. EXW, DAP): who pays transport and bears the risk.'
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Terms and remarks printed on the document.
     PurchasingPurchaseOrderLine:
       type: object
       description: Line of an RFQ / purchase order. Give variant_id and quantity; name, unit_id, unit_price (from the vendor
@@ -1961,10 +1985,10 @@ components:
           type: integer
           format: int64
           x-references: purchasing.purchase_order
-          description: Id of a purchasing.purchase_order row.
+          description: RFQ / purchase order the line belongs to. Id of a purchasing.purchase_order row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position of the line on the document (lowest first).
           default: 10
         kind:
           type: string
@@ -1972,7 +1996,8 @@ components:
           - product
           - section
           - note
-          description: Variant of the record; see the allowed values.
+          description: product = a priced product line; section = a heading; note = free text. Sections and notes carry no
+            quantity or amount.
           default: product
         variant_id:
           type:
@@ -1980,15 +2005,17 @@ components:
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant bought; required on a product line. Id of a catalog.variant row.
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Description printed on the document; defaults to the vendor's SKU in brackets and product name (else
+            the company's) and the product's purchase description.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity ordered, in unit_id; 0 on sections and notes. Replenishment needs from stock for one product
+            are merged onto one line.
           default: 1
         unit_id:
           type:
@@ -1996,15 +2023,17 @@ components:
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of measure of the quantity; defaults to the product's purchase unit, else its unit. Id of a core.unit
+            row.
         unit_price:
           type:
           - number
           - 'null'
-          description: Unit price before discount and tax.
+          description: Unit price in the order currency; defaults from the vendor price list (converted), else the product
+            cost.
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: Discount on the unit price, percent 0-100.
           default: 0
         tax_ids:
           type:
@@ -2014,7 +2043,7 @@ components:
             type: integer
             format: int64
           x-references: accounting.tax
-          description: Ids of accounting.tax rows applied.
+          description: accounting.tax ids; default from the product's supplier taxes and the tax regime.
         net_amount:
           type: number
           description: Amount before tax (server computed).
@@ -2032,7 +2061,8 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Planned timestamp.
+          description: Expected receipt date of the line; defaults to the order's planned date, else the order date plus the
+            vendor's lead time. The receipt movement is scheduled on it.
         received_qty:
           type: number
           description: Received quantity from done stock movements (manual for services).
@@ -2043,10 +2073,11 @@ components:
           readOnly: true
         received_manually:
           type: boolean
-          description: Received manually.
+          description: The received quantity is set by hand (services) rather than from stock movements, which then leave
+            it alone.
           default: false
         analytic_distribution:
-          description: Analytic distribution.
+          description: 'Share per analytic account carried onto the bill line: {"<analytic_account_id>": percent}.'
         group_key:
           type:
           - string
@@ -2066,10 +2097,10 @@ components:
           type: integer
           format: int64
           x-references: purchasing.purchase_order
-          description: Id of a purchasing.purchase_order row.
+          description: RFQ / purchase order the line belongs to. Id of a purchasing.purchase_order row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position of the line on the document (lowest first).
           default: 10
         kind:
           type: string
@@ -2077,7 +2108,8 @@ components:
           - product
           - section
           - note
-          description: Variant of the record; see the allowed values.
+          description: product = a priced product line; section = a heading; note = free text. Sections and notes carry no
+            quantity or amount.
           default: product
         variant_id:
           type:
@@ -2085,15 +2117,17 @@ components:
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product variant bought; required on a product line. Id of a catalog.variant row.
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Description printed on the document; defaults to the vendor's SKU in brackets and product name (else
+            the company's) and the product's purchase description.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity ordered, in unit_id; 0 on sections and notes. Replenishment needs from stock for one product
+            are merged onto one line.
           default: 1
         unit_id:
           type:
@@ -2101,15 +2135,17 @@ components:
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of measure of the quantity; defaults to the product's purchase unit, else its unit. Id of a core.unit
+            row.
         unit_price:
           type:
           - number
           - 'null'
-          description: Unit price before discount and tax.
+          description: Unit price in the order currency; defaults from the vendor price list (converted), else the product
+            cost.
         discount:
           type: number
-          description: Discount in percent (0-100).
+          description: Discount on the unit price, percent 0-100.
           default: 0
         tax_ids:
           type:
@@ -2119,23 +2155,25 @@ components:
             type: integer
             format: int64
           x-references: accounting.tax
-          description: Ids of accounting.tax rows applied.
+          description: accounting.tax ids; default from the product's supplier taxes and the tax regime.
         planned_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Planned timestamp.
+          description: Expected receipt date of the line; defaults to the order's planned date, else the order date plus the
+            vendor's lead time. The receipt movement is scheduled on it.
         received_qty:
           type: number
           description: Received quantity from done stock movements (manual for services).
           default: 0
         received_manually:
           type: boolean
-          description: Received manually.
+          description: The received quantity is set by hand (services) rather than from stock movements, which then leave
+            it alone.
           default: false
         analytic_distribution:
-          description: Analytic distribution.
+          description: 'Share per analytic account carried onto the bill line: {"<analytic_account_id>": percent}.'
         group_key:
           type:
           - string

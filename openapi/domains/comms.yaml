@@ -3980,35 +3980,35 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row the activity is on, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row the activity is on.
         type_id:
           type: integer
           format: int64
           x-references: comms.activity_type
-          description: Id of a comms.activity_type row.
+          description: What kind of follow-up it is (call, meeting, to-do ...). Id of a comms.activity_type row.
         summary:
           type:
           - string
           - 'null'
-          description: Summary.
+          description: One-line title; defaults to the type's name.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Details for whoever does it; defaults to the type's default note.
         due_on:
           type: string
           format: date
-          description: Due date.
+          description: Day it is due; defaults to today plus the type's default delay. Planned and past due = overdue.
         owner_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who has to do it. Id of a core.app_user row.
         state:
           type: string
           enum:
@@ -4023,19 +4023,20 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When it was marked done or cancelled; NULL while planned.
         feedback:
           type:
           - string
           - 'null'
-          description: Feedback.
+          description: What came out of it, given when it is done (or the reason when cancelled); also logged on the row's
+            thread.
         calendar_event_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.calendar_event
-          description: Id of a comms.calendar_event row.
+          description: Meeting in the calendar this activity corresponds to; NULL = none. Id of a comms.calendar_event row.
         company_id:
           type:
           - integer
@@ -4058,53 +4059,54 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row the activity is on, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row the activity is on.
         type_id:
           type: integer
           format: int64
           x-references: comms.activity_type
-          description: Id of a comms.activity_type row.
+          description: What kind of follow-up it is (call, meeting, to-do ...). Id of a comms.activity_type row.
         summary:
           type:
           - string
           - 'null'
-          description: Summary.
+          description: One-line title; defaults to the type's name.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Details for whoever does it; defaults to the type's default note.
         due_on:
           type: string
           format: date
-          description: Due date.
+          description: Day it is due; defaults to today plus the type's default delay. Planned and past due = overdue.
         owner_id:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User who has to do it. Id of a core.app_user row.
         done_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When it was marked done or cancelled; NULL while planned.
         feedback:
           type:
           - string
           - 'null'
-          description: Feedback.
+          description: What came out of it, given when it is done (or the reason when cancelled); also logged on the row's
+            thread.
         calendar_event_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.calendar_event
-          description: Id of a comms.calendar_event row.
+          description: Meeting in the calendar this activity corresponds to; NULL = none. Id of a comms.calendar_event row.
         company_id:
           type:
           - integer
@@ -4152,10 +4154,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Stable key actions schedule the type by (todo, call, email, meeting, upload, approval).
         name:
           type: string
-          description: Display name / title.
+          description: Label shown in the activity list; also the default summary of an activity.
         category:
           type: string
           enum:
@@ -4165,33 +4167,35 @@ components:
           - email
           - upload
           - approval
-          description: Category.
+          description: 'What doing it involves: todo = any task; call = phone call; meeting = appointment; email = message
+            to send; upload = a document to attach; approval = a decision to give.'
           default: todo
         default_delay:
           type: string
           format: duration
-          description: Default delay.
+          description: How long after today the activity is due when scheduled without a date (2 days for a call).
           default: 00:00:00
         default_note:
           type:
           - string
           - 'null'
-          description: Default note.
+          description: Note copied to a new activity when none is given.
         next_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.activity_type
-          description: Id of a comms.activity_type row.
+          description: Type scheduled automatically, for the same owner, when an activity of this type is done (a call followed
+            by an e-mail); NULL = no chaining. Id of a comms.activity_type row.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the type is meant for, as schema.table; NULL = usable on every row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order in the list of types: the lowest first.'
           default: 10
       x-access:
         domain: comms
@@ -4205,10 +4209,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Stable key actions schedule the type by (todo, call, email, meeting, upload, approval).
         name:
           type: string
-          description: Display name / title.
+          description: Label shown in the activity list; also the default summary of an activity.
         category:
           type: string
           enum:
@@ -4218,33 +4222,35 @@ components:
           - email
           - upload
           - approval
-          description: Category.
+          description: 'What doing it involves: todo = any task; call = phone call; meeting = appointment; email = message
+            to send; upload = a document to attach; approval = a decision to give.'
           default: todo
         default_delay:
           type: string
           format: duration
-          description: Default delay.
+          description: How long after today the activity is due when scheduled without a date (2 days for a call).
           default: 00:00:00
         default_note:
           type:
           - string
           - 'null'
-          description: Default note.
+          description: Note copied to a new activity when none is given.
         next_type_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.activity_type
-          description: Id of a comms.activity_type row.
+          description: Type scheduled automatically, for the same owner, when an activity of this type is done (a call followed
+            by an e-mail); NULL = no chaining. Id of a comms.activity_type row.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the type is meant for, as schema.table; NULL = usable on every row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order in the list of types: the lowest first.'
           default: 10
     CommsAlias:
       type: object
@@ -4285,33 +4291,36 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         local_part:
           type: string
-          description: Local part.
+          description: Part of the address before the @ (sales in sales@example.com); unique with domain, case-blind.
         domain:
           type: string
-          description: Domain.
+          description: Domain of the address, after the @.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table a received e-mail creates a row of, as schema.table (crm.lead for sales@); the e-mail becomes
+            its first message.
         defaults:
-          description: Defaults.
+          description: 'Column values given to each created row, as {"column": value} (a team, a stage ...).'
         parent_entity:
           type:
           - string
           - 'null'
-          description: Parent entity.
+          description: With parent_entity_id, the row every created row is attached to (a project whose tasks arrive by e-mail),
+            as schema.table; NULL = none.
         parent_entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Parent entity id.
+          description: Row of parent_entity the created rows belong to.
         accept_from:
           type: string
           enum:
           - everyone
           - parties
           - followers
-          description: Accept from.
+          description: 'Who may write to the alias: everyone; parties = senders whose address is a known party; followers
+            = followers of the parent row only.'
           default: everyone
       x-access:
         domain: comms
@@ -4325,33 +4334,36 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         local_part:
           type: string
-          description: Local part.
+          description: Part of the address before the @ (sales in sales@example.com); unique with domain, case-blind.
         domain:
           type: string
-          description: Domain.
+          description: Domain of the address, after the @.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table a received e-mail creates a row of, as schema.table (crm.lead for sales@); the e-mail becomes
+            its first message.
         defaults:
-          description: Defaults.
+          description: 'Column values given to each created row, as {"column": value} (a team, a stage ...).'
         parent_entity:
           type:
           - string
           - 'null'
-          description: Parent entity.
+          description: With parent_entity_id, the row every created row is attached to (a project whose tasks arrive by e-mail),
+            as schema.table; NULL = none.
         parent_entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Parent entity id.
+          description: Row of parent_entity the created rows belong to.
         accept_from:
           type: string
           enum:
           - everyone
           - parties
           - followers
-          description: Accept from.
+          description: 'Who may write to the alias: everyone; parties = senders whose address is a known party; followers
+            = followers of the parent row only.'
           default: everyone
     CommsBlocklist:
       type: object
@@ -4395,15 +4407,16 @@ components:
           enum:
           - email
           - sms
-          description: Channel.
+          description: 'Transport the address is blocked on: email or sms.'
         address:
           type: string
-          description: Address.
+          description: E-mail address or phone number that must not be mailed; matched case-blind.
         reason:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: 'Why it was blocked: unsubscribed (marketing.unsubscribe from everything), a complaint, the person''s
+            request.'
       x-access:
         domain: comms
         read: read
@@ -4419,15 +4432,16 @@ components:
           enum:
           - email
           - sms
-          description: Channel.
+          description: 'Transport the address is blocked on: email or sms.'
         address:
           type: string
-          description: Address.
+          description: E-mail address or phone number that must not be mailed; matched case-blind.
         reason:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: 'Why it was blocked: unsubscribed (marketing.unsubscribe from everything), a complaint, the person''s
+            request.'
     CommsCalendarAttendee:
       type: object
       description: Invitee of a calendar event and their answer.
@@ -4469,12 +4483,12 @@ components:
           type: integer
           format: int64
           x-references: comms.calendar_event
-          description: Id of a comms.calendar_event row.
+          description: Event the party is invited to. Id of a comms.calendar_event row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The invitee: a user''s party or an external contact. Id of a core.party row.'
         status:
           type: string
           enum:
@@ -4482,13 +4496,13 @@ components:
           - accepted
           - tentative
           - declined
-          description: Status.
+          description: 'The answer: needs_action = not answered yet; accepted; tentative = maybe; declined.'
           default: needs_action
         access_token:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret in the invitee's link that lets them answer without signing in.
       x-access:
         domain: comms
         read: read
@@ -4503,12 +4517,12 @@ components:
           type: integer
           format: int64
           x-references: comms.calendar_event
-          description: Id of a comms.calendar_event row.
+          description: Event the party is invited to. Id of a comms.calendar_event row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The invitee: a user''s party or an external contact. Id of a core.party row.'
         status:
           type: string
           enum:
@@ -4516,13 +4530,13 @@ components:
           - accepted
           - tentative
           - declined
-          description: Status.
+          description: 'The answer: needs_action = not answered yet; accepted; tentative = maybe; declined.'
           default: needs_action
         access_token:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret in the invitee's link that lets them answer without signing in.
     CommsCalendarEvent:
       type: object
       description: Meeting or time block. Recurrence as an RFC 5545 RRULE on the parent; exceptions are child rows.
@@ -4562,15 +4576,15 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the meeting or time block.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Agenda or notes, shown in the invitation.
         period:
           type: object
-          description: Time period covered.
+          description: Start and end as a timestamp range; for an all-day event, midnight to midnight of the days covered.
           properties:
             from:
               type:
@@ -4584,72 +4598,76 @@ components:
               format: date-time
         all_day:
           type: boolean
-          description: All day.
+          description: 'Covers whole days: shown without times.'
           default: false
         location:
           type:
           - string
           - 'null'
-          description: Location.
+          description: Where it takes place (room, address).
         video_url:
           type:
           - string
           - 'null'
-          description: Video url.
+          description: Link to the video call.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'Organiser: the user whose calendar it belongs to. Id of a core.app_user row.'
         privacy:
           type: string
           enum:
           - public
           - private
           - confidential
-          description: Privacy.
+          description: public = details visible to colleagues; private = others see only that the time is taken; confidential
+            = visible to the owner and the attendees only.
           default: public
         availability:
           type: string
           enum:
           - busy
           - free
-          description: Availability.
+          description: busy = the owner is unavailable during it; free = does not block the time (a reminder, a notice).
           default: busy
         rrule:
           type:
           - string
           - 'null'
-          description: Recurrence as an RFC 5545 RRULE.
+          description: Recurrence rule in RFC 5545 form (FREQ=WEEKLY;BYDAY=MO), on the first occurrence; NULL = one-off.
         recurrence_parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.calendar_event
-          description: Id of a comms.calendar_event row.
+          description: For an occurrence changed or cancelled on its own, the recurring event it belongs to. Id of a comms.calendar_event
+            row.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row the event is about, as schema.table (a customer visit, an applicant interview); NULL =
+            not attached.
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: Row the event is about.
         reminders:
           type: array
           items:
             type: string
             format: duration
             description: ISO 8601 duration, e.g. P2D or PT30M.
-          description: Reminders.
+          description: How long before the start each reminder is sent (1 day, 30 minutes); empty = none.
         external_ids:
-          description: External ids.
+          description: Ids of the same event in the external calendars it is synchronised with, one per provider; empty object
+            = none.
         company_id:
           type:
           - integer
@@ -4660,7 +4678,7 @@ components:
             by platform administrators. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: kept, hidden from calendars.'
           default: true
       x-access:
         domain: comms
@@ -4674,15 +4692,15 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the meeting or time block.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Agenda or notes, shown in the invitation.
         period:
           type: object
-          description: Time period covered.
+          description: Start and end as a timestamp range; for an all-day event, midnight to midnight of the days covered.
           properties:
             from:
               type:
@@ -4696,72 +4714,76 @@ components:
               format: date-time
         all_day:
           type: boolean
-          description: All day.
+          description: 'Covers whole days: shown without times.'
           default: false
         location:
           type:
           - string
           - 'null'
-          description: Location.
+          description: Where it takes place (room, address).
         video_url:
           type:
           - string
           - 'null'
-          description: Video url.
+          description: Link to the video call.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'Organiser: the user whose calendar it belongs to. Id of a core.app_user row.'
         privacy:
           type: string
           enum:
           - public
           - private
           - confidential
-          description: Privacy.
+          description: public = details visible to colleagues; private = others see only that the time is taken; confidential
+            = visible to the owner and the attendees only.
           default: public
         availability:
           type: string
           enum:
           - busy
           - free
-          description: Availability.
+          description: busy = the owner is unavailable during it; free = does not block the time (a reminder, a notice).
           default: busy
         rrule:
           type:
           - string
           - 'null'
-          description: Recurrence as an RFC 5545 RRULE.
+          description: Recurrence rule in RFC 5545 form (FREQ=WEEKLY;BYDAY=MO), on the first occurrence; NULL = one-off.
         recurrence_parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.calendar_event
-          description: Id of a comms.calendar_event row.
+          description: For an occurrence changed or cancelled on its own, the recurring event it belongs to. Id of a comms.calendar_event
+            row.
         entity:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row the event is about, as schema.table (a customer visit, an applicant interview); NULL =
+            not attached.
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: Row the event is about.
         reminders:
           type: array
           items:
             type: string
             format: duration
             description: ISO 8601 duration, e.g. P2D or PT30M.
-          description: Reminders.
+          description: How long before the start each reminder is sent (1 day, 30 minutes); empty = none.
         external_ids:
-          description: External ids.
+          description: Ids of the same event in the external calendars it is synchronised with, one per provider; empty object
+            = none.
         company_id:
           type:
           - integer
@@ -4772,7 +4794,7 @@ components:
             by platform administrators. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: kept, hidden from calendars.'
           default: true
     CommsChannel:
       type: object
@@ -4814,7 +4836,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown in the conversation list.
         kind:
           type: string
           enum:
@@ -4823,23 +4845,24 @@ components:
           - direct
           - livechat
           - mailing_group
-          description: Variant of the record; see the allowed values.
+          description: channel = team channel; group = private group chat; direct = conversation between two parties; livechat
+            = session with a website visitor; mailing_group = group whose members take part by e-mail.
           default: channel
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Purpose of the channel, shown in its header.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.channel
-          description: Id of a comms.channel row.
+          description: Channel this one is a thread of; NULL = a top-level channel. Id of a comms.channel row.
         is_public:
           type: boolean
-          description: True when public.
+          description: Any user of the company may find and join it; otherwise members are invited.
           default: false
         company_id:
           type:
@@ -4855,14 +4878,14 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Website the live-chat session was started from (kind livechat). Id of a web.site row.
         livechat_operator_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Staff member answering the live-chat session (kind livechat). Id of a core.app_user row.
         chat_status:
           type:
           - string
@@ -4872,28 +4895,30 @@ components:
           - waiting
           - closed
           - null
-          description: Chat status.
+          description: 'Live-chat session: open = being handled; waiting = the visitor waits for an operator; closed = ended.
+            NULL for other kinds.'
         visitor_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party of the website visitor in a live-chat session, once identified. Id of a core.party row.
         visitor_name:
           type:
           - string
           - 'null'
-          description: Visitor name.
+          description: Name the visitor gave in a live-chat session when they are not a known party.
         last_message_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last message timestamp.
+          description: When the latest message was posted; kept current by comms.post_message, for sorting the conversation
+            list.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: kept with its history, hidden from the conversation list.'
           default: true
       x-access:
         domain: comms
@@ -4907,7 +4932,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown in the conversation list.
         kind:
           type: string
           enum:
@@ -4916,23 +4941,24 @@ components:
           - direct
           - livechat
           - mailing_group
-          description: Variant of the record; see the allowed values.
+          description: channel = team channel; group = private group chat; direct = conversation between two parties; livechat
+            = session with a website visitor; mailing_group = group whose members take part by e-mail.
           default: channel
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Purpose of the channel, shown in its header.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.channel
-          description: Id of a comms.channel row.
+          description: Channel this one is a thread of; NULL = a top-level channel. Id of a comms.channel row.
         is_public:
           type: boolean
-          description: True when public.
+          description: Any user of the company may find and join it; otherwise members are invited.
           default: false
         company_id:
           type:
@@ -4948,14 +4974,14 @@ components:
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Website the live-chat session was started from (kind livechat). Id of a web.site row.
         livechat_operator_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Staff member answering the live-chat session (kind livechat). Id of a core.app_user row.
         chat_status:
           type:
           - string
@@ -4965,28 +4991,30 @@ components:
           - waiting
           - closed
           - null
-          description: Chat status.
+          description: 'Live-chat session: open = being handled; waiting = the visitor waits for an operator; closed = ended.
+            NULL for other kinds.'
         visitor_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party of the website visitor in a live-chat session, once identified. Id of a core.party row.
         visitor_name:
           type:
           - string
           - 'null'
-          description: Visitor name.
+          description: Name the visitor gave in a live-chat session when they are not a known party.
         last_message_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last message timestamp.
+          description: When the latest message was posted; kept current by comms.post_message, for sorting the conversation
+            list.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: kept with its history, hidden from the conversation list.'
           default: true
     CommsChannelMember:
       type: object
@@ -5029,12 +5057,12 @@ components:
           type: integer
           format: int64
           x-references: comms.channel
-          description: Id of a comms.channel row.
+          description: Channel the party belongs to. Id of a comms.channel row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The member: a user''s party, or an external visitor. Id of a core.party row.'
         role:
           type: string
           enum:
@@ -5045,23 +5073,24 @@ components:
           - operator
           - visitor
           - bot
-          description: Role.
+          description: owner = created the channel; admin = manages its members; member = takes part; guest = invited outsider;
+            operator / visitor = the two sides of a live chat; bot = scripted chatbot.
           default: member
         last_seen_message_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Last seen message id.
+          description: Latest message the member has read (comms.message id); the messages after it are unread.
         muted_until:
           type:
           - string
           - 'null'
           format: date-time
-          description: Muted until.
+          description: No notifications from this channel until then; NULL = not muted.
         pinned:
           type: boolean
-          description: Pinned.
+          description: Shown in the member's conversation list; false = hidden from it while staying a member.
           default: true
       x-access:
         domain: comms
@@ -5077,12 +5106,12 @@ components:
           type: integer
           format: int64
           x-references: comms.channel
-          description: Id of a comms.channel row.
+          description: Channel the party belongs to. Id of a comms.channel row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The member: a user''s party, or an external visitor. Id of a core.party row.'
         role:
           type: string
           enum:
@@ -5093,23 +5122,24 @@ components:
           - operator
           - visitor
           - bot
-          description: Role.
+          description: owner = created the channel; admin = manages its members; member = takes part; guest = invited outsider;
+            operator / visitor = the two sides of a live chat; bot = scripted chatbot.
           default: member
         last_seen_message_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Last seen message id.
+          description: Latest message the member has read (comms.message id); the messages after it are unread.
         muted_until:
           type:
           - string
           - 'null'
           format: date-time
-          description: Muted until.
+          description: No notifications from this channel until then; NULL = not muted.
         pinned:
           type: boolean
-          description: Pinned.
+          description: Shown in the member's conversation list; false = hidden from it while staying a member.
           default: true
     CommsChatbotStep:
       type: object
@@ -5150,10 +5180,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         script:
           type: string
-          description: Script.
+          description: Name of the bot script the step belongs to; steps with the same script run in sequence order.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Position of the step in its script: the lowest first.'
           default: 10
         kind:
           type: string
@@ -5166,14 +5196,17 @@ components:
           - forward_operator
           - create_lead
           - create_ticket
-          description: Variant of the record; see the allowed values.
+          description: text = the bot says message; question_selection = the visitor picks one of answers; question_email
+            / question_phone = asks for an address or number; free_input = any text; forward_operator = hands the chat to
+            a staff member; create_lead / create_ticket = turns the conversation into a CRM lead or a support ticket.
         message:
           type: string
-          description: Message.
+          description: What the bot says at this step.
         answers:
-          description: Answers.
+          description: For question_selection, the choices offered to the visitor (a list); empty for other kinds.
         only_if_answers:
-          description: Only if answers.
+          description: Run the step only when the visitor chose one of these answers at an earlier selection step; empty =
+            always.
       x-access:
         domain: comms
         read: read
@@ -5186,10 +5219,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         script:
           type: string
-          description: Script.
+          description: Name of the bot script the step belongs to; steps with the same script run in sequence order.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Position of the step in its script: the lowest first.'
           default: 10
         kind:
           type: string
@@ -5202,14 +5235,17 @@ components:
           - forward_operator
           - create_lead
           - create_ticket
-          description: Variant of the record; see the allowed values.
+          description: text = the bot says message; question_selection = the visitor picks one of answers; question_email
+            / question_phone = asks for an address or number; free_input = any text; forward_operator = hands the chat to
+            a staff member; create_lead / create_ticket = turns the conversation into a CRM lead or a support ticket.
         message:
           type: string
-          description: Message.
+          description: What the bot says at this step.
         answers:
-          description: Answers.
+          description: For question_selection, the choices offered to the visitor (a list); empty for other kinds.
         only_if_answers:
-          description: Only if answers.
+          description: Run the step only when the visitor chose one of these answers at an earlier selection step; empty =
+            always.
     CommsDelivery:
       type: object
       description: 'One recipient x transport of a message: the outbound queue and the per-recipient status / inbox. Workers
@@ -5254,7 +5290,7 @@ components:
           - 'null'
           format: int64
           x-references: comms.message
-          description: Id of a comms.message row.
+          description: Message being delivered to this recipient. Id of a comms.message row.
         channel:
           type: string
           enum:
@@ -5264,19 +5300,20 @@ components:
           - push
           - post
           - whatsapp
-          description: Channel.
+          description: 'Transport: inbox = in-app notification for staff (core.app_user.notification_channel); email; sms;
+            push = mobile notification; post = printed letter; whatsapp.'
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Recipient party; NULL for a bare address (a mailing proof). Id of a core.party row.
         address:
           type:
           - string
           - 'null'
-          description: Address.
+          description: E-mail address or phone number sent to; NULL = the party's primary address at send time.
         state:
           type: string
           enum:
@@ -5295,39 +5332,41 @@ components:
           type:
           - string
           - 'null'
-          description: Failure reason.
+          description: Why it bounced, failed or was cancelled, as reported by the provider or the worker (up to 500 characters).
         provider_ref:
           type:
           - string
           - 'null'
-          description: Provider ref.
+          description: Message id the e-mail or SMS provider returned when it accepted the delivery (comms.mail_result).
         server_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Server id.
+          description: Mail server or gateway account it goes out through (comms.mail_server, from the mailing); NULL = the
+            platform's default provider.
         scheduled_at:
           type: string
           format: date-time
-          description: When it is planned to happen.
+          description: 'Not before this time: the worker picks the delivery up once it is due (a scheduled mailing).'
         sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was sent.
+          description: When the provider accepted it.
         read_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Read timestamp.
+          description: When the recipient opened it (read in the inbox, or the e-mail open tracked); also marks a mailing
+            recipient as opened.
         cost:
           type:
           - number
           - 'null'
-          description: Cost.
+          description: Amount the provider charged for this delivery, for example an SMS; NULL = free or not reported.
       x-flags:
       - private
       x-access:
@@ -5346,7 +5385,7 @@ components:
           - 'null'
           format: int64
           x-references: comms.message
-          description: Id of a comms.message row.
+          description: Message being delivered to this recipient. Id of a comms.message row.
         channel:
           type: string
           enum:
@@ -5356,19 +5395,20 @@ components:
           - push
           - post
           - whatsapp
-          description: Channel.
+          description: 'Transport: inbox = in-app notification for staff (core.app_user.notification_channel); email; sms;
+            push = mobile notification; post = printed letter; whatsapp.'
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Recipient party; NULL for a bare address (a mailing proof). Id of a core.party row.
         address:
           type:
           - string
           - 'null'
-          description: Address.
+          description: E-mail address or phone number sent to; NULL = the party's primary address at send time.
         state:
           type: string
           enum:
@@ -5387,60 +5427,63 @@ components:
           type:
           - string
           - 'null'
-          description: Failure reason.
+          description: Why it bounced, failed or was cancelled, as reported by the provider or the worker (up to 500 characters).
         provider_ref:
           type:
           - string
           - 'null'
-          description: Provider ref.
+          description: Message id the e-mail or SMS provider returned when it accepted the delivery (comms.mail_result).
         server_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Server id.
+          description: Mail server or gateway account it goes out through (comms.mail_server, from the mailing); NULL = the
+            platform's default provider.
         scheduled_at:
           type: string
           format: date-time
-          description: When it is planned to happen.
+          description: 'Not before this time: the worker picks the delivery up once it is due (a scheduled mailing).'
         sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was sent.
+          description: When the provider accepted it.
         read_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Read timestamp.
+          description: When the recipient opened it (read in the inbox, or the e-mail open tracked); also marks a mailing
+            recipient as opened.
         cost:
           type:
           - number
           - 'null'
-          description: Cost.
+          description: Amount the provider charged for this delivery, for example an SMS; NULL = free or not reported.
     CommsFollower:
       type: object
       description: A party subscribed to the messages of a row.
       properties:
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row followed, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row followed.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The subscriber: a user''s party, or an external contact such as a customer following their order.
+            Authors and recipients of comms.post_message are added. Id of a core.party row.'
         topics:
           type: array
           items:
             type: string
-          description: Topics.
+          description: Kinds of message the party wants to be told about, comment by default.
       x-access:
         domain: comms
         read: read
@@ -5451,21 +5494,22 @@ components:
       properties:
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row followed, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row followed.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The subscriber: a user''s party, or an external contact such as a customer following their order.
+            Authors and recipients of comms.post_message are added. Id of a core.party row.'
         topics:
           type: array
           items:
             type: string
-          description: Topics.
+          description: Kinds of message the party wants to be told about, comment by default.
     CommsMailServer:
       type: object
       description: SMTP / IMAP / SMS gateway account.
@@ -5505,13 +5549,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown when choosing the account.
         direction:
           type: string
           enum:
           - outgoing
           - incoming
-          description: Direction.
+          description: outgoing = sends mail or SMS (smtp, api, sms_gateway); incoming = fetches mail into message threads
+            (imap, pop3).
         protocol:
           type: string
           enum:
@@ -5520,22 +5565,23 @@ components:
           - pop3
           - api
           - sms_gateway
-          description: Protocol.
+          description: smtp = outgoing e-mail; imap / pop3 = incoming mailbox; api = provider HTTP API; sms_gateway = SMS
+            provider.
         host:
           type:
           - string
           - 'null'
-          description: Host.
+          description: Host name of the server or API endpoint.
         port:
           type:
           - integer
           - 'null'
-          description: Port.
+          description: TCP port; NULL = the protocol's default.
         username:
           type:
           - string
           - 'null'
-          description: Username.
+          description: Login of the account; the password or token is in secret.
         secret:
           type:
           - string
@@ -5548,16 +5594,18 @@ components:
           - none
           - starttls
           - ssl
-          description: Encryption.
+          description: none = plain connection; starttls = upgraded to TLS after connecting (default); ssl = TLS from the
+            start.
           default: starttls
         sender_filter:
           type:
           - string
           - 'null'
-          description: Sender filter.
+          description: 'Outgoing: only used for messages whose From address matches it (an address or a domain); NULL = any
+            sender.'
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among the accounts of a direction: the lowest is tried first.'
           default: 10
         company_id:
           type:
@@ -5569,7 +5617,7 @@ components:
             kept by platform administrators. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = account kept but not used.
           default: true
       x-access:
         domain: comms
@@ -5583,13 +5631,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown when choosing the account.
         direction:
           type: string
           enum:
           - outgoing
           - incoming
-          description: Direction.
+          description: outgoing = sends mail or SMS (smtp, api, sms_gateway); incoming = fetches mail into message threads
+            (imap, pop3).
         protocol:
           type: string
           enum:
@@ -5598,22 +5647,23 @@ components:
           - pop3
           - api
           - sms_gateway
-          description: Protocol.
+          description: smtp = outgoing e-mail; imap / pop3 = incoming mailbox; api = provider HTTP API; sms_gateway = SMS
+            provider.
         host:
           type:
           - string
           - 'null'
-          description: Host.
+          description: Host name of the server or API endpoint.
         port:
           type:
           - integer
           - 'null'
-          description: Port.
+          description: TCP port; NULL = the protocol's default.
         username:
           type:
           - string
           - 'null'
-          description: Username.
+          description: Login of the account; the password or token is in secret.
         secret:
           type:
           - string
@@ -5626,16 +5676,18 @@ components:
           - none
           - starttls
           - ssl
-          description: Encryption.
+          description: none = plain connection; starttls = upgraded to TLS after connecting (default); ssl = TLS from the
+            start.
           default: starttls
         sender_filter:
           type:
           - string
           - 'null'
-          description: Sender filter.
+          description: 'Outgoing: only used for messages whose From address matches it (an address or a domain); NULL = any
+            sender.'
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among the accounts of a direction: the lowest is tried first.'
           default: 10
         company_id:
           type:
@@ -5647,7 +5699,7 @@ components:
             kept by platform administrators. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = account kept but not used.
           default: true
     CommsMessage:
       type: object
@@ -5689,18 +5741,18 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row the message is on, as schema.table; comms.channel for a chat message.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row (or channel) the message is on.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.message
-          description: Id of a comms.message row.
+          description: Message this one answers, for threaded replies; NULL = not a reply. Id of a comms.message row.
         kind:
           type: string
           enum:
@@ -5720,20 +5772,21 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party who wrote it; NULL for automatic messages, mailings and inbound e-mail from an unknown sender.
+            Id of a core.party row.
         author_email:
           type:
           - string
           - 'null'
-          description: Author email.
+          description: 'Sender address when the author is not a party: the From address of a mailing, or of an inbound e-mail.'
         subject:
           type:
           - string
           - 'null'
-          description: Subject.
+          description: Subject line of an e-mail or SMS; comments usually have none.
         body:
           type: string
-          description: Content.
+          description: Content, in the format named by body_format, placeholders already rendered.
           default: ''
         body_format:
           type: string
@@ -5741,12 +5794,13 @@ components:
           - html
           - markdown
           - text
-          description: Body format.
+          description: html = rich text (default); markdown; text = plain text. Tells heads and the mail worker how to render
+            body.
           default: html
         sent_at:
           type: string
           format: date-time
-          description: When it was sent.
+          description: When the message was posted; the thread is read in this order.
         external_id:
           type:
           - string
@@ -5756,7 +5810,7 @@ components:
           type:
           - string
           - 'null'
-          description: Reply to.
+          description: Reply-To address put on the outgoing e-mail when answers should go elsewhere than the sender.
         company_id:
           type:
           - integer
@@ -5766,21 +5820,21 @@ components:
           description: 'Company whose message it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
         reactions:
-          description: Reactions.
+          description: Emoji reactions to a chat message, with who reacted; empty object = none.
         pinned_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Pinned timestamp.
+          description: When it was pinned to the top of its channel; NULL = not pinned.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: For a message written ahead, when it is to be delivered; NULL = sent at once.
         poll:
-          description: Poll.
+          description: Poll attached to a chat message (question, options and votes); NULL = none.
       x-access:
         domain: comms
         read: read
@@ -5793,18 +5847,18 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row the message is on, as schema.table; comms.channel for a chat message.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row (or channel) the message is on.
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.message
-          description: Id of a comms.message row.
+          description: Message this one answers, for threaded replies; NULL = not a reply. Id of a comms.message row.
         kind:
           type: string
           enum:
@@ -5824,20 +5878,21 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Party who wrote it; NULL for automatic messages, mailings and inbound e-mail from an unknown sender.
+            Id of a core.party row.
         author_email:
           type:
           - string
           - 'null'
-          description: Author email.
+          description: 'Sender address when the author is not a party: the From address of a mailing, or of an inbound e-mail.'
         subject:
           type:
           - string
           - 'null'
-          description: Subject.
+          description: Subject line of an e-mail or SMS; comments usually have none.
         body:
           type: string
-          description: Content.
+          description: Content, in the format named by body_format, placeholders already rendered.
           default: ''
         body_format:
           type: string
@@ -5845,12 +5900,13 @@ components:
           - html
           - markdown
           - text
-          description: Body format.
+          description: html = rich text (default); markdown; text = plain text. Tells heads and the mail worker how to render
+            body.
           default: html
         sent_at:
           type: string
           format: date-time
-          description: When it was sent.
+          description: When the message was posted; the thread is read in this order.
         external_id:
           type:
           - string
@@ -5860,7 +5916,7 @@ components:
           type:
           - string
           - 'null'
-          description: Reply to.
+          description: Reply-To address put on the outgoing e-mail when answers should go elsewhere than the sender.
         company_id:
           type:
           - integer
@@ -5870,21 +5926,21 @@ components:
           description: 'Company whose message it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
         reactions:
-          description: Reactions.
+          description: Emoji reactions to a chat message, with who reacted; empty object = none.
         pinned_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Pinned timestamp.
+          description: When it was pinned to the top of its channel; NULL = not pinned.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: For a message written ahead, when it is to be delivered; NULL = sent at once.
         poll:
-          description: Poll.
+          description: Poll attached to a chat message (question, options and votes); NULL = none.
     CommsRating:
       type: object
       description: 'Customer satisfaction score (0-5) on any row: task, ticket, live chat, product review, course.'
@@ -5924,49 +5980,51 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row rated, as schema.table (project.task, catalog.product, comms.channel for a live chat).
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row rated.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Who gave the rating: the customer or reviewer. Id of a core.party row.'
         rated_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Person being rated when the score is about someone (the user who did the task); NULL = the row itself.
+            Id of a core.party row.
         score:
           type:
           - number
           - 'null'
-          description: Score.
+          description: Satisfaction from 0 to 5 (stars), decimals allowed; NULL = asked, not answered yet.
         feedback:
           type:
           - string
           - 'null'
-          description: Feedback.
+          description: Free-text comment left with the score.
         access_token:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret in the rating request link that lets the customer answer without signing in.
         answered_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Answered timestamp.
+          description: When the score was given; NULL = request sent, no answer yet. Only answered ratings count in a task's
+            average.
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: 'Shown publicly: a product review counts and appears on the shop only when published.'
           default: true
       x-access:
         domain: comms
@@ -5980,49 +6038,51 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Kind of row rated, as schema.table (project.task, catalog.product, comms.channel for a live chat).
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: Row rated.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Who gave the rating: the customer or reviewer. Id of a core.party row.'
         rated_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Person being rated when the score is about someone (the user who did the task); NULL = the row itself.
+            Id of a core.party row.
         score:
           type:
           - number
           - 'null'
-          description: Score.
+          description: Satisfaction from 0 to 5 (stars), decimals allowed; NULL = asked, not answered yet.
         feedback:
           type:
           - string
           - 'null'
-          description: Feedback.
+          description: Free-text comment left with the score.
         access_token:
           type:
           - string
           - 'null'
-          description: Secret token giving link-based access to this row.
+          description: Secret in the rating request link that lets the customer answer without signing in.
         answered_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Answered timestamp.
+          description: When the score was given; NULL = request sent, no answer yet. Only answered ratings count in a task's
+            average.
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: 'Shown publicly: a product review counts and appears on the shop only when published.'
           default: true
     CommsTemplate:
       type: object
@@ -6065,13 +6125,15 @@ components:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Stable key actions send the template by (sales.quotation, web.cart_reminder, an event's template_code);
+            one per company, and a shared template's code counts for everyone. NULL = chosen by hand only.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown when choosing a template.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table whose rows the template is rendered against, as schema.table; the placeholders are its column
+            names.
         channel:
           type: string
           enum:
@@ -6079,43 +6141,47 @@ components:
           - sms
           - push
           - post
-          description: Channel.
+          description: 'How the rendered message goes out: email (default); sms, to the party''s phone; push = mobile notification;
+            post = printed letter.'
           default: email
         subject:
           type:
           - string
           - 'null'
-          description: Subject.
+          description: Subject line with {{placeholders}}, for e-mail.
         body:
           type: string
-          description: Content.
+          description: Content with {{column}} placeholders filled from the row by comms.render; HTML for e-mail.
         email_from:
           type:
           - string
           - 'null'
-          description: Email from.
+          description: From address put on the e-mail; NULL = the mail server's default sender.
         reply_to:
           type:
           - string
           - 'null'
-          description: Reply to.
+          description: Reply-To address put on the e-mail; NULL = none.
         recipients:
           type:
           - string
           - 'null'
-          description: Recipients.
+          description: 'Column of the row that names the recipient party (party_id: the row''s customer or supplier), used
+            when the sender gives no parties.'
         report_template_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: core.report_template
-          description: Report template ids.
+          description: Printable documents (core.report_template) rendered from the row and attached to the message, such
+            as the quotation PDF.
         lang_expr:
           type:
           - string
           - 'null'
-          description: Lang expr.
+          description: How to find the recipient's language on the row (a column name such as lang), to pick the translation
+            of subject and body from core.translation; NULL = the default language.
         company_id:
           type:
           - integer
@@ -6138,13 +6204,15 @@ components:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Stable key actions send the template by (sales.quotation, web.cart_reminder, an event's template_code);
+            one per company, and a shared template's code counts for everyone. NULL = chosen by hand only.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown when choosing a template.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table whose rows the template is rendered against, as schema.table; the placeholders are its column
+            names.
         channel:
           type: string
           enum:
@@ -6152,43 +6220,47 @@ components:
           - sms
           - push
           - post
-          description: Channel.
+          description: 'How the rendered message goes out: email (default); sms, to the party''s phone; push = mobile notification;
+            post = printed letter.'
           default: email
         subject:
           type:
           - string
           - 'null'
-          description: Subject.
+          description: Subject line with {{placeholders}}, for e-mail.
         body:
           type: string
-          description: Content.
+          description: Content with {{column}} placeholders filled from the row by comms.render; HTML for e-mail.
         email_from:
           type:
           - string
           - 'null'
-          description: Email from.
+          description: From address put on the e-mail; NULL = the mail server's default sender.
         reply_to:
           type:
           - string
           - 'null'
-          description: Reply to.
+          description: Reply-To address put on the e-mail; NULL = none.
         recipients:
           type:
           - string
           - 'null'
-          description: Recipients.
+          description: 'Column of the row that names the recipient party (party_id: the row''s customer or supplier), used
+            when the sender gives no parties.'
         report_template_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: core.report_template
-          description: Report template ids.
+          description: Printable documents (core.report_template) rendered from the row and attached to the message, such
+            as the quotation PDF.
         lang_expr:
           type:
           - string
           - 'null'
-          description: Lang expr.
+          description: How to find the recipient's language on the row (a column name such as lang), to pick the translation
+            of subject and body from core.translation; NULL = the default language.
         company_id:
           type:
           - integer

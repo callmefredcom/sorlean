@@ -20,6 +20,18 @@ create table web.site (
   active     boolean not null default true
 );
 comment on table web.site is 'A public website of a company. theme = colours, fonts, header/footer; settings = e-commerce checkout options, social links, analytics, cookie bar. owner_id is the default salesperson for online orders.';
+comment on column web.site.company_id is 'Company that runs the site; its pages, visitors, carts and enquiries belong to it.';
+comment on column web.site.name is 'Name of the website, shown in its header and page titles.';
+comment on column web.site.domain is 'Public host name of the site, unique across sites; the storefront serving it is pointed at this address.';
+comment on column web.site.default_lang is 'Language of the pages that have no lang, as a code (en, fr).';
+comment on column web.site.languages is 'Language codes the site is offered in; a page can have one translation per code.';
+comment on column web.site.price_list_ids is 'Price lists shoppers can buy at, in preference order; the first one prices new carts.';
+comment on column web.site.team_id is 'Sales team that online orders and website enquiries are assigned to.';
+comment on column web.site.owner_id is 'Default salesperson of online orders and website enquiries.';
+comment on column web.site.warehouse_id is 'Warehouse online orders are delivered from.';
+comment on column web.site.theme is 'Look of the site: primary and accent colours, font, header style and footer columns (keys primary, accent, font, header, footer).';
+comment on column web.site.settings is 'Site options: checkout (guest, steps), cookie_bar, social (network: address), analytics, contact_email (else the company''s), opening_hours (lines shown on the contact page).';
+comment on column web.site.active is 'An inactive site is not served: visits, carts and pages are refused for it.';
 alter table comms.channel add foreign key (livechat_site_id) references web.site on delete set null;
 
 create table web.page (
@@ -48,6 +60,17 @@ comment on column web.page.published_version_id is 'The frozen version visitors 
 comment on column web.page.lang is 'Locale of this page, e.g. fr; NULL = the site''s default language.';
 comment on column web.page.password_hash is 'crypt() hash of the password of a page with visibility password; never returned by the API.';
 comment on column web.page.company_id is 'Company of the page''s site (server set): the page is seen within that company only.';
+comment on column web.page.site_id is 'Site the page belongs to; deleted with it.';
+comment on column web.page.kind is '''page'' = a page visitors open at its url; ''layout'' = the frame around pages ({{menu}}, {{content}}); ''snippet'' = a reusable block; ''template'' = a starting point for new pages; ''redirect_target'' = exists only as the destination of a redirect.';
+comment on column web.page.url is 'Path of the page on the site (/about), unique per site and language; layouts and blocks use an internal path (_layout/default).';
+comment on column web.page.name is 'Title of the page, shown in the editor and as the page heading.';
+comment on column web.page.content is 'HTML draft the editors work on, with placeholders the site fills ({{contact_form}}, {{shop_products}}, {{menu}}); visitors see the published version, never this.';
+comment on column web.page.seo is 'Search and sharing data: title, description, keywords, og_image (address of the share image).';
+comment on column web.page.visibility is 'Who may open the live page: ''public'' = everyone; ''signed_in'' = signed-in visitors; ''password'' = visitors who enter the page''s password; ''restricted'' = a chosen group only. The storefront serves public pages only.';
+comment on column web.page.publish_at is 'When the published version goes live, for scheduled publishing (web.page_publish); NULL = at once. Visitors see nothing of the page before then.';
+comment on column web.page.is_homepage is 'Whether this is the site''s home page, served at its root.';
+comment on column web.page.parent_id is 'Page this one sits under in the site tree (breadcrumbs, child pages); NULL = top level.';
+comment on column web.page.translation_of_id is 'For a translated page: the original it translates, so the locales of one page stay together; NULL = the original.';
 
 create table web.page_version (
   like core._base including all,
@@ -60,6 +83,12 @@ create table web.page_version (
   unique (page_id, number)
 );
 comment on table web.page_version is 'Content history of a page: one frozen snapshot per publish or explicit save, so any published state can be inspected and restored (web.page_restore).';
+comment on column web.page_version.page_id is 'Page the snapshot belongs to; deleted with it.';
+comment on column web.page_version.number is 'Version number, 1 for the first publish and counting up per page.';
+comment on column web.page_version.content is 'Frozen HTML of the page as published; what visitors see while this is the page''s published version.';
+comment on column web.page_version.seo is 'Frozen search and sharing data of this version.';
+comment on column web.page_version.name is 'Title of the page when it was frozen.';
+comment on column web.page_version.note is 'Editor''s note on what this publish changed.';
 alter table web.page add foreign key (published_version_id) references web.page_version on delete set null;
 
 create table web.menu (
@@ -74,6 +103,14 @@ create table web.menu (
   mega_content text
 );
 comment on table web.menu is 'Navigation menu entry of a site.';
+comment on column web.menu.site_id is 'Site whose navigation the entry is in.';
+comment on column web.menu.parent_id is 'Entry this one drops down from; NULL = top-level entry.';
+comment on column web.menu.name is 'Label shown in the navigation.';
+comment on column web.menu.url is 'Address the entry links to (a path or an external address); NULL = the page''s url.';
+comment on column web.menu.page_id is 'Page the entry opens; its url is used when url is NULL.';
+comment on column web.menu.sequence is 'Order among the entries of the same level (lowest first).';
+comment on column web.menu.new_window is 'Whether the link opens in a new browser tab.';
+comment on column web.menu.mega_content is 'HTML of a mega-menu panel shown under the entry instead of a plain list of children; NULL = plain menu.';
 
 create table web.redirect (
   like core._base including all,
@@ -84,6 +121,11 @@ create table web.redirect (
   active   boolean not null default true
 );
 comment on table web.redirect is 'URL rewrite / redirect rule.';
+comment on column web.redirect.site_id is 'Site the rule applies to; NULL = every site of the company.';
+comment on column web.redirect.url_from is 'Path the visitor requests (/catalogue).';
+comment on column web.redirect.url_to is 'Path or address the visitor is sent to; NULL for a 404 rule.';
+comment on column web.redirect.code is 'HTTP answer: 301 = moved permanently; 302 = temporary redirect; 308 = permanent redirect that keeps the request method; 404 = the old address is gone.';
+comment on column web.redirect.active is 'Whether the rule is applied; an inactive rule is kept for later.';
 
 create table web.visitor (
   like core._base including all,
@@ -101,6 +143,14 @@ create table web.visitor (
 comment on table web.visitor is 'An anonymous or identified browser visiting a site (tracked with consent).';
 comment on column web.visitor.token is 'Secret the visitor''s browser keeps: it proves the cart and the visits are theirs; never returned by the API.';
 comment on column web.visitor.company_id is 'Company of the visitor''s site (server set): the visitor is seen within that company only.';
+comment on column web.visitor.site_id is 'Site the browser visits; a visitor is tracked per site.';
+comment on column web.visitor.party_id is 'Person the visitor turned out to be: the signed-in customer, or the one who checked a cart out; NULL = anonymous.';
+comment on column web.visitor.country_id is 'Country the visitor browses from, when known.';
+comment on column web.visitor.lang is 'Language the visitor browses in, as a code (fr), from the last recorded view.';
+comment on column web.visitor.tz is 'Time zone of the visitor''s browser (an IANA name such as Europe/Brussels), when the head reports it.';
+comment on column web.visitor.first_seen_at is 'First recorded page view.';
+comment on column web.visitor.last_seen_at is 'Most recent page view.';
+comment on column web.visitor.visit_count is 'Number of visits: one more each time the visitor comes back after 30 idle minutes.';
 
 create function web.site_company() returns trigger language plpgsql as $$
 begin
@@ -121,6 +171,12 @@ create table web.page_view (
   referrer   text
 );
 comment on table web.page_view is 'A page or product viewed by a visitor.';
+comment on column web.page_view.visitor_id is 'Browser that viewed the page; deleted with it.';
+comment on column web.page_view.viewed_at is 'When the page was viewed.';
+comment on column web.page_view.url is 'Path viewed, as the browser requested it (1 to 2000 characters).';
+comment on column web.page_view.page_id is 'Website page viewed, when the address is one of the site''s pages.';
+comment on column web.page_view.product_id is 'Product whose shop page was viewed.';
+comment on column web.page_view.referrer is 'Address of the page the visitor came from (search engine, social network); NULL = typed in or unknown.';
 create index on web.page_view (visitor_id, viewed_at desc);
 
 -- e-commerce ------------------------------------------------------------
@@ -133,6 +189,11 @@ create table web.shop_category (
   sequence  int not null default 10
 );
 comment on table web.shop_category is 'Category of the online shop (independent of the internal product category).';
+comment on column web.shop_category.site_id is 'Site whose shop the category is in.';
+comment on column web.shop_category.parent_id is 'Parent category in the shop''s tree; NULL = top level.';
+comment on column web.shop_category.name is 'Category name shown to shoppers.';
+comment on column web.shop_category.description is 'Introduction shown at the top of the category page.';
+comment on column web.shop_category.sequence is 'Order among the categories of the same level (lowest first).';
 
 create table web.shop_category_product (
   category_id bigint not null references web.shop_category on delete cascade,
@@ -140,6 +201,8 @@ create table web.shop_category_product (
   primary key (category_id, product_id)
 );
 comment on table web.shop_category_product is 'Products shown in a shop category.';
+comment on column web.shop_category_product.category_id is 'Shop category the product is listed in.';
+comment on column web.shop_category_product.product_id is 'Product listed; shoppers see it only while it is published and sellable.';
 
 create table web.wishlist (
   like core._base including all,
@@ -151,12 +214,19 @@ create table web.wishlist (
   check (num_nonnulls(party_id, visitor_id) >= 1)
 );
 comment on table web.wishlist is 'Product a customer saved for later, optionally asking to be told when it is back in stock.';
+comment on column web.wishlist.party_id is 'Customer who saved the product; NULL for a shopper who is not signed in (then visitor_id is set).';
+comment on column web.wishlist.visitor_id is 'Browser that saved the product, for shoppers not signed in; at least one of party_id and visitor_id is set.';
+comment on column web.wishlist.variant_id is 'Product variant saved for later.';
+comment on column web.wishlist.site_id is 'Shop the product was saved on.';
+comment on column web.wishlist.notify_back_in_stock is 'Whether the customer asked to be told when the variant is available again.';
 
 alter table sales.sales_order
   add column site_id bigint references web.site,
   add column visitor_id bigint references web.visitor on delete set null,
   add column cart_reminder_sent_at timestamptz;
 comment on column sales.sales_order.site_id is 'Website the order was placed on; a draft order with site_id is a shopping cart.';
+comment on column sales.sales_order.visitor_id is 'Anonymous web visitor whose shopping cart this draft order is; the cart is theirs by visitor token until web.cart_checkout identifies the customer.';
+comment on column sales.sales_order.cart_reminder_sent_at is 'When the abandoned-cart reminder e-mail was queued (web.cart_remind); NULL = not sent. Each cart gets one reminder.';
 
 -- blog --------------------------------------------------------------------
 create table web.blog (
@@ -167,6 +237,10 @@ create table web.blog (
   active   boolean not null default true
 );
 comment on table web.blog is 'A blog of a site.';
+comment on column web.blog.site_id is 'Site the blog is published on.';
+comment on column web.blog.name is 'Name of the blog.';
+comment on column web.blog.subtitle is 'Tagline shown under the blog name.';
+comment on column web.blog.active is 'An inactive blog and its posts are no longer shown to visitors.';
 
 create table web.blog_post (
   like core._base including all,
@@ -183,6 +257,17 @@ create table web.blog_post (
   views     int not null default 0
 );
 comment on table web.blog_post is 'A blog article. Tags via core.tag (scope web.blog_post); comments are comms.message rows.';
+comment on column web.blog_post.blog_id is 'Blog the article is in; deleted with it.';
+comment on column web.blog_post.author_id is 'Person shown as the author.';
+comment on column web.blog_post.title is 'Headline of the article.';
+comment on column web.blog_post.subtitle is 'Secondary headline under the title.';
+comment on column web.blog_post.teaser is 'Short summary shown in the post list and the feed.';
+comment on column web.blog_post.content is 'HTML body of the article.';
+comment on column web.blog_post.cover is 'Cover image shown above the article and in lists, as {url, alt}; {} = none.';
+comment on column web.blog_post.seo is 'Search and sharing data of the post: title, description, og_image.';
+comment on column web.blog_post.is_published is 'Whether visitors can read the post; the editor publishes and unpublishes a post in one click.';
+comment on column web.blog_post.published_at is 'When the post goes live; a published post is shown only once this time has passed. NULL = as soon as it is published.';
+comment on column web.blog_post.views is 'Number of times the post was read.';
 
 -- forum -------------------------------------------------------------------
 create table web.forum (
@@ -196,6 +281,13 @@ create table web.forum (
   active   boolean not null default true
 );
 comment on table web.forum is 'Community Q&A or discussion board. karma_rules = karma needed for each action and karma gained/lost by authors.';
+comment on column web.forum.site_id is 'Site the forum is part of.';
+comment on column web.forum.name is 'Name of the forum.';
+comment on column web.forum.mode is '''questions'' = Q&A: answers are voted on and one can be accepted; ''discussions'' = threads of replies in order.';
+comment on column web.forum.description is 'Introduction shown on the forum page.';
+comment on column web.forum.visibility is 'Who may read it: ''public'' = everyone; ''signed_in'' = signed-in users; ''private'' = members given access only.';
+comment on column web.forum.karma_rules is 'Karma needed for each action (ask, answer, upvote, downvote, comment, edit_others, close_others, moderate) and what authors gain or lose (gain_upvote, gain_accept, loss_downvote). Enforced by the database; staff with web write access are exempt.';
+comment on column web.forum.active is 'An inactive forum is closed to reading and posting but kept.';
 
 create table web.forum_post (
   like core._base including all,
@@ -214,6 +306,14 @@ create table web.forum_post (
 comment on table web.forum_post is 'Question (parent_id NULL) or answer in a forum. Comments are comms.message rows; tags via core.tag (scope web.forum_post).';
 comment on column web.forum_post.vote_score is 'Sum of votes (server computed).';
 comment on column web.forum_post.state is '[action-only] active | pending | closed | offensive | flagged — changed by web.forum_post_moderate.';
+comment on column web.forum_post.forum_id is 'Forum the post is in; deleted with it.';
+comment on column web.forum_post.parent_id is 'For an answer: the question it answers; NULL = a question, which then needs a title.';
+comment on column web.forum_post.author_id is 'User who wrote it; needs the forum''s ask or answer karma unless they are staff.';
+comment on column web.forum_post.title is 'Title of a question; NULL for an answer.';
+comment on column web.forum_post.content is 'Text of the question or answer.';
+comment on column web.forum_post.is_accepted is 'Whether the question''s author (or a moderator) marked this answer as the accepted one (web.forum_accept_answer); one per question.';
+comment on column web.forum_post.views is 'Number of times the question was opened.';
+comment on column web.forum_post.closed_reason is 'Why a moderator closed the post or marked it offensive (web.forum_post_moderate); NULL otherwise.';
 
 create table web.forum_vote (
   post_id bigint not null references web.forum_post on delete cascade,
@@ -222,6 +322,9 @@ create table web.forum_vote (
   primary key (post_id, user_id)
 );
 comment on table web.forum_vote is 'A user''s up or down vote on a post.';
+comment on column web.forum_vote.post_id is 'Post voted on.';
+comment on column web.forum_vote.user_id is 'User who voted; one vote per user and post.';
+comment on column web.forum_vote.vote is '1 = up, -1 = down. Cast through web.forum_vote, which also moves the author''s karma.';
 
 -- e-learning -------------------------------------------------------------
 create table web.course (
@@ -239,6 +342,17 @@ create table web.course (
   active   boolean not null default true
 );
 comment on table web.course is 'An e-learning course (or documentation space). Paid courses are sold through product_id.';
+comment on column web.course.site_id is 'Site the course is offered on.';
+comment on column web.course.name is 'Title of the course.';
+comment on column web.course.description is 'What the course covers, shown on its page.';
+comment on column web.course.kind is '''training'' = lessons followed in order, with progress and quizzes; ''documentation'' = a knowledge space browsed freely.';
+comment on column web.course.enrollment is 'How learners get in: ''public'' = anyone enrols themselves; ''invite'' = staff enrol or invite them; ''payment'' = bought as product_id, enrolled when the order is confirmed.';
+comment on column web.course.visibility is 'Who sees the course: ''public'' = everyone; ''signed_in'' = signed-in visitors; ''members'' = enrolled learners only.';
+comment on column web.course.product_id is 'Product that sells access to a paid course; confirming an order line of it enrols the buyer.';
+comment on column web.course.owner_id is 'Person responsible for the course (its trainer).';
+comment on column web.course.karma_on_completion is 'Karma points a learner earns on completing every published lesson of the course.';
+comment on column web.course.is_published is 'Whether the course is shown on the site; an unpublished course is still being prepared.';
+comment on column web.course.active is 'An inactive course cannot be enrolled in; it is kept with its enrolments.';
 
 create table web.course_content (
   like core._base including all,
@@ -259,6 +373,17 @@ create table web.course_content (
 comment on table web.course_content is 'A lesson of a course. quiz = [{question, answers:[{text, correct, comment}]}]; quiz_karma = karma for passing at attempt 1, 2, 3, later.';
 comment on column web.course_content.is_preview is 'Visible to visitors who have not enrolled. [label: Free preview]';
 comment on column web.course_content.is_section is 'Not a lesson: a heading grouping the lessons after it. [label: Section heading]';
+comment on column web.course_content.course_id is 'Course the lesson belongs to; deleted with it.';
+comment on column web.course_content.name is 'Title of the lesson or section heading.';
+comment on column web.course_content.sequence is 'Order within the course (lowest first).';
+comment on column web.course_content.kind is 'What the lesson is: ''article'' (its body), ''video'' or ''link'' (its url), ''document'', ''infographic'' or ''slides'' (an attachment or url), ''quiz'' (its quiz).';
+comment on column web.course_content.body is 'HTML text of an article lesson.';
+comment on column web.course_content.url is 'Address of an external video, page or document.';
+comment on column web.course_content.attachment_id is 'Uploaded file of a document, infographic or slides lesson.';
+comment on column web.course_content.duration_minutes is 'Time the lesson takes, in minutes, shown to learners.';
+comment on column web.course_content.quiz is 'Questions of a quiz lesson: a list of {question, answers}, each answer {text, correct, comment}; passing needs every question answered right.';
+comment on column web.course_content.quiz_karma is 'Karma earned for passing the quiz at the first, second, third and any later attempt (default 10, 7, 5, 3).';
+comment on column web.course_content.is_published is 'Whether learners see the lesson; only published lessons count towards completion.';
 
 create table web.enrollment (
   like core._base including all,
@@ -272,6 +397,11 @@ create table web.enrollment (
 );
 comment on table web.enrollment is 'A learner''s membership and progress in a course.';
 comment on column web.enrollment.completion_percent is 'Share of published lessons completed (server computed).';
+comment on column web.enrollment.course_id is 'Course enrolled in; deleted with it.';
+comment on column web.enrollment.party_id is 'Learner; one enrolment per course and learner.';
+comment on column web.enrollment.status is '''invited'' = asked to join, not yet in; ''joined'' = enrolled, nothing completed; ''ongoing'' = some lessons completed; ''completed'' = every published lesson done. Moved along by web.content_complete.';
+comment on column web.enrollment.completed_at is 'When the last lesson was completed; NULL until then.';
+comment on column web.enrollment.sales_order_line_id is 'Order line that bought a paid course; NULL for free or invited enrolments.';
 
 create table web.content_progress (
   content_id bigint not null references web.course_content on delete cascade,
@@ -282,6 +412,11 @@ create table web.content_progress (
   primary key (content_id, party_id)
 );
 comment on table web.content_progress is 'A learner''s progress on one lesson.';
+comment on column web.content_progress.content_id is 'Lesson the progress is on.';
+comment on column web.content_progress.party_id is 'Learner.';
+comment on column web.content_progress.completed_at is 'When the learner completed the lesson (passed its quiz); NULL = not yet.';
+comment on column web.content_progress.quiz_attempts is 'Number of quiz attempts made before passing; decides the karma earned.';
+comment on column web.content_progress.vote is 'Learner''s rating of the lesson: 1 = useful, -1 = not; NULL = no vote.';
 alter table hr.resume_line add foreign key (course_id) references web.course on delete set null;
 
 -- surveys ------------------------------------------------------------------
@@ -305,6 +440,20 @@ create table web.survey (
 );
 comment on table web.survey is 'Questionnaire: survey, scored assessment / certification or live quiz.';
 comment on column web.survey.access_token is 'Secret of the link of a survey with access token; never returned by the API (web.survey_link gives it to those who may change the survey).';
+comment on column web.survey.title is 'Title shown to participants.';
+comment on column web.survey.kind is '''survey'' = opinions, not scored; ''assessment'' = scored, with a pass mark and optionally a certificate; ''live_session'' = a quiz answered together, question by question; ''custom'' = any other use.';
+comment on column web.survey.description is 'Introduction shown before the questions.';
+comment on column web.survey.access is '''public'' = anyone who reaches the survey may answer; ''token'' = only those who hold the link that carries the survey''s access token (web.survey_link) or an invitation (web.survey_invite).';
+comment on column web.survey.requires_login is 'Whether participants must be signed in to answer, so that responses are tied to their party.';
+comment on column web.survey.scoring is '''none'' = answers are not scored; ''with_answers'' = scored and the correct answers are shown afterwards; ''without_answers'' = scored, only the result is shown.';
+comment on column web.survey.pass_percent is 'Minimum score to pass a scored survey, in percent (0-100).';
+comment on column web.survey.time_limit_minutes is 'Time allowed from starting to submitting, in minutes; a later submission is refused. NULL = no limit.';
+comment on column web.survey.attempts_limit is 'Maximum number of responses one participant may submit; NULL = unlimited.';
+comment on column web.survey.is_certification is 'Whether passing earns the participant a certificate.';
+comment on column web.survey.certification_template is 'Code of the document template the certificate is printed with (certificate-default); NULL = the standard one.';
+comment on column web.survey.owner_id is 'User responsible for the survey; the one who created it by default.';
+comment on column web.survey.company_id is 'Company the survey belongs to; NULL = shared by every company.';
+comment on column web.survey.active is 'An inactive survey takes no more responses; it is kept with its results.';
 
 create table web.survey_question (
   like core._base including all,
@@ -323,6 +472,17 @@ create table web.survey_question (
 );
 comment on table web.survey_question is 'Question (or page break) of a survey. options = [{key, label, score, correct}] for choice questions; show_if = {question_id, option_key} for conditional display.';
 comment on column web.survey_question.is_page is 'Not a question: starts a new page of the survey. [label: Page break]';
+comment on column web.survey_question.survey_id is 'Survey the question is in; deleted with it.';
+comment on column web.survey_question.sequence is 'Order in the survey (lowest first).';
+comment on column web.survey_question.title is 'The question as it is asked.';
+comment on column web.survey_question.description is 'Help text shown under the question.';
+comment on column web.survey_question.kind is 'Type of answer: ''text'' (one line), ''long_text'', ''number'', ''date'', ''datetime'', ''single_choice'' (one option), ''multiple_choice'' (several options), ''matrix'' (one option per row), ''scale'' (a rating).';
+comment on column web.survey_question.options is 'Choices of a choice, matrix or scale question: a list of {key, label, score, correct}; score counts towards a scored survey when the option is chosen.';
+comment on column web.survey_question.matrix_rows is 'Rows of a matrix question, a list of {key, label}, each answered with one of the options.';
+comment on column web.survey_question.is_required is 'Whether an answer is needed to submit (unless show_if hides the question).';
+comment on column web.survey_question.correct_answer is 'Expected answer of a scored text, number or date question, compared ignoring case and surrounding spaces; NULL = not scored.';
+comment on column web.survey_question.score is 'Points a correct answer to a non-choice question earns in a scored survey; choice questions score through their options.';
+comment on column web.survey_question.show_if is 'Condition to show the question: {question_id, option_key} = only when that option was chosen in that earlier question; NULL = always shown.';
 
 create table web.survey_response (
   like core._base including all,
@@ -342,6 +502,16 @@ create table web.survey_response (
 comment on table web.survey_response is 'One participant''s answers: answers = {"<question_id>": value | [option keys] | {row: option}}. Scored on submission. entity links the response to e.g. an applicant or an event registration.';
 comment on column web.survey_response.state is '[action-only] new -> in_progress -> done (web.survey_submit).';
 comment on column web.survey_response.token is 'Secret the participant answers with (web.survey_submit); never returned by the API (web.survey_invite returns it once).';
+comment on column web.survey_response.survey_id is 'Survey answered; deleted with it.';
+comment on column web.survey_response.party_id is 'Participant, when known (the invited party or the signed-in user); NULL = anonymous.';
+comment on column web.survey_response.email is 'E-mail address the invitation was sent to.';
+comment on column web.survey_response.answers is 'Answers by question id: a value, a list of option keys, or {row: option} for a matrix. Set on submission.';
+comment on column web.survey_response.score_percent is 'Score as a percentage of the points available, for scored surveys; set on submission. NULL = not scored.';
+comment on column web.survey_response.passed is 'Whether the score reached the survey''s pass_percent; NULL for unscored surveys or before submission.';
+comment on column web.survey_response.started_at is 'When the participant started answering; the time limit counts from here.';
+comment on column web.survey_response.ended_at is 'When the answers were submitted.';
+comment on column web.survey_response.entity is 'Table of the record the response is attached to (hr.applicant, marketing.event_registration); NULL = none.';
+comment on column web.survey_response.entity_id is 'Row of that table.';
 
 create view web.survey_answer with (security_invoker = true) as
   select r.id as response_id, r.survey_id, q.id as question_id, q.title as question, q.kind, r.party_id, a.value as answer
@@ -362,6 +532,12 @@ create table web.badge (
   active   boolean not null default true
 );
 comment on table web.badge is 'Recognition badge users can earn or be granted.';
+comment on column web.badge.name is 'Name of the badge.';
+comment on column web.badge.description is 'What the badge recognises.';
+comment on column web.badge.level is 'Rank of the badge: ''bronze'', ''silver'' or ''gold''; NULL = unranked.';
+comment on column web.badge.grantable_by is 'Who may award it: ''everyone'' = any user; ''managers'' = users with web write access; ''nobody'' = only earned through challenges.';
+comment on column web.badge.monthly_limit is 'How many times one user may award this badge per month; NULL = no limit.';
+comment on column web.badge.active is 'An inactive badge can no longer be awarded; past awards stay.';
 
 create table web.badge_award (
   like core._base including all,
@@ -371,6 +547,10 @@ create table web.badge_award (
   comment   text
 );
 comment on table web.badge_award is 'A badge given to a user.';
+comment on column web.badge_award.badge_id is 'Badge given; the award goes with it.';
+comment on column web.badge_award.user_id is 'User who received the badge.';
+comment on column web.badge_award.sender_id is 'User who awarded it (the current user by default); NULL when it was won through a challenge.';
+comment on column web.badge_award.comment is 'Why the badge was given, shown with the award.';
 
 create table web.karma_log (
   id       bigint generated always as identity primary key,
@@ -382,6 +562,12 @@ create table web.karma_log (
   entity_id bigint
 );
 comment on table web.karma_log is 'Ledger of karma points gained or lost by a user; a user''s karma is the sum (view web.user_karma). Ranks are core.lookup rows (scope web.karma_rank, extra.min_karma).';
+comment on column web.karma_log.user_id is 'User whose karma changed.';
+comment on column web.karma_log.at is 'When the points were gained or lost.';
+comment on column web.karma_log.delta is 'Points gained (positive) or lost (negative).';
+comment on column web.karma_log.reason is 'What earned or cost the points (forum vote, answer accepted, e-learning).';
+comment on column web.karma_log.entity is 'Table of the record that caused it (web.forum_post, web.course_content); NULL = none.';
+comment on column web.karma_log.entity_id is 'Row of that table.';
 create index on web.karma_log (user_id);
 
 create view web.user_karma with (security_invoker = true) as
@@ -400,6 +586,14 @@ create table web.challenge (
   owner_id bigint references core.app_user
 );
 comment on table web.challenge is 'Set of measurable goals for a group of users over a period. goals = [{key, label, query, target, higher_is_better}].';
+comment on column web.challenge.name is 'Name of the challenge.';
+comment on column web.challenge.period is 'How often the goals start over: ''once'' = one goal over the whole validity; ''daily'', ''weekly'', ''monthly'', ''yearly'' = a new goal each period.';
+comment on column web.challenge.valid is 'Dates the challenge runs between; open-ended by default.';
+comment on column web.challenge.state is '''draft'' = being set up, no goals yet; ''in_progress'' = goals exist and are measured; ''done'' = over, rewards given.';
+comment on column web.challenge.user_ids is 'Users taking part; each gets one goal per goal definition and period.';
+comment on column web.challenge.goals is 'Goal definitions, a list of {key, label, query, target, higher_is_better}: query is SQL returning the user''s figure (:user = their id), target the value to reach.';
+comment on column web.challenge.reward_badge_id is 'Badge awarded to the users who reach every goal.';
+comment on column web.challenge.owner_id is 'User running the challenge.';
 
 create table web.goal (
   like core._base including all,
@@ -412,6 +606,13 @@ create table web.goal (
   state     text not null default 'in_progress' check (state in ('in_progress','reached','failed','cancelled'))
 );
 comment on table web.goal is 'One user''s progress towards one goal of a challenge for one period.';
+comment on column web.goal.challenge_id is 'Challenge the goal belongs to; deleted with it.';
+comment on column web.goal.user_id is 'User the goal is measured for.';
+comment on column web.goal.goal_key is 'Key of the goal definition in the challenge''s goals.';
+comment on column web.goal.period is 'Dates this goal is measured between (one goal per challenge period).';
+comment on column web.goal.target is 'Value to reach, from the goal definition.';
+comment on column web.goal.current is 'Latest measured value of the goal''s query for the user.';
+comment on column web.goal.state is '''in_progress'' = being measured; ''reached'' = target met; ''failed'' = period over without reaching it; ''cancelled'' = dropped.';
 
 -- =====================================================================
 create function web.add_karma(p_user_id bigint, p_delta int, p_reason text, p_entity text default null, p_entity_id bigint default null)

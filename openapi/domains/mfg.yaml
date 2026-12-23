@@ -5255,59 +5255,65 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose bill of materials it is; NULL = usable by every company. Id of a core.company row.
         product_id:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the bill of materials makes. Id of a catalog.product row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant it makes; NULL = every variant of the product (a variant-specific bill is preferred when one
+            exists). Id of a catalog.variant row.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Reference of the bill of materials, e.g. BOM-BOOTH; NULL = none.
         type:
           type: string
           enum:
           - manufacture
           - kit
           - subcontract
-          description: Type; see the allowed values.
+          description: manufacture = made in-house by a production order; kit = never stocked, sold and delivered as its components;
+            subcontract = made by a vendor from components we supply.
           default: manufacture
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity of the product one batch of the bill produces, in unit_id; component quantities are per this
+            batch.
           default: 1
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity. Id of a core.unit row.
         consumption:
           type: string
           enum:
           - strict
           - warning
           - flexible
-          description: Consumption.
+          description: 'How far the components actually consumed may differ from the bill: strict = not at all; warning =
+            allowed with a warning; flexible = freely. Not enforced by the production actions yet.'
           default: warning
         ready_when:
           type: string
           enum:
           - all_available
           - first_operation
-          description: Ready when.
+          description: 'When the work orders may start: all_available = once every component is reserved; first_operation
+            = once the first operation''s components are. Not applied by the production actions yet.'
           default: all_available
         lead_days:
           type: number
-          description: Lead days.
+          description: 'Manufacturing lead time in days: a production order created by replenishment is planned to start this
+            many days before the need.'
           default: 0
         subcontractor_ids:
           type: array
@@ -5318,11 +5324,11 @@ components:
           description: Suppliers who may make the product under this bill of materials.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among the product''s bills of materials: the lowest is picked when none is given.'
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: no longer picked for production, kept for history.'
           default: true
       x-access:
         domain: mfg
@@ -5369,24 +5375,25 @@ components:
           type: integer
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials producing the by-product. Id of a mfg.bom row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: By-product variant received when the order is completed. Id of a catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity produced per batch of the bill (mfg.bom.quantity), in unit_id.
           default: 1
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity. Id of a core.unit row.
         cost_share_percent:
           type: number
-          description: Cost share percent.
+          description: Share of the actual production cost booked on the by-product, 0-100; the finished product takes the
+            rest.
           default: 0
       x-access:
         domain: mfg
@@ -5402,24 +5409,25 @@ components:
           type: integer
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials producing the by-product. Id of a mfg.bom row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: By-product variant received when the order is completed. Id of a catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity produced per batch of the bill (mfg.bom.quantity), in unit_id.
           default: 1
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity. Id of a core.unit row.
         cost_share_percent:
           type: number
-          description: Cost share percent.
+          description: Share of the actual production cost booked on the by-product, 0-100; the finished product takes the
+            rest.
           default: 0
     MfgBomInput:
       type: object
@@ -5433,59 +5441,65 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose bill of materials it is; NULL = usable by every company. Id of a core.company row.
         product_id:
           type: integer
           format: int64
           x-references: catalog.product
-          description: Id of a catalog.product row.
+          description: Product the bill of materials makes. Id of a catalog.product row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant it makes; NULL = every variant of the product (a variant-specific bill is preferred when one
+            exists). Id of a catalog.variant row.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Reference of the bill of materials, e.g. BOM-BOOTH; NULL = none.
         type:
           type: string
           enum:
           - manufacture
           - kit
           - subcontract
-          description: Type; see the allowed values.
+          description: manufacture = made in-house by a production order; kit = never stocked, sold and delivered as its components;
+            subcontract = made by a vendor from components we supply.
           default: manufacture
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity of the product one batch of the bill produces, in unit_id; component quantities are per this
+            batch.
           default: 1
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity. Id of a core.unit row.
         consumption:
           type: string
           enum:
           - strict
           - warning
           - flexible
-          description: Consumption.
+          description: 'How far the components actually consumed may differ from the bill: strict = not at all; warning =
+            allowed with a warning; flexible = freely. Not enforced by the production actions yet.'
           default: warning
         ready_when:
           type: string
           enum:
           - all_available
           - first_operation
-          description: Ready when.
+          description: 'When the work orders may start: all_available = once every component is reserved; first_operation
+            = once the first operation''s components are. Not applied by the production actions yet.'
           default: all_available
         lead_days:
           type: number
-          description: Lead days.
+          description: 'Manufacturing lead time in days: a production order created by replenishment is planned to start this
+            many days before the need.'
           default: 0
         subcontractor_ids:
           type: array
@@ -5496,11 +5510,11 @@ components:
           description: Suppliers who may make the product under this bill of materials.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of preference among the product''s bills of materials: the lowest is picked when none is given.'
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: no longer picked for production, kept for history.'
           default: true
     MfgBomLine:
       type: object
@@ -5544,24 +5558,25 @@ components:
           type: integer
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials the component belongs to. Id of a mfg.bom row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Component variant consumed; a variant with a kit bill is exploded into its own components. Id of a
+            catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity consumed per batch of the bill (mfg.bom.quantity), in unit_id.
           default: 1
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity. Id of a core.unit row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the components on the bill and on the production order: the lowest comes first.'
           default: 10
         operation_id:
           type:
@@ -5569,7 +5584,8 @@ components:
           - 'null'
           format: int64
           x-references: mfg.bom_operation
-          description: Id of a mfg.bom_operation row.
+          description: Routing step that consumes the component; NULL = consumed by the order as a whole. Id of a mfg.bom_operation
+            row.
         only_for_attribute_value_ids:
           type: array
           items:
@@ -5582,7 +5598,8 @@ components:
           type:
           - number
           - 'null'
-          description: Cost share.
+          description: Weight of the component when a cost is apportioned over the components; NULL = none. Not used by mfg.bom_cost
+            or mfg.production_done, which value components at their variant cost.
       x-access:
         domain: mfg
         read: read
@@ -5597,24 +5614,25 @@ components:
           type: integer
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials the component belongs to. Id of a mfg.bom row.
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Component variant consumed; a variant with a kit bill is exploded into its own components. Id of a
+            catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity consumed per batch of the bill (mfg.bom.quantity), in unit_id.
           default: 1
         unit_id:
           type: integer
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity. Id of a core.unit row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the components on the bill and on the production order: the lowest comes first.'
           default: 10
         operation_id:
           type:
@@ -5622,7 +5640,8 @@ components:
           - 'null'
           format: int64
           x-references: mfg.bom_operation
-          description: Id of a mfg.bom_operation row.
+          description: Routing step that consumes the component; NULL = consumed by the order as a whole. Id of a mfg.bom_operation
+            row.
         only_for_attribute_value_ids:
           type: array
           items:
@@ -5635,7 +5654,8 @@ components:
           type:
           - number
           - 'null'
-          description: Cost share.
+          description: Weight of the component when a cost is apportioned over the components; NULL = none. Not used by mfg.bom_cost
+            or mfg.production_done, which value components at their variant cost.
     MfgBomOperation:
       type: object
       description: 'Routing step of a BoM: an operation at a work centre with its standard duration for one BoM batch.'
@@ -5677,35 +5697,37 @@ components:
           type: integer
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials the routing step belongs to. Id of a mfg.bom row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the operation, e.g. Assembly, copied to the work orders.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station where the operation is performed. Id of a mfg.work_center row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the operations: the lowest is the first work order to become ready.'
           default: 10
         duration_minutes:
           type: number
-          description: Duration minutes.
+          description: Standard minutes to perform the operation for one batch of the bill, before the station's setup, cleanup,
+            capacity and efficiency.
           default: 60
         duration_mode:
           type: string
           enum:
           - manual
           - from_history
-          description: Duration mode.
+          description: manual = duration_minutes is typed; from_history = meant to be computed from the actual time of past
+            work orders (not computed yet).
           default: manual
         instructions:
           type:
           - string
           - 'null'
-          description: Instructions.
+          description: Work instructions shown to the operator on the work order; NULL = none.
         blocked_by_ids:
           type: array
           items:
@@ -5727,35 +5749,37 @@ components:
           type: integer
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials the routing step belongs to. Id of a mfg.bom row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the operation, e.g. Assembly, copied to the work orders.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station where the operation is performed. Id of a mfg.work_center row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the operations: the lowest is the first work order to become ready.'
           default: 10
         duration_minutes:
           type: number
-          description: Duration minutes.
+          description: Standard minutes to perform the operation for one batch of the bill, before the station's setup, cleanup,
+            capacity and efficiency.
           default: 60
         duration_mode:
           type: string
           enum:
           - manual
           - from_history
-          description: Duration mode.
+          description: manual = duration_minutes is typed; from_history = meant to be computed from the actual time of past
+            work orders (not computed yet).
           default: manual
         instructions:
           type:
           - string
           - 'null'
-          description: Instructions.
+          description: Work instructions shown to the operator on the work order; NULL = none.
         blocked_by_ids:
           type: array
           items:
@@ -5805,13 +5829,13 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose reason it is (default: the request''s company). Id of a core.company row.'
         code:
           type: string
-          description: Short unique code.
+          description: Short code passed to mfg.downtime_start, e.g. BRK; unique within the company.
         name:
           type: string
-          description: Display name / title.
+          description: Reason as shown on the floor, e.g. Waiting for material.
         category:
           type: string
           enum:
@@ -5823,7 +5847,9 @@ components:
           - quality
           - planned
           - other
-          description: Category.
+          description: 'Kind of stop: breakdown = equipment failure; setup = preparing the station; changeover = switching
+            product; material = waiting for components; no_operator = nobody to run it; quality = stopped for a quality problem;
+            planned = scheduled stop; other.'
           default: other
         planned:
           type: boolean
@@ -5831,7 +5857,7 @@ components:
           default: false
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = no longer offered when reporting a stop; past logs keep it.
           default: true
       x-access:
         domain: mfg
@@ -5847,13 +5873,13 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose reason it is (default: the request''s company). Id of a core.company row.'
         code:
           type: string
-          description: Short unique code.
+          description: Short code passed to mfg.downtime_start, e.g. BRK; unique within the company.
         name:
           type: string
-          description: Display name / title.
+          description: Reason as shown on the floor, e.g. Waiting for material.
         category:
           type: string
           enum:
@@ -5865,7 +5891,9 @@ components:
           - quality
           - planned
           - other
-          description: Category.
+          description: 'Kind of stop: breakdown = equipment failure; setup = preparing the station; changeover = switching
+            product; material = waiting for components; no_operator = nobody to run it; quality = stopped for a quality problem;
+            planned = scheduled stop; other.'
           default: other
         planned:
           type: boolean
@@ -5873,7 +5901,7 @@ components:
           default: false
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = no longer offered when reporting a stop; past logs keep it.
           default: true
     MfgEquipment:
       type: object
@@ -5922,101 +5950,103 @@ components:
             by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the machine, tool, vehicle or device.
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Free-text class, e.g. Machine, Vehicle, Computer.
         serial_no:
           type:
           - string
           - 'null'
-          description: Serial no.
+          description: Manufacturer's serial number.
         model:
           type:
           - string
           - 'null'
-          description: Model.
+          description: Manufacturer's model or type designation.
         work_center_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station the equipment is installed at; breakdowns reported on the floor name it. NULL = not on a station.
+            Id of a mfg.work_center row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the equipment. Id of a core.app_user row.
         technician_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Default technician for its maintenance requests. Id of a core.app_user row.
         team:
           type:
           - string
           - 'null'
-          description: Team.
+          description: Maintenance team in charge, as free text.
         vendor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Supplier the equipment was bought from. Id of a core.party row.
         vendor_ref:
           type:
           - string
           - 'null'
-          description: Vendor ref.
+          description: The supplier's reference (quote, invoice or asset number).
         location:
           type:
           - string
           - 'null'
-          description: Location.
+          description: Where the equipment stands, as free text.
         cost:
           type:
           - number
           - 'null'
-          description: Cost.
+          description: Purchase cost in company currency.
         effective_on:
           type:
           - string
           - 'null'
           format: date
-          description: Effective date.
+          description: Date the equipment was put into service.
         warranty_until:
           type:
           - string
           - 'null'
           format: date
-          description: Warranty until.
+          description: Last day of the manufacturer's warranty; NULL = none or unknown.
         scrapped_on:
           type:
           - string
           - 'null'
           format: date
-          description: Scrapped date.
+          description: Date the equipment was scrapped; NULL = still in service.
         expected_mtbf_days:
           type:
           - integer
           - 'null'
-          description: Expected mtbf days.
+          description: Expected mean time between failures in days, used to plan preventive maintenance; not computed from
+            the requests.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free-text notes.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = archived, kept for history.
           default: true
       x-access:
         domain: mfg
@@ -6038,101 +6068,103 @@ components:
             by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the machine, tool, vehicle or device.
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Free-text class, e.g. Machine, Vehicle, Computer.
         serial_no:
           type:
           - string
           - 'null'
-          description: Serial no.
+          description: Manufacturer's serial number.
         model:
           type:
           - string
           - 'null'
-          description: Model.
+          description: Manufacturer's model or type designation.
         work_center_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station the equipment is installed at; breakdowns reported on the floor name it. NULL = not on a station.
+            Id of a mfg.work_center row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the equipment. Id of a core.app_user row.
         technician_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Default technician for its maintenance requests. Id of a core.app_user row.
         team:
           type:
           - string
           - 'null'
-          description: Team.
+          description: Maintenance team in charge, as free text.
         vendor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Supplier the equipment was bought from. Id of a core.party row.
         vendor_ref:
           type:
           - string
           - 'null'
-          description: Vendor ref.
+          description: The supplier's reference (quote, invoice or asset number).
         location:
           type:
           - string
           - 'null'
-          description: Location.
+          description: Where the equipment stands, as free text.
         cost:
           type:
           - number
           - 'null'
-          description: Cost.
+          description: Purchase cost in company currency.
         effective_on:
           type:
           - string
           - 'null'
           format: date
-          description: Effective date.
+          description: Date the equipment was put into service.
         warranty_until:
           type:
           - string
           - 'null'
           format: date
-          description: Warranty until.
+          description: Last day of the manufacturer's warranty; NULL = none or unknown.
         scrapped_on:
           type:
           - string
           - 'null'
           format: date
-          description: Scrapped date.
+          description: Date the equipment was scrapped; NULL = still in service.
         expected_mtbf_days:
           type:
           - integer
           - 'null'
-          description: Expected mtbf days.
+          description: Expected mean time between failures in days, used to plan preventive maintenance; not computed from
+            the requests.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free-text notes.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = archived, kept for history.
           default: true
     MfgFloorStatus:
       type: object
@@ -6360,27 +6392,29 @@ components:
             by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Subject of the request, e.g. Breakdown at Assembly line.
         equipment_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.equipment
-          description: Id of a mfg.equipment row.
+          description: Equipment to fix or service; NULL = the request concerns a station as a whole. Id of a mfg.equipment
+            row.
         work_center_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station affected; set from the downtime when the request is raised from one. Id of a mfg.work_center
+            row.
         kind:
           type: string
           enum:
           - corrective
           - preventive
-          description: Variant of the record; see the allowed values.
+          description: corrective = fix something that broke; preventive = scheduled service, possibly recurring (rrule).
           default: corrective
         stage_id:
           type:
@@ -6388,10 +6422,11 @@ components:
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Pipeline stage (core.stage with scope mfg.maintenance_request); a closed stage ends the request. Id
+            of a core.stage row.
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: 0 (lowest) to 3 (highest); a request raised from a breakdown gets 2.
           default: 0
         owner_id:
           type:
@@ -6399,49 +6434,50 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Technician the request is assigned to. Id of a core.app_user row.
         requested_by:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'User who raised the request (default: the current user). Id of a core.app_user row.'
         team:
           type:
           - string
           - 'null'
-          description: Team.
+          description: Maintenance team in charge, as free text.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: When the intervention is planned; NULL = not scheduled.
         duration_hours:
           type:
           - number
           - 'null'
-          description: Duration hours.
+          description: Planned duration of the intervention in hours; NULL = unknown.
         closed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was closed.
+          description: When the request was closed; NULL = still open.
         rrule:
           type:
           - string
           - 'null'
-          description: Recurrence as an RFC 5545 RRULE.
+          description: iCalendar recurrence rule (RRULE) of a recurring preventive service; NULL = one-off. Occurrences are
+            not generated by the database.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What is wrong or what the service consists of.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = archived, kept for history.
           default: true
         downtime_log_id:
           type:
@@ -6471,27 +6507,29 @@ components:
             by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Subject of the request, e.g. Breakdown at Assembly line.
         equipment_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.equipment
-          description: Id of a mfg.equipment row.
+          description: Equipment to fix or service; NULL = the request concerns a station as a whole. Id of a mfg.equipment
+            row.
         work_center_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station affected; set from the downtime when the request is raised from one. Id of a mfg.work_center
+            row.
         kind:
           type: string
           enum:
           - corrective
           - preventive
-          description: Variant of the record; see the allowed values.
+          description: corrective = fix something that broke; preventive = scheduled service, possibly recurring (rrule).
           default: corrective
         stage_id:
           type:
@@ -6499,10 +6537,11 @@ components:
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Pipeline stage (core.stage with scope mfg.maintenance_request); a closed stage ends the request. Id
+            of a core.stage row.
         priority:
           type: integer
-          description: Priority (higher = more urgent).
+          description: 0 (lowest) to 3 (highest); a request raised from a breakdown gets 2.
           default: 0
         owner_id:
           type:
@@ -6510,49 +6549,50 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Technician the request is assigned to. Id of a core.app_user row.
         requested_by:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'User who raised the request (default: the current user). Id of a core.app_user row.'
         team:
           type:
           - string
           - 'null'
-          description: Team.
+          description: Maintenance team in charge, as free text.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: When the intervention is planned; NULL = not scheduled.
         duration_hours:
           type:
           - number
           - 'null'
-          description: Duration hours.
+          description: Planned duration of the intervention in hours; NULL = unknown.
         closed_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was closed.
+          description: When the request was closed; NULL = still open.
         rrule:
           type:
           - string
           - 'null'
-          description: Recurrence as an RFC 5545 RRULE.
+          description: iCalendar recurrence rule (RRULE) of a recurring preventive service; NULL = one-off. Occurrences are
+            not generated by the database.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What is wrong or what the service consists of.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = archived, kept for history.
           default: true
         downtime_log_id:
           type:
@@ -6710,37 +6750,38 @@ components:
           type: integer
           format: int64
           x-references: mfg.work_order
-          description: Id of a mfg.work_order row.
+          description: Operation the output was reported on. Id of a mfg.work_order row.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station that produced it (the work order's station at the time). Id of a mfg.work_center row.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'Operator who reported it (default: the current user). Id of a core.app_user row.'
         shift_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.shift
-          description: Id of a mfg.shift row.
+          description: Shift running at the station when it was reported, set by the action; NULL = outside every shift. Id
+            of a mfg.shift row.
         at:
           type: string
           format: date-time
-          description: At.
+          description: When the output was reported; OEE counts it in that day and period.
         good_qty:
           type: number
-          description: Good qty.
+          description: Good units reported, in the production order's unit.
           default: 0
         scrap_qty:
           type: number
-          description: Scrap qty.
+          description: Units rejected, in the production order's unit; a scrap reason is required when above zero.
           default: 0
         scrap_reason_id:
           type:
@@ -6754,7 +6795,7 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free-text note from the operator, e.g. what went wrong with the scrapped units.
       x-access:
         domain: mfg
         read: read
@@ -6769,37 +6810,38 @@ components:
           type: integer
           format: int64
           x-references: mfg.work_order
-          description: Id of a mfg.work_order row.
+          description: Operation the output was reported on. Id of a mfg.work_order row.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station that produced it (the work order's station at the time). Id of a mfg.work_center row.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'Operator who reported it (default: the current user). Id of a core.app_user row.'
         shift_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.shift
-          description: Id of a mfg.shift row.
+          description: Shift running at the station when it was reported, set by the action; NULL = outside every shift. Id
+            of a mfg.shift row.
         at:
           type: string
           format: date-time
-          description: At.
+          description: When the output was reported; OEE counts it in that day and period.
         good_qty:
           type: number
-          description: Good qty.
+          description: Good units reported, in the production order's unit.
           default: 0
         scrap_qty:
           type: number
-          description: Scrap qty.
+          description: Units rejected, in the production order's unit; a scrap reason is required when above zero.
           default: 0
         scrap_reason_id:
           type:
@@ -6813,7 +6855,7 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free-text note from the operator, e.g. what went wrong with the scrapped units.
     MfgPlant:
       type: object
       description: 'A production site: the building, its warehouse, its working calendar and local time zone. Production lines,
@@ -6856,15 +6898,15 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the plant belongs to (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the site, e.g. Antwerp plant.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code unique within the company, e.g. ANT; NULL = none.
         warehouse_id:
           type:
           - integer
@@ -6878,7 +6920,7 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working calendar of the site; NULL = the company's default. Id of a core.work_calendar row.
         timezone:
           type: string
           description: 'IANA name (Europe/Brussels): shifts and OEE days are reckoned in the plant''s local time.'
@@ -6887,10 +6929,10 @@ components:
           type:
           - string
           - 'null'
-          description: Address.
+          description: Postal address of the site, as free text.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = closed or archived, kept for history.
           default: true
       x-flags:
       - audited
@@ -6908,15 +6950,15 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the plant belongs to (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the site, e.g. Antwerp plant.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code unique within the company, e.g. ANT; NULL = none.
         warehouse_id:
           type:
           - integer
@@ -6930,7 +6972,7 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working calendar of the site; NULL = the company's default. Id of a core.work_calendar row.
         timezone:
           type: string
           description: 'IANA name (Europe/Brussels): shifts and OEE days are reckoned in the plant''s local time.'
@@ -6939,10 +6981,10 @@ components:
           type:
           - string
           - 'null'
-          description: Address.
+          description: Postal address of the site, as free text.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = closed or archived, kept for history.
           default: true
     MfgProductionLine:
       type: object
@@ -6986,23 +7028,24 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the line belongs to (default: the request''s company); must be the plant''s. Id of a core.company
+            row.'
         plant_id:
           type: integer
           format: int64
           x-references: mfg.plant
-          description: Id of a mfg.plant row.
+          description: Plant the line is in. Id of a mfg.plant row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the line or cell, e.g. Booth line.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code, e.g. L1; NULL = none.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the line among the plant''s lines on the floor screen: the lowest comes first.'
           default: 10
         calendar_id:
           type:
@@ -7010,10 +7053,10 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working calendar of the line; NULL = the plant's. Id of a core.work_calendar row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = stopped or archived, kept for history.
           default: true
       x-access:
         domain: mfg
@@ -7029,23 +7072,24 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the line belongs to (default: the request''s company); must be the plant''s. Id of a core.company
+            row.'
         plant_id:
           type: integer
           format: int64
           x-references: mfg.plant
-          description: Id of a mfg.plant row.
+          description: Plant the line is in. Id of a mfg.plant row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the line or cell, e.g. Booth line.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code, e.g. L1; NULL = none.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the line among the plant''s lines on the floor screen: the lowest comes first.'
           default: 10
         calendar_id:
           type:
@@ -7053,10 +7097,10 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working calendar of the line; NULL = the plant's. Id of a core.work_calendar row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = stopped or archived, kept for history.
           default: true
     MfgProductionOrder:
       type: object
@@ -7100,19 +7144,20 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company producing (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Order number (WH/MO/...), assigned when the order is confirmed; unbuild orders are numbered UB/.
         kind:
           type: string
           enum:
           - manufacture
           - unbuild
           - subcontract
-          description: Variant of the record; see the allowed values.
+          description: manufacture = make the product from its components; unbuild = take a product apart into its components
+            (mfg.unbuild); subcontract = made by a vendor from supplied components.
           default: manufacture
         state:
           type: string
@@ -7130,20 +7175,22 @@ components:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant to produce (or to unbuild). Id of a catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity to produce, in unit_id. On completion it becomes the quantity actually made; the remainder
+            goes to a backorder.
         unit_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity and produced_qty; NULL until confirmation, when the bill's unit is taken. Id of a
+            core.unit row.
         produced_qty:
           type: number
-          description: Produced qty.
+          description: 'Quantity produced so far, in unit_id: set to the quantity made when the order is completed.'
           default: 0
         bom_id:
           type:
@@ -7151,86 +7198,93 @@ components:
           - 'null'
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials used; NULL = the product's preferred bill is picked at confirmation. Id of a mfg.bom
+            row.
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of a inventory.warehouse
+            row.
         source_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the components are taken from; NULL = the warehouse's stock location, set at confirmation.
+            Id of a inventory.location row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the finished product and by-products are received into; NULL = the warehouse's stock location,
+            set at confirmation. Id of a inventory.location row.
         planned_start:
           type: string
           format: date-time
-          description: Planned start.
+          description: When production is planned to start; components are scheduled for this moment.
         planned_end:
           type:
           - string
           - 'null'
           format: date-time
-          description: Planned end.
+          description: When production is planned to end; NULL until confirmation, when it is computed from the operations'
+            durations.
         deadline_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Deadline.
+          description: When the product is needed by (the demand date, for replenishment orders); NULL = none.
         started_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it started.
+          description: When the first work order was started; NULL = not started.
         finished_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Finished timestamp.
+          description: When the order was completed; NULL = not finished.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Person responsible for the order. Id of a core.app_user row.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Source document or replenishment group that asked for it; the finished-product movement is linked to
+            the to-order demand carrying this key. NULL = created by hand.
         group_key:
           type:
           - string
           - 'null'
-          description: Group key.
+          description: Replenishment group shared by the order's stock movements; set at confirmation when empty.
         lot_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Id of a inventory.lot row.
+          description: Lot or serial the finished product is received into; set on completion when a new lot is created. NULL
+            = none. Id of a inventory.lot row.
         priority:
           type: integer
           enum:
           - 0
           - 1
-          description: Priority (higher = more urgent).
+          description: 0 = normal, 1 = urgent (shown first on the floor).
           default: 0
         subcontractor_id:
           type:
@@ -7238,17 +7292,19 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor making the product when kind = subcontract. Id of a core.party row.
         backorder_of_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.production_order
-          description: Id of a mfg.production_order row.
+          description: 'Order this one continues: created for the remainder when that order was completed for less than its
+            quantity. Id of a mfg.production_order row.'
         extra_cost:
           type: number
-          description: Extra cost.
+          description: Additional cost (tooling, energy, subcontracting fee) added to the actual production cost, in company
+            currency.
           default: 0
         unit_cost:
           type:
@@ -7259,7 +7315,7 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free-text note for the production team.
         accounting_date:
           type:
           - string
@@ -7283,38 +7339,41 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company producing (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Order number (WH/MO/...), assigned when the order is confirmed; unbuild orders are numbered UB/.
         kind:
           type: string
           enum:
           - manufacture
           - unbuild
           - subcontract
-          description: Variant of the record; see the allowed values.
+          description: manufacture = make the product from its components; unbuild = take a product apart into its components
+            (mfg.unbuild); subcontract = made by a vendor from supplied components.
           default: manufacture
         variant_id:
           type: integer
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Variant to produce (or to unbuild). Id of a catalog.variant row.
         quantity:
           type: number
-          description: Quantity.
+          description: Quantity to produce, in unit_id. On completion it becomes the quantity actually made; the remainder
+            goes to a backorder.
         unit_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit of quantity and produced_qty; NULL until confirmation, when the bill's unit is taken. Id of a
+            core.unit row.
         produced_qty:
           type: number
-          description: Produced qty.
+          description: 'Quantity produced so far, in unit_id: set to the quantity made when the order is completed.'
           default: 0
         bom_id:
           type:
@@ -7322,86 +7381,93 @@ components:
           - 'null'
           format: int64
           x-references: mfg.bom
-          description: Id of a mfg.bom row.
+          description: Bill of materials used; NULL = the product's preferred bill is picked at confirmation. Id of a mfg.bom
+            row.
         warehouse_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Id of a inventory.warehouse row.
+          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of a inventory.warehouse
+            row.
         source_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the components are taken from; NULL = the warehouse's stock location, set at confirmation.
+            Id of a inventory.location row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the finished product and by-products are received into; NULL = the warehouse's stock location,
+            set at confirmation. Id of a inventory.location row.
         planned_start:
           type: string
           format: date-time
-          description: Planned start.
+          description: When production is planned to start; components are scheduled for this moment.
         planned_end:
           type:
           - string
           - 'null'
           format: date-time
-          description: Planned end.
+          description: When production is planned to end; NULL until confirmation, when it is computed from the operations'
+            durations.
         deadline_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Deadline.
+          description: When the product is needed by (the demand date, for replenishment orders); NULL = none.
         started_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it started.
+          description: When the first work order was started; NULL = not started.
         finished_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Finished timestamp.
+          description: When the order was completed; NULL = not finished.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Person responsible for the order. Id of a core.app_user row.
         origin:
           type:
           - string
           - 'null'
-          description: Reference of the document that caused this one.
+          description: Source document or replenishment group that asked for it; the finished-product movement is linked to
+            the to-order demand carrying this key. NULL = created by hand.
         group_key:
           type:
           - string
           - 'null'
-          description: Group key.
+          description: Replenishment group shared by the order's stock movements; set at confirmation when empty.
         lot_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Id of a inventory.lot row.
+          description: Lot or serial the finished product is received into; set on completion when a new lot is created. NULL
+            = none. Id of a inventory.lot row.
         priority:
           type: integer
           enum:
           - 0
           - 1
-          description: Priority (higher = more urgent).
+          description: 0 = normal, 1 = urgent (shown first on the floor).
           default: 0
         subcontractor_id:
           type:
@@ -7409,17 +7475,19 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Vendor making the product when kind = subcontract. Id of a core.party row.
         backorder_of_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.production_order
-          description: Id of a mfg.production_order row.
+          description: 'Order this one continues: created for the remainder when that order was completed for less than its
+            quantity. Id of a mfg.production_order row.'
         extra_cost:
           type: number
-          description: Extra cost.
+          description: Additional cost (tooling, energy, subcontracting fee) added to the actual production cost, in company
+            currency.
           default: 0
         unit_cost:
           type:
@@ -7430,7 +7498,7 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Free-text note for the production team.
         accounting_date:
           type:
           - string
@@ -7480,12 +7548,12 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company doing the repair (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Repair number (RO/...), assigned when the order is confirmed.
         state:
           type: string
           enum:
@@ -7503,24 +7571,24 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer whose product is repaired; NULL = own stock. Id of a core.party row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product being repaired. Id of a catalog.variant row.
         lot_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Id of a inventory.lot row.
+          description: Lot or serial number of the unit repaired; NULL = none. Id of a inventory.lot row.
         quantity:
           type: number
-          description: Quantity.
+          description: Units repaired, in the product unit.
           default: 1
         location_id:
           type:
@@ -7528,10 +7596,10 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the repaired product is held at and parts are taken from. Id of a inventory.location row.
         under_warranty:
           type: boolean
-          description: Under warranty.
+          description: 'Repair covered by warranty: parts and labour are not charged.'
           default: false
         sales_order_id:
           type:
@@ -7539,25 +7607,25 @@ components:
           - 'null'
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Sales order through which the repair is invoiced; NULL = not invoiced. Id of a sales.sales_order row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Technician responsible for the repair. Id of a core.app_user row.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: When the repair is planned to take place; NULL = not scheduled.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Description of the fault and the work done.
       x-access:
         domain: mfg
         read: read
@@ -7572,36 +7640,36 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company doing the repair (default: the request''s company). Id of a core.company row.'
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Repair number (RO/...), assigned when the order is confirmed.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Customer whose product is repaired; NULL = own stock. Id of a core.party row.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product being repaired. Id of a catalog.variant row.
         lot_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Id of a inventory.lot row.
+          description: Lot or serial number of the unit repaired; NULL = none. Id of a inventory.lot row.
         quantity:
           type: number
-          description: Quantity.
+          description: Units repaired, in the product unit.
           default: 1
         location_id:
           type:
@@ -7609,10 +7677,10 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Id of a inventory.location row.
+          description: Location the repaired product is held at and parts are taken from. Id of a inventory.location row.
         under_warranty:
           type: boolean
-          description: Under warranty.
+          description: 'Repair covered by warranty: parts and labour are not charged.'
           default: false
         sales_order_id:
           type:
@@ -7620,25 +7688,25 @@ components:
           - 'null'
           format: int64
           x-references: sales.sales_order
-          description: Id of a sales.sales_order row.
+          description: Sales order through which the repair is invoiced; NULL = not invoiced. Id of a sales.sales_order row.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Technician responsible for the repair. Id of a core.app_user row.
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: When the repair is planned to take place; NULL = not scheduled.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Description of the fault and the work done.
     MfgShift:
       type: object
       description: 'A working period of a plant (or of the whole company when plant_id is empty): a name, start and end time
@@ -7682,38 +7750,40 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the shift belongs to (default: the request''s company). Id of a core.company row.'
         plant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.plant
-          description: Id of a mfg.plant row.
+          description: Plant the shift runs in; NULL = company-wide, used where the plant has no shift of its own. Id of a
+            mfg.plant row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the shift, e.g. Morning.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code, e.g. M; NULL = none.
         start_time:
           type: string
           format: time
-          description: Start time.
+          description: Time of day the shift starts, in the plant's time zone.
         end_time:
           type: string
           format: time
-          description: End time.
+          description: Time of day the shift ends, in the plant's time zone; earlier than start_time = the shift crosses midnight.
         weekdays:
           type: array
           items:
             type: integer
-          description: Weekdays.
+          description: ISO weekdays the shift runs on, 1 = Monday to 7 = Sunday (an overnight shift is attributed to the day
+            it starts).
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = no longer run; time logs are not attributed to it.
           default: true
       x-access:
         domain: mfg
@@ -7729,38 +7799,40 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the shift belongs to (default: the request''s company). Id of a core.company row.'
         plant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.plant
-          description: Id of a mfg.plant row.
+          description: Plant the shift runs in; NULL = company-wide, used where the plant has no shift of its own. Id of a
+            mfg.plant row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the shift, e.g. Morning.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code, e.g. M; NULL = none.
         start_time:
           type: string
           format: time
-          description: Start time.
+          description: Time of day the shift starts, in the plant's time zone.
         end_time:
           type: string
           format: time
-          description: End time.
+          description: Time of day the shift ends, in the plant's time zone; earlier than start_time = the shift crosses midnight.
         weekdays:
           type: array
           items:
             type: integer
-          description: Weekdays.
+          description: ISO weekdays the shift runs on, 1 = Monday to 7 = Sunday (an overnight shift is attributed to the day
+            it starts).
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: False = no longer run; time logs are not attributed to it.
           default: true
     MfgTimeLog:
       type: object
@@ -7805,29 +7877,30 @@ components:
           - 'null'
           format: int64
           x-references: mfg.work_order
-          description: Id of a mfg.work_order row.
+          description: Work order the time was spent on; NULL for downtime of the station as a whole. Id of a mfg.work_order
+            row.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station where the time was spent or lost. Id of a mfg.work_center row.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Operator working, or the person who reported the stop; NULL = unknown. Id of a core.app_user row.
         started_at:
           type: string
           format: date-time
-          description: When it started.
+          description: When the work or the stop began.
         ended_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Ended timestamp.
+          description: When it ended; NULL = still running (the operator is working, or the station is still down).
         loss_type:
           type: string
           enum:
@@ -7843,7 +7916,8 @@ components:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: 'Free-text reason of a lost-time log: for downtime the reason''s name or the note given, with the note
+            given when it ended appended.'
         shift_id:
           type:
           - integer
@@ -7883,29 +7957,30 @@ components:
           - 'null'
           format: int64
           x-references: mfg.work_order
-          description: Id of a mfg.work_order row.
+          description: Work order the time was spent on; NULL for downtime of the station as a whole. Id of a mfg.work_order
+            row.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station where the time was spent or lost. Id of a mfg.work_center row.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: Operator working, or the person who reported the stop; NULL = unknown. Id of a core.app_user row.
         started_at:
           type: string
           format: date-time
-          description: When it started.
+          description: When the work or the stop began.
         ended_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Ended timestamp.
+          description: When it ended; NULL = still running (the operator is working, or the station is still down).
         loss_type:
           type: string
           enum:
@@ -7921,7 +7996,8 @@ components:
           type:
           - string
           - 'null'
-          description: Reason.
+          description: 'Free-text reason of a lost-time log: for downtime the reason''s name or the note given, with the note
+            given when it ended appended.'
         reason_id:
           type:
           - integer
@@ -7977,52 +8053,57 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the work centre belongs to (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the machine or station.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code shown on the floor screen and in schedules; NULL = none.
         resource_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.resource
-          description: Id of a core.resource row.
+          description: Schedulable resource (core.resource) the station is planned as; NULL = not scheduled as a resource.
+            Id of a core.resource row.
         calendar_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working hours of the station; NULL = the company's default calendar. Id of a core.work_calendar row.
         capacity:
           type: number
-          description: Capacity.
+          description: 'How many BoM batches the station processes at once: an operation''s expected time is its duration
+            x ceil(batches / capacity).'
           default: 1
         efficiency_percent:
           type: number
-          description: Efficiency percent.
+          description: 'Speed against the standard, percent: expected minutes are scaled by 100 / efficiency_percent (100
+            = standard, 50 = twice as long).'
           default: 100
         cost_per_hour:
           type: number
-          description: Cost per hour.
+          description: Hourly cost of the station in company currency; the work-order time x this rate goes into the actual
+            production cost.
           default: 0
         setup_minutes:
           type: number
-          description: Setup minutes.
+          description: Minutes added to every work order at this station before the operation starts.
           default: 0
         cleanup_minutes:
           type: number
-          description: Cleanup minutes.
+          description: Minutes added to every work order at this station after the operation ends.
           default: 0
         oee_target:
           type: number
-          description: Oee target.
+          description: Target overall equipment effectiveness, percent (0-100), shown against the measured OEE on the floor
+            screen.
           default: 90
         alternative_ids:
           type: array
@@ -8034,7 +8115,7 @@ components:
           description: Work centres that can take over when this one is busy.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: no longer planned on, kept for history.'
           default: true
         plant_id:
           type:
@@ -8054,7 +8135,7 @@ components:
             row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position of the station on its production line, the lowest first; also the order on the floor screen.
           default: 10
       x-access:
         domain: mfg
@@ -8070,52 +8151,57 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the work centre belongs to (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Name of the machine or station.
         code:
           type:
           - string
           - 'null'
-          description: Short unique code.
+          description: Short code shown on the floor screen and in schedules; NULL = none.
         resource_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.resource
-          description: Id of a core.resource row.
+          description: Schedulable resource (core.resource) the station is planned as; NULL = not scheduled as a resource.
+            Id of a core.resource row.
         calendar_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working hours of the station; NULL = the company's default calendar. Id of a core.work_calendar row.
         capacity:
           type: number
-          description: Capacity.
+          description: 'How many BoM batches the station processes at once: an operation''s expected time is its duration
+            x ceil(batches / capacity).'
           default: 1
         efficiency_percent:
           type: number
-          description: Efficiency percent.
+          description: 'Speed against the standard, percent: expected minutes are scaled by 100 / efficiency_percent (100
+            = standard, 50 = twice as long).'
           default: 100
         cost_per_hour:
           type: number
-          description: Cost per hour.
+          description: Hourly cost of the station in company currency; the work-order time x this rate goes into the actual
+            production cost.
           default: 0
         setup_minutes:
           type: number
-          description: Setup minutes.
+          description: Minutes added to every work order at this station before the operation starts.
           default: 0
         cleanup_minutes:
           type: number
-          description: Cleanup minutes.
+          description: Minutes added to every work order at this station after the operation ends.
           default: 0
         oee_target:
           type: number
-          description: Oee target.
+          description: Target overall equipment effectiveness, percent (0-100), shown against the measured OEE on the floor
+            screen.
           default: 90
         alternative_ids:
           type: array
@@ -8127,7 +8213,7 @@ components:
           description: Work centres that can take over when this one is busy.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: no longer planned on, kept for history.'
           default: true
         plant_id:
           type:
@@ -8147,7 +8233,7 @@ components:
             row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Position of the station on its production line, the lowest first; also the order on the floor screen.
           default: 10
     MfgWorkCenterLoad:
       type: object
@@ -8233,25 +8319,26 @@ components:
           type: integer
           format: int64
           x-references: mfg.production_order
-          description: Id of a mfg.production_order row.
+          description: Production order the operation belongs to. Id of a mfg.production_order row.
         operation_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.bom_operation
-          description: Id of a mfg.bom_operation row.
+          description: Routing step of the bill it was created from; NULL = added by hand or the step was deleted. Id of a
+            mfg.bom_operation row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the operation, copied from the routing step.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station performing it. Id of a mfg.work_center row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the operations in the production order: the lowest comes first.'
           default: 10
         state:
           type: string
@@ -8266,7 +8353,8 @@ components:
           x-changed-by: action
         expected_minutes:
           type: number
-          description: Expected minutes.
+          description: 'Standard minutes for the whole order, computed at confirmation: setup + cleanup + duration x ceil(batches
+            / capacity) x 100 / efficiency of the station.'
           default: 0
         actual_minutes:
           type: number
@@ -8276,7 +8364,8 @@ components:
           type:
           - object
           - 'null'
-          description: Planned.
+          description: Planned time window of the operation; NULL = not scheduled. Set by hand or by a scheduler, not by the
+            production actions.
           properties:
             from:
               type:
@@ -8293,13 +8382,13 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When it started.
+          description: When an operator first started it; NULL = not started.
         finished_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Finished timestamp.
+          description: When it was finished; NULL = not finished.
         produced_qty:
           type: number
           description: Good units reported at this operation through mfg.work_order_output (server computed).
@@ -8322,35 +8411,38 @@ components:
           type: integer
           format: int64
           x-references: mfg.production_order
-          description: Id of a mfg.production_order row.
+          description: Production order the operation belongs to. Id of a mfg.production_order row.
         operation_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: mfg.bom_operation
-          description: Id of a mfg.bom_operation row.
+          description: Routing step of the bill it was created from; NULL = added by hand or the step was deleted. Id of a
+            mfg.bom_operation row.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the operation, copied from the routing step.
         work_center_id:
           type: integer
           format: int64
           x-references: mfg.work_center
-          description: Id of a mfg.work_center row.
+          description: Station performing it. Id of a mfg.work_center row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the operations in the production order: the lowest comes first.'
           default: 10
         expected_minutes:
           type: number
-          description: Expected minutes.
+          description: 'Standard minutes for the whole order, computed at confirmation: setup + cleanup + duration x ceil(batches
+            / capacity) x 100 / efficiency of the station.'
           default: 0
         planned:
           type:
           - object
           - 'null'
-          description: Planned.
+          description: Planned time window of the operation; NULL = not scheduled. Set by hand or by a scheduler, not by the
+            production actions.
           properties:
             from:
               type:
@@ -8367,13 +8459,13 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When it started.
+          description: When an operator first started it; NULL = not started.
         finished_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Finished timestamp.
+          description: When it was finished; NULL = not finished.
   parameters:
     Id:
       name: id

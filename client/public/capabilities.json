@@ -235,7 +235,7 @@
    "Deterministic demo data"
   ],
   "Schema documentation": [
-   "Column comments are incomplete",
+   "Every business column is commented",
    "State machines are read from comments"
   ],
   "Accounting": [

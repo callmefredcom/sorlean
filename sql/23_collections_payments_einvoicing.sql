@@ -133,6 +133,9 @@ comment on column accounting.dunning_level.fee_account_id is 'Income account cre
 comment on column accounting.dunning_level.template_id is 'Message template of the letter. Placeholders: {{party_name}}, {{company_name}}, {{level_name}}, {{as_of}}, {{total_overdue}}, {{currency}}, {{fee_amount}}, {{invoice_list}}, {{oldest_due_on}}, {{days_overdue}}.';
 comment on column accounting.dunning_level.send_email is 'Queue the letter as an e-mail to the customer; otherwise it is only logged as an internal note on the party.';
 comment on column accounting.dunning_level.block_sales is 'Customers at this level cannot have new sales orders confirmed until they pay, are paused or drop to a lower level.';
+comment on column accounting.dunning_level.company_id is 'Company whose reminder ladder it is (default: the request''s company).';
+comment on column accounting.dunning_level.name is 'Name of the step (Friendly reminder, Second reminder, Formal notice ...); the default letter subject and the fee entry quote it.';
+comment on column accounting.dunning_level.active is 'Inactive levels are skipped by the dunning run and left out of the order check on the ladder.';
 
 create function accounting.dunning_level_check() returns trigger language plpgsql as $$
 begin
@@ -173,6 +176,8 @@ comment on column accounting.dunning.last_run_on is '[action-only] Date of the l
 comment on column accounting.dunning.next_action_on is '[action-only] When the oldest overdue invoice reaches the next level; NULL at the last level.';
 comment on column accounting.dunning.paused_until is '[action-only] No reminders until this date included (accounting.dunning_pause).';
 comment on column accounting.dunning.is_blocked is '[action-only] The current level blocks new sales orders.';
+comment on column accounting.dunning.company_id is 'Company whose receivables are chased (default: the request''s company); one row per company and account holder.';
+comment on column accounting.dunning.note is 'Free note on the customer''s collection file (dispute, payment plan agreed ...).';
 
 create table accounting.dunning_entry (
   like core._base including all,
@@ -192,6 +197,13 @@ comment on table accounting.dunning_entry is 'History: one customer invoice reac
 comment on column accounting.dunning_entry.amount_due is 'Overdue amount of the invoice when the level was reached, in the invoice currency.';
 comment on column accounting.dunning_entry.fee_entry_id is 'Journal entry of the reminder fee charged with this letter (set on one entry per letter).';
 comment on column accounting.dunning_entry.message_id is 'The letter posted on the party (comms.message).';
+comment on column accounting.dunning_entry.dunning_id is 'Dunning status (company and customer) the entry belongs to.';
+comment on column accounting.dunning_entry.company_id is 'Company of the invoice, copied from the dunning status.';
+comment on column accounting.dunning_entry.journal_entry_id is 'The overdue customer invoice that reached the level.';
+comment on column accounting.dunning_entry.level_id is 'Dunning level the invoice reached; an invoice reaches each level once.';
+comment on column accounting.dunning_entry.run_on is 'Date of the dunning run (as_of) that moved the invoice to the level.';
+comment on column accounting.dunning_entry.days_overdue is 'Days between the due date of the invoice''s oldest open instalment and the run date.';
+comment on column accounting.dunning_entry.currency_id is 'Currency of the invoice, the one amount_due is in.';
 create index on accounting.dunning_entry (dunning_id, run_on);
 create trigger dunning_entry_written_by_actions before insert or update or delete on accounting.dunning_entry for each row
   execute function accounting.written_by_actions('Dunning history is written by accounting.dunning_run.');
@@ -454,6 +466,9 @@ create table accounting.bad_debt_rule (
   unique (company_id, days_overdue)
 );
 comment on table accounting.bad_debt_rule is 'Provision rate for doubtful receivables by age: an invoice overdue by at least days_overdue is provided for at percent of its open amount without tax (the rule with the most days that applies). Used by accounting.bad_debt_provision. | flags: audited';
+comment on column accounting.bad_debt_rule.company_id is 'Company whose rule it is (default: the request''s company).';
+comment on column accounting.bad_debt_rule.days_overdue is 'Days past due from which the rate applies; an invoice takes the rule with the most days it has reached. Unique per company.';
+comment on column accounting.bad_debt_rule.percent is 'Provision rate in percent (0 to 100) of the invoice''s open amount without tax.';
 
 create function accounting.bad_debt_assessment(p_company_id bigint, p_as_of date default current_date)
 returns table (journal_line_id bigint, journal_entry_id bigint, entry_name text, party_id bigint, party_name text, due_on date, days_overdue int,
@@ -570,6 +585,9 @@ comment on column accounting.sepa_mandate.scheme is 'CORE (consumers and busines
 comment on column accounting.sepa_mandate.sequence_type is 'Sequence type of the next collection: FRST first of a series, RCUR recurring, OOFF one-off, FNAL final. Moves from FRST to RCUR after the first collection is done.';
 comment on column accounting.sepa_mandate.state is '[action-only] active -> used (a one-off or final collection was done) or revoked (accounting.sepa_mandate_revoke).';
 comment on column accounting.sepa_mandate.last_collection_on is 'Date of the last collection made under the mandate (server set).';
+comment on column accounting.sepa_mandate.company_id is 'Company that is the creditor (default: the request''s company); its setting sepa_creditor_id is quoted in the collections.';
+comment on column accounting.sepa_mandate.signed_on is 'Date the debtor signed the mandate (not in the future); a batch only uses mandates signed by its date.';
+comment on column accounting.sepa_mandate.note is 'Free note; accounting.sepa_mandate_revoke appends the reason given (Revoked: ...).';
 create unique index on accounting.sepa_mandate (company_id, upper(reference));
 
 create function accounting.sepa_mandate_check() returns trigger language plpgsql as $$
@@ -657,6 +675,8 @@ comment on column accounting.payment_batch.control_sum is 'Sum of the payment am
 comment on column accounting.payment_batch.payment_count is 'Number of payments (GrpHdr/NbOfTxs, server computed).';
 comment on column accounting.payment_batch.attachment_id is 'The last exported file (server set).';
 comment on column accounting.payment_batch.exported_at is 'When the file was last exported (server set).';
+comment on column accounting.payment_batch.company_id is 'Company making the payments or collections (default: the request''s company).';
+comment on column accounting.payment_batch.kind is 'credit_transfer: outgoing payments to vendors (pain.001.001.09); direct_debit: collections from customers under their mandates (pain.008.001.08). Decided by the direction of the payments batched.';
 create unique index on accounting.payment_batch (company_id, name);
 
 create table accounting.payment_batch_line (
@@ -677,6 +697,14 @@ comment on table accounting.payment_batch_line is 'One payment of a SEPA batch, 
 comment on column accounting.payment_batch_line.end_to_end_id is 'End-to-end identification passed unchanged to the counterparty (PmtId/EndToEndId).';
 comment on column accounting.payment_batch_line.iban is 'Creditor IBAN (credit transfer) or debtor IBAN (direct debit).';
 comment on column accounting.payment_batch_line.remittance is 'Unstructured remittance information, at most 140 characters (RmtInf/Ustrd).';
+comment on column accounting.payment_batch_line.batch_id is 'Batch the payment is in.';
+comment on column accounting.payment_batch_line.payment_id is 'The payment sent or collected by the line; a payment is in at most one batch.';
+comment on column accounting.payment_batch_line.amount is 'Amount in EUR frozen from the payment; the export is refused if the payment no longer matches it.';
+comment on column accounting.payment_batch_line.party_id is 'Payee (credit transfer) or debtor (direct debit): the account holder of the payment''s party.';
+comment on column accounting.payment_batch_line.party_name is 'Name of the payee or debtor as written in the file (Cdtr/Nm or Dbtr/Nm): the bank account''s holder name, else the party name, at most 70 characters.';
+comment on column accounting.payment_batch_line.bic is 'BIC of the counterparty''s bank (core.bank.bic), upper case; NULL when unknown (optional within SEPA).';
+comment on column accounting.payment_batch_line.mandate_id is 'Direct debit mandate the collection runs under; NULL on a credit transfer.';
+comment on column accounting.payment_batch_line.sequence_type is 'Sequence type of the collection as the mandate stood when the batch was made: FRST first of a series, RCUR recurring, OOFF one-off, FNAL final. NULL on a credit transfer.';
 create unique index on accounting.payment_batch_line (payment_id);
 create trigger payment_batch_line_written_by_actions before insert or update or delete on accounting.payment_batch_line for each row
   execute function accounting.written_by_actions('Batch lines are frozen by accounting.payment_batch_generate; cancel the batch (payment_batch_cancel) and generate a new one.');
@@ -995,6 +1023,7 @@ comment on table accounting.einvoice_tax_category is 'How a tax is reported in e
 comment on column accounting.einvoice_tax_category.category is 'S standard rate, Z zero rated, E exempt, AE reverse charge, K intra-community supply, G export outside the EU, O outside the scope of VAT, L Canary Islands IGIC, M Ceuta and Melilla IPSI.';
 comment on column accounting.einvoice_tax_category.exemption_reason_code is 'VATEX exemption reason code (CEF code list), e.g. VATEX-EU-IC, VATEX-EU-AE, VATEX-EU-G, VATEX-EU-O, VATEX-EU-132-1I.';
 comment on column accounting.einvoice_tax_category.exemption_reason is 'Exemption reason text printed on the invoice (BT-120); default: the tax''s legal notes.';
+comment on column accounting.einvoice_tax_category.tax_id is 'The tax whose e-invoice category is set; one row per tax.';
 
 create function accounting.einvoice_tax(p_tax_id bigint) returns jsonb language sql stable as $$
   select jsonb_build_object('category', x.cat, 'percent', case when x.cat = 'O' then null else t.amount end,

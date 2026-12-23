@@ -14,7 +14,7 @@ Each item says whether it is **simplified** (works, with a known simplification)
 
 ## Schema documentation
 
-- **Column comments are incomplete.** Every table is commented (the conventions refuse one that is not), and about 580 business columns are; roughly 2,200 are not yet, and their descriptions in the API contract are derived from their names by `tools/gen_openapi.py`. `tools/check_docs.py <db>` reports the count per domain. The most-used entities (parties, orders, journal entries, products, transfers) are the priority.
+- **Every business column is commented.** Each table and each of its columns carries a description, which `tools/gen_openapi.py` publishes as the field's description in the contract; `tools/check_docs.py <db>` reports any column that loses one. Where the schema declares a column that no function reads yet (a planned setting, a provider field), its comment says so rather than describing behaviour that does not exist.
 - **State machines are read from comments.** The states an action accepts are structured (`x-when` in the contract); the state it moves a record *to* is in prose (the column's comment and the action's description), not in a field.
 
 ## Accounting

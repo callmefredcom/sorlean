@@ -14,6 +14,11 @@ create table hr.department (
 );
 comment on table hr.department is 'Organisational unit; manager_id is the heading employee.';
 comment on column hr.department.company_id is 'Company whose department it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column hr.department.name is 'Name of the department.';
+comment on column hr.department.parent_id is 'Department this one is part of; NULL = top level.';
+comment on column hr.department.manager_id is 'Employee heading the department.';
+comment on column hr.department.color is 'Colour index of the department''s badge in the client; 0 = none.';
+comment on column hr.department.active is 'false = archived, hidden from pickers.';
 
 create table hr.job (
   like core._base including all,
@@ -33,6 +38,18 @@ create table hr.job (
 );
 comment on table hr.job is 'Job position, and — when is_recruiting — an opening applicants can apply to. owner_id is the recruiter.';
 comment on column hr.job.company_id is 'Company whose job position it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column hr.job.name is 'Title of the position.';
+comment on column hr.job.department_id is 'Department the position belongs to.';
+comment on column hr.job.description is 'Description of the role; shown on the website''s careers page when the opening is published.';
+comment on column hr.job.requirements is 'Expected profile (experience, languages, licences); published with the description.';
+comment on column hr.job.required_skills is 'Skills expected for the position, a JSON array (hr.skill ids); informative, not interpreted by the database.';
+comment on column hr.job.openings is 'Positions still to fill; hr.applicant_hire takes one off.';
+comment on column hr.job.is_recruiting is 'The position is open for applications.';
+comment on column hr.job.is_published is 'The opening is listed on the company''s public careers page (web.jobs_list) while also recruiting and active.';
+comment on column hr.job.owner_id is 'Recruiter in charge of the opening.';
+comment on column hr.job.location_party_id is 'Site where the job is based: a party whose address is the workplace.';
+comment on column hr.job.contract_kind is 'Type of contract offered (permanent, fixed_term ...), a free code shared with hr.contract.kind; published with the opening.';
+comment on column hr.job.active is 'false = archived; archived positions are not published.';
 
 create table hr.employee (
   like core._base including all,
@@ -66,6 +83,30 @@ create table hr.employee (
 comment on table hr.employee is 'A person working for the company — the public, directory part. Private details are in hr.employee_private. | flags: audited';
 comment on column hr.employee.hourly_cost is 'Internal cost per hour used to value timesheets.';
 comment on column hr.employee.pin is 'Kiosk / POS PIN; never returned by the API.';
+comment on column hr.employee.company_id is 'Company the person works for (default: the request''s company).';
+comment on column hr.employee.name is 'Full name as shown in the directory.';
+comment on column hr.employee.user_id is 'User account of the employee; links their own time off, expenses, attendances and lunch to them.';
+comment on column hr.employee.party_id is 'Contact card of the person; taken from the user account or created by the database when the employee is created.';
+comment on column hr.employee.resource_id is 'Schedulable resource of the person (core.resource, kind human) that carries their absences and planning; created by the database when the employee is created.';
+comment on column hr.employee.department_id is 'Department the employee belongs to.';
+comment on column hr.employee.job_id is 'Job position held.';
+comment on column hr.employee.job_title is 'Title as displayed, which may differ from the job position''s name.';
+comment on column hr.employee.manager_id is 'Direct manager: approves the employee''s time off, expenses and overtime and places them in the org chart.';
+comment on column hr.employee.coach_id is 'Colleague mentoring the employee (onboarding, development); no approval rights.';
+comment on column hr.employee.leave_approver_id is 'User who approves the employee''s time off, besides the manager and HR; NULL = the manager or HR only.';
+comment on column hr.employee.expense_approver_id is 'User who approves the employee''s expenses, besides the manager and HR; NULL = the manager or HR only.';
+comment on column hr.employee.work_email is 'Professional e-mail address; also identifies the employee in payroll imports.';
+comment on column hr.employee.work_phone is 'Professional phone number.';
+comment on column hr.employee.work_location is 'Usual place of work (site or office name).';
+comment on column hr.employee.work_location_kind is '''office'' at a company site, ''home'' remote, ''other'' elsewhere (client site, on the road).';
+comment on column hr.employee.calendar_id is 'Working schedule of the employee unless a running contract sets another; gives the days and hours of a time-off request and the overtime of a day. NULL = no schedule (calendar days are counted instead).';
+comment on column hr.employee.tz is 'IANA time zone the employee works in (Europe/Brussels), for showing their times; NULL = not set.';
+comment on column hr.employee.kind is 'Employment status: ''employee'' on payroll, ''worker'' blue-collar on payroll, ''student'' student job, ''trainee'' intern, ''contractor'' external under contract, ''freelance'' self-employed.';
+comment on column hr.employee.badge_code is 'Code on the employee''s badge, unique; identifies them at the kiosk and in payroll imports.';
+comment on column hr.employee.departure_reason is 'Why the employee left, a core.lookup code (scope hr.departure_reason); set by hr.employee_depart.';
+comment on column hr.employee.departed_on is 'Last day of employment, set by hr.employee_depart; NULL while employed.';
+comment on column hr.employee.departure_note is 'Free notes on the departure, set by hr.employee_depart.';
+comment on column hr.employee.active is 'false = has left the company (archived); hr.employee_depart clears it once the departure date has passed.';
 alter table hr.department add foreign key (manager_id) references hr.employee on delete set null;
 
 create table hr.employee_private (
@@ -90,6 +131,24 @@ create table hr.employee_private (
   extra      jsonb not null default '{}'
 );
 comment on table hr.employee_private is 'Confidential personal data of an employee; readable only with hr admin level.';
+comment on column hr.employee_private.employee_id is 'Employee the confidential data belongs to; one row per employee.';
+comment on column hr.employee_private.birthday is 'Date of birth.';
+comment on column hr.employee_private.gender is 'Gender as declared by the employee, free text.';
+comment on column hr.employee_private.marital_status is 'Marital status (single, married, cohabiting ...), free text.';
+comment on column hr.employee_private.nationality_id is 'Country of nationality.';
+comment on column hr.employee_private.identification_no is 'National identification or social security number.';
+comment on column hr.employee_private.passport_no is 'Passport number.';
+comment on column hr.employee_private.work_permit_number is 'Work permit number of a foreign national; NULL when none is needed.';
+comment on column hr.employee_private.permit_expires_on is 'Expiry date of the work permit.';
+comment on column hr.employee_private.private_email is 'Personal e-mail address; filled from the applicant''s e-mail on hiring.';
+comment on column hr.employee_private.private_phone is 'Personal phone number; filled from the applicant''s phone on hiring.';
+comment on column hr.employee_private.private_address is 'Home address as a JSON object (street, zip, city, country ...).';
+comment on column hr.employee_private.emergency_contact is 'Name of the person to contact in an emergency.';
+comment on column hr.employee_private.emergency_phone is 'Phone number of the emergency contact.';
+comment on column hr.employee_private.bank_account_id is 'Bank account of the employee''s party that salary and expense reimbursements are paid to.';
+comment on column hr.employee_private.children is 'Number of dependent children.';
+comment on column hr.employee_private.education is 'Highest education level or diploma, free text.';
+comment on column hr.employee_private.km_home_work is 'Distance from home to the workplace in kilometres (commuting allowance).';
 
 create table hr.contract (
   like core._base including all,
@@ -108,6 +167,18 @@ create table hr.contract (
   exclude using gist (employee_id with =, valid with &&) where (state in ('draft','running'))
 );
 comment on table hr.contract is 'Employment terms of an employee over a period (one row per version: position, schedule and wage as of valid). Periods of active contracts cannot overlap.';
+comment on column hr.contract.company_id is 'Company employing under this contract (default: the request''s company).';
+comment on column hr.contract.employee_id is 'Employee the contract is with.';
+comment on column hr.contract.name is 'Reference of this contract version, typically the employee and the start month.';
+comment on column hr.contract.valid is 'Period the version covers; open-ended for a permanent contract. hr.employee_depart closes it on the departure date and a daily job expires a running contract once it has ended.';
+comment on column hr.contract.trial_ends_on is 'Last day of the probation period; NULL when there is none.';
+comment on column hr.contract.kind is 'Type of contract (permanent, fixed_term, interim ...), a free code also used for hr.job.contract_kind.';
+comment on column hr.contract.wage is 'Gross wage per wage_period, in the company''s currency.';
+comment on column hr.contract.wage_period is 'Period the wage is for: ''hour'', ''day'', ''month'' or ''year''.';
+comment on column hr.contract.department_id is 'Department under this version; NULL = the employee''s department.';
+comment on column hr.contract.job_id is 'Job position under this version; NULL = the employee''s job.';
+comment on column hr.contract.calendar_id is 'Working schedule under this version; while the contract is running it overrides the employee''s calendar for time-off days and overtime. NULL = the employee''s calendar.';
+comment on column hr.contract.state is '''draft'' being prepared, ''running'' in force, ''expired'' ended (by hr.employee_depart or the daily job once valid is past), ''cancelled'' never took effect. Draft and running contracts of an employee cannot overlap.';
 
 create table hr.skill_type (
   like core._base including all,
@@ -116,6 +187,9 @@ create table hr.skill_type (
   is_certification boolean not null default false
 );
 comment on table hr.skill_type is 'Family of skills (Languages, Programming ...) with its proficiency scale.';
+comment on column hr.skill_type.name is 'Name of the family (Languages, Software ...), unique.';
+comment on column hr.skill_type.levels is 'Proficiency scale, a JSON array of {name, progress} with progress from 0 to 100 as stored in hr.person_skill.progress (default Beginner 25, Intermediate 50, Advanced 75, Expert 100).';
+comment on column hr.skill_type.is_certification is 'Skills of this type are certifications held rather than graded abilities.';
 
 create table hr.skill (
   like core._base including all,
@@ -124,6 +198,8 @@ create table hr.skill (
   unique (type_id, name)
 );
 comment on table hr.skill is 'A skill within a type.';
+comment on column hr.skill.type_id is 'Skill type (family) the skill belongs to, which gives its proficiency scale.';
+comment on column hr.skill.name is 'Name of the skill, unique within its type.';
 
 create table hr.person_skill (
   like core._base including all,
@@ -137,6 +213,11 @@ create table hr.person_skill (
 );
 comment on column hr.person_skill.company_id is 'Company of the employee or applicant (server set).';
 comment on table hr.person_skill is 'Proficiency of an employee or an applicant in a skill over a period (history kept by closing valid).';
+comment on column hr.person_skill.employee_id is 'Employee who has the skill; NULL when the row is an applicant''s (exactly one of the two is set). Hiring moves an applicant''s skills to the new employee.';
+comment on column hr.person_skill.applicant_id is 'Applicant who has the skill; NULL when the row is an employee''s. Cleared by hr.applicant_hire, which moves the skill to the new employee.';
+comment on column hr.person_skill.skill_id is 'Skill assessed.';
+comment on column hr.person_skill.progress is 'Proficiency from 0 to 100, read against the skill type''s levels (default 25 Beginner to 100 Expert).';
+comment on column hr.person_skill.valid is 'Period the assessment holds (default: from today, open-ended); close it and add a row to record a new level while keeping the history.';
 
 create table hr.resume_line (
   like core._base including all,
@@ -150,6 +231,12 @@ create table hr.resume_line (
 );
 comment on table hr.resume_line is 'Entry of an employee''s résumé.';
 comment on column hr.resume_line.company_id is 'Company of the employee (server set).';
+comment on column hr.resume_line.employee_id is 'Employee whose résumé it is.';
+comment on column hr.resume_line.kind is '''experience'' past job, ''education'' studies, ''certification'' certificate obtained, ''internal'' position held in the company, ''training'' course followed.';
+comment on column hr.resume_line.name is 'Title of the entry: job and employer, degree and school, course name.';
+comment on column hr.resume_line.period is 'Dates the entry covers, open-ended when ongoing; NULL when unknown.';
+comment on column hr.resume_line.description is 'Details of the entry (responsibilities, achievements, grade).';
+comment on column hr.resume_line.course_id is 'E-learning course (web.course) the entry records; NULL for entries that are not a course.';
 
 create table hr.attendance (
   like core._base including all,
@@ -169,6 +256,13 @@ comment on table hr.attendance is 'One presence period of an employee (check-in 
 comment on column hr.attendance.company_id is 'Company of the employee (server set).';
 comment on column hr.attendance.overtime_hours is 'Hours beyond the scheduled working time that day (server computed at check-out).';
 comment on column hr.attendance.overtime_status is 'to_approve -> approved or refused, decided by the employee''s manager or an HR officer with hr.attendance_overtime_approve.';
+comment on column hr.attendance.employee_id is 'Employee who clocked in.';
+comment on column hr.attendance.checked_in_at is 'When the employee clocked in.';
+comment on column hr.attendance.checked_out_at is 'When the employee clocked out; NULL while still in (an employee has at most one open attendance).';
+comment on column hr.attendance.worked_hours is 'Hours between check-in and check-out, to two decimals; kept current by the database, NULL while still in.';
+comment on column hr.attendance.check_in_method is 'How the check-in was recorded: ''kiosk'' the attendance kiosk, ''systray'' the desktop tray app, ''manual'' entered in the client, ''technical'' by an integration.';
+comment on column hr.attendance.check_out_method is 'How the check-out was recorded: the same values as check_in_method, plus ''auto'' when closed automatically; NULL while still in.';
+comment on column hr.attendance.location is 'Where the clocking happened as reported by the device (free-form JSON, such as coordinates or a kiosk name); NULL when not captured.';
 create index on hr.attendance (employee_id, checked_in_at desc);
 create unique index attendance_one_open on hr.attendance (employee_id) where checked_out_at is null;
 
@@ -188,6 +282,16 @@ create table hr.leave_type (
 );
 comment on table hr.leave_type is 'Kind of absence (paid time off, sick leave ...) and its approval rules.';
 comment on column hr.leave_type.company_id is 'Company whose leave type it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column hr.leave_type.name is 'Name of the leave type (Paid time off, Sick leave ...).';
+comment on column hr.leave_type.kind is 'Nature of the absence: ''paid'' paid leave, ''unpaid'' unpaid leave, ''sick'' sickness, ''compensatory'' recovery of overtime, ''other''.';
+comment on column hr.leave_type.requires_allocation is 'A request needs an approved allocation with enough days left; false = not counted against a balance (sickness, unpaid leave).';
+comment on column hr.leave_type.approval is '''none'' requests are approved on creation; ''manager'' and ''hr'' one approval by the manager, the designated approver or an HR officer; ''both'' double validation, two approvals in turn.';
+comment on column hr.leave_type.unit is 'Granularity requests are taken in: ''day'', ''half_day'' or ''hour''. Balances are always in days.';
+comment on column hr.leave_type.allows_negative is 'Requests may exceed the remaining balance, down to max_negative below zero.';
+comment on column hr.leave_type.max_negative is 'Days the balance may go below zero when allows_negative.';
+comment on column hr.leave_type.color is 'Colour index of the type in calendars; 0 = none.';
+comment on column hr.leave_type.sequence is 'Display order among leave types, lowest first.';
+comment on column hr.leave_type.active is 'false = archived; inactive types are left out of balances and pickers.';
 
 create table hr.accrual_plan (
   like core._base including all,
@@ -199,6 +303,12 @@ create table hr.accrual_plan (
   active   boolean not null default true
 );
 comment on table hr.accrual_plan is 'Rule accruing time off periodically. levels = [{after_months, amount, unit(day|hour), frequency(daily|weekly|monthly|yearly), cap}].';
+comment on column hr.accrual_plan.name is 'Name of the plan as HR officers know it.';
+comment on column hr.accrual_plan.leave_type_id is 'Leave type the plan is meant to accrue; informative, as the allocation that follows the plan carries the type credited.';
+comment on column hr.accrual_plan.levels is 'Tiers by seniority: JSON array of {after_months, amount, unit (day or hour, 8 hours = 1 day), frequency (daily, weekly, monthly, yearly), cap}. hr.accrue_leaves applies the highest tier reached since the employee''s first contract and never credits beyond cap.';
+comment on column hr.accrual_plan.carryover is 'What happens to unused days at year end: ''none'' they lapse, ''all'' they are kept, ''capped'' they are kept up to carryover_cap. Informative: no job applies it yet.';
+comment on column hr.accrual_plan.carryover_cap is 'Most days carried over to the next year when carryover is ''capped''; NULL otherwise.';
+comment on column hr.accrual_plan.active is 'Only active plans are credited by the daily accrual job.';
 
 create table hr.leave_allocation (
   like core._base including all,
@@ -215,6 +325,13 @@ create table hr.leave_allocation (
 comment on table hr.leave_allocation is 'Entitlement: days of a leave type granted to an employee for a period. An HR officer''s allocation for someone else is approved at once; any other is a request an HR officer approves (hr.leave_allocation_approve). An approved allocation is changed by HR officers only.';
 comment on column hr.leave_allocation.state is '[action-only] draft -> approved (hr.leave_allocation_approve) or refused (hr.leave_allocation_refuse). Only approved allocations count in the balance.';
 comment on column hr.leave_allocation.company_id is 'Company of the employee (server set).';
+comment on column hr.leave_allocation.employee_id is 'Employee the days are granted to.';
+comment on column hr.leave_allocation.leave_type_id is 'Leave type the days may be taken as.';
+comment on column hr.leave_allocation.days is 'Days granted for the period, always in days whatever the type''s unit; increased by the daily accrual job when the allocation follows a plan.';
+comment on column hr.leave_allocation.valid is 'Period in which the days may be taken (default: from 1 January this year, open-ended); hr.employee_depart closes it. Only allocations valid today count in the balance.';
+comment on column hr.leave_allocation.accrual_plan_id is 'Accrual plan crediting days to the allocation over time; NULL = a fixed grant.';
+comment on column hr.leave_allocation.last_accrual_on is 'Date the accrual job last credited the allocation; set by hr.accrue_leaves.';
+comment on column hr.leave_allocation.note is 'Free notes (why the days are granted).';
 
 create table hr.leave (
   like core._base including all,
@@ -237,6 +354,12 @@ comment on column hr.leave.days is 'Working days in the period per the employee 
 comment on column hr.leave.hours is 'Working hours in the period (server computed).';
 comment on column hr.leave.approved_by is '[action-only] Who gave the (first) approval (hr.leave_approve).';
 comment on column hr.leave.second_approved_by is '[action-only] Who gave the second approval of a double-validation type (hr.leave_approve).';
+comment on column hr.leave.company_id is 'Company of the employee; filled in by a trigger.';
+comment on column hr.leave.employee_id is 'Employee requesting the time off.';
+comment on column hr.leave.leave_type_id is 'Kind of absence requested; sets the allocation, approval and balance rules.';
+comment on column hr.leave.period is 'Start and end of the absence; days and hours are computed from the working schedule over it. Active requests of an employee cannot overlap.';
+comment on column hr.leave.reason is 'Reason given by the employee, or the refusal reason set by hr.leave_refuse.';
+comment on column hr.leave.time_off_id is 'Absence written to the employee''s calendar (core.time_off) on final approval; removed on refusal or cancellation.';
 
 create table hr.expense (
   like core._base including all,
@@ -263,6 +386,21 @@ comment on table hr.expense is 'Expense claim of an employee (total is tax-inclu
 comment on column hr.expense.state is '[action-only] draft -> submitted -> approved -> posted -> paid, or refused. Use hr.expense_submit / expense_approve / expense_refuse / expense_post.';
 comment on column hr.expense.approved_by is '[action-only] Who approved the expense (hr.expense_approve).';
 comment on column hr.expense.journal_entry_id is '[action-only] The bill the expense was posted as (hr.expense_post).';
+comment on column hr.expense.company_id is 'Company that bears the expense (default: the request''s company).';
+comment on column hr.expense.employee_id is 'Employee claiming the expense.';
+comment on column hr.expense.name is 'What was bought, as shown on the claim and on the bill it is posted as.';
+comment on column hr.expense.date is 'Date of the expense; the date of the bill when posted.';
+comment on column hr.expense.variant_id is 'Expense product bought (a variant that can be expensed); gives the default expense account. NULL for a free-form expense.';
+comment on column hr.expense.quantity is 'Quantity bought, for information; total is the amount claimed and the bill has one line.';
+comment on column hr.expense.total is 'Amount claimed, tax included, in the expense''s currency; the posted bill backs the taxes out of it.';
+comment on column hr.expense.currency_id is 'Currency the expense was paid in.';
+comment on column hr.expense.tax_ids is 'Taxes included in the total (accounting.tax ids), backed out when posting.';
+comment on column hr.expense.paid_by is '''employee'' paid out of pocket, to be reimbursed; ''company'' paid with a company card or account.';
+comment on column hr.expense.refuse_reason is 'Why the expense was refused, set by hr.expense_refuse; the employee corrects it and submits again.';
+comment on column hr.expense.account_id is 'Expense account to book on; NULL = the product''s expense account, else the company''s expense_account_id setting.';
+comment on column hr.expense.analytic_distribution is 'Share per analytic account: {"<analytic_account_id>": percent}; copied to the bill line when posted.';
+comment on column hr.expense.reinvoice_sales_order_id is 'Sales order the expense is to be re-invoiced to the customer on; NULL = not re-invoiced.';
+comment on column hr.expense.note is 'Free notes for the approver.';
 
 create table hr.applicant (
   like core._base including all,
@@ -296,6 +434,28 @@ comment on table hr.applicant is 'Candidate for a job opening. Stages are core.s
 comment on column hr.applicant.company_id is 'Company whose applicant it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column hr.applicant.interviewer_ids is 'Users who interview the applicant. [references core.app_user]';
 comment on column hr.applicant.status is '[action-only] open -> hired (hr.applicant_hire) or refused (hr.applicant_refuse).';
+comment on column hr.applicant.job_id is 'Job opening applied to; NULL for a spontaneous application.';
+comment on column hr.applicant.name is 'Full name of the candidate.';
+comment on column hr.applicant.email is 'E-mail address of the candidate; becomes the private e-mail of the employee on hiring.';
+comment on column hr.applicant.phone is 'Phone number of the candidate; becomes the private phone of the employee on hiring.';
+comment on column hr.applicant.linkedin is 'URL of the candidate''s LinkedIn profile.';
+comment on column hr.applicant.party_id is 'Contact card of the candidate when they already exist as a party; reused as the employee''s party on hiring.';
+comment on column hr.applicant.stage_id is 'Recruitment pipeline stage (core.stage, scope hr.applicant); hr.applicant_hire moves the applicant to the won stage.';
+comment on column hr.applicant.owner_id is 'Recruiter in charge of the applicant.';
+comment on column hr.applicant.department_id is 'Department the candidate would join (default: the job''s); becomes the employee''s department on hiring.';
+comment on column hr.applicant.priority is 'Rating of the candidate from 0 (not rated) to 3 (excellent), shown as stars.';
+comment on column hr.applicant.salary_expected is 'Salary the candidate asks for, in the company''s currency per month (the default wage period of contracts).';
+comment on column hr.applicant.salary_proposed is 'Salary offered to the candidate, in the company''s currency per month; becomes the wage of the draft contract hr.applicant_hire creates unless another is given.';
+comment on column hr.applicant.available_on is 'Date from which the candidate can start.';
+comment on column hr.applicant.degree is 'Highest degree of the candidate, a core.lookup code (scope hr.degree).';
+comment on column hr.applicant.source is 'Where the candidate came from (website, referral, job board ...), a core.lookup code (scope marketing.source).';
+comment on column hr.applicant.medium is 'Channel the source reached them through (organic, social, event ...), a core.lookup code (scope marketing.medium).';
+comment on column hr.applicant.campaign_id is 'Recruitment campaign the application is attributed to.';
+comment on column hr.applicant.refuse_reason is 'Why the candidate was refused, a core.lookup code (scope hr.refuse_reason); set by hr.applicant_refuse.';
+comment on column hr.applicant.in_talent_pool is 'Keep the candidate on file for future openings, even when refused for this one.';
+comment on column hr.applicant.employee_id is 'Employee created from the candidate by hr.applicant_hire; NULL until hired.';
+comment on column hr.applicant.summary is 'Recruiter''s notes on the candidate: profile, interviews, impressions.';
+comment on column hr.applicant.active is 'false = archived; hr.applicant_refuse archives the applicant it refuses.';
 alter table hr.person_skill add foreign key (applicant_id) references hr.applicant on delete cascade;
 
 create table hr.vehicle (
@@ -325,6 +485,27 @@ create table hr.vehicle (
 );
 comment on table hr.vehicle is 'Company vehicle. state is a core.lookup code (scope hr.vehicle_state).';
 comment on column hr.vehicle.company_id is 'Company whose vehicle it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column hr.vehicle.name is 'Name of the vehicle as shown in the fleet (model and use).';
+comment on column hr.vehicle.license_plate is 'Registration plate, unique.';
+comment on column hr.vehicle.vin is 'Vehicle identification (chassis) number.';
+comment on column hr.vehicle.brand is 'Make (Ford, Renault ...).';
+comment on column hr.vehicle.model is 'Model and version.';
+comment on column hr.vehicle.model_year is 'Model year of the vehicle.';
+comment on column hr.vehicle.category is 'Kind of vehicle (car, van, truck, bike ...), free text.';
+comment on column hr.vehicle.driver_id is 'Current driver, a party (usually an employee''s); changes of driver are logged in hr.vehicle_log.';
+comment on column hr.vehicle.owner_id is 'Fleet manager responsible for the vehicle.';
+comment on column hr.vehicle.state is 'Fleet status, a core.lookup code (scope hr.vehicle_state: new request, registered, downgraded ...).';
+comment on column hr.vehicle.acquired_on is 'Date the vehicle entered the fleet.';
+comment on column hr.vehicle.odometer is 'Latest mileage reading, in odometer_unit, entered by hand; readings are kept in hr.vehicle_log.';
+comment on column hr.vehicle.odometer_unit is 'Unit of the mileage: ''km'' kilometres or ''mi'' miles.';
+comment on column hr.vehicle.fuel_type is 'Fuel or energy (diesel, petrol, electric, hybrid ...), free text.';
+comment on column hr.vehicle.transmission is 'Gearbox (manual, automatic), free text.';
+comment on column hr.vehicle.co2 is 'CO2 emissions in g/km, for taxation and reporting.';
+comment on column hr.vehicle.horsepower is 'Engine power in horsepower.';
+comment on column hr.vehicle.seats is 'Number of seats.';
+comment on column hr.vehicle.catalog_value is 'List price when new, in the company''s currency (basis for benefit-in-kind taxation).';
+comment on column hr.vehicle.residual_value is 'Expected value at the end of the lease or of its use, in the company''s currency.';
+comment on column hr.vehicle.active is 'false = has left the fleet (archived).';
 
 create table hr.vehicle_log (
   like core._base including all,
@@ -344,6 +525,20 @@ create table hr.vehicle_log (
   note       text
 );
 comment on table hr.vehicle_log is 'Everything that happens to a vehicle: odometer readings, services/repairs, contracts (lease, insurance) and driver assignments.';
+comment on column hr.vehicle_log.vehicle_id is 'Vehicle the entry is about.';
+comment on column hr.vehicle_log.kind is '''odometer'' mileage reading, ''service'' maintenance or repair, ''contract'' lease, insurance or other recurring contract, ''assignment'' change of driver.';
+comment on column hr.vehicle_log.date is 'Date of the reading, service or assignment; start date of a contract.';
+comment on column hr.vehicle_log.period is 'Term of a contract (kind contract); NULL for other entries.';
+comment on column hr.vehicle_log.odometer is 'Mileage read, in the vehicle''s odometer_unit (a reading, or the mileage at a service).';
+comment on column hr.vehicle_log.service_type is 'Nature of a service, a core.lookup code (scope hr.service_type: maintenance, tyres ...).';
+comment on column hr.vehicle_log.name is 'Short description of the entry: what was done, the contract, the reading.';
+comment on column hr.vehicle_log.amount is 'One-off cost of the service or contract, in the company''s currency.';
+comment on column hr.vehicle_log.recurring_amount is 'Instalment of a contract, in the company''s currency, due every recurring_frequency.';
+comment on column hr.vehicle_log.recurring_frequency is 'How often the instalment is due: ''daily'', ''weekly'', ''monthly'' or ''yearly''.';
+comment on column hr.vehicle_log.vendor_id is 'Garage, lessor or insurer the service or contract is with.';
+comment on column hr.vehicle_log.driver_id is 'Driver assigned (kind assignment).';
+comment on column hr.vehicle_log.state is '''new'' planned, ''running'' contract in force or service under way, ''done'' completed (the default), ''expired'' contract ended, ''cancelled''.';
+comment on column hr.vehicle_log.note is 'Free notes.';
 alter table inventory.batch add foreign key (vehicle_id) references hr.vehicle;
 
 create table hr.lunch_supplier (
@@ -360,6 +555,14 @@ create table hr.lunch_supplier (
 );
 comment on table hr.lunch_supplier is 'Lunch vendor with ordering days, cut-off time and optional extras (toppings).';
 comment on column hr.lunch_supplier.company_id is 'Company whose lunch vendor it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column hr.lunch_supplier.party_id is 'Contact card of the vendor (address, phone and e-mail the orders go to).';
+comment on column hr.lunch_supplier.name is 'Name of the vendor as shown when ordering.';
+comment on column hr.lunch_supplier.weekdays is 'ISO weekdays the vendor takes orders for, 1 = Monday to 7 = Sunday (default Monday to Friday).';
+comment on column hr.lunch_supplier.order_deadline is 'Time of day after which orders for the day are no longer taken; NULL = no cut-off.';
+comment on column hr.lunch_supplier.delivery is '''delivery'' the vendor delivers to the office, ''pickup'' someone collects the order.';
+comment on column hr.lunch_supplier.send_by is 'How the day''s orders are passed to the vendor: ''phone'' or ''email''.';
+comment on column hr.lunch_supplier.toppings is 'Extras users may add to the vendor''s dishes, a JSON array of items (name and price); the chosen ones are copied to the order.';
+comment on column hr.lunch_supplier.active is 'false = no longer ordered from.';
 
 create table hr.lunch_product (
   like core._base including all,
@@ -371,6 +574,12 @@ create table hr.lunch_product (
   active   boolean not null default true
 );
 comment on table hr.lunch_product is 'Dish offered by a lunch supplier.';
+comment on column hr.lunch_product.supplier_id is 'Supplier offering the dish.';
+comment on column hr.lunch_product.name is 'Name of the dish.';
+comment on column hr.lunch_product.category is 'Menu section (sandwich, salad, drink ...), free text.';
+comment on column hr.lunch_product.price is 'Price of one portion, in the company''s currency.';
+comment on column hr.lunch_product.description is 'Ingredients or description shown when ordering.';
+comment on column hr.lunch_product.active is 'false = no longer on the menu.';
 
 create table hr.lunch_order (
   like core._base including all,
@@ -385,6 +594,15 @@ create table hr.lunch_order (
   note       text
 );
 comment on table hr.lunch_order is 'A user''s lunch order for a day. Balance = top-ups minus confirmed orders (view hr.lunch_balance).';
+comment on column hr.lunch_order.company_id is 'Company of the order (default: the request''s company).';
+comment on column hr.lunch_order.user_id is 'User who ordered (default: the current user); their lunch wallet is charged.';
+comment on column hr.lunch_order.product_id is 'Dish ordered.';
+comment on column hr.lunch_order.date is 'Day the lunch is for.';
+comment on column hr.lunch_order.quantity is 'Number of portions.';
+comment on column hr.lunch_order.toppings is 'Extras chosen among the supplier''s toppings, a JSON array copied from hr.lunch_supplier.toppings.';
+comment on column hr.lunch_order.price is 'Total to pay for the order (dish and extras, for the quantity), in the company''s currency; debited from the wallet while ordered, sent or confirmed.';
+comment on column hr.lunch_order.state is '''new'' in the basket, ''ordered'' placed by the user, ''sent'' passed on to the supplier, ''confirmed'' received, ''cancelled''. Ordered, sent and confirmed orders count against the wallet.';
+comment on column hr.lunch_order.note is 'Instructions for the supplier (no onions ...).';
 
 create table hr.lunch_topup (
   like core._base including all,
@@ -394,6 +612,10 @@ create table hr.lunch_topup (
   description text
 );
 comment on table hr.lunch_topup is 'Money added to (or removed from) a user''s lunch wallet.';
+comment on column hr.lunch_topup.user_id is 'User whose lunch wallet is credited.';
+comment on column hr.lunch_topup.date is 'Day of the top-up.';
+comment on column hr.lunch_topup.amount is 'Amount added to the wallet, in the company''s currency; negative to take money back.';
+comment on column hr.lunch_topup.description is 'What the top-up is (cash received, payroll deduction, correction ...).';
 
 create view hr.lunch_balance with (security_invoker = true) as
   select u.id as user_id,
@@ -776,6 +998,11 @@ comment on table accounting.payroll_run is 'A payroll run imported from a payrol
 comment on column accounting.payroll_run.date is 'Accounting date of the entry (usually the last day of the period).';
 comment on column accounting.payroll_run.source is 'Where the run comes from: the payroll provider and its reference.';
 comment on column accounting.payroll_run.state is '[action-only] draft -> posted (accounting.payroll_post), or cancelled.';
+comment on column accounting.payroll_run.company_id is 'Company whose payroll it is (default: the request''s company).';
+comment on column accounting.payroll_run.name is 'Label of the run, "Payroll YYYY-MM" of the period end when imported; becomes the reference of the posted entry.';
+comment on column accounting.payroll_run.period_start is 'First day of the pay period.';
+comment on column accounting.payroll_run.period_end is 'Last day of the pay period; one run per period and source unless cancelled.';
+comment on column accounting.payroll_run.journal_entry_id is 'Journal entry the run was posted as, set by accounting.payroll_post; NULL while draft. A cancelled run keeps it, reversed.';
 
 create table accounting.payroll_line (
   like core._base including all,
@@ -793,6 +1020,15 @@ create table accounting.payroll_line (
 );
 comment on table accounting.payroll_line is 'One employee''s pay in a payroll run: net pay = gross - employee contributions - income tax withheld - other deductions; the employer''s contributions come on top. | flags: private';
 comment on column accounting.payroll_line.other_deductions is 'Deductions paid on the employee''s behalf to others (attachment of earnings, union fees, pension top-ups).';
+comment on column accounting.payroll_line.payroll_run_id is 'Payroll run the line belongs to.';
+comment on column accounting.payroll_line.company_id is 'Company of the run; copied from the run by accounting.payroll_import.';
+comment on column accounting.payroll_line.employee_id is 'Employee paid; matched on import by id, badge code or work e-mail within the company.';
+comment on column accounting.payroll_line.gross is 'Gross pay for the period before any deduction, in the company''s currency.';
+comment on column accounting.payroll_line.employer_contributions is 'Social security contributions the employer pays on top of the gross, in the company''s currency; booked as an expense, not deducted from pay.';
+comment on column accounting.payroll_line.employee_contributions is 'Social security contributions withheld from the employee''s gross pay, in the company''s currency.';
+comment on column accounting.payroll_line.income_tax is 'Income tax withheld at source from the gross pay, in the company''s currency.';
+comment on column accounting.payroll_line.net_pay is 'What the employee receives, in the company''s currency: gross less employee contributions, income tax and other deductions; a line that does not add up is rejected.';
+comment on column accounting.payroll_line.analytic_distribution is 'Share of this employee''s gross pay and employer contributions per analytic account: {"<analytic_account_id>": percent}; the posted entry groups wages by it. NULL = no analytic split.';
 
 create function accounting.payroll_import(p_company_id bigint, p_period_start date, p_period_end date, p_lines jsonb,
                                           p_date date default null, p_source text default null) returns bigint
@@ -833,7 +1069,7 @@ begin
   if n = 0 then perform core.fail('payroll_empty', 'the payroll run has no line'); end if;
   return v_run;
 end $$;
-comment on function accounting.payroll_import(bigint, date, date, jsonb, date, text) is '@action Import a payroll provider''s run for a period: p_lines = [{employee_id | badge_code | work_email, gross, employer_contributions, employee_contributions, income_tax, other_deductions, net_pay, analytic_distribution}], each with net_pay = gross - employee_contributions - income_tax - other_deductions (amounts in cents). One run per period and source. Returns the run id, in draft: post it with accounting.payroll_post.';
+comment on function accounting.payroll_import(bigint, date, date, jsonb, date, text) is '@action Import a payroll provider''s run for a period: p_lines = [{employee_id | badge_code | work_email, gross, employer_contributions, employee_contributions, income_tax, other_deductions, net_pay, analytic_distribution}], each with net_pay = gross - employee_contributions - income_tax - other_deductions (amounts in the company''s currency, rounded to two decimals). One run per period and source. Returns the run id, in draft: post it with accounting.payroll_post.';
 
 create function accounting.payroll_post(p_payroll_run_id bigint) returns bigint language plpgsql set app.action = 'on' as $$
 declare r accounting.payroll_run; v_wages bigint; v_charges bigint; v_social bigint; v_tax bigint; v_net bigint; v_other bigint; v_entry bigint;

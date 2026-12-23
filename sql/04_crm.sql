@@ -16,6 +16,13 @@ create table marketing.campaign (
 );
 comment on table marketing.campaign is 'Marketing campaign used for attribution: leads, orders, mailings and link clicks point to it. Source and medium are core.lookup codes (scopes marketing.source, marketing.medium).';
 comment on column marketing.campaign.company_id is 'Company whose campaign it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column marketing.campaign.name is 'Campaign name; also the utm_campaign value of its tracked links.';
+comment on column marketing.campaign.owner_id is 'User responsible for the campaign.';
+comment on column marketing.campaign.stage_id is 'Progress stage of the campaign, a core.stage row with scope marketing.campaign.';
+comment on column marketing.campaign.starts_on is 'First day of the campaign; NULL = not scheduled.';
+comment on column marketing.campaign.ends_on is 'Last day of the campaign; NULL = open-ended.';
+comment on column marketing.campaign.budget is 'Amount planned to be spent on the campaign, in the company currency; NULL = no budget set.';
+comment on column marketing.campaign.active is 'False archives the campaign: hidden from choices, its attributed leads and orders are kept.';
 
 create table crm.team (
   like core._base including all,
@@ -32,6 +39,15 @@ create table crm.team (
 );
 comment on table crm.team is 'Sales team (also used by POS, e-commerce and live chat to group revenue). owner_id is the team leader.';
 comment on column crm.team.company_id is 'Company whose team it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column crm.team.name is 'Team name.';
+comment on column crm.team.owner_id is 'Team leader.';
+comment on column crm.team.uses_leads is 'The team qualifies unqualified leads (type lead) before working them as opportunities.';
+comment on column crm.team.uses_opportunities is 'The team works a pipeline of opportunities.';
+comment on column crm.team.invoiced_target is 'Monthly invoicing target of the team, in the company currency; NULL = no target.';
+comment on column crm.team.auto_assigns is 'crm.assign_leads distributes the team''s unassigned open leads to its members; false = leads are assigned by hand.';
+comment on column crm.team.assignment_filter is 'JSON filter describing which leads the team takes in automatic assignment; NULL = any lead. Informative: crm.assign_leads goes by the lead''s team_id.';
+comment on column crm.team.sequence is 'Display order among teams (lowest first).';
+comment on column crm.team.active is 'False archives the team: hidden from choices, kept for history.';
 
 create table crm.team_member (
   like core._base including all,
@@ -43,6 +59,11 @@ create table crm.team_member (
   unique (team_id, user_id)
 );
 comment on table crm.team_member is 'Salesperson in a team with their monthly lead-assignment capacity.';
+comment on column crm.team_member.team_id is 'Team the salesperson belongs to.';
+comment on column crm.team_member.user_id is 'The salesperson.';
+comment on column crm.team_member.assignment_max is 'Most leads crm.assign_leads may give this member over a rolling 30 days; members are served least-loaded first.';
+comment on column crm.team_member.assignment_filter is 'JSON filter describing which of the team''s leads this member takes in automatic assignment; NULL = any. Informative: crm.assign_leads goes by capacity only.';
+comment on column crm.team_member.active is 'False takes the member out of the team and of automatic assignment without deleting the history.';
 
 create table crm.lead (
   like core._base including all,
@@ -89,6 +110,40 @@ comment on column crm.lead.status is '[action-only] open -> won (crm.lead_won) o
 comment on column crm.lead.probability is 'Estimated chance of winning, 0-100; set to 100/0 when won/lost.';
 comment on column crm.lead.lost_reason is 'core.lookup code, scope crm.lost_reason.';
 comment on column crm.lead.owner_id is 'Salesperson.';
+comment on column crm.lead.name is 'Title of the lead or opportunity: the deal or the need, as the salesperson names it.';
+comment on column crm.lead.type is 'lead = unqualified contact, not yet in the pipeline; opportunity = qualified deal worked through stages. crm.lead_convert turns a lead into an opportunity.';
+comment on column crm.lead.company_id is 'Company whose lead it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
+comment on column crm.lead.team_id is 'Sales team working the lead; crm.assign_leads distributes within it.';
+comment on column crm.lead.stage_id is 'Pipeline stage, a core.stage row with scope crm.lead; the first stage when a lead is converted, the won stage after crm.lead_won.';
+comment on column crm.lead.priority is 'Urgency shown as stars, 0 (none) to 3 (highest); crm.assign_leads serves the highest first.';
+comment on column crm.lead.party_id is 'Customer the opportunity is linked to; set by crm.lead_convert, which finds or creates it from the contact details.';
+comment on column crm.lead.contact_name is 'Name of the contact person as captured on the lead; becomes a person party on conversion.';
+comment on column crm.lead.company_name is 'Name of the prospect''s company as captured on the lead; becomes a company party on conversion.';
+comment on column crm.lead.job_title is 'Job title of the contact person.';
+comment on column crm.lead.email is 'E-mail address of the contact; crm.lead_convert matches an existing party by it.';
+comment on column crm.lead.phone is 'Phone number of the contact.';
+comment on column crm.lead.website is 'Website of the prospect''s company.';
+comment on column crm.lead.street is 'Street and number of the prospect''s address.';
+comment on column crm.lead.street2 is 'Second address line (building, floor, unit).';
+comment on column crm.lead.zip is 'Postal code of the prospect''s address.';
+comment on column crm.lead.city is 'City of the prospect''s address.';
+comment on column crm.lead.region_id is 'State or province of the prospect''s address.';
+comment on column crm.lead.country_id is 'Country of the prospect''s address.';
+comment on column crm.lead.lang is 'Language to write to the contact in, as a locale code such as fr; NULL = the company default.';
+comment on column crm.lead.description is 'Free notes on the need, the context and the next steps.';
+comment on column crm.lead.expected_revenue is 'Revenue expected if the deal is won, in the company currency; weighted by probability in crm.pipeline.';
+comment on column crm.lead.recurring_revenue is 'Recurring revenue expected on top, in the company currency, over recurring_months; 0 = none.';
+comment on column crm.lead.recurring_months is 'Number of months the recurring revenue is spread over (crm.pipeline derives the monthly amount); NULL = not recurring.';
+comment on column crm.lead.deadline_on is 'Date by which the deal is expected to close.';
+comment on column crm.lead.opened_at is 'When work on the lead started: set when it is assigned (crm.assign_leads) or converted. Counts towards the member''s 30-day assignment capacity.';
+comment on column crm.lead.converted_at is 'When the lead was qualified into an opportunity (crm.lead_convert); NULL = never converted.';
+comment on column crm.lead.closed_at is 'When the deal was won or lost; cleared when it is reopened.';
+comment on column crm.lead.campaign_id is 'Marketing campaign the lead is attributed to.';
+comment on column crm.lead.source is 'Where the lead came from, a core.lookup code with scope marketing.source (e.g. website, referral).';
+comment on column crm.lead.medium is 'Channel the lead came through, a core.lookup code with scope marketing.medium (e.g. email, social).';
+comment on column crm.lead.referred_by is 'Name of the person or organisation that referred the lead.';
+comment on column crm.lead.assigned_party_id is 'External partner (reseller, agency) the lead is handed to for follow-up; NULL = handled in-house.';
+comment on column crm.lead.active is 'False archives the lead: crm.lead_lost archives, crm.lead_reopen restores.';
 create index on crm.lead (company_id, type, status, stage_id);
 create index on crm.lead (email);
 

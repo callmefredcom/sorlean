@@ -4243,21 +4243,22 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Campaign name; also the utm_campaign value of its tracked links.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the campaign. Id of a core.app_user row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Progress stage of the campaign, a core.stage row with scope marketing.campaign. Id of a core.stage
+            row.
         company_id:
           type:
           - integer
@@ -4271,21 +4272,21 @@ components:
           - string
           - 'null'
           format: date
-          description: Starts date.
+          description: First day of the campaign; NULL = not scheduled.
         ends_on:
           type:
           - string
           - 'null'
           format: date
-          description: Ends date.
+          description: Last day of the campaign; NULL = open-ended.
         budget:
           type:
           - number
           - 'null'
-          description: Budget.
+          description: Amount planned to be spent on the campaign, in the company currency; NULL = no budget set.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the campaign: hidden from choices, its attributed leads and orders are kept.'
           default: true
       x-access:
         domain: marketing
@@ -4299,21 +4300,22 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Campaign name; also the utm_campaign value of its tracked links.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the campaign. Id of a core.app_user row.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Progress stage of the campaign, a core.stage row with scope marketing.campaign. Id of a core.stage
+            row.
         company_id:
           type:
           - integer
@@ -4327,21 +4329,21 @@ components:
           - string
           - 'null'
           format: date
-          description: Starts date.
+          description: First day of the campaign; NULL = not scheduled.
         ends_on:
           type:
           - string
           - 'null'
           format: date
-          description: Ends date.
+          description: Last day of the campaign; NULL = open-ended.
         budget:
           type:
           - number
           - 'null'
-          description: Budget.
+          description: Amount planned to be spent on the campaign, in the company currency; NULL = no budget set.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False archives the campaign: hidden from choices, its attributed leads and orders are kept.'
           default: true
     MarketingCampaignStats:
       type: object
@@ -4435,39 +4437,42 @@ components:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Full name of the person, as they subscribed.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address, unique within the company's audience; e-mail mailings go here. Either email or phone
+            is needed.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Mobile number SMS mailings go to; either email or phone is needed.
         company_name:
           type:
           - string
           - 'null'
-          description: Company name.
+          description: Organisation the person works for, as text.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of the contact, for segmenting. Id of a core.country row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The party this contact is when they are also in the address book; NULL = newsletter-only. Id of a core.party
+            row.
         bounce_count:
           type: integer
-          description: Bounce count.
+          description: Mailings to the contact that bounced; raised by a trigger on each bounce, and from 5 the contact is
+            left out of mailings.
           default: 0
         company_id:
           type:
@@ -4491,39 +4496,42 @@ components:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Full name of the person, as they subscribed.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: E-mail address, unique within the company's audience; e-mail mailings go here. Either email or phone
+            is needed.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Mobile number SMS mailings go to; either email or phone is needed.
         company_name:
           type:
           - string
           - 'null'
-          description: Company name.
+          description: Organisation the person works for, as text.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of the contact, for segmenting. Id of a core.country row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The party this contact is when they are also in the address book; NULL = newsletter-only. Id of a core.party
+            row.
         bounce_count:
           type: integer
-          description: Bounce count.
+          description: Mailings to the contact that bounced; raised by a trigger on each bounce, and from 5 the contact is
+            left out of mailings.
           default: 0
         company_id:
           type:
@@ -4576,25 +4584,27 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company organising the event (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Title of the event.
         kind:
           type:
           - string
           - 'null'
-          description: Variant of the record; see the allowed values.
+          description: Free label of the type of event (seminar, webinar, reception, training).
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: 'Where the event stands in the events pipeline (core.stage with scope marketing.event: new, booked,
+            announced, ended). Id of a core.stage row.'
         period:
           type: object
-          description: Time period covered.
+          description: Start and end of the event as a timestamp range; before_event and after_event reminders count from
+            its bounds.
           properties:
             from:
               type:
@@ -4608,7 +4618,7 @@ components:
               format: date-time
         tz:
           type: string
-          description: IANA time zone.
+          description: IANA time zone the event is held in (Europe/Brussels), for showing its times locally.
           default: UTC
         venue_party_id:
           type:
@@ -4616,10 +4626,10 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Venue, as a party with an address; NULL for an online event. Id of a core.party row.
         is_online:
           type: boolean
-          description: True when online.
+          description: 'Held online (a webinar): no venue.'
           default: false
         organizer_id:
           type:
@@ -4627,38 +4637,41 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Party presented as organiser: the company''s own party, or a partner. Id of a core.party row.'
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the event. Id of a core.app_user row.
         max_seats:
           type:
           - integer
           - 'null'
-          description: Max seats.
+          description: Seats for the whole event across tickets; NULL = unlimited. Registering is refused once draft, confirmed
+            and attended registrations fill it.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Programme and presentation shown on the event page.
         questions:
-          description: Questions.
+          description: Questions asked at registration, a list of {key, title, kind, options, once_per_order}; answers land
+            in event_registration.answers under key.
         reminders:
-          description: Reminders.
+          description: Reminder plan, a list of {offset, unit (hour|day), when (before_event|after_event|after_registration),
+            template_code}; the daily job sends each once per confirmed registration.
         site_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Website the event is published on. Id of a web.site row.
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Visible on the website and open to registration.
           default: false
         campaign_id:
           type:
@@ -4666,20 +4679,20 @@ components:
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the event belongs to, for attribution. Id of a marketing.campaign row.
         badge_template:
           type:
           - string
           - 'null'
-          description: Badge template.
+          description: Key of the badge layout printed for attendees (badge-a6); NULL = no badges.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Internal notes for the organising team, not published.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: kept with its registrations, hidden from lists and from the reminder job.'
           default: true
       x-access:
         domain: marketing
@@ -4726,25 +4739,26 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event the booth is at. Id of a marketing.event row.
         name:
           type: string
-          description: Display name / title.
+          description: Booth number or name on the floor plan (Booth A1).
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Booth class (Premium, Standard), free text.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product sold when the booth is rented; an order line of it naming the booth rents it. Id of a catalog.variant
+            row.
         price:
           type: number
-          description: Price.
+          description: Rental price of the booth as shown to exhibitors.
           default: 0
         party_id:
           type:
@@ -4752,21 +4766,23 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Exhibitor renting it (the account holder), set when the order is confirmed; NULL while available. Id
+            of a core.party row.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Order line the rental was sold on; set when the order is confirmed. Id of a sales.sales_order_line
+            row.
         state:
           type: string
           enum:
           - available
           - reserved
           - rented
-          description: Life-cycle state.
+          description: available = free; reserved = held for an exhibitor; rented = sold, set when the sales order is confirmed.
           default: available
       x-access:
         domain: marketing
@@ -4782,25 +4798,26 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event the booth is at. Id of a marketing.event row.
         name:
           type: string
-          description: Display name / title.
+          description: Booth number or name on the floor plan (Booth A1).
         category:
           type:
           - string
           - 'null'
-          description: Category.
+          description: Booth class (Premium, Standard), free text.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product sold when the booth is rented; an order line of it naming the booth rents it. Id of a catalog.variant
+            row.
         price:
           type: number
-          description: Price.
+          description: Rental price of the booth as shown to exhibitors.
           default: 0
         party_id:
           type:
@@ -4808,21 +4825,23 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Exhibitor renting it (the account holder), set when the order is confirmed; NULL while available. Id
+            of a core.party row.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Order line the rental was sold on; set when the order is confirmed. Id of a sales.sales_order_line
+            row.
         state:
           type: string
           enum:
           - available
           - reserved
           - rented
-          description: Life-cycle state.
+          description: available = free; reserved = held for an exhibitor; rented = sold, set when the sales order is confirmed.
           default: available
     MarketingEventInput:
       type: object
@@ -4834,25 +4853,27 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company organising the event (default: the request''s company). Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Title of the event.
         kind:
           type:
           - string
           - 'null'
-          description: Variant of the record; see the allowed values.
+          description: Free label of the type of event (seminar, webinar, reception, training).
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: 'Where the event stands in the events pipeline (core.stage with scope marketing.event: new, booked,
+            announced, ended). Id of a core.stage row.'
         period:
           type: object
-          description: Time period covered.
+          description: Start and end of the event as a timestamp range; before_event and after_event reminders count from
+            its bounds.
           properties:
             from:
               type:
@@ -4866,7 +4887,7 @@ components:
               format: date-time
         tz:
           type: string
-          description: IANA time zone.
+          description: IANA time zone the event is held in (Europe/Brussels), for showing its times locally.
           default: UTC
         venue_party_id:
           type:
@@ -4874,10 +4895,10 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Venue, as a party with an address; NULL for an online event. Id of a core.party row.
         is_online:
           type: boolean
-          description: True when online.
+          description: 'Held online (a webinar): no venue.'
           default: false
         organizer_id:
           type:
@@ -4885,38 +4906,41 @@ components:
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Party presented as organiser: the company''s own party, or a partner. Id of a core.party row.'
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the event. Id of a core.app_user row.
         max_seats:
           type:
           - integer
           - 'null'
-          description: Max seats.
+          description: Seats for the whole event across tickets; NULL = unlimited. Registering is refused once draft, confirmed
+            and attended registrations fill it.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Programme and presentation shown on the event page.
         questions:
-          description: Questions.
+          description: Questions asked at registration, a list of {key, title, kind, options, once_per_order}; answers land
+            in event_registration.answers under key.
         reminders:
-          description: Reminders.
+          description: Reminder plan, a list of {offset, unit (hour|day), when (before_event|after_event|after_registration),
+            template_code}; the daily job sends each once per confirmed registration.
         site_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.site
-          description: Id of a web.site row.
+          description: Website the event is published on. Id of a web.site row.
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Visible on the website and open to registration.
           default: false
         campaign_id:
           type:
@@ -4924,20 +4948,20 @@ components:
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the event belongs to, for attribution. Id of a marketing.campaign row.
         badge_template:
           type:
           - string
           - 'null'
-          description: Badge template.
+          description: Key of the badge layout printed for attendees (badge-a6); NULL = no badges.
         note:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Internal notes for the organising team, not published.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = archived: kept with its registrations, hidden from lists and from the reminder job.'
           default: true
     MarketingEventRegistration:
       type: object
@@ -4980,41 +5004,42 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event registered for. Id of a marketing.event row.
         ticket_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.event_ticket
-          description: Id of a marketing.event_ticket row.
+          description: Ticket type taken; NULL = registration without a ticket type. Id of a marketing.event_ticket row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The attendee as a party, when known; name, email and phone are filled from it when empty. Id of a core.party
+            row.
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Attendee's name; filled from the party when empty.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: Attendee's e-mail, where confirmations and reminders go; filled from the party when empty.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Attendee's phone; filled from the party when empty.
         company_name:
           type:
           - string
           - 'null'
-          description: Company name.
+          description: Organisation the attendee represents, as text.
         state:
           type: string
           enum:
@@ -5027,46 +5052,50 @@ components:
           x-changed-by: action
         barcode:
           type: string
-          description: Barcode.
+          description: 12-digit code printed on the badge, generated; scanning it checks the attendee in (marketing.registration_check_in).
         answers:
-          description: Answers.
+          description: Answers to the event's registration questions, keyed by question key; unpivoted by marketing.registration_answer.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Order line the ticket was bought on; confirming the order creates and confirms the registrations of
+            its lines. Id of a sales.sales_order_line row.
         attended_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Attended timestamp.
+          description: When the attendee was checked in; set with state attended.
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the registration is attributed to; copied from the order for ticket sales. Id of a marketing.campaign
+            row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the attendee came from (core.lookup code, scope marketing.source); copied from the order for
+            ticket sales.
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: How the attendee came (core.lookup code, scope marketing.medium); copied from the order for ticket
+            sales.
         visitor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.visitor
-          description: Id of a web.visitor row.
+          description: Website visitor who registered, linking their page views to the registration. Id of a web.visitor row.
       x-access:
         domain: marketing
         read: read
@@ -5081,83 +5110,88 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event registered for. Id of a marketing.event row.
         ticket_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.event_ticket
-          description: Id of a marketing.event_ticket row.
+          description: Ticket type taken; NULL = registration without a ticket type. Id of a marketing.event_ticket row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The attendee as a party, when known; name, email and phone are filled from it when empty. Id of a core.party
+            row.
         name:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Attendee's name; filled from the party when empty.
         email:
           type:
           - string
           - 'null'
-          description: E-mail address.
+          description: Attendee's e-mail, where confirmations and reminders go; filled from the party when empty.
         phone:
           type:
           - string
           - 'null'
-          description: Phone number.
+          description: Attendee's phone; filled from the party when empty.
         company_name:
           type:
           - string
           - 'null'
-          description: Company name.
+          description: Organisation the attendee represents, as text.
         barcode:
           type: string
-          description: Barcode.
+          description: 12-digit code printed on the badge, generated; scanning it checks the attendee in (marketing.registration_check_in).
         answers:
-          description: Answers.
+          description: Answers to the event's registration questions, keyed by question key; unpivoted by marketing.registration_answer.
         sales_order_line_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: sales.sales_order_line
-          description: Id of a sales.sales_order_line row.
+          description: Order line the ticket was bought on; confirming the order creates and confirms the registrations of
+            its lines. Id of a sales.sales_order_line row.
         attended_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Attended timestamp.
+          description: When the attendee was checked in; set with state attended.
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the registration is attributed to; copied from the order for ticket sales. Id of a marketing.campaign
+            row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Where the attendee came from (core.lookup code, scope marketing.source); copied from the order for
+            ticket sales.
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: How the attendee came (core.lookup code, scope marketing.medium); copied from the order for ticket
+            sales.
         visitor_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: web.visitor
-          description: Id of a web.visitor row.
+          description: Website visitor who registered, linking their page views to the registration. Id of a web.visitor row.
     MarketingEventReminderSent:
       type: object
       description: Which configured reminder each registration already received, so the daily job never sends one twice.
@@ -5166,14 +5200,14 @@ components:
           type: integer
           format: int64
           x-references: marketing.event_registration
-          description: Id of a marketing.event_registration row.
+          description: Registration the reminder went to. Id of a marketing.event_registration row.
         reminder_key:
           type: string
-          description: Reminder key.
+          description: Which reminder of the event's plan, as when:offset+unit (before_event:24hour).
         sent_at:
           type: string
           format: date-time
-          description: When it was sent.
+          description: When it was queued.
       x-access:
         domain: marketing
         read: read
@@ -5186,14 +5220,14 @@ components:
           type: integer
           format: int64
           x-references: marketing.event_registration
-          description: Id of a marketing.event_registration row.
+          description: Registration the reminder went to. Id of a marketing.event_registration row.
         reminder_key:
           type: string
-          description: Reminder key.
+          description: Which reminder of the event's plan, as when:offset+unit (before_event:24hour).
         sent_at:
           type: string
           format: date-time
-          description: When it was sent.
+          description: When it was queued.
     MarketingEventSponsor:
       type: object
       description: Sponsor or exhibitor of an event (level = gold/silver/...; exhibitor = online showroom details).
@@ -5235,31 +5269,31 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event sponsored. Id of a marketing.event row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The sponsoring organisation. Id of a core.party row.
         level:
           type:
           - string
           - 'null'
-          description: Level.
+          description: Sponsorship tier (gold, silver, bronze ...), free text, for grouping on the event page.
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Sponsor's website, linked from their logo.
         is_exhibitor:
           type: boolean
-          description: True when exhibitor.
+          description: Also has a stand at the event; exhibitor holds the showroom details.
           default: false
         exhibitor:
-          description: Exhibitor.
+          description: Online showroom details of an exhibitor; empty object = none.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Display order on the event page: the lowest first.'
           default: 10
       x-access:
         domain: marketing
@@ -5275,31 +5309,31 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event sponsored. Id of a marketing.event row.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The sponsoring organisation. Id of a core.party row.
         level:
           type:
           - string
           - 'null'
-          description: Level.
+          description: Sponsorship tier (gold, silver, bronze ...), free text, for grouping on the event page.
         url:
           type:
           - string
           - 'null'
-          description: URL.
+          description: Sponsor's website, linked from their logo.
         is_exhibitor:
           type: boolean
-          description: True when exhibitor.
+          description: Also has a stand at the event; exhibitor holds the showroom details.
           default: false
         exhibitor:
-          description: Exhibitor.
+          description: Online showroom details of an exhibitor; empty object = none.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Display order on the event page: the lowest first.'
           default: 10
     MarketingEventStats:
       type: object
@@ -5420,34 +5454,36 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event the ticket admits to. Id of a marketing.event row.
         name:
           type: string
-          description: Display name / title.
+          description: Ticket type (Standard, VIP, Free seat).
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the ticket includes, shown when choosing.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product sold for this ticket; confirming an order line of it registers one attendee per unit. NULL
+            = not sold through orders. Id of a catalog.variant row.
         price:
           type: number
-          description: Price.
+          description: Price of the ticket, 0 = free.
           default: 0
         max_seats:
           type:
           - integer
           - 'null'
-          description: Max seats.
+          description: Seats of this type; NULL = limited only by the event's max_seats.
         sales_period:
           type: object
-          description: Sales period.
+          description: 'When the ticket can be bought; outside it the public is refused, marketing staff may still register
+            someone. Default: always.'
           properties:
             from:
               type:
@@ -5461,7 +5497,7 @@ components:
               format: date-time
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the ticket types when choosing: the lowest first.'
           default: 10
       x-access:
         domain: marketing
@@ -5477,34 +5513,36 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event the ticket admits to. Id of a marketing.event row.
         name:
           type: string
-          description: Display name / title.
+          description: Ticket type (Standard, VIP, Free seat).
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the ticket includes, shown when choosing.
         variant_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: catalog.variant
-          description: Id of a catalog.variant row.
+          description: Product sold for this ticket; confirming an order line of it registers one attendee per unit. NULL
+            = not sold through orders. Id of a catalog.variant row.
         price:
           type: number
-          description: Price.
+          description: Price of the ticket, 0 = free.
           default: 0
         max_seats:
           type:
           - integer
           - 'null'
-          description: Max seats.
+          description: Seats of this type; NULL = limited only by the event's max_seats.
         sales_period:
           type: object
-          description: Sales period.
+          description: 'When the ticket can be bought; outside it the public is refused, marketing staff may still register
+            someone. Default: always.'
           properties:
             from:
               type:
@@ -5518,7 +5556,7 @@ components:
               format: date-time
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: 'Order of the ticket types when choosing: the lowest first.'
           default: 10
     MarketingEventTrack:
       type: object
@@ -5561,37 +5599,37 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event the talk belongs to. Id of a marketing.event row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the talk or session.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Abstract shown in the agenda.
         speaker_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Speaker as a party, when known. Id of a core.party row.
         speaker_name:
           type:
           - string
           - 'null'
-          description: Speaker name.
+          description: Speaker's name as printed, for a speaker who is not a party.
         speaker_bio:
           type:
           - string
           - 'null'
-          description: Speaker bio.
+          description: Short biography of the speaker for the agenda.
         period:
           type:
           - object
           - 'null'
-          description: Time period covered.
+          description: Start and end of the talk; NULL = not scheduled yet (a proposal).
           properties:
             from:
               type:
@@ -5607,25 +5645,26 @@ components:
           type:
           - string
           - 'null'
-          description: Location.
+          description: Room or stage within the venue.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Where a speaker proposal stands (core.stage with scope marketing.event_track); NULL = not tracked.
+            Id of a core.stage row.
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Shown in the public agenda.
           default: false
         video_url:
           type:
           - string
           - 'null'
-          description: Video url.
+          description: Recording or stream of the talk.
         quiz:
-          description: Quiz.
+          description: Quiz attendees can take about the talk (a list of questions with their answers); empty = none.
       x-access:
         domain: marketing
         read: read
@@ -5640,37 +5679,37 @@ components:
           type: integer
           format: int64
           x-references: marketing.event
-          description: Id of a marketing.event row.
+          description: Event the talk belongs to. Id of a marketing.event row.
         name:
           type: string
-          description: Display name / title.
+          description: Title of the talk or session.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: Abstract shown in the agenda.
         speaker_party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: Speaker as a party, when known. Id of a core.party row.
         speaker_name:
           type:
           - string
           - 'null'
-          description: Speaker name.
+          description: Speaker's name as printed, for a speaker who is not a party.
         speaker_bio:
           type:
           - string
           - 'null'
-          description: Speaker bio.
+          description: Short biography of the speaker for the agenda.
         period:
           type:
           - object
           - 'null'
-          description: Time period covered.
+          description: Start and end of the talk; NULL = not scheduled yet (a proposal).
           properties:
             from:
               type:
@@ -5686,25 +5725,26 @@ components:
           type:
           - string
           - 'null'
-          description: Location.
+          description: Room or stage within the venue.
         stage_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.stage
-          description: Id of a core.stage row.
+          description: Where a speaker proposal stands (core.stage with scope marketing.event_track); NULL = not tracked.
+            Id of a core.stage row.
         is_published:
           type: boolean
-          description: Visible on the website.
+          description: Shown in the public agenda.
           default: false
         video_url:
           type:
           - string
           - 'null'
-          description: Video url.
+          description: Recording or stream of the talk.
         quiz:
-          description: Quiz.
+          description: Quiz attendees can take about the talk (a list of questions with their answers); empty = none.
     MarketingLink:
       type: object
       description: Shortened, tracked link carrying campaign/source/medium attribution.
@@ -5744,44 +5784,46 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         url:
           type: string
-          description: URL.
+          description: Destination the short link redirects to; utm_campaign, utm_source and utm_medium are appended from
+            the attribution columns.
         code:
           type: string
-          description: Short unique code.
+          description: Short code identifying the link in its public address; 7 random characters by default.
         title:
           type:
           - string
           - 'null'
-          description: Title.
+          description: Label for the people managing links.
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the clicks are attributed to; its name becomes utm_campaign. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Traffic source (core.lookup code, scope marketing.source), passed as utm_source.
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Traffic medium (core.lookup code, scope marketing.medium), passed as utm_medium.
         mailing_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.mailing
-          description: Id of a marketing.mailing row.
+          description: Mailing the link is used in; a click traced to a recipient marks them clicked. Id of a marketing.mailing
+            row.
         label:
           type:
           - string
           - 'null'
-          description: Label.
+          description: Short tag telling apart the links of one mailing or campaign (spring, li-blog).
       x-access:
         domain: marketing
         read: read
@@ -5799,30 +5841,31 @@ components:
           type: integer
           format: int64
           x-references: marketing.link
-          description: Id of a marketing.link row.
+          description: Link that was clicked. Id of a marketing.link row.
         clicked_at:
           type: string
           format: date-time
-          description: Clicked timestamp.
+          description: When the click happened.
         trace_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.mailing_delivery
-          description: Id of a marketing.mailing_delivery row.
+          description: The mailing recipient who clicked, when the link carried their delivery id; NULL = anonymous click.
+            Id of a marketing.mailing_delivery row.
         ip:
           type:
           - string
           - 'null'
-          description: Ip.
+          description: Address the click came from.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country the click came from, when known. Id of a core.country row.
       x-access:
         domain: marketing
         read: read
@@ -5835,44 +5878,46 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         url:
           type: string
-          description: URL.
+          description: Destination the short link redirects to; utm_campaign, utm_source and utm_medium are appended from
+            the attribution columns.
         code:
           type: string
-          description: Short unique code.
+          description: Short code identifying the link in its public address; 7 random characters by default.
         title:
           type:
           - string
           - 'null'
-          description: Title.
+          description: Label for the people managing links.
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the clicks are attributed to; its name becomes utm_campaign. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Traffic source (core.lookup code, scope marketing.source), passed as utm_source.
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Traffic medium (core.lookup code, scope marketing.medium), passed as utm_medium.
         mailing_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.mailing
-          description: Id of a marketing.mailing row.
+          description: Mailing the link is used in; a click traced to a recipient marks them clicked. Id of a marketing.mailing
+            row.
         label:
           type:
           - string
           - 'null'
-          description: Label.
+          description: Short tag telling apart the links of one mailing or campaign (spring, li-blog).
     MarketingMailing:
       type: object
       description: A mass e-mail or SMS sent to mailing lists (list_ids) or to rows of an entity matching a filter.
@@ -5916,72 +5961,75 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company sending the mailing (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Internal title of the mailing.
         channel:
           type: string
           enum:
           - email
           - sms
-          description: Channel.
+          description: email = e-mail to the contacts' addresses (needs a subject); sms = text message to their phones.
           default: email
         subject:
           type:
           - string
           - 'null'
-          description: Subject.
+          description: Subject line, required for e-mail; in an A/B test, the subject of variant a.
         preview:
           type:
           - string
           - 'null'
-          description: Preview.
+          description: 'Preheader: the text inboxes show after the subject.'
         body:
           type: string
-          description: Content.
+          description: Content, HTML for e-mail or plain text for SMS; the same for every recipient.
           default: ''
         email_from:
           type:
           - string
           - 'null'
-          description: Email from.
+          description: From address of the e-mail, recorded as the message's author e-mail.
         reply_to:
           type:
           - string
           - 'null'
-          description: Reply to.
+          description: Reply-To address put on the e-mail.
         list_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: marketing.mailing_list
-          description: List ids.
+          description: Mailing lists whose subscribed contacts receive it; opted-out, blocklisted and bounced-out addresses
+            are skipped and addresses de-duplicated.
         target_entity:
           type:
           - string
           - 'null'
-          description: Target entity.
+          description: Audience taken from rows of this table besides the lists; core.party is supported (active parties with
+            an address). NULL = lists only.
         target_filter:
-          description: Target filter.
+          description: 'Narrows target_entity: a JSON object the row must contain ({"kind": "company"}); NULL = every row.'
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the mailing belongs to, for attribution. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Traffic source attributed to the mailing (core.lookup code, scope marketing.source).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Traffic medium attributed to the mailing (core.lookup code, scope marketing.medium).
         state:
           type: string
           enum:
@@ -6000,20 +6048,21 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: 'When to send: marketing.mailing_send queues the deliveries for that time (state scheduled); NULL =
+            at once.'
         sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was sent.
+          description: When it went, or is due to go, out; set by marketing.mailing_send.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the mailing. Id of a core.app_user row.
         ab_test:
           description: 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of
             the recipients each; marketing.mailing_send_winner mails the rest with the better opener.'
@@ -6023,7 +6072,8 @@ components:
           - 'null'
           format: int64
           x-references: comms.mail_server
-          description: Id of a comms.mail_server row.
+          description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
+            Id of a comms.mail_server row.
       x-access:
         domain: marketing
         read: read
@@ -6070,31 +6120,32 @@ components:
           type: integer
           format: int64
           x-references: marketing.mailing
-          description: Id of a marketing.mailing row.
+          description: Mailing sent. Id of a marketing.mailing row.
         contact_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.contact
-          description: Id of a marketing.contact row.
+          description: The newsletter contact addressed, when the recipient came from a list. Id of a marketing.contact row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The party addressed, when known (the contact's party, or a targeted party). Id of a core.party row.
         address:
           type: string
-          description: Address.
+          description: E-mail address or phone number sent to; one row per address and mailing.
         delivery_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.delivery
-          description: Id of a comms.delivery row.
+          description: The queued transport delivery; NULL until queued (the rest of an A/B test waits for the winner). Id
+            of a comms.delivery row.
         status:
           type: string
           enum:
@@ -6106,37 +6157,38 @@ components:
           - bounced
           - failed
           - cancelled
-          description: Status.
+          description: outgoing = queued; sent = accepted by the provider; opened; clicked = followed a tracked link; replied;
+            bounced; failed; cancelled. Kept current by a trigger on the delivery and by tracked clicks.
           default: outgoing
         sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was sent.
+          description: When the provider accepted it; copied from the delivery.
         opened_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was opened.
+          description: 'First open: the delivery''s read time, or the first tracked click.'
         clicked_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Clicked timestamp.
+          description: First click on a tracked link of the mailing (marketing.track_click).
         replied_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Replied timestamp.
+          description: When the recipient answered the mailing.
         failure_reason:
           type:
           - string
           - 'null'
-          description: Failure reason.
+          description: Why it bounced or failed, from the delivery.
         variant:
           type:
           - string
@@ -6145,7 +6197,8 @@ components:
           - a
           - b
           - null
-          description: Variant.
+          description: 'A/B test sample: a = received subject, b = received subject_b; NULL = not in the sample (sent with
+            the winner).'
       x-access:
         domain: marketing
         read: read
@@ -6160,31 +6213,32 @@ components:
           type: integer
           format: int64
           x-references: marketing.mailing
-          description: Id of a marketing.mailing row.
+          description: Mailing sent. Id of a marketing.mailing row.
         contact_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.contact
-          description: Id of a marketing.contact row.
+          description: The newsletter contact addressed, when the recipient came from a list. Id of a marketing.contact row.
         party_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: The party addressed, when known (the contact's party, or a targeted party). Id of a core.party row.
         address:
           type: string
-          description: Address.
+          description: E-mail address or phone number sent to; one row per address and mailing.
         delivery_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: comms.delivery
-          description: Id of a comms.delivery row.
+          description: The queued transport delivery; NULL until queued (the rest of an A/B test waits for the winner). Id
+            of a comms.delivery row.
         status:
           type: string
           enum:
@@ -6196,37 +6250,38 @@ components:
           - bounced
           - failed
           - cancelled
-          description: Status.
+          description: outgoing = queued; sent = accepted by the provider; opened; clicked = followed a tracked link; replied;
+            bounced; failed; cancelled. Kept current by a trigger on the delivery and by tracked clicks.
           default: outgoing
         sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was sent.
+          description: When the provider accepted it; copied from the delivery.
         opened_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was opened.
+          description: 'First open: the delivery''s read time, or the first tracked click.'
         clicked_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Clicked timestamp.
+          description: First click on a tracked link of the mailing (marketing.track_click).
         replied_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Replied timestamp.
+          description: When the recipient answered the mailing.
         failure_reason:
           type:
           - string
           - 'null'
-          description: Failure reason.
+          description: Why it bounced or failed, from the delivery.
         variant:
           type:
           - string
@@ -6235,7 +6290,8 @@ components:
           - a
           - b
           - null
-          description: Variant.
+          description: 'A/B test sample: a = received subject, b = received subject_b; NULL = not in the sample (sent with
+            the winner).'
     MarketingMailingInput:
       type: object
       description: Writable fields of marketing.mailing.
@@ -6248,91 +6304,95 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company sending the mailing (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         name:
           type: string
-          description: Display name / title.
+          description: Internal title of the mailing.
         channel:
           type: string
           enum:
           - email
           - sms
-          description: Channel.
+          description: email = e-mail to the contacts' addresses (needs a subject); sms = text message to their phones.
           default: email
         subject:
           type:
           - string
           - 'null'
-          description: Subject.
+          description: Subject line, required for e-mail; in an A/B test, the subject of variant a.
         preview:
           type:
           - string
           - 'null'
-          description: Preview.
+          description: 'Preheader: the text inboxes show after the subject.'
         body:
           type: string
-          description: Content.
+          description: Content, HTML for e-mail or plain text for SMS; the same for every recipient.
           default: ''
         email_from:
           type:
           - string
           - 'null'
-          description: Email from.
+          description: From address of the e-mail, recorded as the message's author e-mail.
         reply_to:
           type:
           - string
           - 'null'
-          description: Reply to.
+          description: Reply-To address put on the e-mail.
         list_ids:
           type: array
           items:
             type: integer
             format: int64
           x-references: marketing.mailing_list
-          description: List ids.
+          description: Mailing lists whose subscribed contacts receive it; opted-out, blocklisted and bounced-out addresses
+            are skipped and addresses de-duplicated.
         target_entity:
           type:
           - string
           - 'null'
-          description: Target entity.
+          description: Audience taken from rows of this table besides the lists; core.party is supported (active parties with
+            an address). NULL = lists only.
         target_filter:
-          description: Target filter.
+          description: 'Narrows target_entity: a JSON object the row must contain ({"kind": "company"}); NULL = every row.'
         campaign_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: marketing.campaign
-          description: Id of a marketing.campaign row.
+          description: Campaign the mailing belongs to, for attribution. Id of a marketing.campaign row.
         source:
           type:
           - string
           - 'null'
-          description: Attribution source (core.lookup code, scope marketing.source).
+          description: Traffic source attributed to the mailing (core.lookup code, scope marketing.source).
         medium:
           type:
           - string
           - 'null'
-          description: Attribution medium (core.lookup code, scope marketing.medium).
+          description: Traffic medium attributed to the mailing (core.lookup code, scope marketing.medium).
         scheduled_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it is planned to happen.
+          description: 'When to send: marketing.mailing_send queues the deliveries for that time (state scheduled); NULL =
+            at once.'
         sent_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was sent.
+          description: When it went, or is due to go, out; set by marketing.mailing_send.
         owner_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User responsible for the mailing. Id of a core.app_user row.
         ab_test:
           description: 'A/B subject test: {"subject_b": "...", "percent": 20} sends subject and subject_b to percent/2 of
             the recipients each; marketing.mailing_send_winner mails the rest with the better opener.'
@@ -6342,7 +6402,8 @@ components:
           - 'null'
           format: int64
           x-references: comms.mail_server
-          description: Id of a comms.mail_server row.
+          description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
+            Id of a comms.mail_server row.
     MarketingMailingList:
       type: object
       description: A list people subscribe to.
@@ -6382,10 +6443,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the list as shown to subscribers.
         is_public:
           type: boolean
-          description: True when public.
+          description: Anyone may subscribe through marketing.subscribe; a private list is filled by marketing staff.
           default: true
         company_id:
           type:
@@ -6397,7 +6458,7 @@ components:
             platform administrators. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = closed: no new subscriptions.'
           default: true
       x-access:
         domain: marketing
@@ -6411,10 +6472,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the list as shown to subscribers.
         is_public:
           type: boolean
-          description: True when public.
+          description: Anyone may subscribe through marketing.subscribe; a private list is filled by marketing staff.
           default: true
         company_id:
           type:
@@ -6426,7 +6487,7 @@ components:
             platform administrators. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: 'False = closed: no new subscriptions.'
           default: true
     MarketingMailingStats:
       type: object
@@ -6601,23 +6662,23 @@ components:
           type: integer
           format: int64
           x-references: marketing.mailing_list
-          description: Id of a marketing.mailing_list row.
+          description: The list subscribed to. Id of a marketing.mailing_list row.
         contact_id:
           type: integer
           format: int64
           x-references: marketing.contact
-          description: Id of a marketing.contact row.
+          description: The subscribed contact. Id of a marketing.contact row.
         opted_out_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Opted out timestamp.
+          description: When the contact unsubscribed; NULL = subscribed. Subscribing again clears it.
         opt_out_reason:
           type:
           - string
           - 'null'
-          description: Opt out reason.
+          description: Reason given when unsubscribing.
       x-access:
         domain: marketing
         read: read
@@ -6632,23 +6693,23 @@ components:
           type: integer
           format: int64
           x-references: marketing.mailing_list
-          description: Id of a marketing.mailing_list row.
+          description: The list subscribed to. Id of a marketing.mailing_list row.
         contact_id:
           type: integer
           format: int64
           x-references: marketing.contact
-          description: Id of a marketing.contact row.
+          description: The subscribed contact. Id of a marketing.contact row.
         opted_out_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Opted out timestamp.
+          description: When the contact unsubscribed; NULL = subscribed. Subscribing again clears it.
         opt_out_reason:
           type:
           - string
           - 'null'
-          description: Opt out reason.
+          description: Reason given when unsubscribing.
   parameters:
     Id:
       name: id

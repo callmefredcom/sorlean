@@ -17,6 +17,16 @@ create table purchasing.agreement (
   note       text
 );
 comment on table purchasing.agreement is 'Long-term purchase agreement with a vendor (blanket order with agreed prices/quantities) or a purchase template. lines = [{variant_id, quantity, unit_price, unit_id}].';
+comment on column purchasing.agreement.company_id is 'Company that holds the agreement (default: the request''s company).';
+comment on column purchasing.agreement.name is 'Reference of the agreement.';
+comment on column purchasing.agreement.kind is 'blanket = agreed prices and quantities called off by purchase orders over time; template = reusable lines for recurring orders; call_for_tender = request sent to several vendors to compare offers.';
+comment on column purchasing.agreement.party_id is 'Vendor the agreement is made with; NULL for a template or a call for tender not yet awarded.';
+comment on column purchasing.agreement.currency_id is 'Currency of the agreed unit prices; NULL = the company currency.';
+comment on column purchasing.agreement.valid is 'Date range during which orders can be placed under the agreement; unbounded by default.';
+comment on column purchasing.agreement.owner_id is 'Buyer responsible for the agreement.';
+comment on column purchasing.agreement.state is 'draft = being negotiated; confirmed = in force, orders can refer to it; done = fulfilled or expired; cancelled = void.';
+comment on column purchasing.agreement.lines is 'Agreed items: a JSON array of {variant_id, quantity, unit_price, unit_id} objects, prices in currency_id.';
+comment on column purchasing.agreement.note is 'Terms and remarks on the agreement.';
 
 create table purchasing.purchase_order (
   like core._base including all,
@@ -59,6 +69,23 @@ comment on column purchasing.purchase_order.tax_total is 'Total tax (server comp
 comment on column purchasing.purchase_order.gross_total is 'Total including tax (server computed).';
 comment on column purchasing.purchase_order.bill_status is 'Server computed: nothing, to_bill, billed.';
 comment on column purchasing.purchase_order.receipt_status is 'Server computed: nothing, pending, partial, full.';
+comment on column purchasing.purchase_order.company_id is 'Company that buys (default: the request''s company).';
+comment on column purchasing.purchase_order.name is 'Order number, assigned on creation.';
+comment on column purchasing.purchase_order.party_id is 'Vendor the order is placed with (a company or one of its contacts); the account holder''s terms apply.';
+comment on column purchasing.purchase_order.supplier_ref is 'Vendor''s own reference for the order (their quotation or order number).';
+comment on column purchasing.purchase_order.currency_id is 'Currency of the order''s prices and totals; defaults from the vendor''s terms, else the company currency.';
+comment on column purchasing.purchase_order.currency_rate is 'Units of document currency per 1 unit of company currency, frozen at the order date.';
+comment on column purchasing.purchase_order.ordered_at is 'Date of the request for quotation / order; vendor prices and the exchange rate are taken on this date.';
+comment on column purchasing.purchase_order.planned_at is 'Expected receipt date; the receipt is scheduled on it. When not given, filled in by the database with the earliest planned date of the lines.';
+comment on column purchasing.purchase_order.payment_term_id is 'Payment terms carried onto the vendor bill; defaults from the vendor''s terms.';
+comment on column purchasing.purchase_order.tax_regime_id is 'Tax regime deciding the taxes of the lines; defaults from the vendor''s terms, else detected from the company and the vendor.';
+comment on column purchasing.purchase_order.transfer_type_id is 'Operation type of the receipt created on confirmation; defaults to the company''s first incoming type. NULL = no receipt is created.';
+comment on column purchasing.purchase_order.dest_location_id is 'Location the goods are received into; NULL = the default destination of the transfer type.';
+comment on column purchasing.purchase_order.dropship_party_id is 'Customer the vendor ships the goods to directly (drop-shipping); NULL = delivered to the company.';
+comment on column purchasing.purchase_order.agreement_id is 'Purchase agreement the order is placed under.';
+comment on column purchasing.purchase_order.origin is 'Source documents that caused the order (sales order numbers, reorder rules), comma-separated; filled in by stock rules for replenishment orders.';
+comment on column purchasing.purchase_order.incoterm is 'Incoterm code agreed with the vendor (e.g. EXW, DAP): who pays transport and bears the risk.';
+comment on column purchasing.purchase_order.note is 'Terms and remarks printed on the document.';
 create index on purchasing.purchase_order (company_id, state, ordered_at desc);
 create index on purchasing.purchase_order (party_id);
 
@@ -92,6 +119,19 @@ comment on column purchasing.purchase_order_line.gross_amount is 'Amount includi
 comment on column purchasing.purchase_order_line.received_qty is 'Received quantity from done stock movements (manual for services).';
 comment on column purchasing.purchase_order_line.billed_qty is 'Quantity on non-cancelled vendor bills (server computed).';
 comment on column purchasing.purchase_order_line.group_key is 'Replenishment group that triggered this line (to-order supply), if any.';
+comment on column purchasing.purchase_order_line.order_id is 'RFQ / purchase order the line belongs to.';
+comment on column purchasing.purchase_order_line.sequence is 'Position of the line on the document (lowest first).';
+comment on column purchasing.purchase_order_line.kind is 'product = a priced product line; section = a heading; note = free text. Sections and notes carry no quantity or amount.';
+comment on column purchasing.purchase_order_line.variant_id is 'Product variant bought; required on a product line.';
+comment on column purchasing.purchase_order_line.name is 'Description printed on the document; defaults to the vendor''s SKU in brackets and product name (else the company''s) and the product''s purchase description.';
+comment on column purchasing.purchase_order_line.quantity is 'Quantity ordered, in unit_id; 0 on sections and notes. Replenishment needs from stock for one product are merged onto one line.';
+comment on column purchasing.purchase_order_line.unit_id is 'Unit of measure of the quantity; defaults to the product''s purchase unit, else its unit.';
+comment on column purchasing.purchase_order_line.unit_price is 'Unit price in the order currency; defaults from the vendor price list (converted), else the product cost.';
+comment on column purchasing.purchase_order_line.discount is 'Discount on the unit price, percent 0-100.';
+comment on column purchasing.purchase_order_line.tax_ids is 'accounting.tax ids; default from the product''s supplier taxes and the tax regime.';
+comment on column purchasing.purchase_order_line.planned_at is 'Expected receipt date of the line; defaults to the order''s planned date, else the order date plus the vendor''s lead time. The receipt movement is scheduled on it.';
+comment on column purchasing.purchase_order_line.received_manually is 'The received quantity is set by hand (services) rather than from stock movements, which then leave it alone.';
+comment on column purchasing.purchase_order_line.analytic_distribution is 'Share per analytic account carried onto the bill line: {"<analytic_account_id>": percent}.';
 create index on purchasing.purchase_order_line (order_id);
 
 alter table inventory.movement add column purchase_order_line_id bigint references purchasing.purchase_order_line on delete set null;

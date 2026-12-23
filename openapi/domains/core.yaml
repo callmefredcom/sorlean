@@ -12383,12 +12383,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         login:
           type: string
-          description: Login.
+          description: Sign-in name, unique across the installation and case-insensitive; core.user_invite derives it from
+            the e-mail address.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The person (or, for an agent or the system, the party) behind the user: name, e-mail and phone live
+            there. Through the API it must be a contact the writer can see. Id of a core.party row.'
         kind:
           type: string
           enum:
@@ -12410,39 +12412,43 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Home company: the company requests run in by default; the others come from core.user_company. Id of
+            a core.company row.'
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language code for the interface and translated values (core.language.code), set as app.lang for each
+            request. NULL = the default language.
         tz:
           type: string
-          description: IANA time zone.
+          description: IANA time zone the user's dates and times are shown in (Europe/Brussels).
           default: UTC
         signature:
           type:
           - string
           - 'null'
-          description: Signature.
+          description: Signature text for the messages the user writes, kept for clients to append.
         notification_channel:
           type: string
           enum:
           - email
           - inbox
-          description: Notification channel.
+          description: 'Where messages addressed to the user are delivered: email (to their address) or inbox (inside the
+            application only).'
           default: email
         preferences:
-          description: Preferences.
+          description: Personal settings as a JSON object; notifications.muted lists the event topics the user silenced (core.notification_mute).
         last_login_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last login timestamp.
+          description: When the user last signed in (set when a magic sign-in link is redeemed). NULL = never.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the user may sign in. Deactivating stops their API keys and sessions at once and cancels pending
+            sign-in links; their records and history stay (core.user_set_active).
           default: true
         principal_id:
           type:
@@ -12468,12 +12474,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         login:
           type: string
-          description: Login.
+          description: Sign-in name, unique across the installation and case-insensitive; core.user_invite derives it from
+            the e-mail address.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The person (or, for an agent or the system, the party) behind the user: name, e-mail and phone live
+            there. Through the API it must be a contact the writer can see. Id of a core.party row.'
         kind:
           type: string
           enum:
@@ -12495,39 +12503,43 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Home company: the company requests run in by default; the others come from core.user_company. Id of
+            a core.company row.'
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language code for the interface and translated values (core.language.code), set as app.lang for each
+            request. NULL = the default language.
         tz:
           type: string
-          description: IANA time zone.
+          description: IANA time zone the user's dates and times are shown in (Europe/Brussels).
           default: UTC
         signature:
           type:
           - string
           - 'null'
-          description: Signature.
+          description: Signature text for the messages the user writes, kept for clients to append.
         notification_channel:
           type: string
           enum:
           - email
           - inbox
-          description: Notification channel.
+          description: 'Where messages addressed to the user are delivered: email (to their address) or inbox (inside the
+            application only).'
           default: email
         preferences:
-          description: Preferences.
+          description: Personal settings as a JSON object; notifications.muted lists the event topics the user silenced (core.notification_mute).
         last_login_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last login timestamp.
+          description: When the user last signed in (set when a magic sign-in link is redeemed). NULL = never.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the user may sign in. Deactivating stops their API keys and sessions at once and cancels pending
+            sign-in links; their records and history stay (core.user_set_active).
           default: true
     CoreAttachment:
       type: object
@@ -12571,36 +12583,38 @@ components:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the record the file is attached to, as schema.table. NULL = a loose file attached to nothing.
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: The record the file is attached to; NULL for a loose file.
         field:
           type:
           - string
           - 'null'
-          description: Field.
+          description: Slot on the record the file fills (image, logo, photo ...), whose rules are in core.attachment_slot.
+            NULL = a plain attachment outside any slot.
         name:
           type: string
-          description: Display name / title.
+          description: File name shown to users and sent on download.
         mime_type:
           type: string
-          description: Mime type.
+          description: Media type of the file (image/png, application/pdf ...); a slot accepts only its listed types. Updated
+            from the upload.
           default: application/octet-stream
         size_bytes:
           type:
           - integer
           - 'null'
           format: int64
-          description: Size bytes.
+          description: Size of the file in bytes, set from the upload; a slot refuses files over its max_bytes.
         sha256:
           type:
           - string
           - 'null'
-          description: Sha256.
+          description: SHA-256 digest of the content in hex, set from the upload, to detect duplicates and verify downloads.
         storage_url:
           type:
           - string
@@ -12664,36 +12678,38 @@ components:
           type:
           - string
           - 'null'
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the record the file is attached to, as schema.table. NULL = a loose file attached to nothing.
         entity_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Id of the row this is attached to.
+          description: The record the file is attached to; NULL for a loose file.
         field:
           type:
           - string
           - 'null'
-          description: Field.
+          description: Slot on the record the file fills (image, logo, photo ...), whose rules are in core.attachment_slot.
+            NULL = a plain attachment outside any slot.
         name:
           type: string
-          description: Display name / title.
+          description: File name shown to users and sent on download.
         mime_type:
           type: string
-          description: Mime type.
+          description: Media type of the file (image/png, application/pdf ...); a slot accepts only its listed types. Updated
+            from the upload.
           default: application/octet-stream
         size_bytes:
           type:
           - integer
           - 'null'
           format: int64
-          description: Size bytes.
+          description: Size of the file in bytes, set from the upload; a slot refuses files over its max_bytes.
         sha256:
           type:
           - string
           - 'null'
-          description: Sha256.
+          description: SHA-256 digest of the content in hex, set from the upload, to detect duplicates and verify downloads.
         storage_url:
           type:
           - string
@@ -12831,29 +12847,32 @@ components:
         at:
           type: string
           format: date-time
-          description: At.
+          description: When the change was recorded.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: User concerned.
+          description: User whose request made the change (core.app_user); empty for jobs and the database's own maintenance.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the changed row, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: The changed row.
         operation:
           type: string
           enum:
           - insert
           - update
           - delete
-          description: Operation.
+          description: insert (the row was created; changes is empty), update (the changed columns) or delete (every column
+            of the removed row).
         changes:
-          description: Changes.
+          description: 'For an update, each changed column with its old and new value ({column: old-and-new pair}); for a
+            delete, the whole removed row; empty for an insert. Secret and no-audit columns are left out; a restricted field
+            goes in an entry of its own.'
         company_id:
           type:
           - integer
@@ -12935,12 +12954,12 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the rule.
         topic_pattern:
           type: string
-          description: Topic pattern.
+          description: Event topics the rule reacts to, as an SQL LIKE pattern (sales.sales_order.confirmed, or sales.%).
         condition:
-          description: Condition.
+          description: Condition on the event payload that must hold for the action to run, as JSON; NULL = always.
         action:
           type: string
           enum:
@@ -12949,12 +12968,13 @@ components:
           - send_template
           - webhook
           - update_record
-          description: Action.
+          description: 'What to run: call_function (a SQL function), create_activity (schedule an activity), send_template
+            (send a comms.template), webhook (POST to a URL) or update_record (change the record''s columns); details in config.'
         config:
-          description: Config.
+          description: Parameters of the action as a JSON object (function name, template, URL, columns to set ...).
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the rule is in force.
           default: true
       x-access:
         domain: core
@@ -12968,12 +12988,12 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the rule.
         topic_pattern:
           type: string
-          description: Topic pattern.
+          description: Event topics the rule reacts to, as an SQL LIKE pattern (sales.sales_order.confirmed, or sales.%).
         condition:
-          description: Condition.
+          description: Condition on the event payload that must hold for the action to run, as JSON; NULL = always.
         action:
           type: string
           enum:
@@ -12982,12 +13002,13 @@ components:
           - send_template
           - webhook
           - update_record
-          description: Action.
+          description: 'What to run: call_function (a SQL function), create_activity (schedule an activity), send_template
+            (send a comms.template), webhook (POST to a URL) or update_record (change the record''s columns); details in config.'
         config:
-          description: Config.
+          description: Parameters of the action as a JSON object (function name, template, URL, columns to set ...).
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the rule is in force.
           default: true
     CoreBank:
       type: object
@@ -13028,19 +13049,19 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the bank.
         bic:
           type:
           - string
           - 'null'
-          description: Bic.
+          description: BIC / SWIFT code of the bank, written in SEPA payment files (checked by accounting.bic_check).
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country the bank is established in. Id of a core.country row.
       x-access:
         domain: core
         read: read
@@ -13053,19 +13074,19 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the bank.
         bic:
           type:
           - string
           - 'null'
-          description: Bic.
+          description: BIC / SWIFT code of the bank, written in SEPA payment files (checked by accounting.bic_check).
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country the bank is established in. Id of a core.country row.
     CoreCertificate:
       type: object
       description: X.509 certificates and keys used for e-invoicing and signatures.
@@ -13105,21 +13126,22 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name the certificate or key is known by.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company that owns it; NULL = available to every company. Id of a core.company row.
         kind:
           type: string
           enum:
           - certificate
           - private_key
           - public_key
-          description: Variant of the record; see the allowed values.
+          description: 'What pem holds: certificate (an X.509 certificate), private_key (used to sign) or public_key (used
+            to verify).'
           default: certificate
         pem:
           type: string
@@ -13129,24 +13151,24 @@ components:
           type:
           - string
           - 'null'
-          description: Password secret.
+          description: Passphrase of an encrypted private key, for the signing process.
         valid_from:
           type:
           - string
           - 'null'
           format: date-time
-          description: Valid from.
+          description: Start of the validity period stated in the certificate.
         valid_to:
           type:
           - string
           - 'null'
           format: date-time
-          description: Valid to.
+          description: End of the validity period stated in the certificate; renew it before then.
         serial_number:
           type:
           - string
           - 'null'
-          description: Serial number.
+          description: Serial number of the certificate as issued by its authority.
       x-access:
         domain: core
         read: admin
@@ -13159,21 +13181,22 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name the certificate or key is known by.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company that owns it; NULL = available to every company. Id of a core.company row.
         kind:
           type: string
           enum:
           - certificate
           - private_key
           - public_key
-          description: Variant of the record; see the allowed values.
+          description: 'What pem holds: certificate (an X.509 certificate), private_key (used to sign) or public_key (used
+            to verify).'
           default: certificate
         pem:
           type: string
@@ -13183,24 +13206,24 @@ components:
           type:
           - string
           - 'null'
-          description: Password secret.
+          description: Passphrase of an encrypted private key, for the signing process.
         valid_from:
           type:
           - string
           - 'null'
           format: date-time
-          description: Valid from.
+          description: Start of the validity period stated in the certificate.
         valid_to:
           type:
           - string
           - 'null'
           format: date-time
-          description: Valid to.
+          description: End of the validity period stated in the certificate; renew it before then.
         serial_number:
           type:
           - string
           - 'null'
-          description: Serial number.
+          description: Serial number of the certificate as issued by its authority.
     CoreCompany:
       type: object
       description: A legal entity that keeps its own books. Branches are companies with parent_id. Company options live in
@@ -13241,38 +13264,43 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Legal name of the company, unique across the installation.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The company''s own party card: address, VAT number and bank accounts live there, and documents to
+            it are addressed to it. Id of a core.party row.'
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Parent company of the group: a branch or a subsidiary consolidated under it (ownership_percent, consolidation_method).
+            NULL = top of the group. Id of a core.company row.'
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the books are kept in; amounts in other currencies convert to it at core.currency_rate. Id
+            of a core.currency row.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: 'Country the company is established in: drives the localisation pack, the tax regimes and the address
+            layout. Id of a core.country row.'
         fiscal_year_end_month:
           type: integer
-          description: Fiscal year end month.
+          description: Month (1-12) the fiscal year ends in; with fiscal_year_end_day it defines the fiscal years (accounting.fiscal_year_ensure).
           default: 12
         fiscal_year_end_day:
           type: integer
-          description: Fiscal year end day.
+          description: Day of that month the fiscal year ends on (31 for calendar years; shortened to the month's last day
+            when needed).
           default: 31
         books_locked_until:
           type:
@@ -13285,31 +13313,35 @@ components:
           - string
           - 'null'
           format: date
-          description: Sales locked until.
+          description: No sales-journal entry (customer invoice or credit note) may be posted or changed on or before this
+            date, on top of books_locked_until. NULL = no lock.
         purchases_locked_until:
           type:
           - string
           - 'null'
           format: date
-          description: Purchases locked until.
+          description: No purchase-journal entry (vendor bill or refund) may be posted or changed on or before this date,
+            on top of books_locked_until. NULL = no lock.
         tax_locked_until:
           type:
           - string
           - 'null'
           format: date
-          description: Tax locked until.
+          description: Entries carrying VAT tags dated on or before this date can no longer be posted, reset or cancelled;
+            moved forward when a VAT return is filed (accounting.vat_filing_mark_submitted). NULL = no lock.
         tax_calculation_rounding:
           type: string
           enum:
           - per_line
           - globally
-          description: Tax calculation rounding.
+          description: 'How tax on a document is rounded: per_line (each line''s tax rounded, then summed) or globally (summed
+            per tax, then rounded once).'
           default: per_line
         settings:
           description: Per-company options and default accounts/journals, keyed by setting code.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the company is in use; an inactive company keeps its records.
           default: true
         ownership_percent:
           type: number
@@ -13346,38 +13378,43 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Legal name of the company, unique across the installation.
         party_id:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'The company''s own party card: address, VAT number and bank accounts live there, and documents to
+            it are addressed to it. Id of a core.party row.'
         parent_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Parent company of the group: a branch or a subsidiary consolidated under it (ownership_percent, consolidation_method).
+            NULL = top of the group. Id of a core.company row.'
         currency_id:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the books are kept in; amounts in other currencies convert to it at core.currency_rate. Id
+            of a core.currency row.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: 'Country the company is established in: drives the localisation pack, the tax regimes and the address
+            layout. Id of a core.country row.'
         fiscal_year_end_month:
           type: integer
-          description: Fiscal year end month.
+          description: Month (1-12) the fiscal year ends in; with fiscal_year_end_day it defines the fiscal years (accounting.fiscal_year_ensure).
           default: 12
         fiscal_year_end_day:
           type: integer
-          description: Fiscal year end day.
+          description: Day of that month the fiscal year ends on (31 for calendar years; shortened to the month's last day
+            when needed).
           default: 31
         books_locked_until:
           type:
@@ -13390,31 +13427,35 @@ components:
           - string
           - 'null'
           format: date
-          description: Sales locked until.
+          description: No sales-journal entry (customer invoice or credit note) may be posted or changed on or before this
+            date, on top of books_locked_until. NULL = no lock.
         purchases_locked_until:
           type:
           - string
           - 'null'
           format: date
-          description: Purchases locked until.
+          description: No purchase-journal entry (vendor bill or refund) may be posted or changed on or before this date,
+            on top of books_locked_until. NULL = no lock.
         tax_locked_until:
           type:
           - string
           - 'null'
           format: date
-          description: Tax locked until.
+          description: Entries carrying VAT tags dated on or before this date can no longer be posted, reset or cancelled;
+            moved forward when a VAT return is filed (accounting.vat_filing_mark_submitted). NULL = no lock.
         tax_calculation_rounding:
           type: string
           enum:
           - per_line
           - globally
-          description: Tax calculation rounding.
+          description: 'How tax on a document is rounded: per_line (each line''s tax rounded, then summed) or globally (summed
+            per tax, then rounded once).'
           default: per_line
         settings:
           description: Per-company options and default accounts/journals, keyed by setting code.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the company is in use; an inactive company keeps its records.
           default: true
         ownership_percent:
           type: number
@@ -13476,32 +13517,35 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: ISO 3166-1 alpha-2 code (BE, FR, US).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the country in English.
         currency_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Official currency of the country, proposed for parties and price lists there. Id of a core.currency
+            row.
         phone_code:
           type:
           - integer
           - 'null'
-          description: Phone code.
+          description: International dialling code without the plus sign (32 for Belgium).
         vat_label:
           type:
           - string
           - 'null'
-          description: Vat label.
+          description: What the country calls its VAT or sales tax on documents (TVA, BTW, GST ...); VAT when empty.
         address_format:
           type:
           - string
           - 'null'
-          description: Address format.
+          description: Layout of a postal address in the country, one line per row, with placeholders {street}, {street2},
+            {zip}, {city}, {region_code}, {region_name}, {country_name}, {country_code} (core.format_address). NULL = the
+            generic layout.
         groups:
           type: array
           items:
@@ -13519,32 +13563,35 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: ISO 3166-1 alpha-2 code (BE, FR, US).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the country in English.
         currency_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Official currency of the country, proposed for parties and price lists there. Id of a core.currency
+            row.
         phone_code:
           type:
           - integer
           - 'null'
-          description: Phone code.
+          description: International dialling code without the plus sign (32 for Belgium).
         vat_label:
           type:
           - string
           - 'null'
-          description: Vat label.
+          description: What the country calls its VAT or sales tax on documents (TVA, BTW, GST ...); VAT when empty.
         address_format:
           type:
           - string
           - 'null'
-          description: Address format.
+          description: Layout of a postal address in the country, one line per row, with placeholders {street}, {street2},
+            {zip}, {city}, {region_code}, {region_name}, {country_name}, {country_code} (core.format_address). NULL = the
+            generic layout.
         groups:
           type: array
           items:
@@ -13591,7 +13638,7 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the key or factor belongs to and acts as. Id of a core.app_user row.
         kind:
           type: string
           enum:
@@ -13600,10 +13647,12 @@ components:
           - passkey
           - oauth
           - ldap
-          description: Variant of the record; see the allowed values.
+          description: api_key = a bearer key the API authenticates with (its hash in secret_hash); totp, passkey, oauth and
+            ldap = other sign-in factors, described in public_data.
         name:
           type: string
-          description: Display name / title.
+          description: Label given to the key or factor (e.g. CI deploy key); magic-link session keys are named magic link
+            <date>.
         secret_hash:
           type:
           - string
@@ -13611,7 +13660,8 @@ components:
           description: Hash of the secret; never returned by the API.
           writeOnly: true
         public_data:
-          description: Public data.
+          description: Non-secret details of the factor (a passkey's id and public key, an OAuth provider and subject ...)
+            as a JSON object; empty for an API key.
         scope:
           type:
           - string
@@ -13624,13 +13674,14 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Expires timestamp.
+          description: When the key stops working; NULL = never. Magic-link session keys expire after 7 days.
         last_used_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last used timestamp.
+          description: When the key last authenticated a request, kept current by the database (at most once a minute). NULL
+            = never used.
       x-flags:
       - private
       x-access:
@@ -13647,7 +13698,7 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the key or factor belongs to and acts as. Id of a core.app_user row.
         kind:
           type: string
           enum:
@@ -13656,10 +13707,12 @@ components:
           - passkey
           - oauth
           - ldap
-          description: Variant of the record; see the allowed values.
+          description: api_key = a bearer key the API authenticates with (its hash in secret_hash); totp, passkey, oauth and
+            ldap = other sign-in factors, described in public_data.
         name:
           type: string
-          description: Display name / title.
+          description: Label given to the key or factor (e.g. CI deploy key); magic-link session keys are named magic link
+            <date>.
         secret_hash:
           type:
           - string
@@ -13667,7 +13720,8 @@ components:
           description: Hash of the secret; never returned by the API.
           writeOnly: true
         public_data:
-          description: Public data.
+          description: Non-secret details of the factor (a passkey's id and public key, an OAuth provider and subject ...)
+            as a JSON object; empty for an API key.
         scope:
           type:
           - string
@@ -13680,13 +13734,14 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Expires timestamp.
+          description: When the key stops working; NULL = never. Magic-link session keys expire after 7 days.
         last_used_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last used timestamp.
+          description: When the key last authenticated a request, kept current by the database (at most once a minute). NULL
+            = never used.
     CoreCurrency:
       type: object
       description: ISO 4217 currency.
@@ -13726,27 +13781,27 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: ISO 4217 code (EUR, USD, GBP).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the currency in English.
         symbol:
           type: string
-          description: Symbol.
+          description: Symbol printed with amounts (€, $, £).
         decimals:
           type: integer
-          description: Decimals.
+          description: 'Decimal places amounts in this currency are rounded to (0-6: 2 for most, 0 for JPY, 3 for BHD).'
           default: 2
         symbol_position:
           type: string
           enum:
           - before
           - after
-          description: Symbol position.
+          description: 'Where the symbol goes when an amount is formatted: before (€ 10.00) or after (10.00 €).'
           default: after
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the currency may be chosen for new companies, price lists and documents.
           default: true
       x-access:
         domain: core
@@ -13760,27 +13815,27 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: ISO 4217 code (EUR, USD, GBP).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the currency in English.
         symbol:
           type: string
-          description: Symbol.
+          description: Symbol printed with amounts (€, $, £).
         decimals:
           type: integer
-          description: Decimals.
+          description: 'Decimal places amounts in this currency are rounded to (0-6: 2 for most, 0 for JPY, 3 for BHD).'
           default: 2
         symbol_position:
           type: string
           enum:
           - before
           - after
-          description: Symbol position.
+          description: 'Where the symbol goes when an amount is formatted: before (€ 10.00) or after (10.00 €).'
           default: after
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the currency may be chosen for new companies, price lists and documents.
           default: true
     CoreCurrencyRate:
       type: object
@@ -13823,21 +13878,23 @@ components:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the rate is quoted for. Id of a core.currency row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose own rate it is (it wins over a shared one); NULL = a rate shared by every company, kept
+            by platform administrators. Id of a core.company row.
         valid_from:
           type: string
           format: date
-          description: Valid from.
+          description: First day the rate applies; the latest rate on or before a date is used.
         rate:
           type: number
-          description: Rate.
+          description: Units of the currency per 1 unit of the company currency (1.08 for USD when the books are in EUR);
+            1 when no rate is found.
       x-access:
         domain: core
         read: read
@@ -13852,21 +13909,23 @@ components:
           type: integer
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the rate is quoted for. Id of a core.currency row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose own rate it is (it wins over a shared one); NULL = a rate shared by every company, kept
+            by platform administrators. Id of a core.company row.
         valid_from:
           type: string
           format: date
-          description: Valid from.
+          description: First day the rate applies; the latest rate on or before a date is used.
         rate:
           type: number
-          description: Rate.
+          description: Units of the currency per 1 unit of the company currency (1.08 for USD when the books are in EUR);
+            1 when no rate is found.
     CoreCustomField:
       type: object
       description: 'Declares a key allowed in <entity>.extra: user-defined fields and country-specific (localisation) fields.
@@ -13908,13 +13967,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the field belongs to, as schema.table (e.g. core.party).
         key:
           type: string
-          description: Key.
+          description: 'Key of the value in that table''s extra: a lower-case identifier of at most 63 characters, which becomes
+            the column name if the field is promoted.'
         label:
           type: string
-          description: Label.
+          description: Name shown to users.
         data_type:
           type: string
           enum:
@@ -13927,7 +13987,8 @@ components:
           - multiselect
           - reference
           - json
-          description: Data type.
+          description: 'Type values are checked against: text, number, boolean, date (YYYY-MM-DD), datetime (ISO 8601), select
+            or multiselect (one or several of options), reference (the id of a row of options.entity) or json (anything).'
         options:
           description: 'For select and multiselect: JSON array of the allowed values. For reference: {"entity": "schema.table"}.'
         required:
@@ -13940,12 +14001,13 @@ components:
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: For a localisation field, the country whose pack declared it; NULL = a user-defined field. Required
+            is enforced only for fields without a country. Id of a core.country row.
         help:
           type:
           - string
           - 'null'
-          description: Help.
+          description: Explanation shown with the field; becomes part of the column's description when the field is promoted.
       x-access:
         domain: core
         read: read
@@ -13958,13 +14020,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the field belongs to, as schema.table (e.g. core.party).
         key:
           type: string
-          description: Key.
+          description: 'Key of the value in that table''s extra: a lower-case identifier of at most 63 characters, which becomes
+            the column name if the field is promoted.'
         label:
           type: string
-          description: Label.
+          description: Name shown to users.
         data_type:
           type: string
           enum:
@@ -13977,7 +14040,8 @@ components:
           - multiselect
           - reference
           - json
-          description: Data type.
+          description: 'Type values are checked against: text, number, boolean, date (YYYY-MM-DD), datetime (ISO 8601), select
+            or multiselect (one or several of options), reference (the id of a row of options.entity) or json (anything).'
         options:
           description: 'For select and multiselect: JSON array of the allowed values. For reference: {"entity": "schema.table"}.'
         required:
@@ -13990,12 +14054,13 @@ components:
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: For a localisation field, the country whose pack declared it; NULL = a user-defined field. Required
+            is enforced only for fields without a country. Id of a core.country row.
         help:
           type:
           - string
           - 'null'
-          description: Help.
+          description: Explanation shown with the field; becomes part of the column's description when the field is promoted.
     CoreDevice:
       type: object
       description: Peripheral hardware reachable by the application.
@@ -14035,7 +14100,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the device as staff know it (Till 1 receipt printer).
         kind:
           type: string
           enum:
@@ -14047,24 +14112,25 @@ components:
           - camera
           - iot_box
           - other
-          description: Variant of the record; see the allowed values.
+          description: printer, scale, scanner, display (customer-facing screen), payment_terminal, camera, iot_box (a local
+            hub driving other devices) or other.
         identifier:
           type:
           - string
           - 'null'
-          description: Identifier.
+          description: 'Hardware or network identifier: serial number, MAC or IP address, printer queue name.'
         connection:
-          description: Connection.
+          description: How to reach the device, as a JSON object (driver, host, port, protocol options).
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the device belongs to; NULL = usable by every company. Id of a core.company row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the device is in service.
           default: true
       x-access:
         domain: core
@@ -14078,7 +14144,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the device as staff know it (Till 1 receipt printer).
         kind:
           type: string
           enum:
@@ -14090,24 +14156,25 @@ components:
           - camera
           - iot_box
           - other
-          description: Variant of the record; see the allowed values.
+          description: printer, scale, scanner, display (customer-facing screen), payment_terminal, camera, iot_box (a local
+            hub driving other devices) or other.
         identifier:
           type:
           - string
           - 'null'
-          description: Identifier.
+          description: 'Hardware or network identifier: serial number, MAC or IP address, printer queue name.'
         connection:
-          description: Connection.
+          description: How to reach the device, as a JSON object (driver, host, port, protocol options).
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the device belongs to; NULL = usable by every company. Id of a core.company row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the device is in service.
           default: true
     CoreEvent:
       type: object
@@ -14122,31 +14189,33 @@ components:
         occurred_at:
           type: string
           format: date-time
-          description: Occurred timestamp.
+          description: When the event was emitted.
         topic:
           type: string
-          description: Topic.
+          description: What happened, as domain.entity.verb (sales.sales_order.confirmed); core.event_topics lists them.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the record the event is about, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: The record the event is about.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Company the row belongs to (defaults to the active company).
+          description: 'Company the event belongs to: the one the emitting action gave, else the request''s active company.
+            Webhooks, workflows and notifications are filtered by it.'
         user_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: User concerned.
+          description: User whose request caused the event (core.app_user); empty for jobs.
         payload:
-          description: Payload.
+          description: Details of the event as a JSON object, as the emitting action chose them (the new state, the id of
+            a document created ...).
         txid:
           type:
           - integer
@@ -14173,20 +14242,21 @@ components:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role the restriction applies to. Id of a core.role row.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the column, as schema.table.
         field:
           type: string
-          description: Field.
+          description: Name of the restricted column.
         can_read:
           type: boolean
-          description: Can read.
+          description: 'False hides the column from holders of the role: left out of responses, not filterable, and its changes
+            in the audit log hidden from them.'
           default: true
         can_update:
           type: boolean
-          description: Can update.
+          description: False makes the column read-only for holders of the role (they still read it when can_read is true).
           default: true
       x-access:
         domain: core
@@ -14200,20 +14270,21 @@ components:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role the restriction applies to. Id of a core.role row.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the column, as schema.table.
         field:
           type: string
-          description: Field.
+          description: Name of the restricted column.
         can_read:
           type: boolean
-          description: Can read.
+          description: 'False hides the column from holders of the role: left out of responses, not filterable, and its changes
+            in the audit log hidden from them.'
           default: true
         can_update:
           type: boolean
-          description: Can update.
+          description: False makes the column read-only for holders of the role (they still read it when can_read is true).
           default: true
     CoreJob:
       type: object
@@ -14256,26 +14327,30 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Unique name of the job, conventionally domain.function (core.purge_trash); what it changes carries
+            the audit cause job:<name>.
         command:
           type: string
-          description: Command.
+          description: 'SQL statement the job runs, usually a function call. Fixed by the schema: it cannot be set or changed
+            through the API.'
         schedule:
           type:
           - string
           - 'null'
           format: duration
-          description: Schedule.
+          description: 'Interval between runs, counted from the end of each run (1 day, 1 minute). NULL = one-off: it runs
+            once at next_run_at (an hour later again if it failed).'
         next_run_at:
           type: string
           format: date-time
-          description: Next run timestamp.
+          description: When the job is next due; move it to now to run the job at the next tick. Kept current by the database
+            after each run.
         last_run_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last run timestamp.
+          description: When the job last ran, whether it succeeded or failed. NULL = never.
         last_status:
           type:
           - string
@@ -14284,15 +14359,16 @@ components:
           - ok
           - failed
           - null
-          description: Last status.
+          description: 'Outcome of the last run: ok, or failed (see last_error; a failed run changed nothing). NULL = never
+            run.'
         last_error:
           type:
           - string
           - 'null'
-          description: Last error.
+          description: Error message of the last run when it failed; cleared by a successful run.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the job runs; pausing it is how an administrator stops a job.
           default: true
       x-access:
         domain: core
@@ -14306,26 +14382,30 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Unique name of the job, conventionally domain.function (core.purge_trash); what it changes carries
+            the audit cause job:<name>.
         command:
           type: string
-          description: Command.
+          description: 'SQL statement the job runs, usually a function call. Fixed by the schema: it cannot be set or changed
+            through the API.'
         schedule:
           type:
           - string
           - 'null'
           format: duration
-          description: Schedule.
+          description: 'Interval between runs, counted from the end of each run (1 day, 1 minute). NULL = one-off: it runs
+            once at next_run_at (an hour later again if it failed).'
         next_run_at:
           type: string
           format: date-time
-          description: Next run timestamp.
+          description: When the job is next due; move it to now to run the job at the next tick. Kept current by the database
+            after each run.
         last_run_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Last run timestamp.
+          description: When the job last ran, whether it succeeded or failed. NULL = never.
         last_status:
           type:
           - string
@@ -14334,15 +14414,16 @@ components:
           - ok
           - failed
           - null
-          description: Last status.
+          description: 'Outcome of the last run: ok, or failed (see last_error; a failed run changed nothing). NULL = never
+            run.'
         last_error:
           type:
           - string
           - 'null'
-          description: Last error.
+          description: Error message of the last run when it failed; cleared by a successful run.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the job runs; pausing it is how an administrator stops a job.
           default: true
     CoreLanguage:
       type: object
@@ -14383,32 +14464,32 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Language code as used in app.lang, core.app_user.lang and core.translation.lang (en_US, fr_BE).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the language, in English and in the language itself.
         direction:
           type: string
           enum:
           - ltr
           - rtl
-          description: Direction.
+          description: 'Writing direction: ltr (left to right) or rtl (right to left, e.g. Arabic, Hebrew).'
           default: ltr
         date_format:
           type: string
-          description: Date format.
+          description: Pattern dates are displayed in for this language (YYYY-MM-DD, DD/MM/YYYY).
           default: YYYY-MM-DD
         decimal_point:
           type: string
-          description: Decimal point.
+          description: Character separating the integer and decimal parts of a number (. or ,).
           default: .
         thousands_sep:
           type: string
-          description: Thousands sep.
+          description: Character grouping thousands in a number (, . or a space; empty for none).
           default: ','
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the language is offered to users.
           default: true
       x-access:
         domain: core
@@ -14422,32 +14503,32 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Language code as used in app.lang, core.app_user.lang and core.translation.lang (en_US, fr_BE).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the language, in English and in the language itself.
         direction:
           type: string
           enum:
           - ltr
           - rtl
-          description: Direction.
+          description: 'Writing direction: ltr (left to right) or rtl (right to left, e.g. Arabic, Hebrew).'
           default: ltr
         date_format:
           type: string
-          description: Date format.
+          description: Pattern dates are displayed in for this language (YYYY-MM-DD, DD/MM/YYYY).
           default: YYYY-MM-DD
         decimal_point:
           type: string
-          description: Decimal point.
+          description: Character separating the integer and decimal parts of a number (. or ,).
           default: .
         thousands_sep:
           type: string
-          description: Thousands sep.
+          description: Character grouping thousands in a number (, . or a space; empty for none).
           default: ','
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the language is offered to users.
           default: true
     CoreLlmCall:
       type: object
@@ -14463,7 +14544,7 @@ components:
         at:
           type: string
           format: date-time
-          description: At.
+          description: When the call was made.
         user_id:
           type:
           - integer
@@ -14477,7 +14558,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Active company of the request that made the call; its administrators see the row. Id of a core.company
+            row.
         feature:
           type: string
           enum:
@@ -14492,7 +14574,7 @@ components:
           description: groq, huggingface, or huggingface/<provider> when the router names the provider it used.
         model:
           type: string
-          description: Model.
+          description: Model requested, as the provider names it; priced through core.llm_price.model.
         input_tokens:
           type:
           - integer
@@ -14507,13 +14589,13 @@ components:
           type:
           - integer
           - 'null'
-          description: Latency ms.
+          description: Time the provider took to answer, in milliseconds; NULL when not measured.
         status:
           type: string
           enum:
           - ok
           - error
-          description: Status.
+          description: ok (an answer came back) or error (see error_code).
         error_code:
           type:
           - string
@@ -14590,7 +14672,7 @@ components:
           description: Price of one million completion tokens, in currency. NULL = unknown.
         currency:
           type: string
-          description: Currency.
+          description: ISO 4217 currency the prices are in (USD for most providers); core.llm_call.cost is in it.
           default: USD
         source_url:
           type:
@@ -14607,7 +14689,7 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: 'Remarks on the price: how it was read, cached-input rates, routing caveats.'
       x-flags:
       - audited
       x-access:
@@ -14640,7 +14722,7 @@ components:
           description: Price of one million completion tokens, in currency. NULL = unknown.
         currency:
           type: string
-          description: Currency.
+          description: ISO 4217 currency the prices are in (USD for most providers); core.llm_call.cost is in it.
           default: USD
         source_url:
           type:
@@ -14657,7 +14739,7 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: 'Remarks on the price: how it was read, cached-input rates, routing caveats.'
     CoreLookup:
       type: object
       description: Small configurable value lists, discriminated by scope (e.g. party.industry, crm.lost_reason, hr.departure_reason,
@@ -14701,17 +14783,18 @@ components:
           description: List identifier, conventionally domain.name (e.g. crm.lost_reason).
         code:
           type: string
-          description: Short unique code.
+          description: Stable code of the value, stored on the rows that use it (e.g. crm.lead.lost_reason); unique within
+            the scope.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown to users.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order within the list, lowest first.
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the value may still be chosen; inactive values stay on the rows that hold them.
           default: true
       x-access:
         domain: core
@@ -14728,17 +14811,18 @@ components:
           description: List identifier, conventionally domain.name (e.g. crm.lost_reason).
         code:
           type: string
-          description: Short unique code.
+          description: Stable code of the value, stored on the rows that use it (e.g. crm.lead.lost_reason); unique within
+            the scope.
         name:
           type: string
-          description: Display name / title.
+          description: Label shown to users.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Display order within the list, lowest first.
           default: 10
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the value may still be chosen; inactive values stay on the rows that hold them.
           default: true
     CoreNotificationRule:
       type: object
@@ -14783,14 +14867,14 @@ components:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role whose holders are notified. Id of a core.role row.
         topic_pattern:
           type: string
           description: 'Event topics this rule covers, as an SQL LIKE pattern: an exact topic (accounting.payment.posted)
             or a prefix with % (hr.%).'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the rule is in force.
           default: true
       x-access:
         domain: core
@@ -14806,14 +14890,14 @@ components:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role whose holders are notified. Id of a core.role row.
         topic_pattern:
           type: string
           description: 'Event topics this rule covers, as an SQL LIKE pattern: an exact topic (accounting.payment.posted)
             or a prefix with % (hr.%).'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the rule is in force.
           default: true
     CoreParty:
       type: object
@@ -14858,7 +14942,8 @@ components:
           enum:
           - company
           - person
-          description: Variant of the record; see the allowed values.
+          description: 'company (an organisation) or person (an individual: a contact of a company when parent_id is set,
+            else a private customer or supplier).'
           default: company
         parent_id:
           type:
@@ -14875,26 +14960,30 @@ components:
           - invoice
           - delivery
           - other
-          description: Address type.
+          description: 'Role of a child row under its parent: contact (a person), invoice (billing address), delivery (shipping
+            address) or other. Sales documents pick the parent''s invoice and delivery addresses by it; contact for a top-level
+            party.'
           default: contact
         name:
           type: string
-          description: Display name / title.
+          description: Name of the organisation or person.
         ref:
           type:
           - string
           - 'null'
-          description: External or internal reference.
+          description: Internal reference or customer/supplier number; used as the party code in accounting exports.
         vat:
           type:
           - string
           - 'null'
-          description: Vat.
+          description: VAT identification number with its country prefix (BE0123456789), printed on documents and used for
+            VAT returns and e-invoices.
         company_registry:
           type:
           - string
           - 'null'
-          description: Company registry.
+          description: Registration number in the national company register (Crossroads Bank number, SIREN, Companies House
+            number); printed on invoices and used in statutory exports.
         email:
           type:
           - string
@@ -14909,66 +14998,67 @@ components:
           type:
           - string
           - 'null'
-          description: Website.
+          description: Web site address.
         job_title:
           type:
           - string
           - 'null'
-          description: Job title.
+          description: Position of a contact person at their company.
         street:
           type:
           - string
           - 'null'
-          description: Street.
+          description: Street and number.
         street2:
           type:
           - string
           - 'null'
-          description: Street2.
+          description: Second address line (building, floor, PO box).
         zip:
           type:
           - string
           - 'null'
-          description: Zip.
+          description: Postal code.
         city:
           type:
           - string
           - 'null'
-          description: City.
+          description: City or town.
         region_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.region
-          description: Id of a core.region row.
+          description: State, province or region of the address. Id of a core.region row.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of the address; chooses the address layout and the tax regime applied to the party. Id of a
+            core.country row.
         latitude:
           type:
           - number
           - 'null'
-          description: Latitude.
+          description: Latitude of the address in decimal degrees (WGS 84), for maps.
         longitude:
           type:
           - number
           - 'null'
-          description: Longitude.
+          description: Longitude of the address in decimal degrees (WGS 84, positive east), for maps.
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language code the party's documents and e-mails are written in; NULL = the company's default.
         tz:
           type:
           - string
           - 'null'
-          description: IANA time zone.
+          description: IANA time zone of the party (Europe/Brussels), for scheduling with them; NULL = unknown.
         industry:
           type:
           - string
@@ -14976,15 +15066,16 @@ components:
           description: core.lookup code, scope party.industry.
         is_customer:
           type: boolean
-          description: True when customer.
+          description: Whether the party buys from the company; ticked by hand, when a lead is converted or when an online
+            order is placed.
           default: false
         is_supplier:
           type: boolean
-          description: True when supplier.
+          description: Whether the party supplies the company; ticked by hand, filters supplier lists and requests for quotation.
           default: false
         is_employee:
           type: boolean
-          description: True when employee.
+          description: Whether the party is a member of staff; set when an employee record is created for them (hr.employee).
           default: false
         company_id:
           type:
@@ -15005,15 +15096,15 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Internal free-text notes about the party, not printed on documents.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Barcode identifying the party (loyalty or badge card), scanned at the point of sale or at events; unique.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the party is in use; an archived party stays on its documents but is not proposed for new ones.
           default: true
         account_holder_id:
           type:
@@ -15116,36 +15207,41 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Owner of the account: a party, or the company''s own party card for the company''s accounts. Changing
+            it clears trusted. Id of a core.party row.'
         bank_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.bank
-          description: Id of a core.bank row.
+          description: Bank holding the account; its BIC goes in SEPA files. Changing it clears trusted. Id of a core.bank
+            row.
         account_number:
           type: string
-          description: Account number.
+          description: IBAN or local account number; an IBAN is validated when used in a SEPA mandate or credit transfer.
+            Changing it clears trusted.
         holder_name:
           type:
           - string
           - 'null'
-          description: Holder name.
+          description: Name of the account holder as the bank knows it, when it differs from the party's name (written in
+            SEPA files).
         currency_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the account is kept in; NULL = not stated. Id of a core.currency row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company that holds the account, for the company's own accounts (a bank journal points at them); NULL
+            = a party's account, seen by whoever sees the party. Id of a core.company row.
         trusted:
           type: boolean
           description: 'Confirmed by a second person (core.party_bank_account_trust): a credit transfer only pays a confirmed
@@ -15154,7 +15250,7 @@ components:
           x-changed-by: action
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the account may be used for new payments.
           default: true
       x-flags:
       - audited
@@ -15172,39 +15268,44 @@ components:
           type: integer
           format: int64
           x-references: core.party
-          description: Id of a core.party row.
+          description: 'Owner of the account: a party, or the company''s own party card for the company''s accounts. Changing
+            it clears trusted. Id of a core.party row.'
         bank_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.bank
-          description: Id of a core.bank row.
+          description: Bank holding the account; its BIC goes in SEPA files. Changing it clears trusted. Id of a core.bank
+            row.
         account_number:
           type: string
-          description: Account number.
+          description: IBAN or local account number; an IBAN is validated when used in a SEPA mandate or credit transfer.
+            Changing it clears trusted.
         holder_name:
           type:
           - string
           - 'null'
-          description: Holder name.
+          description: Name of the account holder as the bank knows it, when it differs from the party's name (written in
+            SEPA files).
         currency_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.currency
-          description: Id of a core.currency row.
+          description: Currency the account is kept in; NULL = not stated. Id of a core.currency row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company that holds the account, for the company's own accounts (a bank journal points at them); NULL
+            = a party's account, seen by whoever sees the party. Id of a core.company row.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the account may be used for new payments.
           default: true
     CorePartyInput:
       type: object
@@ -15217,7 +15318,8 @@ components:
           enum:
           - company
           - person
-          description: Variant of the record; see the allowed values.
+          description: 'company (an organisation) or person (an individual: a contact of a company when parent_id is set,
+            else a private customer or supplier).'
           default: company
         parent_id:
           type:
@@ -15234,26 +15336,30 @@ components:
           - invoice
           - delivery
           - other
-          description: Address type.
+          description: 'Role of a child row under its parent: contact (a person), invoice (billing address), delivery (shipping
+            address) or other. Sales documents pick the parent''s invoice and delivery addresses by it; contact for a top-level
+            party.'
           default: contact
         name:
           type: string
-          description: Display name / title.
+          description: Name of the organisation or person.
         ref:
           type:
           - string
           - 'null'
-          description: External or internal reference.
+          description: Internal reference or customer/supplier number; used as the party code in accounting exports.
         vat:
           type:
           - string
           - 'null'
-          description: Vat.
+          description: VAT identification number with its country prefix (BE0123456789), printed on documents and used for
+            VAT returns and e-invoices.
         company_registry:
           type:
           - string
           - 'null'
-          description: Company registry.
+          description: Registration number in the national company register (Crossroads Bank number, SIREN, Companies House
+            number); printed on invoices and used in statutory exports.
         email:
           type:
           - string
@@ -15268,66 +15374,67 @@ components:
           type:
           - string
           - 'null'
-          description: Website.
+          description: Web site address.
         job_title:
           type:
           - string
           - 'null'
-          description: Job title.
+          description: Position of a contact person at their company.
         street:
           type:
           - string
           - 'null'
-          description: Street.
+          description: Street and number.
         street2:
           type:
           - string
           - 'null'
-          description: Street2.
+          description: Second address line (building, floor, PO box).
         zip:
           type:
           - string
           - 'null'
-          description: Zip.
+          description: Postal code.
         city:
           type:
           - string
           - 'null'
-          description: City.
+          description: City or town.
         region_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.region
-          description: Id of a core.region row.
+          description: State, province or region of the address. Id of a core.region row.
         country_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country of the address; chooses the address layout and the tax regime applied to the party. Id of a
+            core.country row.
         latitude:
           type:
           - number
           - 'null'
-          description: Latitude.
+          description: Latitude of the address in decimal degrees (WGS 84), for maps.
         longitude:
           type:
           - number
           - 'null'
-          description: Longitude.
+          description: Longitude of the address in decimal degrees (WGS 84, positive east), for maps.
         lang:
           type:
           - string
           - 'null'
-          description: Language code.
+          description: Language code the party's documents and e-mails are written in; NULL = the company's default.
         tz:
           type:
           - string
           - 'null'
-          description: IANA time zone.
+          description: IANA time zone of the party (Europe/Brussels), for scheduling with them; NULL = unknown.
         industry:
           type:
           - string
@@ -15335,15 +15442,16 @@ components:
           description: core.lookup code, scope party.industry.
         is_customer:
           type: boolean
-          description: True when customer.
+          description: Whether the party buys from the company; ticked by hand, when a lead is converted or when an online
+            order is placed.
           default: false
         is_supplier:
           type: boolean
-          description: True when supplier.
+          description: Whether the party supplies the company; ticked by hand, filters supplier lists and requests for quotation.
           default: false
         is_employee:
           type: boolean
-          description: True when employee.
+          description: Whether the party is a member of staff; set when an employee record is created for them (hr.employee).
           default: false
         company_id:
           type:
@@ -15364,15 +15472,15 @@ components:
           type:
           - string
           - 'null'
-          description: Internal note.
+          description: Internal free-text notes about the party, not printed on documents.
         barcode:
           type:
           - string
           - 'null'
-          description: Barcode.
+          description: Barcode identifying the party (loyalty or badge card), scanned at the point of sale or at events; unique.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the party is in use; an archived party stays on its documents but is not proposed for new ones.
           default: true
         additional_emails:
           type: array
@@ -15425,13 +15533,13 @@ components:
           type: integer
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country the region belongs to. Id of a core.country row.
         code:
           type: string
-          description: Short unique code.
+          description: Code of the region within its country (ISO 3166-2 part, e.g. VLG, CA); unique per country.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the region.
       x-access:
         domain: core
         read: read
@@ -15446,13 +15554,13 @@ components:
           type: integer
           format: int64
           x-references: core.country
-          description: Id of a core.country row.
+          description: Country the region belongs to. Id of a core.country row.
         code:
           type: string
-          description: Short unique code.
+          description: Code of the region within its country (ISO 3166-2 part, e.g. VLG, CA); unique per country.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the region.
     CoreReportTemplate:
       type: object
       description: Printable document template (invoice, delivery slip, label ...) rendered by the API layer.
@@ -15492,13 +15600,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Unique code the template is requested by (invoice, delivery_slip ...).
         name:
           type: string
-          description: Display name / title.
+          description: Name shown when choosing a template.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the template renders a row of, as schema.table.
         engine:
           type: string
           enum:
@@ -15506,20 +15614,21 @@ components:
           - typst
           - xlsx
           - zpl
-          description: Engine.
+          description: 'How body is rendered: html (HTML to PDF), typst (Typst markup to PDF), xlsx (a spreadsheet) or zpl
+            (Zebra label printer language).'
           default: html
         body:
           type: string
-          description: Content.
+          description: Source of the template in the engine's language, with placeholders for the row's fields.
         paper:
-          description: Paper.
+          description: 'Page setup as a JSON object: format (A4, Letter, a label size) and orientation (portrait or landscape).'
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose template it is; NULL = shared by every company. Id of a core.company row.
       x-access:
         domain: core
         read: read
@@ -15532,13 +15641,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Unique code the template is requested by (invoice, delivery_slip ...).
         name:
           type: string
-          description: Display name / title.
+          description: Name shown when choosing a template.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the template renders a row of, as schema.table.
         engine:
           type: string
           enum:
@@ -15546,20 +15655,21 @@ components:
           - typst
           - xlsx
           - zpl
-          description: Engine.
+          description: 'How body is rendered: html (HTML to PDF), typst (Typst markup to PDF), xlsx (a spreadsheet) or zpl
+            (Zebra label printer language).'
           default: html
         body:
           type: string
-          description: Content.
+          description: Source of the template in the engine's language, with placeholders for the row's fields.
         paper:
-          description: Paper.
+          description: 'Page setup as a JSON object: format (A4, Letter, a label size) and orientation (portrait or landscape).'
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company whose template it is; NULL = shared by every company. Id of a core.company row.
     CoreResource:
       type: object
       description: 'Something schedulable: a person or a machine.'
@@ -15599,13 +15709,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the person or machine.
         kind:
           type: string
           enum:
           - human
           - material
-          description: Variant of the record; see the allowed values.
+          description: human (a person, usually linked to a user and an employee) or material (a machine or work centre).
           default: human
         calendar_id:
           type:
@@ -15613,14 +15723,15 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working calendar the resource follows; NULL = none (always available). Id of a core.work_calendar row.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the human resource is; set when the resource is created for an employee. Id of a core.app_user
+            row.
         company_id:
           type:
           - integer
@@ -15631,11 +15742,11 @@ components:
             by platform administrators. Id of a core.company row.'
         efficiency:
           type: number
-          description: Efficiency.
+          description: Working efficiency in percent of the nominal pace (100 = nominal). Informational.
           default: 100
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the resource may be scheduled.
           default: true
       x-access:
         domain: core
@@ -15649,13 +15760,13 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the person or machine.
         kind:
           type: string
           enum:
           - human
           - material
-          description: Variant of the record; see the allowed values.
+          description: human (a person, usually linked to a user and an employee) or material (a machine or work centre).
           default: human
         calendar_id:
           type:
@@ -15663,14 +15774,15 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Working calendar the resource follows; NULL = none (always available). Id of a core.work_calendar row.
         user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the human resource is; set when the resource is created for an employee. Id of a core.app_user
+            row.
         company_id:
           type:
           - integer
@@ -15681,11 +15793,11 @@ components:
             by platform administrators. Id of a core.company row.'
         efficiency:
           type: number
-          description: Efficiency.
+          description: Working efficiency in percent of the nominal pace (100 = nominal). Informational.
           default: 100
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the resource may be scheduled.
           default: true
     CoreRlsRule:
       type: object
@@ -15695,36 +15807,39 @@ components:
       properties:
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the rule secures, as schema.table.
         domain:
           type: string
-          description: Domain.
+          description: Domain (schema name) whose grants decide access to the table.
         read_level:
           type: string
-          description: Read level.
+          description: 'Grant level needed to read rows: read, or admin for administrator-only tables, or write for private
+            tables.'
         write_level:
           type: string
-          description: Write level.
+          description: 'Grant level needed to insert, change or delete rows: write, or admin for configuration and security
+            tables.'
         read_expr:
           type:
           - string
           - 'null'
-          description: Read expr.
+          description: 'SQL predicate of the select policy, evaluated as the current user: a row is visible when it holds.'
         write_expr:
           type:
           - string
           - 'null'
-          description: Write expr.
+          description: 'SQL predicate of the insert, update and delete policies: a row may be written when it holds.'
         parent:
           type:
           - string
           - 'null'
-          description: Parent.
+          description: For a child table (NOT NULL cascading foreign key), the parent table whose rule decides access, as
+            schema.table; NULL otherwise.
         parent_col:
           type:
           - string
           - 'null'
-          description: Parent col.
+          description: Column of the child table that references the parent; NULL when there is no parent.
       x-access:
         domain: core
         read: read
@@ -15768,15 +15883,15 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Stable identifier of the role (admin, sales_user), used by core.user_invite and core.user_set_roles.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown to users.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the role is for, in a sentence.
       x-access:
         domain: core
         read: read
@@ -15791,24 +15906,27 @@ components:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role receiving the grant. Id of a core.role row.
         domain:
           type: string
-          description: Domain.
+          description: 'Domain granted: a schema name (sales, hr) or * for every domain.'
         level:
           type: string
           enum:
           - read
           - write
           - admin
-          description: Level.
+          description: 'Access level: read (see rows), write (also create, change, delete and run actions) or admin (also
+            configure the domain and design its workflows). Each includes the lower ones.'
         scope:
           type: string
           enum:
           - all
           - own
           - party
-          description: Scope.
+          description: 'Which rows: all (every row of the user''s companies), own (rows the user owns through owner_id, user_id
+            or their employee record, plus rows with no owner) or party (rows of the user''s own company as customer or supplier,
+            for portal users).'
           default: all
       x-access:
         domain: core
@@ -15822,24 +15940,27 @@ components:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role receiving the grant. Id of a core.role row.
         domain:
           type: string
-          description: Domain.
+          description: 'Domain granted: a schema name (sales, hr) or * for every domain.'
         level:
           type: string
           enum:
           - read
           - write
           - admin
-          description: Level.
+          description: 'Access level: read (see rows), write (also create, change, delete and run actions) or admin (also
+            configure the domain and design its workflows). Each includes the lower ones.'
         scope:
           type: string
           enum:
           - all
           - own
           - party
-          description: Scope.
+          description: 'Which rows: all (every row of the user''s companies), own (rows the user owns through owner_id, user_id
+            or their employee record, plus rows with no owner) or party (rows of the user''s own company as customer or supplier,
+            for portal users).'
           default: all
     CoreRoleInput:
       type: object
@@ -15849,15 +15970,15 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         code:
           type: string
-          description: Short unique code.
+          description: Stable identifier of the role (admin, sales_user), used by core.user_invite and core.user_set_roles.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown to users.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the role is for, in a sentence.
     CoreSavedFilter:
       type: object
       description: A named list query (filter/sort/fields) for an entity, private or shared (user_id NULL). Also stores dashboards
@@ -15902,18 +16023,20 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the filter is private to; NULL = shared with everyone, kept by platform administrators. Id of
+            a core.app_user row.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the filter lists, as schema.table.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown among the list's saved filters.
         query:
-          description: Query.
+          description: The list query as a JSON object (filter, sort, fields) in the API's list grammar, or a dashboard's
+            definition.
         is_default:
           type: boolean
-          description: True when default.
+          description: Apply this filter when the entity's list opens.
           default: false
       x-flags:
       - private
@@ -15933,18 +16056,20 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the filter is private to; NULL = shared with everyone, kept by platform administrators. Id of
+            a core.app_user row.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table the filter lists, as schema.table.
         name:
           type: string
-          description: Display name / title.
+          description: Name shown among the list's saved filters.
         query:
-          description: Query.
+          description: The list query as a JSON object (filter, sort, fields) in the API's list grammar, or a dashboard's
+            definition.
         is_default:
           type: boolean
-          description: True when default.
+          description: Apply this filter when the entity's list opens.
           default: false
     CoreSearchField:
       type: object
@@ -15954,10 +16079,10 @@ components:
       properties:
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table searched, as schema.table.
         field:
           type: string
-          description: Field.
+          description: Column whose text feeds the search document (array columns are joined).
         weight:
           type: string
           enum:
@@ -15965,11 +16090,11 @@ components:
           - B
           - C
           - D
-          description: Weight.
+          description: 'Importance of the column in ranking: A (highest: names, codes), B, C or D (lowest: descriptions).'
           default: B
         position:
           type: integer
-          description: Position.
+          description: Order of the columns; the one with the lowest position is the label shown in search results.
           default: 10
       x-access:
         domain: core
@@ -15981,10 +16106,10 @@ components:
       properties:
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table searched, as schema.table.
         field:
           type: string
-          description: Field.
+          description: Column whose text feeds the search document (array columns are joined).
         weight:
           type: string
           enum:
@@ -15992,11 +16117,11 @@ components:
           - B
           - C
           - D
-          description: Weight.
+          description: 'Importance of the column in ranking: A (highest: names, codes), B, C or D (lowest: descriptions).'
           default: B
         position:
           type: integer
-          description: Position.
+          description: Order of the columns; the one with the lowest position is the label shown in search results.
           default: 10
     CoreSequence:
       type: object
@@ -16041,17 +16166,18 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the numbering belongs to; NULL = a sequence shared by every company. Id of a core.company row.
         code:
           type: string
-          description: Short unique code.
+          description: What is numbered, as domain.document (sales.order, accounting.INV); the row with an empty period holds
+            the settings.
         prefix:
           type: string
-          description: Prefix.
+          description: Text before the number, where {year}, {yy} and {month} are replaced from the document date (INV/{year}/).
           default: ''
         padding:
           type: integer
-          description: Padding.
+          description: Minimum digits of the number, left-padded with zeros (5 gives 00042).
           default: 5
         reset:
           type: string
@@ -16059,16 +16185,18 @@ components:
           - never
           - yearly
           - monthly
-          description: Reset.
+          description: 'When numbering restarts at 1: never, yearly or monthly; a counter row per period then holds its next
+            number.'
           default: never
         period:
           type: string
-          description: Time period covered.
+          description: 'Period a counter row belongs to: empty for the settings row, YYYY for yearly or YYYY-MM for monthly
+            numbering. Kept by the database.'
           default: ''
         next_number:
           type: integer
           format: int64
-          description: Next number.
+          description: Number the next document gets; kept current by the database (gapless, the row locked until commit).
           default: 1
       x-access:
         domain: core
@@ -16086,17 +16214,18 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the numbering belongs to; NULL = a sequence shared by every company. Id of a core.company row.
         code:
           type: string
-          description: Short unique code.
+          description: What is numbered, as domain.document (sales.order, accounting.INV); the row with an empty period holds
+            the settings.
         prefix:
           type: string
-          description: Prefix.
+          description: Text before the number, where {year}, {yy} and {month} are replaced from the document date (INV/{year}/).
           default: ''
         padding:
           type: integer
-          description: Padding.
+          description: Minimum digits of the number, left-padded with zeros (5 gives 00042).
           default: 5
         reset:
           type: string
@@ -16104,16 +16233,18 @@ components:
           - never
           - yearly
           - monthly
-          description: Reset.
+          description: 'When numbering restarts at 1: never, yearly or monthly; a counter row per period then holds its next
+            number.'
           default: never
         period:
           type: string
-          description: Time period covered.
+          description: 'Period a counter row belongs to: empty for the settings row, YYYY for yearly or YYYY-MM for monthly
+            numbering. Kept by the database.'
           default: ''
         next_number:
           type: integer
           format: int64
-          description: Next number.
+          description: Number the next document gets; kept current by the database (gapless, the row locked until commit).
           default: 1
     CoreSetting:
       type: object
@@ -16154,9 +16285,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         key:
           type: string
-          description: Key.
+          description: 'Setting code: a global key of core.setting_definition (trash_retention_days, activity_retention_days);
+            schema_version is the database''s own.'
         value:
-          description: Value.
+          description: Value as JSON (a number, a string or an object), read as the setting's data type.
       x-access:
         domain: core
         read: read
@@ -16168,20 +16300,22 @@ components:
       properties:
         key:
           type: string
-          description: Key.
+          description: Setting code, as used in core.company.settings or core.setting.key.
         level:
           type: string
           enum:
           - company
           - global
-          description: Level.
+          description: company (a per-company option, in core.company.settings) or global (one value for the installation,
+            in core.setting).
           default: company
         data_type:
           type: string
-          description: Data type.
+          description: 'Type of the value: text, boolean, integer, numeric, or the referenced table for an id (accounting.account
+            id).'
         description:
           type: string
-          description: Free-text description.
+          description: What the setting does, and its default when unset.
       x-access:
         domain: core
         read: read
@@ -16194,9 +16328,10 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         key:
           type: string
-          description: Key.
+          description: 'Setting code: a global key of core.setting_definition (trash_retention_days, activity_retention_days);
+            schema_version is the database''s own.'
         value:
-          description: Value.
+          description: Value as JSON (a number, a string or an object), read as the setting's data type.
     CoreStage:
       type: object
       description: Kanban pipeline stage for any staged entity. scope = entity (crm.lead, project.task, hr.applicant, mfg.maintenance_request,
@@ -16237,41 +16372,45 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         scope:
           type: string
-          description: Scope.
+          description: Entity the stage belongs to, as schema.table (crm.lead, project.task, hr.applicant, mfg.maintenance_request,
+            marketing.event).
         scope_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Scope id.
+          description: Narrows the stage to one team, project or pipeline of the scope (its id); NULL = applies to every record
+            of the scope.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the stage, the kanban column's title.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order of the stage in the pipeline, lowest first; the first open stage is the default one.
           default: 10
         is_closed:
           type: boolean
-          description: True when closed.
+          description: Reaching the stage closes the record (a task moved here is done).
           default: false
         is_won:
           type: boolean
-          description: True when won.
+          description: 'The stage that marks success: a lead won or an applicant hired moves to the first stage with this
+            flag.'
           default: false
         folded:
           type: boolean
-          description: Folded.
+          description: Show the stage's column collapsed on the kanban board.
           default: false
         mail_template_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Mail template id.
+          description: Message template (comms.template) meant for records entering the stage; NULL = none. Nothing sends
+            it by itself.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the stage is offered; inactive stages keep the records already in them.
           default: true
       x-access:
         domain: core
@@ -16285,41 +16424,45 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         scope:
           type: string
-          description: Scope.
+          description: Entity the stage belongs to, as schema.table (crm.lead, project.task, hr.applicant, mfg.maintenance_request,
+            marketing.event).
         scope_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Scope id.
+          description: Narrows the stage to one team, project or pipeline of the scope (its id); NULL = applies to every record
+            of the scope.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the stage, the kanban column's title.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order of the stage in the pipeline, lowest first; the first open stage is the default one.
           default: 10
         is_closed:
           type: boolean
-          description: True when closed.
+          description: Reaching the stage closes the record (a task moved here is done).
           default: false
         is_won:
           type: boolean
-          description: True when won.
+          description: 'The stage that marks success: a lead won or an applicant hired moves to the first stage with this
+            flag.'
           default: false
         folded:
           type: boolean
-          description: Folded.
+          description: Show the stage's column collapsed on the kanban board.
           default: false
         mail_template_id:
           type:
           - integer
           - 'null'
           format: int64
-          description: Mail template id.
+          description: Message template (comms.template) meant for records entering the stage; NULL = none. Nothing sends
+            it by itself.
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the stage is offered; inactive stages keep the records already in them.
           default: true
     CoreTag:
       type: object
@@ -16360,13 +16503,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         scope:
           type: string
-          description: Scope.
+          description: Entity the tag applies to, as schema.table (core.party, web.blog_post); a name is unique within a scope
+            and company.
         name:
           type: string
-          description: Display name / title.
+          description: Text of the tag.
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour of the tag's badge, as an index in the client's palette (0 = default).
           default: 0
         parent_id:
           type:
@@ -16374,7 +16518,8 @@ components:
           - 'null'
           format: int64
           x-references: core.tag
-          description: Id of a core.tag row.
+          description: Parent tag, for grouping tags in a hierarchy; deleting a parent removes its children. Id of a core.tag
+            row.
         company_id:
           type:
           - integer
@@ -16395,13 +16540,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         scope:
           type: string
-          description: Scope.
+          description: Entity the tag applies to, as schema.table (core.party, web.blog_post); a name is unique within a scope
+            and company.
         name:
           type: string
-          description: Display name / title.
+          description: Text of the tag.
         color:
           type: integer
-          description: Colour index (0-11) for kanban cards and tags.
+          description: Colour of the tag's badge, as an index in the client's palette (0 = default).
           default: 0
         parent_id:
           type:
@@ -16409,7 +16555,8 @@ components:
           - 'null'
           format: int64
           x-references: core.tag
-          description: Id of a core.tag row.
+          description: Parent tag, for grouping tags in a hierarchy; deleting a parent removes its children. Id of a core.tag
+            row.
         company_id:
           type:
           - integer
@@ -16426,14 +16573,14 @@ components:
           type: integer
           format: int64
           x-references: core.tag
-          description: Id of a core.tag row.
+          description: Tag attached to the row. Id of a core.tag row.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the tagged row, as schema.table (the tag's scope).
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: The tagged row.
       x-access:
         domain: core
         read: read
@@ -16446,14 +16593,14 @@ components:
           type: integer
           format: int64
           x-references: core.tag
-          description: Id of a core.tag row.
+          description: Tag attached to the row. Id of a core.tag row.
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the tagged row, as schema.table (the tag's scope).
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: The tagged row.
     CoreTimeOff:
       type: object
       description: 'Non-working period: public holiday (resource_id NULL) or absence of one resource.'
@@ -16497,14 +16644,16 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Calendar the period applies to (a public holiday of that calendar); NULL = every calendar. Id of a
+            core.work_calendar row.
         resource_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.resource
-          description: Id of a core.resource row.
+          description: Resource absent during the period (a leave); NULL = a public holiday for everyone on the calendar.
+            Id of a core.resource row.
         company_id:
           type:
           - integer
@@ -16517,18 +16666,19 @@ components:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Reason or holiday name (Easter Monday, Annual leave).
         kind:
           type: string
           enum:
           - leave
           - public_holiday
           - other
-          description: Variant of the record; see the allowed values.
+          description: leave (one resource's absence, created from an approved hr.leave), public_holiday (closed for everyone)
+            or other.
           default: leave
         period:
           type: object
-          description: Time period covered.
+          description: Start and end of the non-working time, as a timestamp range; working hours inside it do not count.
           properties:
             from:
               type:
@@ -16556,14 +16706,16 @@ components:
           - 'null'
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Calendar the period applies to (a public holiday of that calendar); NULL = every calendar. Id of a
+            core.work_calendar row.
         resource_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.resource
-          description: Id of a core.resource row.
+          description: Resource absent during the period (a leave); NULL = a public holiday for everyone on the calendar.
+            Id of a core.resource row.
         company_id:
           type:
           - integer
@@ -16576,18 +16728,19 @@ components:
           type:
           - string
           - 'null'
-          description: Display name / title.
+          description: Reason or holiday name (Easter Monday, Annual leave).
         kind:
           type: string
           enum:
           - leave
           - public_holiday
           - other
-          description: Variant of the record; see the allowed values.
+          description: leave (one resource's absence, created from an approved hr.leave), public_holiday (closed for everyone)
+            or other.
           default: leave
         period:
           type: object
-          description: Time period covered.
+          description: Start and end of the non-working time, as a timestamp range; working hours inside it do not count.
           properties:
             from:
               type:
@@ -16605,20 +16758,20 @@ components:
       properties:
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the translated row, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: The translated row.
         field:
           type: string
-          description: Field.
+          description: Column translated (name, description ...).
         lang:
           type: string
-          description: Language code.
+          description: Language of the value (core.language.code).
         value:
           type: string
-          description: Value.
+          description: Text in that language; core.t returns it for the request's language, else the base column.
       x-access:
         domain: core
         read: read
@@ -16629,20 +16782,20 @@ components:
       properties:
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the translated row, as schema.table.
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: The translated row.
         field:
           type: string
-          description: Field.
+          description: Column translated (name, description ...).
         lang:
           type: string
-          description: Language code.
+          description: Language of the value (core.language.code).
         value:
           type: string
-          description: Value.
+          description: Text in that language; core.t returns it for the request's language, else the base column.
     CoreUnit:
       type: object
       description: Unit of measure or packaging. 1 of this unit = factor x reference unit; units convert when they share the
@@ -16683,25 +16836,26 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the unit (Unit, Dozen, kg, Litre); unique.
         reference_unit_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit this one is defined against (Dozen against Unit); NULL = a root unit. Units convert only through
+            a common root. Id of a core.unit row.
         factor:
           type: number
           description: How many reference units one of this unit contains (root units have factor 1 and no reference).
           default: 1
         rounding:
           type: number
-          description: Rounding.
+          description: Precision quantities in this unit are expressed to (0.01; 1 for whole pieces).
           default: 0.01
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the unit may be chosen on new products and lines.
           default: true
       x-access:
         domain: core
@@ -16715,25 +16869,26 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the unit (Unit, Dozen, kg, Litre); unique.
         reference_unit_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.unit
-          description: Id of a core.unit row.
+          description: Unit this one is defined against (Dozen against Unit); NULL = a root unit. Units convert only through
+            a common root. Id of a core.unit row.
         factor:
           type: number
           description: How many reference units one of this unit contains (root units have factor 1 and no reference).
           default: 1
         rounding:
           type: number
-          description: Rounding.
+          description: Precision quantities in this unit are expressed to (0.01; 1 for whole pieces).
           default: 0.01
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the unit may be chosen on new products and lines.
           default: true
     CoreUserCompany:
       type: object
@@ -16743,12 +16898,12 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User given access. Id of a core.app_user row.
         company_id:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the user may work in besides their home company. Id of a core.company row.
       x-access:
         domain: core
         read: read
@@ -16761,12 +16916,12 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User given access. Id of a core.app_user row.
         company_id:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company the user may work in besides their home company. Id of a core.company row.
     CoreUserRole:
       type: object
       description: Roles held by a user.
@@ -16775,12 +16930,12 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User holding the role. Id of a core.app_user row.
         role_id:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role held. Id of a core.role row.
       x-access:
         domain: core
         read: read
@@ -16793,12 +16948,12 @@ components:
           type: integer
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User holding the role. Id of a core.app_user row.
         role_id:
           type: integer
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: Role held. Id of a core.role row.
     CoreWebhook:
       type: object
       description: Subscription delivering core.event rows whose topic matches topic_pattern (SQL LIKE) to an HTTP endpoint,
@@ -16840,13 +16995,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the subscription.
         topic_pattern:
           type: string
-          description: Topic pattern.
+          description: Event topics to deliver, as an SQL LIKE pattern (sales.sales_order.confirmed, or sales.% for a whole
+            domain).
         url:
           type: string
-          description: URL.
+          description: HTTPS endpoint each event is POSTed to as JSON.
         secret:
           type:
           - string
@@ -16855,7 +17011,8 @@ components:
             never returned by the API.
           writeOnly: true
         headers:
-          description: Headers.
+          description: 'Extra HTTP headers sent with every delivery, as a JSON object {name: value} (an Authorization header
+            for the receiver, say); the X-Sorlean-* headers cannot be overridden.'
         last_event_id:
           type: integer
           format: int64
@@ -16867,7 +17024,8 @@ components:
           default: 0
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether events are queued and delivered to it; events emitted while it is paused are not queued (core.webhook_replay
+            catches up).
           default: true
         company_id:
           type:
@@ -16924,19 +17082,19 @@ components:
           type: integer
           format: int64
           x-references: core.webhook
-          description: Id of a core.webhook row.
+          description: Webhook the event is delivered to. Id of a core.webhook row.
         event_id:
           type: integer
           format: int64
           x-references: core.event
-          description: Id of a core.event row.
+          description: Event delivered. Id of a core.event row.
         company_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: Company of the event, so the delivery is seen with that company's rows. Id of a core.company row.
         status:
           type: string
           enum:
@@ -16960,7 +17118,7 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Delivered timestamp.
+          description: When the endpoint accepted it (a 2xx answer); NULL until then.
         last_status_code:
           type:
           - integer
@@ -16971,7 +17129,8 @@ components:
           type:
           - string
           - 'null'
-          description: Last error.
+          description: Error of the last attempt (connection failure, or the first 500 characters of the response); empty
+            after a success.
         history:
           description: 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).'
           readOnly: true
@@ -16987,13 +17146,14 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the subscription.
         topic_pattern:
           type: string
-          description: Topic pattern.
+          description: Event topics to deliver, as an SQL LIKE pattern (sales.sales_order.confirmed, or sales.% for a whole
+            domain).
         url:
           type: string
-          description: URL.
+          description: HTTPS endpoint each event is POSTed to as JSON.
         secret:
           type:
           - string
@@ -17002,7 +17162,8 @@ components:
             never returned by the API.
           writeOnly: true
         headers:
-          description: Headers.
+          description: 'Extra HTTP headers sent with every delivery, as a JSON object {name: value} (an Authorization header
+            for the receiver, say); the X-Sorlean-* headers cannot be overridden.'
         last_event_id:
           type: integer
           format: int64
@@ -17014,7 +17175,8 @@ components:
           default: 0
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether events are queued and delivered to it; events emitted while it is paused are not queued (core.webhook_replay
+            catches up).
           default: true
         company_id:
           type:
@@ -17063,7 +17225,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the schedule (Standard 38h, Night shift).
         company_id:
           type:
           - integer
@@ -17074,19 +17236,19 @@ components:
             by platform administrators. Id of a core.company row.'
         tz:
           type: string
-          description: IANA time zone.
+          description: IANA time zone the slots' times are in (Europe/Brussels).
           default: UTC
         hours_per_day:
           type: number
-          description: Hours per day.
+          description: Hours a full working day counts for; turns leave hours into days.
           default: 8
         flexible:
           type: boolean
-          description: Flexible.
+          description: 'Flexible hours: staff work their hours_per_day without fixed slots. Informational.'
           default: false
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the calendar may be assigned.
           default: true
       x-access:
         domain: core
@@ -17100,7 +17262,7 @@ components:
           description: Custom and country-specific fields, validated against core.custom_field.
         name:
           type: string
-          description: Display name / title.
+          description: Name of the schedule (Standard 38h, Night shift).
         company_id:
           type:
           - integer
@@ -17111,19 +17273,19 @@ components:
             by platform administrators. Id of a core.company row.'
         tz:
           type: string
-          description: IANA time zone.
+          description: IANA time zone the slots' times are in (Europe/Brussels).
           default: UTC
         hours_per_day:
           type: number
-          description: Hours per day.
+          description: Hours a full working day counts for; turns leave hours into days.
           default: 8
         flexible:
           type: boolean
-          description: Flexible.
+          description: 'Flexible hours: staff work their hours_per_day without fixed slots. Informational.'
           default: false
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the calendar may be assigned.
           default: true
     CoreWorkCalendarSlot:
       type: object
@@ -17166,18 +17328,18 @@ components:
           type: integer
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Calendar the interval belongs to. Id of a core.work_calendar row.
         weekday:
           type: integer
-          description: Weekday.
+          description: ISO weekday, 1 = Monday to 7 = Sunday.
         from_time:
           type: string
           format: time
-          description: From time.
+          description: Start of the working interval, local time of the calendar's zone.
         to_time:
           type: string
           format: time
-          description: To time.
+          description: End of the working interval (after from_time), local time of the calendar's zone.
         week_parity:
           type:
           - integer
@@ -17186,7 +17348,7 @@ components:
           - 0
           - 1
           - null
-          description: Week parity.
+          description: 'For two-week patterns: 0 = even ISO weeks only, 1 = odd weeks only; NULL = every week.'
       x-access:
         domain: core
         read: read
@@ -17201,18 +17363,18 @@ components:
           type: integer
           format: int64
           x-references: core.work_calendar
-          description: Id of a core.work_calendar row.
+          description: Calendar the interval belongs to. Id of a core.work_calendar row.
         weekday:
           type: integer
-          description: Weekday.
+          description: ISO weekday, 1 = Monday to 7 = Sunday.
         from_time:
           type: string
           format: time
-          description: From time.
+          description: Start of the working interval, local time of the calendar's zone.
         to_time:
           type: string
           format: time
-          description: To time.
+          description: End of the working interval (after from_time), local time of the calendar's zone.
         week_parity:
           type:
           - integer
@@ -17221,7 +17383,7 @@ components:
           - 0
           - 1
           - null
-          description: Week parity.
+          description: 'For two-week patterns: 0 = even ISO weeks only, 1 = odd weeks only; NULL = every week.'
     CoreWorkflow:
       type: object
       description: 'One version of a workflow definition: the steps a record of `entity` goes through, started by hand or
@@ -17266,12 +17428,12 @@ components:
           description: Table the workflow runs on, as schema.table (e.g. sales.sales_order).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the workflow, shown on its runs and tasks.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the workflow does and when, for designers and the people it gives tasks to.
         trigger_topic:
           type:
           - string
@@ -17301,10 +17463,12 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the workflow belongs to (default: the request''s company); it starts on that company''s events
+            and records only. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the workflow starts new runs; core.workflow_new_version deactivates the previous version. Runs
+            already started go on.
           default: true
         version:
           type: integer
@@ -17343,12 +17507,12 @@ components:
           description: Table the workflow runs on, as schema.table (e.g. sales.sales_order).
         name:
           type: string
-          description: Display name / title.
+          description: Name of the workflow, shown on its runs and tasks.
         description:
           type:
           - string
           - 'null'
-          description: Free-text description.
+          description: What the workflow does and when, for designers and the people it gives tasks to.
         trigger_topic:
           type:
           - string
@@ -17378,10 +17542,12 @@ components:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the workflow belongs to (default: the request''s company); it starts on that company''s events
+            and records only. Id of a core.company row.'
         active:
           type: boolean
-          description: 'False = archived: hidden from default lists but kept for history.'
+          description: Whether the workflow starts new runs; core.workflow_new_version deactivates the previous version. Runs
+            already started go on.
           default: true
         version:
           type: integer
@@ -17429,22 +17595,22 @@ components:
           type: integer
           format: int64
           x-references: core.workflow
-          description: Id of a core.workflow row.
+          description: Workflow (that version of it) the run follows. Id of a core.workflow row.
         version:
           type: integer
           description: Workflow version the run follows (pinned at start).
         entity:
           type: string
-          description: Kind of row this is attached to, as schema.table (e.g. sales.sales_order).
+          description: Table of the record the run is on, as schema.table (the workflow's entity).
         entity_id:
           type: integer
           format: int64
-          description: Id of the row this is attached to.
+          description: The record the run is on.
         company_id:
           type: integer
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company of the run: the workflow''s company. Id of a core.company row.'
         status:
           type: string
           enum:
@@ -17471,17 +17637,18 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'User who started the run (core.workflow_start, or whose action emitted the trigger event): the initiator,
+            whom tasks fall back to. NULL when a job started it. Id of a core.app_user row.'
         started_at:
           type: string
           format: date-time
-          description: When it started.
+          description: When the run started.
         finished_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: Finished timestamp.
+          description: When the run ended (done, rejected or cancelled); NULL while it is running or needs attention.
         outcome:
           type:
           - string
@@ -17542,19 +17709,20 @@ components:
           type: integer
           format: int64
           x-references: core.workflow
-          description: Id of a core.workflow row.
+          description: Workflow the step belongs to. Id of a core.workflow row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order of the step within the workflow, lowest first; unique per workflow, and what $result.<sequence>
+            refers to.
           default: 10
         label:
           type: string
-          description: Label.
+          description: Short name of the step, the task's title together with the workflow name.
         instructions:
           type:
           - string
           - 'null'
-          description: Instructions.
+          description: What the assignee has to do, shown in the task.
         mode:
           type: string
           enum:
@@ -17585,14 +17753,15 @@ components:
           - 'null'
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: 'For assignee_kind role: the role whose least loaded active holder in the run''s company gets the task.
+            Id of a core.role row.'
         assignee_user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'For assignee_kind user: the user who gets the task. Id of a core.app_user row.'
         action:
           type:
           - string
@@ -17657,7 +17826,8 @@ components:
           - 'null'
           format: int64
           x-references: core.workflow_step
-          description: Id of a core.workflow_step row.
+          description: 'For on_reject goto: the earlier step of the same workflow the run goes back to when the approval is
+            rejected; it and the steps after it are reset and redone. Id of a core.workflow_step row.'
         capture:
           description: 'Fields the person fills in when completing the step: [{key, label, data_type, options, required}]
             with the data types of core.custom_field. Values land in the step run''s result.captured.'
@@ -17683,19 +17853,20 @@ components:
           type: integer
           format: int64
           x-references: core.workflow
-          description: Id of a core.workflow row.
+          description: Workflow the step belongs to. Id of a core.workflow row.
         sequence:
           type: integer
-          description: Display order (lower first).
+          description: Order of the step within the workflow, lowest first; unique per workflow, and what $result.<sequence>
+            refers to.
           default: 10
         label:
           type: string
-          description: Label.
+          description: Short name of the step, the task's title together with the workflow name.
         instructions:
           type:
           - string
           - 'null'
-          description: Instructions.
+          description: What the assignee has to do, shown in the task.
         mode:
           type: string
           enum:
@@ -17726,14 +17897,15 @@ components:
           - 'null'
           format: int64
           x-references: core.role
-          description: Id of a core.role row.
+          description: 'For assignee_kind role: the role whose least loaded active holder in the run''s company gets the task.
+            Id of a core.role row.'
         assignee_user_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'For assignee_kind user: the user who gets the task. Id of a core.app_user row.'
         action:
           type:
           - string
@@ -17798,7 +17970,8 @@ components:
           - 'null'
           format: int64
           x-references: core.workflow_step
-          description: Id of a core.workflow_step row.
+          description: 'For on_reject goto: the earlier step of the same workflow the run goes back to when the approval is
+            rejected; it and the steps after it are reset and redone. Id of a core.workflow_step row.'
         capture:
           description: 'Fields the person fills in when completing the step: [{key, label, data_type, options, required}]
             with the data types of core.custom_field. Values land in the step run''s result.captured.'
@@ -17851,12 +18024,12 @@ components:
           type: integer
           format: int64
           x-references: core.workflow_run
-          description: Id of a core.workflow_run row.
+          description: Run the step run belongs to. Id of a core.workflow_run row.
         step_id:
           type: integer
           format: int64
           x-references: core.workflow_step
-          description: Id of a core.workflow_step row.
+          description: Step definition it executes. Id of a core.workflow_step row.
         sequence:
           type: integer
           description: Step sequence copied at start, so the order is pinned.
@@ -17886,13 +18059,15 @@ components:
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: User the step's task was given to (core.workflow_assignee), or who holds its attention task after a
+            failure; reassigning the activity does not change it. NULL before activation and for wait steps. Id of a core.app_user
+            row.
         started_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it started.
+          description: When the step became active; NULL while pending, cleared when a rejection sends the run back to it.
         due_on:
           type:
           - string
@@ -17904,20 +18079,22 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Escalated timestamp.
+          description: When the daily job flagged the task overdue (core.workflow_escalate), so it is flagged once; NULL =
+            not overdue yet.
         done_at:
           type:
           - string
           - 'null'
           format: date-time
-          description: When it was completed.
+          description: When the step was finished (done or skipped); cleared when a rejection sends the run back to it.
         done_by:
           type:
           - integer
           - 'null'
           format: int64
           x-references: core.app_user
-          description: Id of a core.app_user row.
+          description: 'User whose request finished the step: the person completing it, or the one whose action advanced the
+            run; NULL when a job did. Id of a core.app_user row.'
         result:
           description: '{outcome, feedback, captured, value, actor, snapshot}: how the step ended, what the person captured,
             what the action returned (value), the show_fields snapshot taken at activation.'
