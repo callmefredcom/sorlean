@@ -147,7 +147,6 @@ PLACES = [
     ("client/public/landing.html", "{demo_users} demo users, {companies} companies and a year"),
     ("client/public/landing.html", "{tables} tables cover the structure"),
     ("client/public/landing.html", "with {sql_assertions} database assertions and {api_checks} API checks to tell it"),
-    ("client/public/landing.html", "{sql_assertions} database assertions and {api_checks} API checks on small datasets"),
     ("client/public/landing.html", "<li>{tables} tables, one per real concept</li>"),
     ("client/public/landing.html", "<li>{actions} actions: the only way"),
     ("client/public/landing.html", "its {operations} operations and the index"),
