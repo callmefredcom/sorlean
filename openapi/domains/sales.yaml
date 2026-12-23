@@ -3956,7 +3956,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -3965,7 +3965,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the customer's terms, else detected from
-            the company and the delivery address. Id of a accounting.tax_regime row.
+            the company and the delivery address. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -4011,7 +4011,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods are delivered from; defaults to the company's first warehouse. NULL = no delivery
-            is created. Id of a inventory.warehouse row.
+            is created. Id of an inventory.warehouse row.
         ship_policy:
           type: string
           enum:
@@ -4026,7 +4026,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of a inventory.carrier
+          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of an inventory.carrier
             row.
         client_ref:
           type:
@@ -4078,7 +4078,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the whole order is booked on; invoice lines without their own distribution get 100%
-            of it. Id of a accounting.analytic_account row.
+            of it. Id of an accounting.analytic_account row.
         net_total:
           type: number
           description: Total before tax (server computed).
@@ -4223,7 +4223,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -4232,7 +4232,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the customer's terms, else detected from
-            the company and the delivery address. Id of a accounting.tax_regime row.
+            the company and the delivery address. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -4278,7 +4278,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods are delivered from; defaults to the company's first warehouse. NULL = no delivery
-            is created. Id of a inventory.warehouse row.
+            is created. Id of an inventory.warehouse row.
         ship_policy:
           type: string
           enum:
@@ -4293,7 +4293,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of a inventory.carrier
+          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of an inventory.carrier
             row.
         client_ref:
           type:
@@ -4345,7 +4345,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the whole order is booked on; invoice lines without their own distribution get 100%
-            of it. Id of a accounting.analytic_account row.
+            of it. Id of an accounting.analytic_account row.
         access_token:
           type:
           - string

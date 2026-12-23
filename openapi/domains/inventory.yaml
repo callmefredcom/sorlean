@@ -7276,7 +7276,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of a inventory.transfer_type
+          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of an inventory.transfer_type
             row.
         scheduled_at:
           type:
@@ -7346,7 +7346,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of a inventory.transfer_type
+          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of an inventory.transfer_type
             row.
         scheduled_at:
           type:
@@ -7649,7 +7649,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the rate rule belongs to; deleted with it. Id of a inventory.carrier row.
+          description: Shipping method the rate rule belongs to; deleted with it. Id of an inventory.carrier row.
         sequence:
           type: integer
           description: Order in which the rules of the method are tried (lower first); the first whose variable is within
@@ -7701,7 +7701,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the rate rule belongs to; deleted with it. Id of a inventory.carrier row.
+          description: Shipping method the rate rule belongs to; deleted with it. Id of an inventory.carrier row.
         sequence:
           type: integer
           description: Order in which the rules of the method are tried (lower first); the first whose variable is within
@@ -7812,7 +7812,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Vendor bill (freight, duties, insurance) the costs come from; NULL when entered without a bill. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
         journal_entry_id:
           type:
           - integer
@@ -7820,7 +7820,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
       x-table: inventory.landed_cost
       x-access:
         domain: inventory
@@ -7860,7 +7860,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Vendor bill (freight, duties, insurance) the costs come from; NULL when entered without a bill. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
         journal_entry_id:
           type:
           - integer
@@ -7868,7 +7868,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
     InventoryLandedCostLine:
       type: object
       description: One cost to allocate and the key used to split it across the received stock movements.
@@ -7910,7 +7910,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost the line belongs to; deleted with it. Id of a inventory.landed_cost row.
+          description: Landed cost the line belongs to; deleted with it. Id of an inventory.landed_cost row.
         name:
           type: string
           description: What the cost is (Freight and insurance, Import duties), shown on the valuation layers and the entry.
@@ -7944,7 +7944,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
-            moves into stock (perpetual valuation). Id of a accounting.account row.
+            moves into stock (perpetual valuation). Id of an accounting.account row.
       x-table: inventory.landed_cost_line
       x-access:
         domain: inventory
@@ -7960,7 +7960,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost the line belongs to; deleted with it. Id of a inventory.landed_cost row.
+          description: Landed cost the line belongs to; deleted with it. Id of an inventory.landed_cost row.
         name:
           type: string
           description: What the cost is (Freight and insurance, Import duties), shown on the valuation layers and the entry.
@@ -7994,7 +7994,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
-            moves into stock (perpetual valuation). Id of a accounting.account row.
+            moves into stock (perpetual valuation). Id of an accounting.account row.
     InventoryLocation:
       type: object
       description: 'A place stock can be: shelf (internal), or a virtual counterpart — supplier, customer, inventory loss,
@@ -8043,7 +8043,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location this one is inside; NULL for a root (a site's group location or a virtual location). Stock
-            of a location includes its descendants. Id of a inventory.location row.
+            of a location includes its descendants. Id of an inventory.location row.
         path:
           type: string
           description: Full name from the root, e.g. WH/Stock/Shelf A (server maintained).
@@ -8075,7 +8075,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the location belongs to; NULL for the virtual locations (vendors, customers, inventory loss, production,
-            transit), which belong to the company. Id of a inventory.warehouse row.
+            transit), which belong to the company. Id of an inventory.warehouse row.
         barcode:
           type:
           - string
@@ -8106,7 +8106,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of a inventory.storage_category
+          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of an inventory.storage_category
             row.
         count_frequency_days:
           type:
@@ -8144,7 +8144,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location this one is inside; NULL for a root (a site's group location or a virtual location). Stock
-            of a location includes its descendants. Id of a inventory.location row.
+            of a location includes its descendants. Id of an inventory.location row.
         kind:
           type: string
           enum:
@@ -8172,7 +8172,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the location belongs to; NULL for the virtual locations (vendors, customers, inventory loss, production,
-            transit), which belong to the company. Id of a inventory.warehouse row.
+            transit), which belong to the company. Id of an inventory.warehouse row.
         barcode:
           type:
           - string
@@ -8203,7 +8203,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of a inventory.storage_category
+          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of an inventory.storage_category
             row.
         count_frequency_days:
           type:
@@ -8400,7 +8400,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: 'Transfer the movement is a line of; deleted with it. NULL for movements done on their own: adjustments,
-            scrap, production. Id of a inventory.transfer row.'
+            scrap, production. Id of an inventory.transfer row.'
         variant_id:
           type: integer
           format: int64
@@ -8437,12 +8437,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines give the exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines give the exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines give the exact location inside it after putaway. Id of a inventory.location
+          description: Location the goods go to; lines give the exact location inside it after putaway. Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -8493,7 +8493,7 @@ components:
           format: int64
           x-references: inventory.supply_rule
           description: Supply rule that created the movement through a route; NULL when made by hand, by an adjustment or
-            by a return. Id of a inventory.supply_rule row.
+            by a return. Id of an inventory.supply_rule row.
         unit_cost:
           type:
           - number
@@ -8523,7 +8523,7 @@ components:
           format: int64
           x-references: inventory.movement
           description: Done movement this one sends back, on a return transfer; the quantity returned may not exceed what
-            that movement moved. Id of a inventory.movement row.
+            that movement moved. Id of an inventory.movement row.
         reason:
           type:
           - string
@@ -8537,7 +8537,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Stock valuation entry the movement posted (perpetual valuation); NULL for moves inside the company
-            or periodic categories. Id of a accounting.journal_entry row.
+            or periodic categories. Id of an accounting.journal_entry row.
         sales_order_line_id:
           type:
           - integer
@@ -8744,7 +8744,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: 'Transfer the movement is a line of; deleted with it. NULL for movements done on their own: adjustments,
-            scrap, production. Id of a inventory.transfer row.'
+            scrap, production. Id of an inventory.transfer row.'
         variant_id:
           type: integer
           format: int64
@@ -8764,12 +8764,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines give the exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines give the exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines give the exact location inside it after putaway. Id of a inventory.location
+          description: Location the goods go to; lines give the exact location inside it after putaway. Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -8820,7 +8820,7 @@ components:
           format: int64
           x-references: inventory.supply_rule
           description: Supply rule that created the movement through a route; NULL when made by hand, by an adjustment or
-            by a return. Id of a inventory.supply_rule row.
+            by a return. Id of an inventory.supply_rule row.
         unit_cost:
           type:
           - number
@@ -8844,7 +8844,7 @@ components:
           format: int64
           x-references: inventory.movement
           description: Done movement this one sends back, on a return transfer; the quantity returned may not exceed what
-            that movement moved. Id of a inventory.movement row.
+            that movement moved. Id of an inventory.movement row.
         reason:
           type:
           - string
@@ -8858,7 +8858,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Stock valuation entry the movement posted (perpetual valuation); NULL for moves inside the company
-            or periodic categories. Id of a accounting.journal_entry row.
+            or periodic categories. Id of an accounting.journal_entry row.
         sales_order_line_id:
           type:
           - integer
@@ -8958,7 +8958,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Stock movement the line details; deleted with it. Id of a inventory.movement row.
+          description: Stock movement the line details; deleted with it. Id of an inventory.movement row.
         company_id:
           type: integer
           format: int64
@@ -8979,7 +8979,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial number taken or received; NULL for untracked products or until lot_name creates it. Id
-            of a inventory.lot row.
+            of an inventory.lot row.
         lot_name:
           type:
           - string
@@ -8992,7 +8992,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package the goods are taken from at the source; NULL = loose stock. Id of a inventory.package row.
+          description: Package the goods are taken from at the source; NULL = loose stock. Id of an inventory.package row.
         result_package_id:
           type:
           - integer
@@ -9000,7 +9000,7 @@ components:
           format: int64
           x-references: inventory.package
           description: Package the goods are put into at the destination; NULL = they stay in package_id, or loose. Id of
-            a inventory.package row.
+            an inventory.package row.
         owner_id:
           type:
           - integer
@@ -9012,13 +9012,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Exact location the goods are taken from, inside the movement's source. Id of a inventory.location row.
+          description: Exact location the goods are taken from, inside the movement's source. Id of an inventory.location
+            row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Exact location the goods are put, inside the movement's destination, chosen by the putaway rules. Id
-            of a inventory.location row.
+            of an inventory.location row.
         picked:
           type: boolean
           description: The operator confirmed this line (scanned or ticked); when any line of a movement is picked, validating
@@ -9049,7 +9050,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Stock movement the line details; deleted with it. Id of a inventory.movement row.
+          description: Stock movement the line details; deleted with it. Id of an inventory.movement row.
         company_id:
           type: integer
           format: int64
@@ -9070,7 +9071,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial number taken or received; NULL for untracked products or until lot_name creates it. Id
-            of a inventory.lot row.
+            of an inventory.lot row.
         lot_name:
           type:
           - string
@@ -9083,7 +9084,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package the goods are taken from at the source; NULL = loose stock. Id of a inventory.package row.
+          description: Package the goods are taken from at the source; NULL = loose stock. Id of an inventory.package row.
         result_package_id:
           type:
           - integer
@@ -9091,7 +9092,7 @@ components:
           format: int64
           x-references: inventory.package
           description: Package the goods are put into at the destination; NULL = they stay in package_id, or loose. Id of
-            a inventory.package row.
+            an inventory.package row.
         owner_id:
           type:
           - integer
@@ -9103,13 +9104,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Exact location the goods are taken from, inside the movement's source. Id of a inventory.location row.
+          description: Exact location the goods are taken from, inside the movement's source. Id of an inventory.location
+            row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Exact location the goods are put, inside the movement's destination, chosen by the putaway rules. Id
-            of a inventory.location row.
+            of an inventory.location row.
         picked:
           type: boolean
           description: The operator confirmed this line (scanned or ticked); when any line of a movement is picked, validating
@@ -9129,13 +9131,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Upstream step that must be done first (the pick before the shipment). Id of a inventory.movement row.
+          description: Upstream step that must be done first (the pick before the shipment). Id of an inventory.movement row.
         to_movement_id:
           type: integer
           format: int64
           x-references: inventory.movement
           description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
-            Id of a inventory.movement row.
+            Id of an inventory.movement row.
       x-table: inventory.movement_link
       x-access:
         domain: inventory
@@ -9149,13 +9151,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Upstream step that must be done first (the pick before the shipment). Id of a inventory.movement row.
+          description: Upstream step that must be done first (the pick before the shipment). Id of an inventory.movement row.
         to_movement_id:
           type: integer
           format: int64
           x-references: inventory.movement
           description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
-            Id of a inventory.movement row.
+            Id of an inventory.movement row.
     InventoryPackage:
       type: object
       description: A physical container holding stock (may be nested).
@@ -9202,7 +9204,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of a inventory.package_type
+          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of an inventory.package_type
             row.
         parent_id:
           type:
@@ -9210,7 +9212,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of a inventory.package
+          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of an inventory.package
             row.
         location_id:
           type:
@@ -9218,7 +9220,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location where the package currently is; NULL = unknown or shipped. Id of a inventory.location row.
+          description: Location where the package currently is; NULL = unknown or shipped. Id of an inventory.location row.
         company_id:
           type:
           - integer
@@ -9257,7 +9259,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of a inventory.package_type
+          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of an inventory.package_type
             row.
         parent_id:
           type:
@@ -9265,7 +9267,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of a inventory.package
+          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of an inventory.package
             row.
         location_id:
           type:
@@ -9273,7 +9275,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location where the package currently is; NULL = unknown or shipped. Id of a inventory.location row.
+          description: Location where the package currently is; NULL = unknown or shipped. Id of an inventory.location row.
         company_id:
           type:
           - integer
@@ -9432,7 +9434,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route enabled on the product. Id of a inventory.supply_route row.
+          description: Supply route enabled on the product. Id of an inventory.supply_route row.
       x-table: inventory.product_supply_route
       x-access:
         domain: inventory
@@ -9452,7 +9454,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route enabled on the product. Id of a inventory.supply_route row.
+          description: Supply route enabled on the product. Id of an inventory.supply_route row.
     InventoryPutawayRule:
       type: object
       description: 'Where to store incoming goods: products of a variant/category arriving at in_location go to out_location.'
@@ -9500,12 +9502,12 @@ components:
           format: int64
           x-references: inventory.location
           description: 'Location goods arrive at: the rule applies to movement lines whose destination is this location. Id
-            of a inventory.location row.'
+            of an inventory.location row.'
         out_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods are actually stored in, written on the movement line instead. Id of a inventory.location
+          description: Location the goods are actually stored in, written on the movement line instead. Id of an inventory.location
             row.
         variant_id:
           type:
@@ -9528,7 +9530,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of a inventory.package_type
+          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of an inventory.package_type
             row.
         storage_category_id:
           type:
@@ -9536,7 +9538,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of a inventory.storage_category
+          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of an inventory.storage_category
             row.
         sequence:
           type: integer
@@ -9563,12 +9565,12 @@ components:
           format: int64
           x-references: inventory.location
           description: 'Location goods arrive at: the rule applies to movement lines whose destination is this location. Id
-            of a inventory.location row.'
+            of an inventory.location row.'
         out_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods are actually stored in, written on the movement line instead. Id of a inventory.location
+          description: Location the goods are actually stored in, written on the movement line instead. Id of an inventory.location
             row.
         variant_id:
           type:
@@ -9591,7 +9593,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of a inventory.package_type
+          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of an inventory.package_type
             row.
         storage_category_id:
           type:
@@ -9599,7 +9601,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of a inventory.storage_category
+          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of an inventory.storage_category
             row.
         sequence:
           type: integer
@@ -9658,14 +9660,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of a
+          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of an
             inventory.warehouse row.
         location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location whose forecast is watched (with the locations inside it) and where the goods are brought.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         min_qty:
           type: number
           description: Forecast quantity, in the product unit, below which the rule replenishes.
@@ -9693,7 +9695,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Supply route forced for the replenishment; NULL = the product's routes, then the site's default routes.
-            Id of a inventory.supply_route row.
+            Id of an inventory.supply_route row.
         supplier_price_id:
           type:
           - integer
@@ -9738,14 +9740,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of a
+          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of an
             inventory.warehouse row.
         location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location whose forecast is watched (with the locations inside it) and where the goods are brought.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         min_qty:
           type: number
           description: Forecast quantity, in the product unit, below which the rule replenishes.
@@ -9773,7 +9775,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Supply route forced for the replenishment; NULL = the product's routes, then the site's default routes.
-            Id of a inventory.supply_route row.
+            Id of an inventory.supply_route row.
         supplier_price_id:
           type:
           - integer
@@ -9845,21 +9847,21 @@ components:
           format: int64
           x-references: inventory.location
           description: Internal or transit location holding the stock; one balance per variant, location, lot, package and
-            owner. Id of a inventory.location row.
+            owner. Id of an inventory.location row.
         lot_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Lot or serial number of the stock; NULL for untracked products. Id of a inventory.lot row.
+          description: Lot or serial number of the stock; NULL for untracked products. Id of an inventory.lot row.
         package_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package the stock is in; NULL = loose stock. Id of a inventory.package row.
+          description: Package the stock is in; NULL = loose stock. Id of an inventory.package row.
         owner_id:
           type:
           - integer
@@ -10352,7 +10354,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route the rule is a step of; deleted with it. Id of a inventory.supply_route row.
+          description: Supply route the rule is a step of; deleted with it. Id of an inventory.supply_route row.
         name:
           type: string
           description: 'Name describing the step (WH: Stock → Customers, Buy, Make).'
@@ -10373,13 +10375,13 @@ components:
           format: int64
           x-references: inventory.location
           description: Location a pull rule takes the goods from, where a to-order need is raised in turn; NULL for buy and
-            manufacture rules. Id of a inventory.location row.
+            manufacture rules. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location the rule brings goods to; the rule serves a need at this location or at any location inside
-            it. Id of a inventory.location row.
+            it. Id of an inventory.location row.
         transfer_type_id:
           type:
           - integer
@@ -10387,7 +10389,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the transfer a pull rule creates, or of the receipt of the purchase order a buy rule
-            raises (a dropship type delivers to the customer directly). Id of a inventory.transfer_type row.
+            raises (a dropship type delivers to the customer directly). Id of an inventory.transfer_type row.
         supply_method:
           type: string
           enum:
@@ -10414,7 +10416,8 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse row.
+          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
+            row.
         company_id:
           type:
           - integer
@@ -10446,7 +10449,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route the rule is a step of; deleted with it. Id of a inventory.supply_route row.
+          description: Supply route the rule is a step of; deleted with it. Id of an inventory.supply_route row.
         name:
           type: string
           description: 'Name describing the step (WH: Stock → Customers, Buy, Make).'
@@ -10467,13 +10470,13 @@ components:
           format: int64
           x-references: inventory.location
           description: Location a pull rule takes the goods from, where a to-order need is raised in turn; NULL for buy and
-            manufacture rules. Id of a inventory.location row.
+            manufacture rules. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location the rule brings goods to; the rule serves a need at this location or at any location inside
-            it. Id of a inventory.location row.
+            it. Id of an inventory.location row.
         transfer_type_id:
           type:
           - integer
@@ -10481,7 +10484,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the transfer a pull rule creates, or of the receipt of the purchase order a buy rule
-            raises (a dropship type delivers to the customer directly). Id of a inventory.transfer_type row.
+            raises (a dropship type delivers to the customer directly). Id of an inventory.transfer_type row.
         supply_method:
           type: string
           enum:
@@ -10508,7 +10511,8 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse row.
+          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
+            row.
         company_id:
           type:
           - integer
@@ -10579,7 +10583,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: 'Operation type: receipt, delivery, internal transfer, manufacturing ... with its defaults and numbering.
-            Id of a inventory.transfer_type row.'
+            Id of an inventory.transfer_type row.'
         state:
           type: string
           enum:
@@ -10604,12 +10608,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines may name an exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines may name an exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of a inventory.location
+          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -10661,7 +10665,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Transfer this one carries the remaining quantities of, created when that transfer was validated in
-            part. Id of a inventory.transfer row.
+            part. Id of an inventory.transfer row.
         return_of_id:
           type:
           - integer
@@ -10669,7 +10673,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Done transfer this one sends back (customer return or return to vendor), created by inventory.transfer_return.
-            Id of a inventory.transfer row.
+            Id of an inventory.transfer row.
         owner_id:
           type:
           - integer
@@ -10683,14 +10687,14 @@ components:
           - 'null'
           format: int64
           x-references: inventory.batch
-          description: Batch or wave the transfer is processed in; NULL = on its own. Id of a inventory.batch row.
+          description: Batch or wave the transfer is processed in; NULL = on its own. Id of an inventory.batch row.
         carrier_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the goods are sent with; NULL = none or collected. Id of a inventory.carrier row.
+          description: Shipping method the goods are sent with; NULL = none or collected. Id of an inventory.carrier row.
         tracking_ref:
           type:
           - string
@@ -10754,7 +10758,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: 'Operation type: receipt, delivery, internal transfer, manufacturing ... with its defaults and numbering.
-            Id of a inventory.transfer_type row.'
+            Id of an inventory.transfer_type row.'
         party_id:
           type:
           - integer
@@ -10767,12 +10771,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines may name an exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines may name an exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of a inventory.location
+          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -10824,7 +10828,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Transfer this one carries the remaining quantities of, created when that transfer was validated in
-            part. Id of a inventory.transfer row.
+            part. Id of an inventory.transfer row.
         return_of_id:
           type:
           - integer
@@ -10832,7 +10836,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Done transfer this one sends back (customer return or return to vendor), created by inventory.transfer_return.
-            Id of a inventory.transfer row.
+            Id of an inventory.transfer row.
         owner_id:
           type:
           - integer
@@ -10846,14 +10850,14 @@ components:
           - 'null'
           format: int64
           x-references: inventory.batch
-          description: Batch or wave the transfer is processed in; NULL = on its own. Id of a inventory.batch row.
+          description: Batch or wave the transfer is processed in; NULL = on its own. Id of an inventory.batch row.
         carrier_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the goods are sent with; NULL = none or collected. Id of a inventory.carrier row.
+          description: Shipping method the goods are sent with; NULL = none or collected. Id of an inventory.carrier row.
         tracking_ref:
           type:
           - string
@@ -10937,7 +10941,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse
+          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
             row.
         name:
           type: string
@@ -10965,7 +10969,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type take goods from unless the document says otherwise (vendors for receipts,
-            stock for deliveries). Id of a inventory.location row.
+            stock for deliveries). Id of an inventory.location row.
         default_dest_location_id:
           type:
           - integer
@@ -10973,7 +10977,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type bring goods to unless the document says otherwise (stock for receipts,
-            customers for deliveries). Id of a inventory.location row.
+            customers for deliveries). Id of an inventory.location row.
         reservation_timing:
           type: string
           enum:
@@ -11008,7 +11012,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type given to a return of a transfer of this type (a delivery returns as a receipt and vice
-            versa); NULL = the same type. Id of a inventory.transfer_type row.
+            versa); NULL = the same type. Id of an inventory.transfer_type row.
         active:
           type: boolean
           description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
@@ -11035,7 +11039,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse
+          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
             row.
         name:
           type: string
@@ -11063,7 +11067,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type take goods from unless the document says otherwise (vendors for receipts,
-            stock for deliveries). Id of a inventory.location row.
+            stock for deliveries). Id of an inventory.location row.
         default_dest_location_id:
           type:
           - integer
@@ -11071,7 +11075,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type bring goods to unless the document says otherwise (stock for receipts,
-            customers for deliveries). Id of a inventory.location row.
+            customers for deliveries). Id of an inventory.location row.
         reservation_timing:
           type: string
           enum:
@@ -11106,7 +11110,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type given to a return of a transfer of this type (a delivery returns as a receipt and vice
-            versa); NULL = the same type. Id of a inventory.transfer_type row.
+            versa); NULL = the same type. Id of an inventory.transfer_type row.
         active:
           type: boolean
           description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
@@ -11199,14 +11203,14 @@ components:
           format: int64
           x-references: inventory.movement
           description: Stock movement that caused the change (goods in or out, or the receipt a landed cost is spread on);
-            NULL for an opening or vendor-bill price difference. Id of a inventory.movement row.
+            NULL for an opening or vendor-bill price difference. Id of an inventory.movement row.
         landed_cost_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of a inventory.landed_cost
+          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of an inventory.landed_cost
             row.
         bill_id:
           type:
@@ -11214,7 +11218,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Vendor bill or credit note whose difference with the order price this layer books. Id of a accounting.journal_entry
+          description: Vendor bill or credit note whose difference with the order price this layer books. Id of an accounting.journal_entry
             row.
         journal_entry_id:
           type:
@@ -11222,7 +11226,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Entry booking this change in the stock account (perpetual valuation). Id of a accounting.journal_entry
+          description: Entry booking this change in the stock account (perpetual valuation). Id of an accounting.journal_entry
             row.
         description:
           type:
@@ -11285,14 +11289,14 @@ components:
           format: int64
           x-references: inventory.movement
           description: Stock movement that caused the change (goods in or out, or the receipt a landed cost is spread on);
-            NULL for an opening or vendor-bill price difference. Id of a inventory.movement row.
+            NULL for an opening or vendor-bill price difference. Id of an inventory.movement row.
         landed_cost_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of a inventory.landed_cost
+          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of an inventory.landed_cost
             row.
         bill_id:
           type:
@@ -11300,7 +11304,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Vendor bill or credit note whose difference with the order price this layer books. Id of a accounting.journal_entry
+          description: Vendor bill or credit note whose difference with the order price this layer books. Id of an accounting.journal_entry
             row.
         journal_entry_id:
           type:
@@ -11308,7 +11312,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Entry booking this change in the stock account (perpetual valuation). Id of a accounting.journal_entry
+          description: Entry booking this change in the stock account (perpetual valuation). Id of an accounting.journal_entry
             row.
         description:
           type:
@@ -11391,7 +11395,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Group location named after the code that holds every location of the site; created with the site. Id
-            of a inventory.location row.
+            of an inventory.location row.
         stock_location_id:
           type:
           - integer
@@ -11399,7 +11403,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Main internal location where goods are stored and where receipts and deliveries start by default; created
-            with the site. Id of a inventory.location row.
+            with the site. Id of an inventory.location row.
         input_location_id:
           type:
           - integer
@@ -11407,7 +11411,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location where goods arrive before being put away, for sites receiving in 2 or 3 steps; NULL = receipts
-            go straight into stock. Id of a inventory.location row.
+            go straight into stock. Id of an inventory.location row.
         output_location_id:
           type:
           - integer
@@ -11415,7 +11419,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Dock location where picked goods wait to be shipped, for sites delivering in 2 or 3 steps; NULL = deliveries
-            ship from stock. Id of a inventory.location row.
+            ship from stock. Id of an inventory.location row.
         resupplies_by_purchase:
           type: boolean
           description: 'Needs in the site''s stock may raise purchase orders: a Buy rule is added to its default supply route
@@ -11442,7 +11446,7 @@ components:
           x-references: accounting.journal
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
-            else misc_journal_id. Id of a accounting.journal row.'
+            else misc_journal_id. Id of an accounting.journal row.'
       x-table: inventory.warehouse
       x-access:
         domain: inventory
@@ -11491,7 +11495,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Group location named after the code that holds every location of the site; created with the site. Id
-            of a inventory.location row.
+            of an inventory.location row.
         stock_location_id:
           type:
           - integer
@@ -11499,7 +11503,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Main internal location where goods are stored and where receipts and deliveries start by default; created
-            with the site. Id of a inventory.location row.
+            with the site. Id of an inventory.location row.
         input_location_id:
           type:
           - integer
@@ -11507,7 +11511,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location where goods arrive before being put away, for sites receiving in 2 or 3 steps; NULL = receipts
-            go straight into stock. Id of a inventory.location row.
+            go straight into stock. Id of an inventory.location row.
         output_location_id:
           type:
           - integer
@@ -11515,7 +11519,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Dock location where picked goods wait to be shipped, for sites delivering in 2 or 3 steps; NULL = deliveries
-            ship from stock. Id of a inventory.location row.
+            ship from stock. Id of an inventory.location row.
         resupplies_by_purchase:
           type: boolean
           description: 'Needs in the site''s stock may raise purchase orders: a Buy rule is added to its default supply route
@@ -11542,7 +11546,7 @@ components:
           x-references: accounting.journal
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
-            else misc_journal_id. Id of a accounting.journal row.'
+            else misc_journal_id. Id of an accounting.journal row.'
     InventoryWarehouseSupplyRoute:
       type: object
       description: Default supply routes of a warehouse.
@@ -11552,12 +11556,12 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the route is a default of; needs in the site fall back to it when no forced or product route serves
-            them. Id of a inventory.warehouse row.
+            them. Id of an inventory.warehouse row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Default supply route of the site. Id of a inventory.supply_route row.
+          description: Default supply route of the site. Id of an inventory.supply_route row.
       x-table: inventory.warehouse_supply_route
       x-access:
         domain: inventory
@@ -11572,12 +11576,12 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the route is a default of; needs in the site fall back to it when no forced or product route serves
-            them. Id of a inventory.warehouse row.
+            them. Id of an inventory.warehouse row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Default supply route of the site. Id of a inventory.supply_route row.
+          description: Default supply route of the site. Id of an inventory.supply_route row.
   parameters:
     Id:
       name: id

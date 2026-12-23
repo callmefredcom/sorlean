@@ -7893,14 +7893,14 @@ components:
           format: int64
           x-references: accounting.account
           description: Expense account to book on; NULL = the product's expense account, else the company's expense_account_id
-            setting. Id of a accounting.account row.
+            setting. Id of an accounting.account row.
         journal_entry_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: The bill the expense was posted as (hr.expense_post). Id of a accounting.journal_entry row.
+          description: The bill the expense was posted as (hr.expense_post). Id of an accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
         analytic_distribution:
@@ -7995,7 +7995,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Expense account to book on; NULL = the product's expense account, else the company's expense_account_id
-            setting. Id of a accounting.account row.
+            setting. Id of an accounting.account row.
         analytic_distribution:
           description: 'Share per analytic account: {"<analytic_account_id>": percent}; copied to the bill line when posted.'
         reinvoice_sales_order_id:

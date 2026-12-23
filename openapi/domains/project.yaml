@@ -2158,7 +2158,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the timesheets, costs and revenues of the project are booked on; created on the first
-            timesheet when missing. Id of a accounting.analytic_account row.
+            timesheet when missing. Id of an accounting.analytic_account row.
         visibility:
           type: string
           enum:
@@ -2317,7 +2317,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the timesheets, costs and revenues of the project are booked on; created on the first
-            timesheet when missing. Id of a accounting.analytic_account row.
+            timesheet when missing. Id of an accounting.analytic_account row.
         visibility:
           type: string
           enum:

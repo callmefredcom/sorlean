@@ -10468,7 +10468,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse online orders are delivered from. Id of a inventory.warehouse row.
+          description: Warehouse online orders are delivered from. Id of an inventory.warehouse row.
         theme:
           description: 'Look of the site: primary and accent colours, font, header style and footer columns (keys primary,
             accent, font, header, footer).'
@@ -10540,7 +10540,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse online orders are delivered from. Id of a inventory.warehouse row.
+          description: Warehouse online orders are delivered from. Id of an inventory.warehouse row.
         theme:
           description: 'Look of the site: primary and accent colours, font, header style and footer columns (keys primary,
             accent, font, header, footer).'

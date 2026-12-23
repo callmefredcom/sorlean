@@ -308,7 +308,7 @@ def column_schema(rel, col):
     if aref:
         s["x-references"] = aref
     if fk:
-        desc = (desc + " " if desc else "") + f"Id of a {fk} row."
+        desc = (desc + " " if desc else "") + f"Id of {'an' if fk[0] in 'aeiou' else 'a'} {fk} row."
         s["x-references"] = fk
     elif col["name"] in ("created_by", "updated_by") or (col["name"].endswith("_by") and col["type"] == "bigint"):
         s["x-references"] = "core.app_user"

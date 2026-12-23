@@ -82318,7 +82318,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: 'Analytic account whose costs are spread: what it carries in the period is taken off it and given to
-            the targets. Id of a accounting.analytic_account row.'
+            the targets. Id of an accounting.analytic_account row.'
         account_code_prefix:
           type:
           - string
@@ -82357,7 +82357,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: 'Analytic account whose costs are spread: what it carries in the period is taken off it and given to
-            the targets. Id of a accounting.analytic_account row.'
+            the targets. Id of an accounting.analytic_account row.'
         account_code_prefix:
           type:
           - string
@@ -82416,7 +82416,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.allocation_rule
-          description: Allocation rule the run applied. Id of a accounting.allocation_rule row.
+          description: Allocation rule the run applied. Id of an accounting.allocation_rule row.
         date_from:
           type: string
           format: date
@@ -82458,7 +82458,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.allocation_rule
-          description: Allocation rule the run applied. Id of a accounting.allocation_rule row.
+          description: Allocation rule the run applied. Id of an accounting.allocation_rule row.
         date_from:
           type: string
           format: date
@@ -82513,7 +82513,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.analytic_dimension
-          description: Analytic dimension (plan) the account belongs to, e.g. Projects or Departments. Id of a accounting.analytic_dimension
+          description: Analytic dimension (plan) the account belongs to, e.g. Projects or Departments. Id of an accounting.analytic_dimension
             row.
         name:
           type: string
@@ -82559,7 +82559,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.analytic_dimension
-          description: Analytic dimension (plan) the account belongs to, e.g. Projects or Departments. Id of a accounting.analytic_dimension
+          description: Analytic dimension (plan) the account belongs to, e.g. Projects or Departments. Id of an accounting.analytic_dimension
             row.
         name:
           type: string
@@ -82637,7 +82637,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.analytic_dimension
-          description: Parent dimension when plans are nested; NULL = a top-level plan. Id of a accounting.analytic_dimension
+          description: Parent dimension when plans are nested; NULL = a top-level plan. Id of an accounting.analytic_dimension
             row.
         applicability:
           description: 'JSON saying where a distribution on this plan is optional, mandatory or unavailable, per kind of document
@@ -82666,7 +82666,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.analytic_dimension
-          description: Parent dimension when plans are nested; NULL = a top-level plan. Id of a accounting.analytic_dimension
+          description: Parent dimension when plans are nested; NULL = a top-level plan. Id of an accounting.analytic_dimension
             row.
         applicability:
           description: 'JSON saying where a distribution on this plan is optional, mandatory or unavailable, per kind of document
@@ -82717,7 +82717,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.analytic_account
-          description: Analytic account the amount or quantity is booked on. Id of a accounting.analytic_account row.
+          description: Analytic account the amount or quantity is booked on. Id of an accounting.analytic_account row.
         company_id:
           type: integer
           format: int64
@@ -82779,7 +82779,7 @@ components:
           format: int64
           x-references: accounting.journal_line
           description: Posted journal line the entry was generated from through its analytic distribution; removed with it
-            when the entry goes back to draft. NULL for timesheets, allocations and manual entries. Id of a accounting.journal_line
+            when the entry goes back to draft. NULL for timesheets, allocations and manual entries. Id of an accounting.journal_line
             row.
         category:
           type: string
@@ -82834,7 +82834,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.allocation_run
-          description: The allocation run that made this entry (category allocation). Id of a accounting.allocation_run row.
+          description: The allocation run that made this entry (category allocation). Id of an accounting.allocation_run row.
       x-table: accounting.analytic_entry
       x-access:
         domain: accounting
@@ -82850,7 +82850,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.analytic_account
-          description: Analytic account the amount or quantity is booked on. Id of a accounting.analytic_account row.
+          description: Analytic account the amount or quantity is booked on. Id of an accounting.analytic_account row.
         company_id:
           type: integer
           format: int64
@@ -82912,7 +82912,7 @@ components:
           format: int64
           x-references: accounting.journal_line
           description: Posted journal line the entry was generated from through its analytic distribution; removed with it
-            when the entry goes back to draft. NULL for timesheets, allocations and manual entries. Id of a accounting.journal_line
+            when the entry goes back to draft. NULL for timesheets, allocations and manual entries. Id of an accounting.journal_line
             row.
         category:
           type: string
@@ -82967,7 +82967,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.allocation_run
-          description: The allocation run that made this entry (category allocation). Id of a accounting.allocation_run row.
+          description: The allocation run that made this entry (category allocation). Id of an accounting.allocation_run row.
     AccountingAnalyticRule:
       type: object
       description: Rule proposing an analytic distribution for lines matching party/product/category/account prefix.
@@ -83144,7 +83144,7 @@ components:
           format: int64
           x-references: accounting.asset_category
           description: Asset category giving the accounts, journal, depreciation method, duration and period, unless the asset
-            overrides them. Id of a accounting.asset_category row.
+            overrides them. Id of an accounting.asset_category row.
         acquired_on:
           type: string
           format: date
@@ -83188,7 +83188,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_line
-          description: Vendor-bill line the asset was created from (accounting.asset_from_bill_line). Id of a accounting.journal_line
+          description: Vendor-bill line the asset was created from (accounting.asset_from_bill_line). Id of an accounting.journal_line
             row.
         acquisition_entry_id:
           type:
@@ -83197,7 +83197,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry that moved the bill line to the asset account when the bill was booked elsewhere (server set
-            by accounting.asset_confirm). Id of a accounting.journal_entry row.
+            by accounting.asset_confirm). Id of an accounting.journal_entry row.
           readOnly: true
         analytic_distribution:
           description: 'Analytic split carried by each depreciation charge: {"<analytic_account_id>": percent}.'
@@ -83240,7 +83240,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Entry removing the asset from the books (server set). Id of a accounting.journal_entry row.
+          description: Entry removing the asset from the books (server set). Id of an accounting.journal_entry row.
           readOnly: true
         note:
           type:
@@ -83260,7 +83260,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Customer invoice the asset was sold on (accounting.asset_sell). Id of a accounting.journal_entry row.
+          description: Customer invoice the asset was sold on (accounting.asset_sell). Id of an accounting.journal_entry row.
       x-table: accounting.asset
       x-flags:
       - audited
@@ -83318,25 +83318,25 @@ components:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Balance-sheet account holding the gross value (acquisition cost) of the assets. Id of a accounting.account
+          description: Balance-sheet account holding the gross value (acquisition cost) of the assets. Id of an accounting.account
             row.
         accumulated_account_id:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Contra-asset account holding the accumulated depreciation. Id of a accounting.account row.
+          description: Contra-asset account holding the accumulated depreciation. Id of an accounting.account row.
         expense_account_id:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Expense account charged with each depreciation. Id of a accounting.account row.
+          description: Expense account charged with each depreciation. Id of an accounting.account row.
         gain_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Account credited with a gain on disposal (sale price above net book value). Id of a accounting.account
+          description: Account credited with a gain on disposal (sale price above net book value). Id of an accounting.account
             row.
         loss_account_id:
           type:
@@ -83344,7 +83344,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Account debited with a loss on disposal (net book value above sale price). Id of a accounting.account
+          description: Account debited with a loss on disposal (net book value above sale price). Id of an accounting.account
             row.
         journal_id:
           type:
@@ -83353,7 +83353,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: 'Journal of depreciation and disposal entries (default: the company''s miscellaneous journal, setting
-            misc_journal_id). Id of a accounting.journal row.'
+            misc_journal_id). Id of an accounting.journal row.'
         method:
           type: string
           enum:
@@ -83413,25 +83413,25 @@ components:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Balance-sheet account holding the gross value (acquisition cost) of the assets. Id of a accounting.account
+          description: Balance-sheet account holding the gross value (acquisition cost) of the assets. Id of an accounting.account
             row.
         accumulated_account_id:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Contra-asset account holding the accumulated depreciation. Id of a accounting.account row.
+          description: Contra-asset account holding the accumulated depreciation. Id of an accounting.account row.
         expense_account_id:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Expense account charged with each depreciation. Id of a accounting.account row.
+          description: Expense account charged with each depreciation. Id of an accounting.account row.
         gain_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Account credited with a gain on disposal (sale price above net book value). Id of a accounting.account
+          description: Account credited with a gain on disposal (sale price above net book value). Id of an accounting.account
             row.
         loss_account_id:
           type:
@@ -83439,7 +83439,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Account debited with a loss on disposal (net book value above sale price). Id of a accounting.account
+          description: Account debited with a loss on disposal (net book value above sale price). Id of an accounting.account
             row.
         journal_id:
           type:
@@ -83448,7 +83448,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: 'Journal of depreciation and disposal entries (default: the company''s miscellaneous journal, setting
-            misc_journal_id). Id of a accounting.journal row.'
+            misc_journal_id). Id of an accounting.journal row.'
         method:
           type: string
           enum:
@@ -83525,7 +83525,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.asset
-          description: Asset the schedule line belongs to. Id of a accounting.asset row.
+          description: Asset the schedule line belongs to. Id of an accounting.asset row.
         sequence:
           type: integer
           description: Position of the line in the asset's schedule (1 = first charge), unique per asset.
@@ -83551,7 +83551,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Posted depreciation entry; NULL = not posted yet (server set). Id of a accounting.journal_entry row.
+          description: Posted depreciation entry; NULL = not posted yet (server set). Id of an accounting.journal_entry row.
           readOnly: true
         kind:
           type: string
@@ -83575,7 +83575,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.asset
-          description: Asset the schedule line belongs to. Id of a accounting.asset row.
+          description: Asset the schedule line belongs to. Id of an accounting.asset row.
         sequence:
           type: integer
           description: Position of the line in the asset's schedule (1 = first charge), unique per asset.
@@ -83614,7 +83614,7 @@ components:
           format: int64
           x-references: accounting.asset_category
           description: Asset category giving the accounts, journal, depreciation method, duration and period, unless the asset
-            overrides them. Id of a accounting.asset_category row.
+            overrides them. Id of an accounting.asset_category row.
         acquired_on:
           type: string
           format: date
@@ -83658,7 +83658,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_line
-          description: Vendor-bill line the asset was created from (accounting.asset_from_bill_line). Id of a accounting.journal_line
+          description: Vendor-bill line the asset was created from (accounting.asset_from_bill_line). Id of an accounting.journal_line
             row.
         analytic_distribution:
           description: 'Analytic split carried by each depreciation charge: {"<analytic_account_id>": percent}.'
@@ -83681,7 +83681,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Customer invoice the asset was sold on (accounting.asset_sell). Id of a accounting.journal_entry row.
+          description: Customer invoice the asset was sold on (accounting.asset_sell). Id of an accounting.journal_entry row.
     AccountingBadDebtRule:
       type: object
       description: 'Provision rate for doubtful receivables by age: an invoice overdue by at least days_overdue is provided
@@ -83805,7 +83805,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal
-          description: The bank journal the lines are imported into. One live (not revoked) feed per journal. Id of a accounting.journal
+          description: The bank journal the lines are imported into. One live (not revoked) feed per journal. Id of an accounting.journal
             row.
           readOnly: true
           x-changed-by: action
@@ -83969,7 +83969,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank or cash journal the statement belongs to; the statements of a journal form a chain of balances.
-            Id of a accounting.journal row.
+            Id of an accounting.journal row.
         reference:
           type: string
           description: The bank's statement number or identifier (camt.053 Stmt/Id, CODA sequence number, MT940 :28C:), or
@@ -84070,7 +84070,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank or cash journal the statement belongs to; the statements of a journal form a chain of balances.
-            Id of a accounting.journal row.
+            Id of an accounting.journal row.
         reference:
           type: string
           description: The bank's statement number or identifier (camt.053 Stmt/Id, CODA sequence number, MT940 :28C:), or
@@ -84172,7 +84172,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank or cash journal of the account the transaction was made on; its default account receives the money
-            when the line is booked. Id of a accounting.journal row.
+            when the line is booked. Id of an accounting.journal row.
         statement_ref:
           type:
           - string
@@ -84245,7 +84245,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry the line is reconciled with (accounting.statement_line_reconcile, matching_rule_apply; cleared
-            by bank_line_unreconcile). Id of a accounting.journal_entry row.
+            by bank_line_unreconcile). Id of an accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
         is_reconciled:
@@ -84260,7 +84260,7 @@ components:
           format: int64
           x-references: accounting.bank_statement
           description: The statement the line belongs to. Lines of a confirmed statement keep their date and amount. Id of
-            a accounting.bank_statement row.
+            an accounting.bank_statement row.
         structured_reference:
           type:
           - string
@@ -84290,7 +84290,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank or cash journal of the account the transaction was made on; its default account receives the money
-            when the line is booked. Id of a accounting.journal row.
+            when the line is booked. Id of an accounting.journal row.
         statement_ref:
           type:
           - string
@@ -84363,7 +84363,7 @@ components:
           format: int64
           x-references: accounting.bank_statement
           description: The statement the line belongs to. Lines of a confirmed statement keep their date and amount. Id of
-            a accounting.bank_statement row.
+            an accounting.bank_statement row.
         structured_reference:
           type:
           - string
@@ -84419,13 +84419,13 @@ components:
           type: integer
           format: int64
           x-references: accounting.bank_statement_line
-          description: Reconciled bank statement line. Id of a accounting.bank_statement_line row.
+          description: Reconciled bank statement line. Id of an accounting.bank_statement_line row.
         journal_entry_id:
           type: integer
           format: int64
           x-references: accounting.journal_entry
           description: 'Entry the statement line stands for: a payment it settles, or the entry booked for it. An entry belongs
-            to one statement line. Id of a accounting.journal_entry row.'
+            to one statement line. Id of an accounting.journal_entry row.'
       x-table: accounting.bank_statement_link
       x-access:
         domain: accounting
@@ -84446,13 +84446,13 @@ components:
           type: integer
           format: int64
           x-references: accounting.bank_statement_line
-          description: Reconciled bank statement line. Id of a accounting.bank_statement_line row.
+          description: Reconciled bank statement line. Id of an accounting.bank_statement_line row.
         journal_entry_id:
           type: integer
           format: int64
           x-references: accounting.journal_entry
           description: 'Entry the statement line stands for: a payment it settles, or the entry booked for it. An entry belongs
-            to one statement line. Id of a accounting.journal_entry row.'
+            to one statement line. Id of an accounting.journal_entry row.'
     AccountingBook:
       type: object
       description: 'An adjustment book (e.g. IFRS): its journals (accounting.journal.book_id) hold the adjustments that turn
@@ -84556,18 +84556,18 @@ components:
           type: integer
           format: int64
           x-references: accounting.book
-          description: Adjustment book whose year is closed. Id of a accounting.book row.
+          description: Adjustment book whose year is closed. Id of an accounting.book row.
         fiscal_year_id:
           type: integer
           format: int64
           x-references: accounting.fiscal_year
-          description: Fiscal year closed in the book. Id of a accounting.fiscal_year row.
+          description: Fiscal year closed in the book. Id of an accounting.fiscal_year row.
         journal_entry_id:
           type: integer
           format: int64
           x-references: accounting.journal_entry
           description: Posted entry, dated the year end in the book's journal, moving the book's income and expense balances
-            of the year to the result account. Id of a accounting.journal_entry row.
+            of the year to the result account. Id of an accounting.journal_entry row.
       x-table: accounting.book_closing
       x-access:
         domain: accounting
@@ -84583,18 +84583,18 @@ components:
           type: integer
           format: int64
           x-references: accounting.book
-          description: Adjustment book whose year is closed. Id of a accounting.book row.
+          description: Adjustment book whose year is closed. Id of an accounting.book row.
         fiscal_year_id:
           type: integer
           format: int64
           x-references: accounting.fiscal_year
-          description: Fiscal year closed in the book. Id of a accounting.fiscal_year row.
+          description: Fiscal year closed in the book. Id of an accounting.fiscal_year row.
         journal_entry_id:
           type: integer
           format: int64
           x-references: accounting.journal_entry
           description: Posted entry, dated the year end in the book's journal, moving the book's income and expense balances
-            of the year to the result account. Id of a accounting.journal_entry row.
+            of the year to the result account. Id of an accounting.journal_entry row.
     AccountingBookInput:
       type: object
       description: Writable fields of accounting.book.
@@ -84719,7 +84719,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.budget
-          description: The budget this version was copied from. Id of a accounting.budget row.
+          description: The budget this version was copied from. Id of an accounting.budget row.
       x-table: accounting.budget
       x-flags:
       - audited
@@ -84773,7 +84773,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.budget
-          description: The budget this version was copied from. Id of a accounting.budget row.
+          description: The budget this version was copied from. Id of an accounting.budget row.
     AccountingBudgetLine:
       type: object
       description: 'Budgeted amount of one month for one account, or for every account whose code starts with account_code_prefix,
@@ -84817,7 +84817,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.budget
-          description: Budget the line belongs to. Id of a accounting.budget row.
+          description: Budget the line belongs to. Id of an accounting.budget row.
         name:
           type:
           - string
@@ -84830,7 +84830,7 @@ components:
           format: int64
           x-references: accounting.account
           description: The one account budgeted; NULL when account_code_prefix is used instead (exactly one of the two is
-            set). Id of a accounting.account row.
+            set). Id of an accounting.account row.
         account_code_prefix:
           type:
           - string
@@ -84843,7 +84843,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.analytic_account
-          description: When set, actuals count only the analytic share of that analytic account. Id of a accounting.analytic_account
+          description: When set, actuals count only the analytic share of that analytic account. Id of an accounting.analytic_account
             row.
         month:
           type: string
@@ -84869,7 +84869,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.budget
-          description: Budget the line belongs to. Id of a accounting.budget row.
+          description: Budget the line belongs to. Id of an accounting.budget row.
         name:
           type:
           - string
@@ -84882,7 +84882,7 @@ components:
           format: int64
           x-references: accounting.account
           description: The one account budgeted; NULL when account_code_prefix is used instead (exactly one of the two is
-            set). Id of a accounting.account row.
+            set). Id of an accounting.account row.
         account_code_prefix:
           type:
           - string
@@ -84895,7 +84895,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.analytic_account
-          description: When set, actuals count only the analytic share of that analytic account. Id of a accounting.analytic_account
+          description: When set, actuals count only the analytic share of that analytic account. Id of an accounting.analytic_account
             row.
         month:
           type: string
@@ -84962,7 +84962,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account credited by the product lines of customer invoices for products of this category; NULL = the
-            company setting income_account_id. Id of a accounting.account row.
+            company setting income_account_id. Id of an accounting.account row.
         expense_account_id:
           type:
           - integer
@@ -84970,7 +84970,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account debited by the product lines of vendor bills for products of this category; NULL = the company
-            setting expense_account_id. Id of a accounting.account row.
+            setting expense_account_id. Id of an accounting.account row.
         stock_valuation_account_id:
           type:
           - integer
@@ -84978,7 +84978,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account holding the value of the stock on hand of this category (perpetual valuation); NULL = the company
-            setting of the same name. Id of a accounting.account row.
+            setting of the same name. Id of an accounting.account row.
         stock_variation_account_id:
           type:
           - integer
@@ -84986,7 +84986,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Other side of deliveries, consumption, counts and scrap of this category (perpetual valuation); NULL
-            = the company setting of the same name. Id of a accounting.account row.
+            = the company setting of the same name. Id of an accounting.account row.
         price_difference_account_id:
           type:
           - integer
@@ -84994,7 +84994,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Where a vendor bill''s difference with the order price goes when the goods are no longer in stock
-            (perpetual valuation). Empty: the company setting, else the stock variation account. Id of a accounting.account
+            (perpetual valuation). Empty: the company setting, else the stock variation account. Id of an accounting.account
             row.'
         stock_input_account_id:
           type:
@@ -85004,7 +85004,7 @@ components:
           x-references: accounting.account
           description: 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit
             it, at the order price. Empty: the company setting, else receipts are booked against the stock variation account.
-            Id of a accounting.account row.'
+            Id of an accounting.account row.'
       x-table: accounting.category_account
       x-access:
         domain: accounting
@@ -85035,7 +85035,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account credited by the product lines of customer invoices for products of this category; NULL = the
-            company setting income_account_id. Id of a accounting.account row.
+            company setting income_account_id. Id of an accounting.account row.
         expense_account_id:
           type:
           - integer
@@ -85043,7 +85043,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account debited by the product lines of vendor bills for products of this category; NULL = the company
-            setting expense_account_id. Id of a accounting.account row.
+            setting expense_account_id. Id of an accounting.account row.
         stock_valuation_account_id:
           type:
           - integer
@@ -85051,7 +85051,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account holding the value of the stock on hand of this category (perpetual valuation); NULL = the company
-            setting of the same name. Id of a accounting.account row.
+            setting of the same name. Id of an accounting.account row.
         stock_variation_account_id:
           type:
           - integer
@@ -85059,7 +85059,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Other side of deliveries, consumption, counts and scrap of this category (perpetual valuation); NULL
-            = the company setting of the same name. Id of a accounting.account row.
+            = the company setting of the same name. Id of an accounting.account row.
         price_difference_account_id:
           type:
           - integer
@@ -85067,7 +85067,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Where a vendor bill''s difference with the order price goes when the goods are no longer in stock
-            (perpetual valuation). Empty: the company setting, else the stock variation account. Id of a accounting.account
+            (perpetual valuation). Empty: the company setting, else the stock variation account. Id of an accounting.account
             row.'
         stock_input_account_id:
           type:
@@ -85077,7 +85077,7 @@ components:
           x-references: accounting.account
           description: 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit
             it, at the order price. Empty: the company setting, else receipts are booked against the stock variation account.
-            Id of a accounting.account row.'
+            Id of an accounting.account row.'
     AccountingDeferral:
       type: object
       description: 'A prepaid expense (kind expense) or deferred revenue (kind revenue): the amount of a bill or invoice line
@@ -85139,7 +85139,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_line
-          description: Bill or invoice line that was deferred. Id of a accounting.journal_line row.
+          description: Bill or invoice line that was deferred. Id of an accounting.journal_line row.
         amount:
           type: number
           description: 'Amount deferred, in company currency: the line''s balance without tax, recognised in full by the schedule
@@ -85156,13 +85156,13 @@ components:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Balance-sheet account holding the deferred amount (prepaid expenses, or deferred income). Id of a accounting.account
-            row.
+          description: Balance-sheet account holding the deferred amount (prepaid expenses, or deferred income). Id of an
+            accounting.account row.
         recognition_account_id:
           type: integer
           format: int64
           x-references: accounting.account
-          description: 'Expense or income account the amount is recognised on: the source line''s account. Id of a accounting.account
+          description: 'Expense or income account the amount is recognised on: the source line''s account. Id of an accounting.account
             row.'
         journal_id:
           type:
@@ -85171,7 +85171,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: 'Journal of the transfer and recognition entries: the company''s miscellaneous journal (setting misc_journal_id).
-            Id of a accounting.journal row.'
+            Id of an accounting.journal row.'
         party_id:
           type:
           - integer
@@ -85188,7 +85188,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Entry moving the amount from the source account to the deferral account (server set). Id of a accounting.journal_entry
+          description: Entry moving the amount from the source account to the deferral account (server set). Id of an accounting.journal_entry
             row.
           readOnly: true
         state:
@@ -85243,7 +85243,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_line
-          description: Bill or invoice line that was deferred. Id of a accounting.journal_line row.
+          description: Bill or invoice line that was deferred. Id of an accounting.journal_line row.
         amount:
           type: number
           description: 'Amount deferred, in company currency: the line''s balance without tax, recognised in full by the schedule
@@ -85260,13 +85260,13 @@ components:
           type: integer
           format: int64
           x-references: accounting.account
-          description: Balance-sheet account holding the deferred amount (prepaid expenses, or deferred income). Id of a accounting.account
-            row.
+          description: Balance-sheet account holding the deferred amount (prepaid expenses, or deferred income). Id of an
+            accounting.account row.
         recognition_account_id:
           type: integer
           format: int64
           x-references: accounting.account
-          description: 'Expense or income account the amount is recognised on: the source line''s account. Id of a accounting.account
+          description: 'Expense or income account the amount is recognised on: the source line''s account. Id of an accounting.account
             row.'
         journal_id:
           type:
@@ -85275,7 +85275,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: 'Journal of the transfer and recognition entries: the company''s miscellaneous journal (setting misc_journal_id).
-            Id of a accounting.journal row.'
+            Id of an accounting.journal row.'
         party_id:
           type:
           - integer
@@ -85336,7 +85336,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.deferral
-          description: Deferral the line belongs to. Id of a accounting.deferral row.
+          description: Deferral the line belongs to. Id of an accounting.deferral row.
         sequence:
           type: integer
           description: Position of the line in the schedule (1 = first month), unique per deferral.
@@ -85354,7 +85354,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Posted recognition entry; NULL = not posted yet (server set). Id of a accounting.journal_entry row.
+          description: Posted recognition entry; NULL = not posted yet (server set). Id of an accounting.journal_entry row.
           readOnly: true
       x-table: accounting.deferral_line
       x-access:
@@ -85371,7 +85371,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.deferral
-          description: Deferral the line belongs to. Id of a accounting.deferral row.
+          description: Deferral the line belongs to. Id of an accounting.deferral row.
         sequence:
           type: integer
           description: Position of the line in the schedule (1 = first month), unique per deferral.
@@ -85439,7 +85439,7 @@ components:
           format: int64
           x-references: accounting.dunning_level
           description: Highest level reached by the currently overdue invoices (accounting.dunning_run); NULL = nothing overdue.
-            Id of a accounting.dunning_level row.
+            Id of an accounting.dunning_level row.
           readOnly: true
           x-changed-by: action
         total_overdue:
@@ -85536,7 +85536,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.dunning
-          description: Dunning status (company and customer) the entry belongs to. Id of a accounting.dunning row.
+          description: Dunning status (company and customer) the entry belongs to. Id of an accounting.dunning row.
         company_id:
           type: integer
           format: int64
@@ -85546,12 +85546,12 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal_entry
-          description: The overdue customer invoice that reached the level. Id of a accounting.journal_entry row.
+          description: The overdue customer invoice that reached the level. Id of an accounting.journal_entry row.
         level_id:
           type: integer
           format: int64
           x-references: accounting.dunning_level
-          description: Dunning level the invoice reached; an invoice reaches each level once. Id of a accounting.dunning_level
+          description: Dunning level the invoice reached; an invoice reaches each level once. Id of an accounting.dunning_level
             row.
         run_on:
           type: string
@@ -85574,8 +85574,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Journal entry of the reminder fee charged with this letter (set on one entry per letter). Id of a accounting.journal_entry
-            row.
+          description: Journal entry of the reminder fee charged with this letter (set on one entry per letter). Id of an
+            accounting.journal_entry row.
         message_id:
           type:
           - integer
@@ -85598,7 +85598,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.dunning
-          description: Dunning status (company and customer) the entry belongs to. Id of a accounting.dunning row.
+          description: Dunning status (company and customer) the entry belongs to. Id of an accounting.dunning row.
         company_id:
           type: integer
           format: int64
@@ -85608,12 +85608,12 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal_entry
-          description: The overdue customer invoice that reached the level. Id of a accounting.journal_entry row.
+          description: The overdue customer invoice that reached the level. Id of an accounting.journal_entry row.
         level_id:
           type: integer
           format: int64
           x-references: accounting.dunning_level
-          description: Dunning level the invoice reached; an invoice reaches each level once. Id of a accounting.dunning_level
+          description: Dunning level the invoice reached; an invoice reaches each level once. Id of an accounting.dunning_level
             row.
         run_on:
           type: string
@@ -85636,8 +85636,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Journal entry of the reminder fee charged with this letter (set on one entry per letter). Id of a accounting.journal_entry
-            row.
+          description: Journal entry of the reminder fee charged with this letter (set on one entry per letter). Id of an
+            accounting.journal_entry row.
         message_id:
           type:
           - integer
@@ -85733,7 +85733,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Income account credited with the fee (required when fee_amount > 0); the customer's receivable account
-            is debited. Id of a accounting.account row.
+            is debited. Id of an accounting.account row.
         template_id:
           type:
           - integer
@@ -85798,7 +85798,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Income account credited with the fee (required when fee_amount > 0); the customer's receivable account
-            is debited. Id of a accounting.account row.
+            is debited. Id of an accounting.account row.
         template_id:
           type:
           - integer
@@ -85872,7 +85872,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Invoice or credit note the document carries; removed with it. Id of a accounting.journal_entry row.
+          description: Invoice or credit note the document carries; removed with it. Id of an accounting.journal_entry row.
         entity:
           type:
           - string
@@ -85960,7 +85960,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Invoice or credit note the document carries; removed with it. Id of a accounting.journal_entry row.
+          description: Invoice or credit note the document carries; removed with it. Id of an accounting.journal_entry row.
         entity:
           type:
           - string
@@ -86068,7 +86068,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.tax
-          description: The tax whose e-invoice category is set; one row per tax. Id of a accounting.tax row.
+          description: The tax whose e-invoice category is set; one row per tax. Id of an accounting.tax row.
         category:
           type: string
           enum:
@@ -86109,7 +86109,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.tax
-          description: The tax whose e-invoice category is set; one row per tax. Id of a accounting.tax row.
+          description: The tax whose e-invoice category is set; one row per tax. Id of an accounting.tax row.
         category:
           type: string
           enum:
@@ -86208,7 +86208,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Journal entry that transferred the income and expense balances of the year to equity. The profit-and-loss
-            statement leaves it out. Id of a accounting.journal_entry row.
+            statement leaves it out. Id of an accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
         result_account_id:
@@ -86217,7 +86217,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: Equity account that received the year's result at closing. Id of a accounting.account row.
+          description: Equity account that received the year's result at closing. Id of an accounting.account row.
           readOnly: true
           x-changed-by: action
         result:
@@ -86492,7 +86492,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Income/expense default for sale/purchase journals; the liquidity account for bank/cash journals. Id
-            of a accounting.account row.
+            of an accounting.account row.
         suspense_account_id:
           type:
           - integer
@@ -86500,7 +86500,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Bank and cash journals: account taking the part of a statement line matched to nothing when no write-off
-            account is given, and a POS cash difference when no profit or loss account is set. Id of a accounting.account
+            account is given, and a POS cash difference when no profit or loss account is set. Id of an accounting.account
             row.'
         profit_account_id:
           type:
@@ -86508,7 +86508,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Cash journals: account credited with the cash surplus found when a POS session is closed. Id of a
+          description: 'Cash journals: account credited with the cash surplus found when a POS session is closed. Id of an
             accounting.account row.'
         loss_account_id:
           type:
@@ -86516,7 +86516,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Cash journals: account debited with the cash shortage found when a POS session is closed. Id of a
+          description: 'Cash journals: account debited with the cash shortage found when a POS session is closed. Id of an
             accounting.account row.'
         currency_id:
           type:
@@ -86555,7 +86555,7 @@ components:
           format: int64
           x-references: accounting.book
           description: 'Adjustment book the journal belongs to (accounting.book): its entries only count in that book''s reports,
-            never in the statutory books. Empty: a statutory journal. Id of a accounting.book row.'
+            never in the statutory books. Empty: a statutory journal. Id of an accounting.book row.'
         last_integrity_hash:
           type:
           - string
@@ -86622,7 +86622,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal
-          description: Journal the entry is recorded and numbered in; frozen once posted. Id of a accounting.journal row.
+          description: Journal the entry is recorded and numbered in; frozen once posted. Id of an accounting.journal row.
         type:
           type: string
           enum:
@@ -86708,7 +86708,7 @@ components:
           format: int64
           x-references: accounting.payment_term
           description: 'Payment term that splits the document into instalments and gives their due dates (default: the party''s
-            customer or supplier term). Id of a accounting.payment_term row.'
+            customer or supplier term). Id of an accounting.payment_term row.'
         tax_regime_id:
           type:
           - integer
@@ -86716,7 +86716,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: 'Tax regime that maps the default taxes and accounts of the lines (default: the party''s regime, else
-            detected from its country and VAT number). Id of a accounting.tax_regime row.'
+            detected from its country and VAT number). Id of an accounting.tax_regime row.'
         currency_id:
           type: integer
           format: int64
@@ -86811,7 +86811,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Entry this one reverses: the invoice a credit note cancels, the original of an automatic or exchange-difference
-            reversal. Set when the reversal is created. Id of a accounting.journal_entry row.'
+            reversal. Set when the reversal is created. Id of an accounting.journal_entry row.'
         posting_schedule:
           type: string
           enum:
@@ -86864,7 +86864,7 @@ components:
           x-label: Intercompany invoice
           x-references: accounting.journal_entry
           description: The customer invoice or credit note of another company of the group this vendor bill or credit note
-            mirrors (accounting.intercompany_mirror). Id of a accounting.journal_entry row.
+            mirrors (accounting.intercompany_mirror). Id of an accounting.journal_entry row.
         approved_by:
           type:
           - integer
@@ -86955,7 +86955,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal
-          description: Journal the entry is recorded and numbered in; frozen once posted. Id of a accounting.journal row.
+          description: Journal the entry is recorded and numbered in; frozen once posted. Id of an accounting.journal row.
         type:
           type: string
           enum:
@@ -87025,7 +87025,7 @@ components:
           format: int64
           x-references: accounting.payment_term
           description: 'Payment term that splits the document into instalments and gives their due dates (default: the party''s
-            customer or supplier term). Id of a accounting.payment_term row.'
+            customer or supplier term). Id of an accounting.payment_term row.'
         tax_regime_id:
           type:
           - integer
@@ -87033,7 +87033,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: 'Tax regime that maps the default taxes and accounts of the lines (default: the party''s regime, else
-            detected from its country and VAT number). Id of a accounting.tax_regime row.'
+            detected from its country and VAT number). Id of an accounting.tax_regime row.'
         currency_id:
           type: integer
           format: int64
@@ -87089,7 +87089,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Entry this one reverses: the invoice a credit note cancels, the original of an automatic or exchange-difference
-            reversal. Set when the reversal is created. Id of a accounting.journal_entry row.'
+            reversal. Set when the reversal is created. Id of an accounting.journal_entry row.'
         posting_schedule:
           type: string
           enum:
@@ -87125,7 +87125,7 @@ components:
           x-label: Intercompany invoice
           x-references: accounting.journal_entry
           description: The customer invoice or credit note of another company of the group this vendor bill or credit note
-            mirrors (accounting.intercompany_mirror). Id of a accounting.journal_entry row.
+            mirrors (accounting.intercompany_mirror). Id of an accounting.journal_entry row.
     AccountingJournalInput:
       type: object
       description: Writable fields of accounting.journal.
@@ -87163,7 +87163,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Income/expense default for sale/purchase journals; the liquidity account for bank/cash journals. Id
-            of a accounting.account row.
+            of an accounting.account row.
         suspense_account_id:
           type:
           - integer
@@ -87171,7 +87171,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Bank and cash journals: account taking the part of a statement line matched to nothing when no write-off
-            account is given, and a POS cash difference when no profit or loss account is set. Id of a accounting.account
+            account is given, and a POS cash difference when no profit or loss account is set. Id of an accounting.account
             row.'
         profit_account_id:
           type:
@@ -87179,7 +87179,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Cash journals: account credited with the cash surplus found when a POS session is closed. Id of a
+          description: 'Cash journals: account credited with the cash surplus found when a POS session is closed. Id of an
             accounting.account row.'
         loss_account_id:
           type:
@@ -87187,7 +87187,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Cash journals: account debited with the cash shortage found when a POS session is closed. Id of a
+          description: 'Cash journals: account debited with the cash shortage found when a POS session is closed. Id of an
             accounting.account row.'
         currency_id:
           type:
@@ -87226,7 +87226,7 @@ components:
           format: int64
           x-references: accounting.book
           description: 'Adjustment book the journal belongs to (accounting.book): its entries only count in that book''s reports,
-            never in the statutory books. Empty: a statutory journal. Id of a accounting.book row.'
+            never in the statutory books. Empty: a statutory journal. Id of an accounting.book row.'
     AccountingJournalLine:
       type: object
       description: 'Journal line: one debit or credit on an account. On invoices, kind product lines are entered by the user
@@ -87269,7 +87269,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal_entry
-          description: Entry the line belongs to; a line stays on the entry it was created on. Id of a accounting.journal_entry
+          description: Entry the line belongs to; a line stays on the entry it was created on. Id of an accounting.journal_entry
             row.
         company_id:
           type: integer
@@ -87309,7 +87309,7 @@ components:
           format: int64
           x-references: accounting.account
           description: General ledger account debited or credited; on a product line defaulted from the product category and
-            the tax regime. Empty only on section and note lines. Id of a accounting.account row.
+            the tax regime. Empty only on section and note lines. Id of an accounting.account row.
         party_id:
           type:
           - integer
@@ -87402,7 +87402,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.tax
-          description: 'On a tax line: the tax that produced it. Id of a accounting.tax row.'
+          description: 'On a tax line: the tax that produced it. Id of an accounting.tax row.'
         tax_base:
           type:
           - number
@@ -87421,7 +87421,7 @@ components:
           format: int64
           x-references: accounting.tax_distribution
           description: 'On a tax line: the distribution row (account, share, report tags) it was booked from (server set).
-            Id of a accounting.tax_distribution row.'
+            Id of an accounting.tax_distribution row.'
           readOnly: true
         cash_basis_line_id:
           type:
@@ -87430,7 +87430,7 @@ components:
           format: int64
           x-references: accounting.journal_line
           description: 'On a cash-basis tax entry: the invoice line whose tax or base amount this line releases (server set).
-            Id of a accounting.journal_line row.'
+            Id of an accounting.journal_line row.'
           readOnly: true
         analytic_distribution:
           description: 'Share per analytic account: {"<analytic_account_id>": percent}.'
@@ -87485,7 +87485,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal_entry
-          description: Entry the line belongs to; a line stays on the entry it was created on. Id of a accounting.journal_entry
+          description: Entry the line belongs to; a line stays on the entry it was created on. Id of an accounting.journal_entry
             row.
         company_id:
           type: integer
@@ -87525,7 +87525,7 @@ components:
           format: int64
           x-references: accounting.account
           description: General ledger account debited or credited; on a product line defaulted from the product category and
-            the tax regime. Empty only on section and note lines. Id of a accounting.account row.
+            the tax regime. Empty only on section and note lines. Id of an accounting.account row.
         party_id:
           type:
           - integer
@@ -87604,7 +87604,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.tax
-          description: 'On a tax line: the tax that produced it. Id of a accounting.tax row.'
+          description: 'On a tax line: the tax that produced it. Id of an accounting.tax row.'
         tax_base:
           type:
           - number
@@ -87720,14 +87720,14 @@ components:
           format: int64
           x-references: accounting.asset_category
           description: Asset category of the right-of-use asset created at confirmation (its accounts and journal); the asset
-            is depreciated linearly over the term whatever the category's method. Id of a accounting.asset_category row.
+            is depreciated linearly over the term whatever the category's method. Id of an accounting.asset_category row.
         liability_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Lease liability account (default: company setting lease_liability_account_id). Id of a accounting.account
+          description: 'Lease liability account (default: company setting lease_liability_account_id). Id of an accounting.account
             row.'
         interest_account_id:
           type:
@@ -87735,7 +87735,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Interest expense account (default: company setting lease_interest_account_id). Id of a accounting.account
+          description: 'Interest expense account (default: company setting lease_interest_account_id). Id of an accounting.account
             row.'
         invoiced:
           type: boolean
@@ -87764,7 +87764,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.asset
-          description: The right-of-use asset, created and started by accounting.lease_confirm. Id of a accounting.asset row.
+          description: The right-of-use asset, created and started by accounting.lease_confirm. Id of an accounting.asset
+            row.
         recognition_entry_id:
           type:
           - integer
@@ -87772,7 +87773,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Entry posted by accounting.lease_confirm: the right-of-use asset against the lease liability, at the
-            present value of the payments. Id of a accounting.journal_entry row.'
+            present value of the payments. Id of an accounting.journal_entry row.'
         note:
           type:
           - string
@@ -87828,14 +87829,14 @@ components:
           format: int64
           x-references: accounting.asset_category
           description: Asset category of the right-of-use asset created at confirmation (its accounts and journal); the asset
-            is depreciated linearly over the term whatever the category's method. Id of a accounting.asset_category row.
+            is depreciated linearly over the term whatever the category's method. Id of an accounting.asset_category row.
         liability_account_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Lease liability account (default: company setting lease_liability_account_id). Id of a accounting.account
+          description: 'Lease liability account (default: company setting lease_liability_account_id). Id of an accounting.account
             row.'
         interest_account_id:
           type:
@@ -87843,7 +87844,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.account
-          description: 'Interest expense account (default: company setting lease_interest_account_id). Id of a accounting.account
+          description: 'Interest expense account (default: company setting lease_interest_account_id). Id of an accounting.account
             row.'
         invoiced:
           type: boolean
@@ -87856,7 +87857,8 @@ components:
           - 'null'
           format: int64
           x-references: accounting.asset
-          description: The right-of-use asset, created and started by accounting.lease_confirm. Id of a accounting.asset row.
+          description: The right-of-use asset, created and started by accounting.lease_confirm. Id of an accounting.asset
+            row.
         recognition_entry_id:
           type:
           - integer
@@ -87864,7 +87866,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Entry posted by accounting.lease_confirm: the right-of-use asset against the lease liability, at the
-            present value of the payments. Id of a accounting.journal_entry row.'
+            present value of the payments. Id of an accounting.journal_entry row.'
         note:
           type:
           - string
@@ -87912,7 +87914,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.lease
-          description: Lease the month belongs to. Id of a accounting.lease row.
+          description: Lease the month belongs to. Id of an accounting.lease row.
         sequence:
           type: integer
           description: Month number within the term (1 = first), unique per lease.
@@ -87941,7 +87943,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Posted entry of the month (the interest, and the payment owed to the lessor unless the lessor invoices);
-            NULL = not posted yet (accounting.lease_post). Id of a accounting.journal_entry row.
+            NULL = not posted yet (accounting.lease_post). Id of an accounting.journal_entry row.
       x-table: accounting.lease_line
       x-access:
         domain: accounting
@@ -87957,7 +87959,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.lease
-          description: Lease the month belongs to. Id of a accounting.lease row.
+          description: Lease the month belongs to. Id of an accounting.lease row.
         sequence:
           type: integer
           description: Month number within the term (1 = first), unique per lease.
@@ -87986,7 +87988,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Posted entry of the month (the interest, and the payment owed to the lessor unless the lessor invoices);
-            NULL = not posted yet (accounting.lease_post). Id of a accounting.journal_entry row.
+            NULL = not posted yet (accounting.lease_post). Id of an accounting.journal_entry row.
     AccountingMatchingRule:
       type: object
       description: 'Bank reconciliation rule. match = conditions on statement lines, all of which must hold: label_contains
@@ -88292,7 +88294,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Receivable account of this customer's invoices and payments; NULL = the company setting receivable_account_id.
-            Id of a accounting.account row.
+            Id of an accounting.account row.
         payable_account_id:
           type:
           - integer
@@ -88300,7 +88302,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Payable account of this vendor's bills and payments; NULL = the company setting payable_account_id.
-            Id of a accounting.account row.
+            Id of an accounting.account row.
         customer_payment_term_id:
           type:
           - integer
@@ -88308,14 +88310,14 @@ components:
           format: int64
           x-references: accounting.payment_term
           description: Payment term given by default to the party's sales orders and customer invoices; NULL = none. Id of
-            a accounting.payment_term row.
+            an accounting.payment_term row.
         supplier_payment_term_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment term given by default to the party's purchase orders and vendor bills; NULL = none. Id of a
+          description: Payment term given by default to the party's purchase orders and vendor bills; NULL = none. Id of an
             accounting.payment_term row.
         tax_regime_id:
           type:
@@ -88324,7 +88326,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime of the party's documents; NULL = detected from its country and VAT number when a document
-            is created. Id of a accounting.tax_regime row.
+            is created. Id of an accounting.tax_regime row.
         price_list_id:
           type:
           - integer
@@ -88373,7 +88375,7 @@ components:
           format: int64
           x-references: accounting.tax
           description: 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld
-            by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of a
+            by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of an
             accounting.tax row.'
       x-table: accounting.party_terms
       x-access:
@@ -88404,7 +88406,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Receivable account of this customer's invoices and payments; NULL = the company setting receivable_account_id.
-            Id of a accounting.account row.
+            Id of an accounting.account row.
         payable_account_id:
           type:
           - integer
@@ -88412,7 +88414,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Payable account of this vendor's bills and payments; NULL = the company setting payable_account_id.
-            Id of a accounting.account row.
+            Id of an accounting.account row.
         customer_payment_term_id:
           type:
           - integer
@@ -88420,14 +88422,14 @@ components:
           format: int64
           x-references: accounting.payment_term
           description: Payment term given by default to the party's sales orders and customer invoices; NULL = none. Id of
-            a accounting.payment_term row.
+            an accounting.payment_term row.
         supplier_payment_term_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment term given by default to the party's purchase orders and vendor bills; NULL = none. Id of a
+          description: Payment term given by default to the party's purchase orders and vendor bills; NULL = none. Id of an
             accounting.payment_term row.
         tax_regime_id:
           type:
@@ -88436,7 +88438,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime of the party's documents; NULL = detected from its country and VAT number when a document
-            is created. Id of a accounting.tax_regime row.
+            is created. Id of an accounting.tax_regime row.
         price_list_id:
           type:
           - integer
@@ -88485,7 +88487,7 @@ components:
           format: int64
           x-references: accounting.tax
           description: 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld
-            by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of a
+            by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of an
             accounting.tax row.'
     AccountingPayment:
       type: object
@@ -88574,7 +88576,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank, cash or credit-card journal the money goes through; its default account is the liquidity side
-            unless the payment method has an outstanding account. Id of a accounting.journal row.
+            unless the payment method has an outstanding account. Id of an accounting.journal row.
         payment_method_id:
           type:
           - integer
@@ -88582,7 +88584,7 @@ components:
           format: int64
           x-references: accounting.payment_method
           description: How the payment is made within the journal (manual transfer, SEPA credit transfer ...); NULL = booked
-            straight on the journal's account. Id of a accounting.payment_method row.
+            straight on the journal's account. Id of an accounting.payment_method row.
         memo:
           type:
           - string
@@ -88606,7 +88608,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Journal entry booked when the payment is posted: liquidity account against the party''s receivable
-            or payable account. Id of a accounting.journal_entry row.'
+            or payable account. Id of an accounting.journal_entry row.'
         counterpart_account_id:
           type:
           - integer
@@ -88614,7 +88616,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Receivable or payable account the payment is booked against; filled in when posted with the party's
-            or the company's account by counterparty_kind unless given. Id of a accounting.account row.
+            or the company's account by counterparty_kind unless given. Id of an accounting.account row.
         party_bank_account_id:
           type:
           - integer
@@ -88635,7 +88637,7 @@ components:
           format: int64
           x-references: accounting.payment_transaction
           description: Online payment transaction (card, wallet) that produced the payment; NULL for payments registered by
-            hand. Id of a accounting.payment_transaction row.
+            hand. Id of an accounting.payment_transaction row.
       x-table: accounting.payment
       x-flags:
       - audited
@@ -88697,7 +88699,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal
-          description: Bank journal whose account (journal.bank_account_id) is debited or credited. Id of a accounting.journal
+          description: Bank journal whose account (journal.bank_account_id) is debited or credited. Id of an accounting.journal
             row.
         kind:
           type: string
@@ -88781,7 +88783,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal
-          description: Bank journal whose account (journal.bank_account_id) is debited or credited. Id of a accounting.journal
+          description: Bank journal whose account (journal.bank_account_id) is debited or credited. Id of an accounting.journal
             row.
         kind:
           type: string
@@ -88836,12 +88838,12 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_batch
-          description: Batch the payment is in. Id of a accounting.payment_batch row.
+          description: Batch the payment is in. Id of an accounting.payment_batch row.
         payment_id:
           type: integer
           format: int64
           x-references: accounting.payment
-          description: The payment sent or collected by the line; a payment is in at most one batch. Id of a accounting.payment
+          description: The payment sent or collected by the line; a payment is in at most one batch. Id of an accounting.payment
             row.
         end_to_end_id:
           type: string
@@ -88877,7 +88879,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.sepa_mandate
-          description: Direct debit mandate the collection runs under; NULL on a credit transfer. Id of a accounting.sepa_mandate
+          description: Direct debit mandate the collection runs under; NULL on a credit transfer. Id of an accounting.sepa_mandate
             row.
         sequence_type:
           type:
@@ -88911,12 +88913,12 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_batch
-          description: Batch the payment is in. Id of a accounting.payment_batch row.
+          description: Batch the payment is in. Id of an accounting.payment_batch row.
         payment_id:
           type: integer
           format: int64
           x-references: accounting.payment
-          description: The payment sent or collected by the line; a payment is in at most one batch. Id of a accounting.payment
+          description: The payment sent or collected by the line; a payment is in at most one batch. Id of an accounting.payment
             row.
         end_to_end_id:
           type: string
@@ -88952,7 +88954,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.sepa_mandate
-          description: Direct debit mandate the collection runs under; NULL on a credit transfer. Id of a accounting.sepa_mandate
+          description: Direct debit mandate the collection runs under; NULL on a credit transfer. Id of an accounting.sepa_mandate
             row.
         sequence_type:
           type:
@@ -89026,7 +89028,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank, cash or credit-card journal the money goes through; its default account is the liquidity side
-            unless the payment method has an outstanding account. Id of a accounting.journal row.
+            unless the payment method has an outstanding account. Id of an accounting.journal row.
         payment_method_id:
           type:
           - integer
@@ -89034,7 +89036,7 @@ components:
           format: int64
           x-references: accounting.payment_method
           description: How the payment is made within the journal (manual transfer, SEPA credit transfer ...); NULL = booked
-            straight on the journal's account. Id of a accounting.payment_method row.
+            straight on the journal's account. Id of an accounting.payment_method row.
         memo:
           type:
           - string
@@ -89048,7 +89050,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Journal entry booked when the payment is posted: liquidity account against the party''s receivable
-            or payable account. Id of a accounting.journal_entry row.'
+            or payable account. Id of an accounting.journal_entry row.'
         counterpart_account_id:
           type:
           - integer
@@ -89056,7 +89058,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Receivable or payable account the payment is booked against; filled in when posted with the party's
-            or the company's account by counterparty_kind unless given. Id of a accounting.account row.
+            or the company's account by counterparty_kind unless given. Id of an accounting.account row.
         party_bank_account_id:
           type:
           - integer
@@ -89077,7 +89079,7 @@ components:
           format: int64
           x-references: accounting.payment_transaction
           description: Online payment transaction (card, wallet) that produced the payment; NULL for payments registered by
-            hand. Id of a accounting.payment_transaction row.
+            hand. Id of an accounting.payment_transaction row.
     AccountingPaymentMethod:
       type: object
       description: A way of paying through a journal (manual, check, SEPA credit transfer, card terminal ...).
@@ -89119,7 +89121,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal
-          description: Bank, cash or card journal the method pays through; removed with it. Id of a accounting.journal row.
+          description: Bank, cash or card journal the method pays through; removed with it. Id of an accounting.journal row.
         code:
           type: string
           description: 'Technical code of the method: manual (a transfer registered by hand), sepa_ct (SEPA credit transfer,
@@ -89141,7 +89143,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the payment is booked on instead of the journal's bank account until the bank statement confirms
-            it (outstanding receipts or payments); NULL = the bank account directly. Id of a accounting.account row.
+            it (outstanding receipts or payments); NULL = the bank account directly. Id of an accounting.account row.
         sequence:
           type: integer
           description: Order of a journal's methods in lists (lowest first).
@@ -89161,7 +89163,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.journal
-          description: Bank, cash or card journal the method pays through; removed with it. Id of a accounting.journal row.
+          description: Bank, cash or card journal the method pays through; removed with it. Id of an accounting.journal row.
         code:
           type: string
           description: 'Technical code of the method: manual (a transfer registered by hand), sepa_ct (SEPA credit transfer,
@@ -89183,7 +89185,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the payment is booked on instead of the journal's bank account until the bank statement confirms
-            it (outstanding receipts or payments); NULL = the bank account directly. Id of a accounting.account row.
+            it (outstanding receipts or payments); NULL = the bank account directly. Id of an accounting.account row.
         sequence:
           type: integer
           description: Order of a journal's methods in lists (lowest first).
@@ -89253,7 +89255,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank journal that receives the money of confirmed transactions; a payment cannot be booked without
-            it. Id of a accounting.journal row.
+            it. Id of an accounting.journal row.
         credentials:
           description: API keys and secrets; never returned by the API.
           writeOnly: true
@@ -89339,7 +89341,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Bank journal that receives the money of confirmed transactions; a payment cannot be booked without
-            it. Id of a accounting.journal row.
+            it. Id of an accounting.journal row.
         credentials:
           description: API keys and secrets; never returned by the API.
           writeOnly: true
@@ -89538,7 +89540,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_term
-          description: Payment term the instalment belongs to; removed with it. Id of a accounting.payment_term row.
+          description: Payment term the instalment belongs to; removed with it. Id of an accounting.payment_term row.
         sequence:
           type: integer
           description: Order of the instalments (lowest first); the last one takes whatever is left of the total.
@@ -89579,7 +89581,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_term
-          description: Payment term the instalment belongs to; removed with it. Id of a accounting.payment_term row.
+          description: Payment term the instalment belongs to; removed with it. Id of an accounting.payment_term row.
         sequence:
           type: integer
           description: Order of the instalments (lowest first); the last one takes whatever is left of the total.
@@ -89646,7 +89648,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_provider
-          description: Payment provider the method is saved at; removed with it. Id of a accounting.payment_provider row.
+          description: Payment provider the method is saved at; removed with it. Id of an accounting.payment_provider row.
         party_id:
           type: integer
           format: int64
@@ -89685,7 +89687,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_provider
-          description: Payment provider the method is saved at; removed with it. Id of a accounting.payment_provider row.
+          description: Payment provider the method is saved at; removed with it. Id of an accounting.payment_provider row.
         party_id:
           type: integer
           format: int64
@@ -89756,7 +89758,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_provider
-          description: Payment provider the transaction goes through. Id of a accounting.payment_provider row.
+          description: Payment provider the transaction goes through. Id of an accounting.payment_provider row.
         reference:
           type: string
           description: Unique reference of the transaction given to the provider and shown to the shopper; the memo of the
@@ -89787,7 +89789,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_token
-          description: Saved payment method charged (operation saved_card); NULL otherwise. Id of a accounting.payment_token
+          description: Saved payment method charged (operation saved_card); NULL otherwise. Id of an accounting.payment_token
             row.
         operation:
           type: string
@@ -89837,14 +89839,14 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment
-          description: Payment booked when the transaction is done. Id of a accounting.payment row.
+          description: Payment booked when the transaction is done. Id of an accounting.payment row.
         source_transaction_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.payment_transaction
-          description: 'For a refund: the transaction whose money is returned. Id of a accounting.payment_transaction row.'
+          description: 'For a refund: the transaction whose money is returned. Id of an accounting.payment_transaction row.'
         provider_data:
           description: Data exchanged with the provider about the transaction (chosen method, session id, webhook payload),
             as JSON; {} = none.
@@ -89868,7 +89870,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payment_provider
-          description: Payment provider the transaction goes through. Id of a accounting.payment_provider row.
+          description: Payment provider the transaction goes through. Id of an accounting.payment_provider row.
         reference:
           type: string
           description: Unique reference of the transaction given to the provider and shown to the shopper; the memo of the
@@ -89899,7 +89901,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_token
-          description: Saved payment method charged (operation saved_card); NULL otherwise. Id of a accounting.payment_token
+          description: Saved payment method charged (operation saved_card); NULL otherwise. Id of an accounting.payment_token
             row.
         operation:
           type: string
@@ -89937,14 +89939,14 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment
-          description: Payment booked when the transaction is done. Id of a accounting.payment row.
+          description: Payment booked when the transaction is done. Id of an accounting.payment row.
         source_transaction_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.payment_transaction
-          description: 'For a refund: the transaction whose money is returned. Id of a accounting.payment_transaction row.'
+          description: 'For a refund: the transaction whose money is returned. Id of an accounting.payment_transaction row.'
         provider_data:
           description: Data exchanged with the provider about the transaction (chosen method, session id, webhook payload),
             as JSON; {} = none.
@@ -89990,7 +89992,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payroll_run
-          description: Payroll run the line belongs to. Id of a accounting.payroll_run row.
+          description: Payroll run the line belongs to. Id of an accounting.payroll_run row.
         company_id:
           type: integer
           format: int64
@@ -90047,7 +90049,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.payroll_run
-          description: Payroll run the line belongs to. Id of a accounting.payroll_run row.
+          description: Payroll run the line belongs to. Id of an accounting.payroll_run row.
         company_id:
           type: integer
           format: int64
@@ -90169,7 +90171,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Journal entry the run was posted as, set by accounting.payroll_post; NULL while draft. A cancelled
-            run keeps it, reversed. Id of a accounting.journal_entry row.
+            run keeps it, reversed. Id of an accounting.journal_entry row.
       x-table: accounting.payroll_run
       x-flags:
       - audited
@@ -90219,7 +90221,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Journal entry the run was posted as, set by accounting.payroll_post; NULL while draft. A cancelled
-            run keeps it, reversed. Id of a accounting.journal_entry row.
+            run keeps it, reversed. Id of an accounting.journal_entry row.
     AccountingProductTax:
       type: object
       description: Default customer (usage sale) and vendor (usage purchase) taxes of a product.
@@ -90234,7 +90236,7 @@ components:
           format: int64
           x-references: accounting.tax
           description: 'Tax applied by default to the product''s lines: on customer invoices if its usage is sale, on vendor
-            bills if purchase; removed with the tax. Id of a accounting.tax row.'
+            bills if purchase; removed with the tax. Id of an accounting.tax row.'
       x-table: accounting.product_tax
       x-access:
         domain: accounting
@@ -90254,7 +90256,7 @@ components:
           format: int64
           x-references: accounting.tax
           description: 'Tax applied by default to the product''s lines: on customer invoices if its usage is sale, on vendor
-            bills if purchase; removed with the tax. Id of a accounting.tax row.'
+            bills if purchase; removed with the tax. Id of an accounting.tax row.'
     AccountingProvision:
       type: object
       description: 'A provision (IAS 37): a present obligation of uncertain timing or amount, carried at the best estimate
@@ -90321,13 +90323,13 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Balance-sheet account carrying the provision (default: company setting provision_liability_account_id).
-            Id of a accounting.account row.'
+            Id of an accounting.account row.'
         expense_account_id:
           type: integer
           format: int64
           x-references: accounting.account
           description: 'Expense account charged when the provision is recognised or increased (default: company setting provision_expense_account_id).
-            Id of a accounting.account row.'
+            Id of an accounting.account row.'
         release_account_id:
           type:
           - integer
@@ -90335,7 +90337,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Account credited when the provision falls (default: company setting provision_release_account_id,
-            else the expense account). Id of a accounting.account row.'
+            else the expense account). Id of an accounting.account row.'
         amount:
           type: number
           description: The amount carried now.
@@ -90400,13 +90402,13 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Balance-sheet account carrying the provision (default: company setting provision_liability_account_id).
-            Id of a accounting.account row.'
+            Id of an accounting.account row.'
         expense_account_id:
           type: integer
           format: int64
           x-references: accounting.account
           description: 'Expense account charged when the provision is recognised or increased (default: company setting provision_expense_account_id).
-            Id of a accounting.account row.'
+            Id of an accounting.account row.'
         release_account_id:
           type:
           - integer
@@ -90414,7 +90416,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Account credited when the provision falls (default: company setting provision_release_account_id,
-            else the expense account). Id of a accounting.account row.'
+            else the expense account). Id of an accounting.account row.'
         expected_on:
           type:
           - string
@@ -90468,7 +90470,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.provision
-          description: Provision the movement changes. Id of a accounting.provision row.
+          description: Provision the movement changes. Id of an accounting.provision row.
         date:
           type: string
           format: date
@@ -90493,7 +90495,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Posted entry of the movement: the expense or release account against the liability account, or the
-            account paid from when used. Id of a accounting.journal_entry row.'
+            account paid from when used. Id of an accounting.journal_entry row.'
         note:
           type:
           - string
@@ -90514,7 +90516,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.provision
-          description: Provision the movement changes. Id of a accounting.provision row.
+          description: Provision the movement changes. Id of an accounting.provision row.
         date:
           type: string
           format: date
@@ -90539,7 +90541,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'Posted entry of the movement: the expense or release account against the liability account, or the
-            account paid from when used. Id of a accounting.journal_entry row.'
+            account paid from when used. Id of an accounting.journal_entry row.'
         note:
           type:
           - string
@@ -90594,13 +90596,13 @@ components:
           format: int64
           x-references: accounting.journal_line
           description: Line on the debit side of the match (the invoice line of a receivable, the payment of a payable). Id
-            of a accounting.journal_line row.
+            of an accounting.journal_line row.
         credit_line_id:
           type: integer
           format: int64
           x-references: accounting.journal_line
           description: Line on the credit side of the match (the payment of a receivable, the bill line of a payable). Id
-            of a accounting.journal_line row.
+            of an accounting.journal_line row.
         amount:
           type: number
           description: Matched amount in company currency, positive; taken off the balance due of both lines.
@@ -90625,7 +90627,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry that booked exchange_difference against the exchange gain or loss account; reversed when the
-            match is undone. Id of a accounting.journal_entry row.
+            match is undone. Id of an accounting.journal_entry row.
         cash_basis_entry_id:
           type:
           - integer
@@ -90633,7 +90635,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry that released the cash-basis taxes of the matched invoices in proportion to this match (reversed
-            when the match is undone). Id of a accounting.journal_entry row.
+            when the match is undone). Id of an accounting.journal_entry row.
         max_date:
           type:
           - string
@@ -90700,7 +90702,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'The entry, invoice or bill copied each time: its lines, party, journal, currency and reference. Taxes
-            and totals of a copied invoice are computed again. Id of a accounting.journal_entry row.'
+            and totals of a copied invoice are computed again. Id of an accounting.journal_entry row.'
         frequency:
           type: string
           enum:
@@ -90751,7 +90753,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: The latest copy. Id of a accounting.journal_entry row.
+          description: The latest copy. Id of an accounting.journal_entry row.
       x-table: accounting.recurring_entry
       x-flags:
       - audited
@@ -90780,7 +90782,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: 'The entry, invoice or bill copied each time: its lines, party, journal, currency and reference. Taxes
-            and totals of a copied invoice are computed again. Id of a accounting.journal_entry row.'
+            and totals of a copied invoice are computed again. Id of an accounting.journal_entry row.'
         frequency:
           type: string
           enum:
@@ -90819,7 +90821,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: The latest copy. Id of a accounting.journal_entry row.
+          description: The latest copy. Id of an accounting.journal_entry row.
     AccountingReportLine:
       type: object
       description: 'Line of a configurable financial statement (balance_sheet, profit_loss, tax_return ...): sums posted items
@@ -91258,7 +91260,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Cash-basis taxes (tax_point payment): account holding the tax between invoice and payment. Required
-            for those taxes. Id of a accounting.account row.'
+            for those taxes. Id of an accounting.account row.'
         scope:
           type:
           - string
@@ -91359,7 +91361,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.tax
-          description: Tax whose amount the row distributes; removed with it. Id of a accounting.tax row.
+          description: Tax whose amount the row distributes; removed with it. Id of an accounting.tax row.
         document_type:
           type: string
           enum:
@@ -91378,7 +91380,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the share is booked on; NULL = the same account as the taxed line (non-deductible tax added
-            to the cost). Id of a accounting.account row.
+            to the cost). Id of an accounting.account row.
         tags:
           type: array
           items:
@@ -91399,7 +91401,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.tax
-          description: Tax whose amount the row distributes; removed with it. Id of a accounting.tax row.
+          description: Tax whose amount the row distributes; removed with it. Id of an accounting.tax row.
         document_type:
           type: string
           enum:
@@ -91418,7 +91420,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the share is booked on; NULL = the same account as the taxed line (non-deductible tax added
-            to the cost). Id of a accounting.account row.
+            to the cost). Id of an accounting.account row.
         tags:
           type: array
           items:
@@ -91508,7 +91510,7 @@ components:
           format: int64
           x-references: accounting.account
           description: 'Cash-basis taxes (tax_point payment): account holding the tax between invoice and payment. Required
-            for those taxes. Id of a accounting.account row.'
+            for those taxes. Id of an accounting.account row.'
         scope:
           type:
           - string
@@ -91790,7 +91792,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.tax_regime
-          description: Tax regime the rule belongs to; removed with it. Id of a accounting.tax_regime row.
+          description: Tax regime the rule belongs to; removed with it. Id of an accounting.tax_regime row.
         kind:
           type: string
           enum:
@@ -91823,7 +91825,7 @@ components:
           type: integer
           format: int64
           x-references: accounting.tax_regime
-          description: Tax regime the rule belongs to; removed with it. Id of a accounting.tax_regime row.
+          description: Tax regime the rule belongs to; removed with it. Id of an accounting.tax_regime row.
         kind:
           type: string
           enum:
@@ -91928,7 +91930,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.vat_filing
-          description: 'Server set by accounting.vat_filing_prepare: the submitted return this one corrects. Id of a accounting.vat_filing
+          description: 'Server set by accounting.vat_filing_prepare: the submitted return this one corrects. Id of an accounting.vat_filing
             row.'
           readOnly: true
         amounts:
@@ -92101,7 +92103,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Posted entry moving the non-deductible VAT to the cost account (setting vat_non_deductible_account_id);
-            NULL when the run had nothing to book. Id of a accounting.journal_entry row.
+            NULL when the run had nothing to book. Id of an accounting.journal_entry row.
       x-table: accounting.vat_prorata
       x-flags:
       - audited
@@ -92145,7 +92147,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Posted entry moving the non-deductible VAT to the cost account (setting vat_non_deductible_account_id);
-            NULL when the run had nothing to book. Id of a accounting.journal_entry row.
+            NULL when the run had nothing to book. Id of an accounting.journal_entry row.
     AccountingVatReturnBox:
       type: object
       description: 'One box (grid, line, rubriek) of a country''s periodic VAT return. source tags: the sum of posted journal
@@ -105463,14 +105465,14 @@ components:
           format: int64
           x-references: accounting.account
           description: Expense account to book on; NULL = the product's expense account, else the company's expense_account_id
-            setting. Id of a accounting.account row.
+            setting. Id of an accounting.account row.
         journal_entry_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: The bill the expense was posted as (hr.expense_post). Id of a accounting.journal_entry row.
+          description: The bill the expense was posted as (hr.expense_post). Id of an accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
         analytic_distribution:
@@ -105565,7 +105567,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Expense account to book on; NULL = the product's expense account, else the company's expense_account_id
-            setting. Id of a accounting.account row.
+            setting. Id of an accounting.account row.
         analytic_distribution:
           description: 'Share per analytic account: {"<analytic_account_id>": percent}; copied to the bill line when posted.'
         reinvoice_sales_order_id:
@@ -108025,7 +108027,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of a inventory.transfer_type
+          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of an inventory.transfer_type
             row.
         scheduled_at:
           type:
@@ -108095,7 +108097,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.transfer_type
-          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of a inventory.transfer_type
+          description: Operation type of the transfers grouped (deliveries, internal transfers); NULL = mixed. Id of an inventory.transfer_type
             row.
         scheduled_at:
           type:
@@ -108398,7 +108400,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the rate rule belongs to; deleted with it. Id of a inventory.carrier row.
+          description: Shipping method the rate rule belongs to; deleted with it. Id of an inventory.carrier row.
         sequence:
           type: integer
           description: Order in which the rules of the method are tried (lower first); the first whose variable is within
@@ -108450,7 +108452,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the rate rule belongs to; deleted with it. Id of a inventory.carrier row.
+          description: Shipping method the rate rule belongs to; deleted with it. Id of an inventory.carrier row.
         sequence:
           type: integer
           description: Order in which the rules of the method are tried (lower first); the first whose variable is within
@@ -108561,7 +108563,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Vendor bill (freight, duties, insurance) the costs come from; NULL when entered without a bill. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
         journal_entry_id:
           type:
           - integer
@@ -108569,7 +108571,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
       x-table: inventory.landed_cost
       x-access:
         domain: inventory
@@ -108609,7 +108611,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Vendor bill (freight, duties, insurance) the costs come from; NULL when entered without a bill. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
         journal_entry_id:
           type:
           - integer
@@ -108617,7 +108619,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
-            of a accounting.journal_entry row.
+            of an accounting.journal_entry row.
     InventoryLandedCostLine:
       type: object
       description: One cost to allocate and the key used to split it across the received stock movements.
@@ -108659,7 +108661,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost the line belongs to; deleted with it. Id of a inventory.landed_cost row.
+          description: Landed cost the line belongs to; deleted with it. Id of an inventory.landed_cost row.
         name:
           type: string
           description: What the cost is (Freight and insurance, Import duties), shown on the valuation layers and the entry.
@@ -108693,7 +108695,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
-            moves into stock (perpetual valuation). Id of a accounting.account row.
+            moves into stock (perpetual valuation). Id of an accounting.account row.
       x-table: inventory.landed_cost_line
       x-access:
         domain: inventory
@@ -108709,7 +108711,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost the line belongs to; deleted with it. Id of a inventory.landed_cost row.
+          description: Landed cost the line belongs to; deleted with it. Id of an inventory.landed_cost row.
         name:
           type: string
           description: What the cost is (Freight and insurance, Import duties), shown on the valuation layers and the entry.
@@ -108743,7 +108745,7 @@ components:
           format: int64
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
-            moves into stock (perpetual valuation). Id of a accounting.account row.
+            moves into stock (perpetual valuation). Id of an accounting.account row.
     InventoryLocation:
       type: object
       description: 'A place stock can be: shelf (internal), or a virtual counterpart — supplier, customer, inventory loss,
@@ -108792,7 +108794,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location this one is inside; NULL for a root (a site's group location or a virtual location). Stock
-            of a location includes its descendants. Id of a inventory.location row.
+            of a location includes its descendants. Id of an inventory.location row.
         path:
           type: string
           description: Full name from the root, e.g. WH/Stock/Shelf A (server maintained).
@@ -108824,7 +108826,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the location belongs to; NULL for the virtual locations (vendors, customers, inventory loss, production,
-            transit), which belong to the company. Id of a inventory.warehouse row.
+            transit), which belong to the company. Id of an inventory.warehouse row.
         barcode:
           type:
           - string
@@ -108855,7 +108857,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of a inventory.storage_category
+          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of an inventory.storage_category
             row.
         count_frequency_days:
           type:
@@ -108893,7 +108895,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location this one is inside; NULL for a root (a site's group location or a virtual location). Stock
-            of a location includes its descendants. Id of a inventory.location row.
+            of a location includes its descendants. Id of an inventory.location row.
         kind:
           type: string
           enum:
@@ -108921,7 +108923,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the location belongs to; NULL for the virtual locations (vendors, customers, inventory loss, production,
-            transit), which belong to the company. Id of a inventory.warehouse row.
+            transit), which belong to the company. Id of an inventory.warehouse row.
         barcode:
           type:
           - string
@@ -108952,7 +108954,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of a inventory.storage_category
+          description: Capacity class of the location (maximum weight, mixing policy, capacities). Id of an inventory.storage_category
             row.
         count_frequency_days:
           type:
@@ -109149,7 +109151,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: 'Transfer the movement is a line of; deleted with it. NULL for movements done on their own: adjustments,
-            scrap, production. Id of a inventory.transfer row.'
+            scrap, production. Id of an inventory.transfer row.'
         variant_id:
           type: integer
           format: int64
@@ -109186,12 +109188,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines give the exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines give the exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines give the exact location inside it after putaway. Id of a inventory.location
+          description: Location the goods go to; lines give the exact location inside it after putaway. Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -109242,7 +109244,7 @@ components:
           format: int64
           x-references: inventory.supply_rule
           description: Supply rule that created the movement through a route; NULL when made by hand, by an adjustment or
-            by a return. Id of a inventory.supply_rule row.
+            by a return. Id of an inventory.supply_rule row.
         unit_cost:
           type:
           - number
@@ -109272,7 +109274,7 @@ components:
           format: int64
           x-references: inventory.movement
           description: Done movement this one sends back, on a return transfer; the quantity returned may not exceed what
-            that movement moved. Id of a inventory.movement row.
+            that movement moved. Id of an inventory.movement row.
         reason:
           type:
           - string
@@ -109286,7 +109288,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Stock valuation entry the movement posted (perpetual valuation); NULL for moves inside the company
-            or periodic categories. Id of a accounting.journal_entry row.
+            or periodic categories. Id of an accounting.journal_entry row.
         sales_order_line_id:
           type:
           - integer
@@ -109493,7 +109495,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: 'Transfer the movement is a line of; deleted with it. NULL for movements done on their own: adjustments,
-            scrap, production. Id of a inventory.transfer row.'
+            scrap, production. Id of an inventory.transfer row.'
         variant_id:
           type: integer
           format: int64
@@ -109513,12 +109515,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines give the exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines give the exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines give the exact location inside it after putaway. Id of a inventory.location
+          description: Location the goods go to; lines give the exact location inside it after putaway. Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -109569,7 +109571,7 @@ components:
           format: int64
           x-references: inventory.supply_rule
           description: Supply rule that created the movement through a route; NULL when made by hand, by an adjustment or
-            by a return. Id of a inventory.supply_rule row.
+            by a return. Id of an inventory.supply_rule row.
         unit_cost:
           type:
           - number
@@ -109593,7 +109595,7 @@ components:
           format: int64
           x-references: inventory.movement
           description: Done movement this one sends back, on a return transfer; the quantity returned may not exceed what
-            that movement moved. Id of a inventory.movement row.
+            that movement moved. Id of an inventory.movement row.
         reason:
           type:
           - string
@@ -109607,7 +109609,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Stock valuation entry the movement posted (perpetual valuation); NULL for moves inside the company
-            or periodic categories. Id of a accounting.journal_entry row.
+            or periodic categories. Id of an accounting.journal_entry row.
         sales_order_line_id:
           type:
           - integer
@@ -109707,7 +109709,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Stock movement the line details; deleted with it. Id of a inventory.movement row.
+          description: Stock movement the line details; deleted with it. Id of an inventory.movement row.
         company_id:
           type: integer
           format: int64
@@ -109728,7 +109730,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial number taken or received; NULL for untracked products or until lot_name creates it. Id
-            of a inventory.lot row.
+            of an inventory.lot row.
         lot_name:
           type:
           - string
@@ -109741,7 +109743,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package the goods are taken from at the source; NULL = loose stock. Id of a inventory.package row.
+          description: Package the goods are taken from at the source; NULL = loose stock. Id of an inventory.package row.
         result_package_id:
           type:
           - integer
@@ -109749,7 +109751,7 @@ components:
           format: int64
           x-references: inventory.package
           description: Package the goods are put into at the destination; NULL = they stay in package_id, or loose. Id of
-            a inventory.package row.
+            an inventory.package row.
         owner_id:
           type:
           - integer
@@ -109761,13 +109763,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Exact location the goods are taken from, inside the movement's source. Id of a inventory.location row.
+          description: Exact location the goods are taken from, inside the movement's source. Id of an inventory.location
+            row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Exact location the goods are put, inside the movement's destination, chosen by the putaway rules. Id
-            of a inventory.location row.
+            of an inventory.location row.
         picked:
           type: boolean
           description: The operator confirmed this line (scanned or ticked); when any line of a movement is picked, validating
@@ -109798,7 +109801,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Stock movement the line details; deleted with it. Id of a inventory.movement row.
+          description: Stock movement the line details; deleted with it. Id of an inventory.movement row.
         company_id:
           type: integer
           format: int64
@@ -109819,7 +109822,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial number taken or received; NULL for untracked products or until lot_name creates it. Id
-            of a inventory.lot row.
+            of an inventory.lot row.
         lot_name:
           type:
           - string
@@ -109832,7 +109835,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package the goods are taken from at the source; NULL = loose stock. Id of a inventory.package row.
+          description: Package the goods are taken from at the source; NULL = loose stock. Id of an inventory.package row.
         result_package_id:
           type:
           - integer
@@ -109840,7 +109843,7 @@ components:
           format: int64
           x-references: inventory.package
           description: Package the goods are put into at the destination; NULL = they stay in package_id, or loose. Id of
-            a inventory.package row.
+            an inventory.package row.
         owner_id:
           type:
           - integer
@@ -109852,13 +109855,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Exact location the goods are taken from, inside the movement's source. Id of a inventory.location row.
+          description: Exact location the goods are taken from, inside the movement's source. Id of an inventory.location
+            row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Exact location the goods are put, inside the movement's destination, chosen by the putaway rules. Id
-            of a inventory.location row.
+            of an inventory.location row.
         picked:
           type: boolean
           description: The operator confirmed this line (scanned or ticked); when any line of a movement is picked, validating
@@ -109878,13 +109882,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Upstream step that must be done first (the pick before the shipment). Id of a inventory.movement row.
+          description: Upstream step that must be done first (the pick before the shipment). Id of an inventory.movement row.
         to_movement_id:
           type: integer
           format: int64
           x-references: inventory.movement
           description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
-            Id of a inventory.movement row.
+            Id of an inventory.movement row.
       x-table: inventory.movement_link
       x-access:
         domain: inventory
@@ -109898,13 +109902,13 @@ components:
           type: integer
           format: int64
           x-references: inventory.movement
-          description: Upstream step that must be done first (the pick before the shipment). Id of a inventory.movement row.
+          description: Upstream step that must be done first (the pick before the shipment). Id of an inventory.movement row.
         to_movement_id:
           type: integer
           format: int64
           x-references: inventory.movement
           description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
-            Id of a inventory.movement row.
+            Id of an inventory.movement row.
     InventoryPackage:
       type: object
       description: A physical container holding stock (may be nested).
@@ -109951,7 +109955,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of a inventory.package_type
+          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of an inventory.package_type
             row.
         parent_id:
           type:
@@ -109959,7 +109963,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of a inventory.package
+          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of an inventory.package
             row.
         location_id:
           type:
@@ -109967,7 +109971,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location where the package currently is; NULL = unknown or shipped. Id of a inventory.location row.
+          description: Location where the package currently is; NULL = unknown or shipped. Id of an inventory.location row.
         company_id:
           type:
           - integer
@@ -110006,7 +110010,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of a inventory.package_type
+          description: Kind of container (pallet, box) the package is; NULL = unspecified. Id of an inventory.package_type
             row.
         parent_id:
           type:
@@ -110014,7 +110018,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of a inventory.package
+          description: Package this one is packed inside (a box on a pallet); NULL = top-level package. Id of an inventory.package
             row.
         location_id:
           type:
@@ -110022,7 +110026,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location where the package currently is; NULL = unknown or shipped. Id of a inventory.location row.
+          description: Location where the package currently is; NULL = unknown or shipped. Id of an inventory.location row.
         company_id:
           type:
           - integer
@@ -110181,7 +110185,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route enabled on the product. Id of a inventory.supply_route row.
+          description: Supply route enabled on the product. Id of an inventory.supply_route row.
       x-table: inventory.product_supply_route
       x-access:
         domain: inventory
@@ -110201,7 +110205,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route enabled on the product. Id of a inventory.supply_route row.
+          description: Supply route enabled on the product. Id of an inventory.supply_route row.
     InventoryPutawayRule:
       type: object
       description: 'Where to store incoming goods: products of a variant/category arriving at in_location go to out_location.'
@@ -110249,12 +110253,12 @@ components:
           format: int64
           x-references: inventory.location
           description: 'Location goods arrive at: the rule applies to movement lines whose destination is this location. Id
-            of a inventory.location row.'
+            of an inventory.location row.'
         out_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods are actually stored in, written on the movement line instead. Id of a inventory.location
+          description: Location the goods are actually stored in, written on the movement line instead. Id of an inventory.location
             row.
         variant_id:
           type:
@@ -110277,7 +110281,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of a inventory.package_type
+          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of an inventory.package_type
             row.
         storage_category_id:
           type:
@@ -110285,7 +110289,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of a inventory.storage_category
+          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of an inventory.storage_category
             row.
         sequence:
           type: integer
@@ -110312,12 +110316,12 @@ components:
           format: int64
           x-references: inventory.location
           description: 'Location goods arrive at: the rule applies to movement lines whose destination is this location. Id
-            of a inventory.location row.'
+            of an inventory.location row.'
         out_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods are actually stored in, written on the movement line instead. Id of a inventory.location
+          description: Location the goods are actually stored in, written on the movement line instead. Id of an inventory.location
             row.
         variant_id:
           type:
@@ -110340,7 +110344,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.package_type
-          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of a inventory.package_type
+          description: Kind of package the rule is meant for; declared, not yet used to pick the rule. Id of an inventory.package_type
             row.
         storage_category_id:
           type:
@@ -110348,7 +110352,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.storage_category
-          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of a inventory.storage_category
+          description: Capacity class the goods are meant for; declared, not yet used to pick the rule. Id of an inventory.storage_category
             row.
         sequence:
           type: integer
@@ -110407,14 +110411,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of a
+          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of an
             inventory.warehouse row.
         location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location whose forecast is watched (with the locations inside it) and where the goods are brought.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         min_qty:
           type: number
           description: Forecast quantity, in the product unit, below which the rule replenishes.
@@ -110442,7 +110446,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Supply route forced for the replenishment; NULL = the product's routes, then the site's default routes.
-            Id of a inventory.supply_route row.
+            Id of an inventory.supply_route row.
         supplier_price_id:
           type:
           - integer
@@ -110487,14 +110491,14 @@ components:
           type: integer
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of a
+          description: Site the rule replenishes; its default routes serve the need when the rule names no route. Id of an
             inventory.warehouse row.
         location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location whose forecast is watched (with the locations inside it) and where the goods are brought.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         min_qty:
           type: number
           description: Forecast quantity, in the product unit, below which the rule replenishes.
@@ -110522,7 +110526,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Supply route forced for the replenishment; NULL = the product's routes, then the site's default routes.
-            Id of a inventory.supply_route row.
+            Id of an inventory.supply_route row.
         supplier_price_id:
           type:
           - integer
@@ -110594,21 +110598,21 @@ components:
           format: int64
           x-references: inventory.location
           description: Internal or transit location holding the stock; one balance per variant, location, lot, package and
-            owner. Id of a inventory.location row.
+            owner. Id of an inventory.location row.
         lot_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Lot or serial number of the stock; NULL for untracked products. Id of a inventory.lot row.
+          description: Lot or serial number of the stock; NULL for untracked products. Id of an inventory.lot row.
         package_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.package
-          description: Package the stock is in; NULL = loose stock. Id of a inventory.package row.
+          description: Package the stock is in; NULL = loose stock. Id of an inventory.package row.
         owner_id:
           type:
           - integer
@@ -111101,7 +111105,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route the rule is a step of; deleted with it. Id of a inventory.supply_route row.
+          description: Supply route the rule is a step of; deleted with it. Id of an inventory.supply_route row.
         name:
           type: string
           description: 'Name describing the step (WH: Stock → Customers, Buy, Make).'
@@ -111122,13 +111126,13 @@ components:
           format: int64
           x-references: inventory.location
           description: Location a pull rule takes the goods from, where a to-order need is raised in turn; NULL for buy and
-            manufacture rules. Id of a inventory.location row.
+            manufacture rules. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location the rule brings goods to; the rule serves a need at this location or at any location inside
-            it. Id of a inventory.location row.
+            it. Id of an inventory.location row.
         transfer_type_id:
           type:
           - integer
@@ -111136,7 +111140,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the transfer a pull rule creates, or of the receipt of the purchase order a buy rule
-            raises (a dropship type delivers to the customer directly). Id of a inventory.transfer_type row.
+            raises (a dropship type delivers to the customer directly). Id of an inventory.transfer_type row.
         supply_method:
           type: string
           enum:
@@ -111163,7 +111167,8 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse row.
+          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
+            row.
         company_id:
           type:
           - integer
@@ -111195,7 +111200,7 @@ components:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Supply route the rule is a step of; deleted with it. Id of a inventory.supply_route row.
+          description: Supply route the rule is a step of; deleted with it. Id of an inventory.supply_route row.
         name:
           type: string
           description: 'Name describing the step (WH: Stock → Customers, Buy, Make).'
@@ -111216,13 +111221,13 @@ components:
           format: int64
           x-references: inventory.location
           description: Location a pull rule takes the goods from, where a to-order need is raised in turn; NULL for buy and
-            manufacture rules. Id of a inventory.location row.
+            manufacture rules. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
           description: Location the rule brings goods to; the rule serves a need at this location or at any location inside
-            it. Id of a inventory.location row.
+            it. Id of an inventory.location row.
         transfer_type_id:
           type:
           - integer
@@ -111230,7 +111235,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the transfer a pull rule creates, or of the receipt of the purchase order a buy rule
-            raises (a dropship type delivers to the customer directly). Id of a inventory.transfer_type row.
+            raises (a dropship type delivers to the customer directly). Id of an inventory.transfer_type row.
         supply_method:
           type: string
           enum:
@@ -111257,7 +111262,8 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse row.
+          description: Site the rule belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
+            row.
         company_id:
           type:
           - integer
@@ -111328,7 +111334,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: 'Operation type: receipt, delivery, internal transfer, manufacturing ... with its defaults and numbering.
-            Id of a inventory.transfer_type row.'
+            Id of an inventory.transfer_type row.'
         state:
           type: string
           enum:
@@ -111353,12 +111359,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines may name an exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines may name an exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of a inventory.location
+          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -111410,7 +111416,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Transfer this one carries the remaining quantities of, created when that transfer was validated in
-            part. Id of a inventory.transfer row.
+            part. Id of an inventory.transfer row.
         return_of_id:
           type:
           - integer
@@ -111418,7 +111424,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Done transfer this one sends back (customer return or return to vendor), created by inventory.transfer_return.
-            Id of a inventory.transfer row.
+            Id of an inventory.transfer row.
         owner_id:
           type:
           - integer
@@ -111432,14 +111438,14 @@ components:
           - 'null'
           format: int64
           x-references: inventory.batch
-          description: Batch or wave the transfer is processed in; NULL = on its own. Id of a inventory.batch row.
+          description: Batch or wave the transfer is processed in; NULL = on its own. Id of an inventory.batch row.
         carrier_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the goods are sent with; NULL = none or collected. Id of a inventory.carrier row.
+          description: Shipping method the goods are sent with; NULL = none or collected. Id of an inventory.carrier row.
         tracking_ref:
           type:
           - string
@@ -111503,7 +111509,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: 'Operation type: receipt, delivery, internal transfer, manufacturing ... with its defaults and numbering.
-            Id of a inventory.transfer_type row.'
+            Id of an inventory.transfer_type row.'
         party_id:
           type:
           - integer
@@ -111516,12 +111522,12 @@ components:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods leave; lines may name an exact location inside it. Id of a inventory.location row.
+          description: Location the goods leave; lines may name an exact location inside it. Id of an inventory.location row.
         dest_location_id:
           type: integer
           format: int64
           x-references: inventory.location
-          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of a inventory.location
+          description: Location the goods go to; lines may name an exact location inside it (putaway). Id of an inventory.location
             row.
         scheduled_at:
           type: string
@@ -111573,7 +111579,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Transfer this one carries the remaining quantities of, created when that transfer was validated in
-            part. Id of a inventory.transfer row.
+            part. Id of an inventory.transfer row.
         return_of_id:
           type:
           - integer
@@ -111581,7 +111587,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Done transfer this one sends back (customer return or return to vendor), created by inventory.transfer_return.
-            Id of a inventory.transfer row.
+            Id of an inventory.transfer row.
         owner_id:
           type:
           - integer
@@ -111595,14 +111601,14 @@ components:
           - 'null'
           format: int64
           x-references: inventory.batch
-          description: Batch or wave the transfer is processed in; NULL = on its own. Id of a inventory.batch row.
+          description: Batch or wave the transfer is processed in; NULL = on its own. Id of an inventory.batch row.
         carrier_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method the goods are sent with; NULL = none or collected. Id of a inventory.carrier row.
+          description: Shipping method the goods are sent with; NULL = none or collected. Id of an inventory.carrier row.
         tracking_ref:
           type:
           - string
@@ -111686,7 +111692,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse
+          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
             row.
         name:
           type: string
@@ -111714,7 +111720,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type take goods from unless the document says otherwise (vendors for receipts,
-            stock for deliveries). Id of a inventory.location row.
+            stock for deliveries). Id of an inventory.location row.
         default_dest_location_id:
           type:
           - integer
@@ -111722,7 +111728,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type bring goods to unless the document says otherwise (stock for receipts,
-            customers for deliveries). Id of a inventory.location row.
+            customers for deliveries). Id of an inventory.location row.
         reservation_timing:
           type: string
           enum:
@@ -111757,7 +111763,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type given to a return of a transfer of this type (a delivery returns as a receipt and vice
-            versa); NULL = the same type. Id of a inventory.transfer_type row.
+            versa); NULL = the same type. Id of an inventory.transfer_type row.
         active:
           type: boolean
           description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
@@ -111784,7 +111790,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of a inventory.warehouse
+          description: Site the operation type belongs to; deleted with it. NULL = not tied to a site. Id of an inventory.warehouse
             row.
         name:
           type: string
@@ -111812,7 +111818,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type take goods from unless the document says otherwise (vendors for receipts,
-            stock for deliveries). Id of a inventory.location row.
+            stock for deliveries). Id of an inventory.location row.
         default_dest_location_id:
           type:
           - integer
@@ -111820,7 +111826,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location transfers of this type bring goods to unless the document says otherwise (stock for receipts,
-            customers for deliveries). Id of a inventory.location row.
+            customers for deliveries). Id of an inventory.location row.
         reservation_timing:
           type: string
           enum:
@@ -111855,7 +111861,7 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type given to a return of a transfer of this type (a delivery returns as a receipt and vice
-            versa); NULL = the same type. Id of a inventory.transfer_type row.
+            versa); NULL = the same type. Id of an inventory.transfer_type row.
         active:
           type: boolean
           description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
@@ -111948,14 +111954,14 @@ components:
           format: int64
           x-references: inventory.movement
           description: Stock movement that caused the change (goods in or out, or the receipt a landed cost is spread on);
-            NULL for an opening or vendor-bill price difference. Id of a inventory.movement row.
+            NULL for an opening or vendor-bill price difference. Id of an inventory.movement row.
         landed_cost_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of a inventory.landed_cost
+          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of an inventory.landed_cost
             row.
         bill_id:
           type:
@@ -111963,7 +111969,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Vendor bill or credit note whose difference with the order price this layer books. Id of a accounting.journal_entry
+          description: Vendor bill or credit note whose difference with the order price this layer books. Id of an accounting.journal_entry
             row.
         journal_entry_id:
           type:
@@ -111971,7 +111977,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Entry booking this change in the stock account (perpetual valuation). Id of a accounting.journal_entry
+          description: Entry booking this change in the stock account (perpetual valuation). Id of an accounting.journal_entry
             row.
         description:
           type:
@@ -112034,14 +112040,14 @@ components:
           format: int64
           x-references: inventory.movement
           description: Stock movement that caused the change (goods in or out, or the receipt a landed cost is spread on);
-            NULL for an opening or vendor-bill price difference. Id of a inventory.movement row.
+            NULL for an opening or vendor-bill price difference. Id of an inventory.movement row.
         landed_cost_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.landed_cost
-          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of a inventory.landed_cost
+          description: Landed cost whose share this layer adds to goods still on hand; NULL for other kinds. Id of an inventory.landed_cost
             row.
         bill_id:
           type:
@@ -112049,7 +112055,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Vendor bill or credit note whose difference with the order price this layer books. Id of a accounting.journal_entry
+          description: Vendor bill or credit note whose difference with the order price this layer books. Id of an accounting.journal_entry
             row.
         journal_entry_id:
           type:
@@ -112057,7 +112063,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: Entry booking this change in the stock account (perpetual valuation). Id of a accounting.journal_entry
+          description: Entry booking this change in the stock account (perpetual valuation). Id of an accounting.journal_entry
             row.
         description:
           type:
@@ -112140,7 +112146,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Group location named after the code that holds every location of the site; created with the site. Id
-            of a inventory.location row.
+            of an inventory.location row.
         stock_location_id:
           type:
           - integer
@@ -112148,7 +112154,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Main internal location where goods are stored and where receipts and deliveries start by default; created
-            with the site. Id of a inventory.location row.
+            with the site. Id of an inventory.location row.
         input_location_id:
           type:
           - integer
@@ -112156,7 +112162,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location where goods arrive before being put away, for sites receiving in 2 or 3 steps; NULL = receipts
-            go straight into stock. Id of a inventory.location row.
+            go straight into stock. Id of an inventory.location row.
         output_location_id:
           type:
           - integer
@@ -112164,7 +112170,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Dock location where picked goods wait to be shipped, for sites delivering in 2 or 3 steps; NULL = deliveries
-            ship from stock. Id of a inventory.location row.
+            ship from stock. Id of an inventory.location row.
         resupplies_by_purchase:
           type: boolean
           description: 'Needs in the site''s stock may raise purchase orders: a Buy rule is added to its default supply route
@@ -112191,7 +112197,7 @@ components:
           x-references: accounting.journal
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
-            else misc_journal_id. Id of a accounting.journal row.'
+            else misc_journal_id. Id of an accounting.journal row.'
       x-table: inventory.warehouse
       x-access:
         domain: inventory
@@ -112240,7 +112246,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Group location named after the code that holds every location of the site; created with the site. Id
-            of a inventory.location row.
+            of an inventory.location row.
         stock_location_id:
           type:
           - integer
@@ -112248,7 +112254,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Main internal location where goods are stored and where receipts and deliveries start by default; created
-            with the site. Id of a inventory.location row.
+            with the site. Id of an inventory.location row.
         input_location_id:
           type:
           - integer
@@ -112256,7 +112262,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location where goods arrive before being put away, for sites receiving in 2 or 3 steps; NULL = receipts
-            go straight into stock. Id of a inventory.location row.
+            go straight into stock. Id of an inventory.location row.
         output_location_id:
           type:
           - integer
@@ -112264,7 +112270,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Dock location where picked goods wait to be shipped, for sites delivering in 2 or 3 steps; NULL = deliveries
-            ship from stock. Id of a inventory.location row.
+            ship from stock. Id of an inventory.location row.
         resupplies_by_purchase:
           type: boolean
           description: 'Needs in the site''s stock may raise purchase orders: a Buy rule is added to its default supply route
@@ -112291,7 +112297,7 @@ components:
           x-references: accounting.journal
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
-            else misc_journal_id. Id of a accounting.journal row.'
+            else misc_journal_id. Id of an accounting.journal row.'
     InventoryWarehouseSupplyRoute:
       type: object
       description: Default supply routes of a warehouse.
@@ -112301,12 +112307,12 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the route is a default of; needs in the site fall back to it when no forced or product route serves
-            them. Id of a inventory.warehouse row.
+            them. Id of an inventory.warehouse row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Default supply route of the site. Id of a inventory.supply_route row.
+          description: Default supply route of the site. Id of an inventory.supply_route row.
       x-table: inventory.warehouse_supply_route
       x-access:
         domain: inventory
@@ -112321,12 +112327,12 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Site the route is a default of; needs in the site fall back to it when no forced or product route serves
-            them. Id of a inventory.warehouse row.
+            them. Id of an inventory.warehouse row.
         route_id:
           type: integer
           format: int64
           x-references: inventory.supply_route
-          description: Default supply route of the site. Id of a inventory.supply_route row.
+          description: Default supply route of the site. Id of an inventory.supply_route row.
     MarketingCampaign:
       type: object
       description: 'Marketing campaign used for attribution: leads, orders, mailings and link clicks point to it. Source and
@@ -116571,7 +116577,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: The warehouse whose stock the plant consumes and produces into. Id of a inventory.warehouse row.
+          description: The warehouse whose stock the plant consumes and produces into. Id of an inventory.warehouse row.
         calendar_id:
           type:
           - integer
@@ -116624,7 +116630,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: The warehouse whose stock the plant consumes and produces into. Id of a inventory.warehouse row.
+          description: The warehouse whose stock the plant consumes and produces into. Id of an inventory.warehouse row.
         calendar_id:
           type:
           - integer
@@ -116866,7 +116872,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of a inventory.warehouse
+          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of an inventory.warehouse
             row.
         source_location_id:
           type:
@@ -116875,7 +116881,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the components are taken from; NULL = the warehouse's stock location, set at confirmation.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         dest_location_id:
           type:
           - integer
@@ -116883,7 +116889,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the finished product and by-products are received into; NULL = the warehouse's stock location,
-            set at confirmation. Id of a inventory.location row.
+            set at confirmation. Id of an inventory.location row.
         planned_start:
           type: string
           format: date-time
@@ -116938,7 +116944,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial the finished product is received into; set on completion when a new lot is created. NULL
-            = none. Id of a inventory.lot row.
+            = none. Id of an inventory.lot row.
         priority:
           type: integer
           enum:
@@ -117050,7 +117056,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of a inventory.warehouse
+          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of an inventory.warehouse
             row.
         source_location_id:
           type:
@@ -117059,7 +117065,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the components are taken from; NULL = the warehouse's stock location, set at confirmation.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         dest_location_id:
           type:
           - integer
@@ -117067,7 +117073,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the finished product and by-products are received into; NULL = the warehouse's stock location,
-            set at confirmation. Id of a inventory.location row.
+            set at confirmation. Id of an inventory.location row.
         planned_start:
           type: string
           format: date-time
@@ -117122,7 +117128,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial the finished product is received into; set on completion when a new lot is created. NULL
-            = none. Id of a inventory.lot row.
+            = none. Id of an inventory.lot row.
         priority:
           type: integer
           enum:
@@ -117246,7 +117252,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Lot or serial number of the unit repaired; NULL = none. Id of a inventory.lot row.
+          description: Lot or serial number of the unit repaired; NULL = none. Id of an inventory.lot row.
         quantity:
           type: number
           description: Units repaired, in the product unit.
@@ -117257,7 +117263,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the repaired product is held at and parts are taken from. Id of a inventory.location row.
+          description: Location the repaired product is held at and parts are taken from. Id of an inventory.location row.
         under_warranty:
           type: boolean
           description: 'Repair covered by warranty: parts and labour are not charged.'
@@ -117328,7 +117334,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Lot or serial number of the unit repaired; NULL = none. Id of a inventory.lot row.
+          description: Lot or serial number of the unit repaired; NULL = none. Id of an inventory.lot row.
         quantity:
           type: number
           description: Units repaired, in the product unit.
@@ -117339,7 +117345,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the repaired product is held at and parts are taken from. Id of a inventory.location row.
+          description: Location the repaired product is held at and parts are taken from. Id of an inventory.location row.
         under_warranty:
           type: boolean
           description: 'Repair covered by warranty: parts and labour are not charged.'
@@ -118606,7 +118612,7 @@ components:
           x-references: accounting.journal
           description: 'Journal that receives the money: its default account takes the takings at session close and settles
             invoiced tickets. A cash journal needs profit and loss accounts for cash differences. Not needed for pay_later,
-            which goes to the customer''s receivable account. Id of a accounting.journal row.'
+            which goes to the customer''s receivable account. Id of an accounting.journal row.'
         terminal:
           type:
           - string
@@ -118668,7 +118674,7 @@ components:
           x-references: accounting.journal
           description: 'Journal that receives the money: its default account takes the takings at session close and settles
             invoiced tickets. A cash journal needs profit and loss accounts for cash differences. Not needed for pay_later,
-            which goes to the customer''s receivable account. Id of a accounting.journal row.'
+            which goes to the customer''s receivable account. Id of an accounting.journal row.'
         terminal:
           type:
           - string
@@ -118745,7 +118751,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods leave when a ticket is paid (and return to on a refund); NULL = nothing moves in
-            stock. Id of a inventory.warehouse row.
+            stock. Id of an inventory.warehouse row.
         price_list_id:
           type:
           - integer
@@ -118761,7 +118767,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Sales journal of the session close entries and of invoiced tickets; NULL = the company's default sales
-            journal. Id of a accounting.journal row.
+            journal. Id of an accounting.journal row.
         payment_method_ids:
           type: array
           items:
@@ -118790,7 +118796,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of a
+          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of an
             accounting.tax_regime row.
         is_restaurant:
           type: boolean
@@ -118851,7 +118857,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods leave when a ticket is paid (and return to on a refund); NULL = nothing moves in
-            stock. Id of a inventory.warehouse row.
+            stock. Id of an inventory.warehouse row.
         price_list_id:
           type:
           - integer
@@ -118867,7 +118873,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Sales journal of the session close entries and of invoiced tickets; NULL = the company's default sales
-            journal. Id of a accounting.journal row.
+            journal. Id of an accounting.journal row.
         payment_method_ids:
           type: array
           items:
@@ -118896,7 +118902,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of a
+          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of an
             accounting.tax_regime row.
         is_restaurant:
           type: boolean
@@ -119040,7 +119046,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime that picks the lines' default taxes; the register's unless the till says otherwise. Id of
-            a accounting.tax_regime row.
+            an accounting.tax_regime row.
         currency_id:
           type: integer
           format: int64
@@ -119079,7 +119085,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Customer invoice (or credit note for a refund) created when a ticket to invoice was paid; set by the
-            action. Id of a accounting.journal_entry row.
+            action. Id of an accounting.journal_entry row.
         table_id:
           type:
           - integer
@@ -119137,7 +119143,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Stock transfer that moved the goods out when the ticket was paid, or back in for a refund; set by the
-            action. NULL when nothing moved in stock. Id of a inventory.transfer row.
+            action. NULL when nothing moved in stock. Id of an inventory.transfer row.
       x-table: pos.sale
       x-access:
         domain: pos
@@ -119342,7 +119348,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime that picks the lines' default taxes; the register's unless the till says otherwise. Id of
-            a accounting.tax_regime row.
+            an accounting.tax_regime row.
         currency_id:
           type: integer
           format: int64
@@ -119373,7 +119379,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Customer invoice (or credit note for a refund) created when a ticket to invoice was paid; set by the
-            action. Id of a accounting.journal_entry row.
+            action. Id of an accounting.journal_entry row.
         table_id:
           type:
           - integer
@@ -119431,7 +119437,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Stock transfer that moved the goods out when the ticket was paid, or back in for a refund; set by the
-            action. NULL when nothing moved in stock. Id of a inventory.transfer row.
+            action. NULL when nothing moved in stock. Id of an inventory.transfer row.
     PosSaleLine:
       type: object
       description: Line of a POS ticket. unit_price and tax_ids default from the register's price list and the product. prep_state
@@ -119777,7 +119783,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: The entry that posted the session (pos.session_close). Id of a accounting.journal_entry row.
+          description: The entry that posted the session (pos.session_close). Id of an accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
       x-table: pos.session
@@ -120084,7 +120090,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the timesheets, costs and revenues of the project are booked on; created on the first
-            timesheet when missing. Id of a accounting.analytic_account row.
+            timesheet when missing. Id of an accounting.analytic_account row.
         visibility:
           type: string
           enum:
@@ -120243,7 +120249,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the timesheets, costs and revenues of the project are booked on; created on the first
-            timesheet when missing. Id of a accounting.analytic_account row.
+            timesheet when missing. Id of an accounting.analytic_account row.
         visibility:
           type: string
           enum:
@@ -121546,7 +121552,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -121555,7 +121561,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the vendor's terms, else detected from the
-            company and the vendor. Id of a accounting.tax_regime row.
+            company and the vendor. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -121570,14 +121576,14 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the receipt created on confirmation; defaults to the company's first incoming type.
-            NULL = no receipt is created. Id of a inventory.transfer_type row.
+            NULL = no receipt is created. Id of an inventory.transfer_type row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of a
+          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of an
             inventory.location row.
         dropship_party_id:
           type:
@@ -121717,7 +121723,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -121726,7 +121732,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the vendor's terms, else detected from the
-            company and the vendor. Id of a accounting.tax_regime row.
+            company and the vendor. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -121741,14 +121747,14 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the receipt created on confirmation; defaults to the company's first incoming type.
-            NULL = no receipt is created. Id of a inventory.transfer_type row.
+            NULL = no receipt is created. Id of an inventory.transfer_type row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of a
+          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of an
             inventory.location row.
         dropship_party_id:
           type:
@@ -123218,7 +123224,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -123227,7 +123233,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the customer's terms, else detected from
-            the company and the delivery address. Id of a accounting.tax_regime row.
+            the company and the delivery address. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -123273,7 +123279,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods are delivered from; defaults to the company's first warehouse. NULL = no delivery
-            is created. Id of a inventory.warehouse row.
+            is created. Id of an inventory.warehouse row.
         ship_policy:
           type: string
           enum:
@@ -123288,7 +123294,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of a inventory.carrier
+          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of an inventory.carrier
             row.
         client_ref:
           type:
@@ -123340,7 +123346,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the whole order is booked on; invoice lines without their own distribution get 100%
-            of it. Id of a accounting.analytic_account row.
+            of it. Id of an accounting.analytic_account row.
         net_total:
           type: number
           description: Total before tax (server computed).
@@ -123485,7 +123491,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the invoice; defaults from the customer's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -123494,7 +123500,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the customer's terms, else detected from
-            the company and the delivery address. Id of a accounting.tax_regime row.
+            the company and the delivery address. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -123540,7 +123546,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods are delivered from; defaults to the company's first warehouse. NULL = no delivery
-            is created. Id of a inventory.warehouse row.
+            is created. Id of an inventory.warehouse row.
         ship_policy:
           type: string
           enum:
@@ -123555,7 +123561,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.carrier
-          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of a inventory.carrier
+          description: Shipping method; sales.order_set_delivery sets it and adds the delivery charge line. Id of an inventory.carrier
             row.
         client_ref:
           type:
@@ -123607,7 +123613,7 @@ components:
           format: int64
           x-references: accounting.analytic_account
           description: Analytic account the whole order is booked on; invoice lines without their own distribution get 100%
-            of it. Id of a accounting.analytic_account row.
+            of it. Id of an accounting.analytic_account row.
         access_token:
           type:
           - string
@@ -126639,7 +126645,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse online orders are delivered from. Id of a inventory.warehouse row.
+          description: Warehouse online orders are delivered from. Id of an inventory.warehouse row.
         theme:
           description: 'Look of the site: primary and accent colours, font, header style and footer columns (keys primary,
             accent, font, header, footer).'
@@ -126711,7 +126717,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse online orders are delivered from. Id of a inventory.warehouse row.
+          description: Warehouse online orders are delivered from. Id of an inventory.warehouse row.
         theme:
           description: 'Look of the site: primary and accent colours, font, header style and footer columns (keys primary,
             accent, font, header, footer).'

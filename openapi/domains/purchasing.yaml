@@ -1712,7 +1712,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -1721,7 +1721,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the vendor's terms, else detected from the
-            company and the vendor. Id of a accounting.tax_regime row.
+            company and the vendor. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -1736,14 +1736,14 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the receipt created on confirmation; defaults to the company's first incoming type.
-            NULL = no receipt is created. Id of a inventory.transfer_type row.
+            NULL = no receipt is created. Id of an inventory.transfer_type row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of a
+          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of an
             inventory.location row.
         dropship_party_id:
           type:
@@ -1883,7 +1883,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.payment_term
-          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of a accounting.payment_term
+          description: Payment terms carried onto the vendor bill; defaults from the vendor's terms. Id of an accounting.payment_term
             row.
         tax_regime_id:
           type:
@@ -1892,7 +1892,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime deciding the taxes of the lines; defaults from the vendor's terms, else detected from the
-            company and the vendor. Id of a accounting.tax_regime row.
+            company and the vendor. Id of an accounting.tax_regime row.
         owner_id:
           type:
           - integer
@@ -1907,14 +1907,14 @@ components:
           format: int64
           x-references: inventory.transfer_type
           description: Operation type of the receipt created on confirmation; defaults to the company's first incoming type.
-            NULL = no receipt is created. Id of a inventory.transfer_type row.
+            NULL = no receipt is created. Id of an inventory.transfer_type row.
         dest_location_id:
           type:
           - integer
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of a
+          description: Location the goods are received into; NULL = the default destination of the transfer type. Id of an
             inventory.location row.
         dropship_party_id:
           type:

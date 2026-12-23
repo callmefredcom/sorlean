@@ -6925,7 +6925,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: The warehouse whose stock the plant consumes and produces into. Id of a inventory.warehouse row.
+          description: The warehouse whose stock the plant consumes and produces into. Id of an inventory.warehouse row.
         calendar_id:
           type:
           - integer
@@ -6978,7 +6978,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: The warehouse whose stock the plant consumes and produces into. Id of a inventory.warehouse row.
+          description: The warehouse whose stock the plant consumes and produces into. Id of an inventory.warehouse row.
         calendar_id:
           type:
           - integer
@@ -7220,7 +7220,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of a inventory.warehouse
+          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of an inventory.warehouse
             row.
         source_location_id:
           type:
@@ -7229,7 +7229,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the components are taken from; NULL = the warehouse's stock location, set at confirmation.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         dest_location_id:
           type:
           - integer
@@ -7237,7 +7237,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the finished product and by-products are received into; NULL = the warehouse's stock location,
-            set at confirmation. Id of a inventory.location row.
+            set at confirmation. Id of an inventory.location row.
         planned_start:
           type: string
           format: date-time
@@ -7292,7 +7292,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial the finished product is received into; set on completion when a new lot is created. NULL
-            = none. Id of a inventory.lot row.
+            = none. Id of an inventory.lot row.
         priority:
           type: integer
           enum:
@@ -7404,7 +7404,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.warehouse
-          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of a inventory.warehouse
+          description: Warehouse producing; NULL = the company's first active warehouse, set at confirmation. Id of an inventory.warehouse
             row.
         source_location_id:
           type:
@@ -7413,7 +7413,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the components are taken from; NULL = the warehouse's stock location, set at confirmation.
-            Id of a inventory.location row.
+            Id of an inventory.location row.
         dest_location_id:
           type:
           - integer
@@ -7421,7 +7421,7 @@ components:
           format: int64
           x-references: inventory.location
           description: Location the finished product and by-products are received into; NULL = the warehouse's stock location,
-            set at confirmation. Id of a inventory.location row.
+            set at confirmation. Id of an inventory.location row.
         planned_start:
           type: string
           format: date-time
@@ -7476,7 +7476,7 @@ components:
           format: int64
           x-references: inventory.lot
           description: Lot or serial the finished product is received into; set on completion when a new lot is created. NULL
-            = none. Id of a inventory.lot row.
+            = none. Id of an inventory.lot row.
         priority:
           type: integer
           enum:
@@ -7600,7 +7600,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Lot or serial number of the unit repaired; NULL = none. Id of a inventory.lot row.
+          description: Lot or serial number of the unit repaired; NULL = none. Id of an inventory.lot row.
         quantity:
           type: number
           description: Units repaired, in the product unit.
@@ -7611,7 +7611,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the repaired product is held at and parts are taken from. Id of a inventory.location row.
+          description: Location the repaired product is held at and parts are taken from. Id of an inventory.location row.
         under_warranty:
           type: boolean
           description: 'Repair covered by warranty: parts and labour are not charged.'
@@ -7682,7 +7682,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.lot
-          description: Lot or serial number of the unit repaired; NULL = none. Id of a inventory.lot row.
+          description: Lot or serial number of the unit repaired; NULL = none. Id of an inventory.lot row.
         quantity:
           type: number
           description: Units repaired, in the product unit.
@@ -7693,7 +7693,7 @@ components:
           - 'null'
           format: int64
           x-references: inventory.location
-          description: Location the repaired product is held at and parts are taken from. Id of a inventory.location row.
+          description: Location the repaired product is held at and parts are taken from. Id of an inventory.location row.
         under_warranty:
           type: boolean
           description: 'Repair covered by warranty: parts and labour are not charged.'

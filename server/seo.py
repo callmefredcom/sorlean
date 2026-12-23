@@ -353,6 +353,13 @@ class Seo:
                  f'<a href="/openapi/domains/{domain}.json">/openapi/domains/{domain}.json</a>{" (contract " + esc(o["version"]) + ")" if o["version"] else ""}. '
                  f'Resources are read and written at their path; a field marked as set by the database is derived (totals, numbers, statuses) and refused on a write; '
                  f'a field changed by an action moves only through the action its description names. <a href="/docs/schema">All domains</a>.</p>')
+        BASE = ("id", "created_at", "updated_at", "created_by", "updated_by", "extra")
+        base_fields = next((t["fields"] for t in o["tables"] if all(b in t["fields"] for b in BASE)), None)
+        base_rows = "".join(f'<tr><td><code>{esc(b)}</code></td><td>{esc(typ(base_fields[b]))}</td><td>{esc(base_fields[b].get("description", ""))}'
+                            + (f' <span class="text-ink-3">{notes(base_fields[b])}</span>' if notes(base_fields[b]) else "") + "</td></tr>" for b in BASE) if base_fields else ""
+        common = (f'<h2 id="every-table">Fields every table has</h2><p>Each table starts with the same six fields, listed once here and left out of the tables below: '
+                  f'the key, who created and last changed the row and when, all set by the database, and <code>extra</code>, the custom fields validated against '
+                  f'<code>core.custom_field</code>.</p><div style="overflow-x:auto"><table><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody>{base_rows}</tbody></table></div>') if base_fields else ""
         toc = "<ul>" + "".join(f'<li><a href="#{t["name"].split(".", 1)[1]}"><code>{esc(t["name"])}</code></a>{" (view)" if t["view"] else ""}: {esc(_clip(t["description"], 120))}</li>' for t in o["tables"]) + "</ul>"
         parts = []
         for t in o["tables"]:
@@ -366,6 +373,8 @@ class Seo:
                 meta.append(f'read needs {t["access"]["read"]}, write needs {t["access"]["write"]} on {t["access"]["domain"]}')
             rows = []
             for name, f in t["fields"].items():
+                if base_fields and name in BASE and f.get("description") == base_fields[name].get("description"):
+                    continue   # listed once at the top of the page
                 extra = notes(f)
                 rows.append(f'<tr><td><code>{esc(name)}</code></td><td>{esc(typ(f))}</td><td>{esc(f.get("description", ""))}'
                             + (f' <span class="text-ink-3">{extra}</span>' if extra else "") + "</td></tr>")
@@ -385,7 +394,7 @@ class Seo:
         title = f"The {domain} domain: tables, fields and actions"
         desc = _clip(f"{o['description']} {len(o['tables'])} tables and {len(o['actions'])} actions of SORlean\u2019s {domain} domain, every field with its meaning, from the generated contract.", 160)
         return self._schema_shell(title, desc, f"/docs/schema/{domain}", [("Help docs", "/docs"), ("Schema reference", "/docs/schema"), (domain, f"/docs/schema/{domain}")],
-                                  intro + "<h2>Tables</h2>" + toc + "".join(parts) + actions)
+                                  intro + "<h2>Tables</h2>" + toc + common + "".join(parts) + actions)
 
     # ------------------------------------------------------------------ head tags and structured data
     def head(self, doc, title, desc, path, graph, og_type=None):

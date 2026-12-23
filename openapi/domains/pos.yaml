@@ -3379,7 +3379,7 @@ components:
           x-references: accounting.journal
           description: 'Journal that receives the money: its default account takes the takings at session close and settles
             invoiced tickets. A cash journal needs profit and loss accounts for cash differences. Not needed for pay_later,
-            which goes to the customer''s receivable account. Id of a accounting.journal row.'
+            which goes to the customer''s receivable account. Id of an accounting.journal row.'
         terminal:
           type:
           - string
@@ -3441,7 +3441,7 @@ components:
           x-references: accounting.journal
           description: 'Journal that receives the money: its default account takes the takings at session close and settles
             invoiced tickets. A cash journal needs profit and loss accounts for cash differences. Not needed for pay_later,
-            which goes to the customer''s receivable account. Id of a accounting.journal row.'
+            which goes to the customer''s receivable account. Id of an accounting.journal row.'
         terminal:
           type:
           - string
@@ -3518,7 +3518,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods leave when a ticket is paid (and return to on a refund); NULL = nothing moves in
-            stock. Id of a inventory.warehouse row.
+            stock. Id of an inventory.warehouse row.
         price_list_id:
           type:
           - integer
@@ -3534,7 +3534,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Sales journal of the session close entries and of invoiced tickets; NULL = the company's default sales
-            journal. Id of a accounting.journal row.
+            journal. Id of an accounting.journal row.
         payment_method_ids:
           type: array
           items:
@@ -3563,7 +3563,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of a
+          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of an
             accounting.tax_regime row.
         is_restaurant:
           type: boolean
@@ -3624,7 +3624,7 @@ components:
           format: int64
           x-references: inventory.warehouse
           description: Warehouse the goods leave when a ticket is paid (and return to on a refund); NULL = nothing moves in
-            stock. Id of a inventory.warehouse row.
+            stock. Id of an inventory.warehouse row.
         price_list_id:
           type:
           - integer
@@ -3640,7 +3640,7 @@ components:
           format: int64
           x-references: accounting.journal
           description: Sales journal of the session close entries and of invoiced tickets; NULL = the company's default sales
-            journal. Id of a accounting.journal row.
+            journal. Id of an accounting.journal row.
         payment_method_ids:
           type: array
           items:
@@ -3669,7 +3669,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.tax_regime
-          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of a
+          description: Tax regime that picks the default taxes of the lines; NULL = the company's default regime. Id of an
             accounting.tax_regime row.
         is_restaurant:
           type: boolean
@@ -3813,7 +3813,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime that picks the lines' default taxes; the register's unless the till says otherwise. Id of
-            a accounting.tax_regime row.
+            an accounting.tax_regime row.
         currency_id:
           type: integer
           format: int64
@@ -3852,7 +3852,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Customer invoice (or credit note for a refund) created when a ticket to invoice was paid; set by the
-            action. Id of a accounting.journal_entry row.
+            action. Id of an accounting.journal_entry row.
         table_id:
           type:
           - integer
@@ -3910,7 +3910,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Stock transfer that moved the goods out when the ticket was paid, or back in for a refund; set by the
-            action. NULL when nothing moved in stock. Id of a inventory.transfer row.
+            action. NULL when nothing moved in stock. Id of an inventory.transfer row.
       x-table: pos.sale
       x-access:
         domain: pos
@@ -4115,7 +4115,7 @@ components:
           format: int64
           x-references: accounting.tax_regime
           description: Tax regime that picks the lines' default taxes; the register's unless the till says otherwise. Id of
-            a accounting.tax_regime row.
+            an accounting.tax_regime row.
         currency_id:
           type: integer
           format: int64
@@ -4146,7 +4146,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Customer invoice (or credit note for a refund) created when a ticket to invoice was paid; set by the
-            action. Id of a accounting.journal_entry row.
+            action. Id of an accounting.journal_entry row.
         table_id:
           type:
           - integer
@@ -4204,7 +4204,7 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Stock transfer that moved the goods out when the ticket was paid, or back in for a refund; set by the
-            action. NULL when nothing moved in stock. Id of a inventory.transfer row.
+            action. NULL when nothing moved in stock. Id of an inventory.transfer row.
     PosSaleLine:
       type: object
       description: Line of a POS ticket. unit_price and tax_ids default from the register's price list and the product. prep_state
@@ -4550,7 +4550,7 @@ components:
           - 'null'
           format: int64
           x-references: accounting.journal_entry
-          description: The entry that posted the session (pos.session_close). Id of a accounting.journal_entry row.
+          description: The entry that posted the session (pos.session_close). Id of an accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
       x-table: pos.session
