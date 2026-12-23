@@ -2631,6 +2631,7 @@
   "fn:web.contact_submit(p_site_id bigint, p_visitor_token text, p_name text, p_email text, p_message text, p_phone text, p_company_name text, p_source text, p_medium text, p_campaign text)": "fv definer c1d568e5ef3c 1ee73d8be18b",
   "fn:web.content_complete(p_content_id bigint, p_quiz_answers jsonb, p_party_id bigint)": "fv definer 7171e7d5d5e9 0ab6eee4105e",
   "fn:web.course_enroll(p_course_id bigint, p_party_id bigint)": "fv definer 829540607d40 d12f20ebace4",
+  "fn:web.enquiry_submit(p_name text, p_email text, p_message text, p_company_name text, p_seats integer, p_page text, p_lang text, p_site_id bigint)": "fv definer 1ec9945977b6 8dd714ab0d01",
   "fn:web.forum_accept_answer(p_post_id bigint)": "fv definer b8a1f08f4a74 14d463df2543",
   "fn:web.forum_post_before()": "fv definer 8e7c8de0df19 d41d8cd98f00",
   "fn:web.forum_post_moderate(p_post_id bigint, p_state web.forum_post_state, p_reason text)": "fv definer c8fdb7761332 7e072fecbd3b",

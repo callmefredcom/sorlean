@@ -127,6 +127,23 @@ export function renderMarkdown(md, ctx) {
       blocks.push(stepsBlock(buf, ctx));
       continue;
     }
+    if ((m = /^:::(bars|matrix|faq|cost|contact)(?:\s+(.*))?$/.exec(line))) {   // the buyers' hub's blocks (server/seo.py draws them there); here a plain fallback
+      const kind = m[1], caption = (m[2] || "").trim(), buf = [];
+      i++;
+      while (i < lines.length && !/^:::\s*$/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      if (kind === "faq") { lines.splice(i, 0, ...buf); continue; }   // questions are headings, answers paragraphs: parse them in place
+      if (kind === "cost" || kind === "contact") continue;             // forms exist only on the hub's pages
+      const rows = buf.filter((b) => b.trim().startsWith("- ")).map((b) => b.trim().slice(2).split("|").map((c) => c.trim()));
+      if (caption) blocks.push(h("p", { class: "text-sm font-medium text-ink mt-6" }, caption));
+      if (kind === "matrix") {
+        const body = buf.map((b) => b.trim()).filter(Boolean).map((b) => b.replace(/^-\s+/, "").split("|").map((c) => c.trim()));
+        if (body.length > 1) blocks.push(table(body, ctx));
+      } else {
+        blocks.push(h("ul", { class: "my-4 pl-6 list-disc space-y-1" }, rows.map((r) => h("li", { class: "text-[15px] leading-7 text-ink-2" }, `${r[0]}: ${r[1] || ""}${r[2] ? " — " + r[2] : ""}`))));
+      }
+      continue;
+    }
     if ((m = /^:::flow(?:\s+(.*))?$/.exec(line))) {
       const buf = []; i++;
       while (i < lines.length && !/^:::\s*$/.test(lines[i])) buf.push(lines[i++]);

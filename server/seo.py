@@ -1,5 +1,6 @@
 """What search engines, link previews and AI crawlers see of the public pages (/, /docs, /docs/<slug>,
-/prompt-builder, /api-spec, /3d-immersive), plus /robots.txt, /sitemap.xml, /llms.txt and /llms-full.txt.
+/prompt-builder, /api-spec, /3d-immersive), the buyers' hub (/why, /guides, /compare, /for, /cost, /contact, and their
+/fr and /nl translations, from client/public/hub), plus /robots.txt, /sitemap.xml, /llms.txt and /llms-full.txt.
 
 The pages are drawn in the browser, so without this a crawler sees one title, one description and an empty
 skeleton everywhere. Here each page gets, at serve time:
@@ -35,6 +36,11 @@ PUBLIC = {   # the other public pages: their title, description and structured d
 def esc(s):
     return html.escape(str(s), quote=True)
 
+
+
+def _fam_text(fam, key, lang):
+    """A family's label or intro in the page's language (manifest "labels"/"intros"), the English one otherwise."""
+    return (fam.get(key + "s") or {}).get(lang) or fam.get(key, "")
 
 class Seo:
     def __init__(self, client_dir, base_url=None, spec_path=None):
@@ -124,7 +130,7 @@ class Seo:
         """One of the PUBLIC pages (landing.html, prompt-builder.html...) with its head completed (bytes), or None."""
         if name not in PUBLIC:
             return None
-        return self._cached(("page", name), [name, "docs/manifest.json"], lambda: self._page(name))
+        return self._cached(("page", name), [name, "docs/manifest.json", "hub/manifest.json"], lambda: self._page(name))
 
     def _page(self, name):
         try:
@@ -137,6 +143,7 @@ class Seo:
         desc = _meta(doc, "description") or ""
         if name == "landing.html":
             doc = doc.replace("<!-- extensions-menu -->", self.extensions_menu(), 1)
+            doc = self.hub_chrome(doc, "en")
             graph = self.site_graph(desc)
         else:
             node = {"@type": kind, "name": label, "headline": label, "description": desc, "url": self.url(path),
@@ -396,9 +403,200 @@ class Seo:
         return self._schema_shell(title, desc, f"/docs/schema/{domain}", [("Help docs", "/docs"), ("Schema reference", "/docs/schema"), (domain, f"/docs/schema/{domain}")],
                                   intro + "<h2>Tables</h2>" + toc + common + "".join(parts) + actions)
 
+    # ------------------------------------------------------------------ the buyers' hub (client/public/hub)
+    def hub_manifest(self):
+        def load():
+            try:
+                with open(self._path("hub", "manifest.json"), encoding="utf-8") as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                return {"families": [], "languages": ["en"], "strings": {}, "pages": []}
+        return self._cached("hub-manifest", ["hub/manifest.json"], load)
+
+    def hub_strings(self, lang):
+        s = self.hub_manifest().get("strings", {})
+        return {**s.get("en", {}), **s.get(lang, {})}
+
+    def hub_family_of(self, code):
+        return next((f for f in self.hub_manifest().get("families", []) if f["code"] == code), None)
+
+    def hub_url(self, page):
+        """The address of a hub page: an optional language prefix, the family's URL, and the slug unless the family is a single page."""
+        fam = self.hub_family_of(page["section"]) or {"url": "/" + page["section"]}
+        return ("" if page["lang"] == "en" else "/" + page["lang"]) + fam["url"] + ("" if fam.get("single") else "/" + page["slug"])
+
+    def hub_family(self, parts):
+        """(lang, family, slug or None) when parts address the hub (/why, /guides/x, /fr/cost ...), else None."""
+        man = self.hub_manifest()
+        p, lang = list(parts), "en"
+        if p and p[0] in man.get("languages", []) and p[0] != "en":
+            lang = p.pop(0)
+        if not p:
+            return None
+        fam = next((f for f in man.get("families", []) if f["url"] == "/" + p[0]), None)
+        if fam is None or not all(re.fullmatch(r"[a-z0-9-]+", x) for x in p):
+            return None
+        if fam.get("single"):
+            return (lang, fam, None) if len(p) == 1 else None
+        return (lang, fam, p[1] if len(p) == 2 else None) if len(p) <= 2 else None
+
+    def hub_page(self, lang, section, slug=None):
+        for p in self.hub_manifest().get("pages", []):
+            if p["lang"] == lang and p["section"] == section and (slug is None or p["slug"] == slug):
+                return p
+        return None
+
+    def hub_group(self, page):
+        """Every language version of a page (itself included), for hreflang."""
+        root = page.get("translation_of") or page["slug"]
+        return [p for p in self.hub_manifest().get("pages", []) if p["section"] == page["section"]
+                and (p.get("translation_of") or p["slug"]) == root]
+
+    def hub(self, parts):
+        """A hub page, a family index, or None (404)."""
+        res = self.hub_family(parts)
+        if res is None:
+            return None
+        lang, fam, slug = res
+        if fam.get("single") or slug is not None:
+            page = self.hub_page(lang, fam["code"], slug)
+            if page is None:
+                return None
+            return self._cached(("hub", lang, fam["code"], slug or ""), ["hub.html", "hub/manifest.json", "hub/" + page["path"]], lambda: self._hub(page))
+        if not any(p["section"] == fam["code"] and p["lang"] == lang for p in self.hub_manifest().get("pages", [])):
+            return None
+        return self._cached(("hub-index", lang, fam["code"]), ["hub.html", "hub/manifest.json"], lambda: self._hub_index(lang, fam))
+
+    def hub_missing(self):
+        def build():
+            try:
+                with open(self._path("hub.html"), encoding="utf-8") as f:
+                    doc = f.read()
+            except OSError:
+                return None
+            doc = re.sub(r"<title>.*?</title>", f"<title>Page not found | {SITE}</title>", doc, count=1, flags=re.S)
+            doc = self.hub_chrome(doc, "en")
+            doc = re.sub(r'(<div id="hub"[^>]*>).*?(</div>\s*<aside)', lambda m: m.group(1) + '<h1 class="text-3xl font-semibold tracking-tight">Page not found</h1>'
+                         '<p class="mt-4 text-ink-2">This page does not exist. <a class="text-accent" href="/for-companies">Start from the overview</a>.</p>' + m.group(2), doc, count=1, flags=re.S)
+            return doc.replace("</head>", '  <meta name="robots" content="noindex">\n</head>', 1).encode()
+        return self._cached("hub-missing", ["hub.html", "hub/manifest.json"], build)
+
+    def hub_chrome(self, doc, lang):
+        """The For companies menu and the footer links, written into a shell (the landing page or hub.html)."""
+        return doc.replace("<!-- companies-menu -->", self.companies_menu(lang), 1).replace("<!-- hub-footer -->", self.hub_footer_links(lang), 1)
+
+    def companies_menu(self, lang="en"):
+        """One column per family of the hub, like the Extensions menu: the family's pages with their summaries."""
+        man = self.hub_manifest()
+        cols = []
+        for fam in man.get("families", []):
+            pages = [p for p in man.get("pages", []) if p["section"] == fam["code"] and p["lang"] == lang] or \
+                    [p for p in man.get("pages", []) if p["section"] == fam["code"] and p["lang"] == "en"]
+            if not pages:
+                continue
+            items = "".join(
+                f'<li><a href="{self.hub_url(p)}" class="block rounded-md px-2 py-1.5 hover:bg-subtle focus-visible:bg-subtle">'
+                f'<span class="block text-sm font-medium text-ink">{esc(p["title"])}</span>'
+                f'<span class="block text-xs text-ink-3 leading-5 line-clamp-2">{esc(p.get("summary", ""))}</span></a></li>' for p in pages[:6])
+            cols.append(f'<div><p class="px-2 mb-1 text-2xs uppercase tracking-wide font-semibold text-ink-3">{esc(_fam_text(fam, "label", lang))}</p><ul class="space-y-0.5">{items}</ul></div>')
+        return "".join(cols)
+
+    def hub_footer_links(self, lang="en"):
+        man = self.hub_manifest()
+        out = []
+        for fam in man.get("families", []):
+            if any(p["section"] == fam["code"] and p["lang"] == lang for p in man.get("pages", [])):
+                out.append(f'<a href="{("" if lang == "en" else "/" + lang) + fam["url"]}" class="hover:text-ink">{esc(_fam_text(fam, "label", lang))}</a>')
+        return "".join(out)
+
+    def hub_cta(self, lang, page=None):
+        """The card that ends every hub page: try the demo, set up a company (prefilled for the page), talk to the implementer."""
+        s = self.hub_strings(lang)
+        cta = (page or {}).get("cta") or {}
+        setup = "/app/setup"
+        if cta.get("preset") or cta.get("description"):
+            q = {k: v for k, v in (("preset", cta.get("preset")), ("description", cta.get("description"))) if v}
+            setup += "?" + "&".join(f"{k}={_q(v)}" for k, v in q.items())
+        contact = self.hub_page(lang, "contact") or self.hub_page("en", "contact")
+        talk = self.hub_url(contact) if contact else "/contact"
+        return (f'<div class="card p-5 space-y-3" data-cta-card><p class="text-sm font-semibold text-ink">{esc(s.get("cta_title", "See it for yourself"))}</p>'
+                f'<p class="text-xs text-ink-3 leading-5">{esc(s.get("cta_text", ""))}</p>'
+                f'<a href="/app/start" class="btn btn-primary w-full" data-cta="try">{esc(s.get("cta_try", "Try it as nine users"))}</a>'
+                f'<a href="{esc(setup)}" class="btn w-full" data-cta="setup">{esc(s.get("cta_setup", "Set up your company"))}</a>'
+                f'<a href="{esc(talk)}" class="btn w-full" data-cta="talk">{esc(s.get("cta_talk", "Talk to the implementer"))}</a></div>')
+
+    def _hub_shell(self, lang, title, desc, path, crumbs, body, graph, alternates, page=None, eyebrow=""):
+        try:
+            with open(self._path("hub.html"), encoding="utf-8") as f:
+                doc = f.read()
+        except OSError:
+            return None
+        doc = self.hub_chrome(doc, lang)
+        doc = doc.replace("<!-- cta-card -->", self.hub_cta(lang, page))
+        article = (f'<article class="docs-prerender hub-prerender">' + (f'<p class="text-xs font-medium text-accent mb-2">{esc(eyebrow)}</p>' if eyebrow else "")
+                   + f'<h1 class="text-3xl sm:text-[40px] leading-tight font-semibold tracking-tight text-ink text-balance">{esc(title)}</h1>{body}</article>')
+        doc = re.sub(r'(<div id="hub"[^>]*>).*?(</div>\s*<aside)', lambda m: m.group(1) + article + m.group(2), doc, count=1, flags=re.S)
+        return self.head(doc, title=f"{title} | {SITE}", desc=desc, path=path, graph=graph + [self.breadcrumbs(crumbs)], og_type="article",
+                         alternates=alternates, lang=lang).encode()
+
+    def _hub(self, page):
+        try:
+            with open(self._path("hub", page["path"]), encoding="utf-8") as f:
+                md = f.read()
+        except OSError:
+            return None
+        s = self.hub_strings(page["lang"])
+        fam = self.hub_family_of(page["section"]) or {"label": page["section"], "url": "/" + page["section"]}
+        collect = {}
+        body, h1 = markdown(md, collect)
+        title = h1 or page["title"]
+        path = self.hub_url(page)
+        desc = _clip(page.get("summary", ""), 160)
+        lang_prefix = "" if page["lang"] == "en" else "/" + page["lang"]
+        root = self.hub_page(page["lang"], "companies") or self.hub_page("en", "companies")
+        crumbs = [(s.get("crumb_root", "For companies"), self.hub_url(root) if root else "/for-companies")]
+        if not fam.get("single"):
+            crumbs.append((_fam_text(fam, "label", page["lang"]), lang_prefix + fam["url"]))
+        if page["section"] != "companies":
+            crumbs.append((page["title"], path))
+        article = {"@type": "Article", "@id": self.url(path) + "#article", "headline": title, "description": desc, "url": self.url(path),
+                   "inLanguage": page["lang"], "isPartOf": {"@id": self.url("/#website")}, "publisher": {"@id": self.url("/#organization")},
+                   "author": {"@id": self.url("/#organization")}, "articleSection": _fam_text(fam, "label", page["lang"]), "keywords": ", ".join(page.get("keywords", [])),
+                   "about": {"@type": "SoftwareApplication", "name": SITE, "url": self.url("/")}}
+        if page.get("updated"):
+            article["dateModified"] = page["updated"]
+        graph = [article]
+        if collect.get("faq"):
+            graph.append({"@type": "FAQPage", "@id": self.url(path) + "#faq", "mainEntity": [
+                {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, _, a in collect["faq"]]})
+        alternates = [(p["lang"], self.hub_url(p)) for p in self.hub_group(page)]
+        return self._hub_shell(page["lang"], title, desc, path, crumbs, body, graph, alternates, page=page, eyebrow=_fam_text(fam, "label", page["lang"]))
+
+    def _hub_index(self, lang, fam):
+        man = self.hub_manifest()
+        s = self.hub_strings(lang)
+        pages = [p for p in man.get("pages", []) if p["section"] == fam["code"] and p["lang"] == lang]
+        path = ("" if lang == "en" else "/" + lang) + fam["url"]
+        items = "".join(f'<li><a href="{self.hub_url(p)}"><strong>{esc(p["title"])}</strong></a><br>{esc(p.get("summary", ""))}</li>' for p in pages)
+        label, intro = _fam_text(fam, "label", lang), _fam_text(fam, "intro", lang)
+        body = f'<p>{esc(intro)}</p><ul>{items}</ul>'
+        root = self.hub_page(lang, "companies") or self.hub_page("en", "companies")
+        crumbs = [(s.get("crumb_root", "For companies"), self.hub_url(root) if root else "/for-companies"), (label, path)]
+        graph = [{"@type": "CollectionPage", "@id": self.url(path) + "#page", "name": label, "url": self.url(path), "inLanguage": lang,
+                  "description": _clip(intro, 160), "isPartOf": {"@id": self.url("/#website")},
+                  "mainEntity": {"@type": "ItemList", "numberOfItems": len(pages), "itemListElement": [
+                      {"@type": "ListItem", "position": i + 1, "name": p["title"], "url": self.url(self.hub_url(p))} for i, p in enumerate(pages)]}}]
+        alternates = [(l, ("" if l == "en" else "/" + l) + fam["url"]) for l in man.get("languages", ["en"])
+                      if any(p["section"] == fam["code"] and p["lang"] == l for p in man.get("pages", []))]
+        return self._hub_shell(lang, label, _clip(intro, 160), path, crumbs, body, graph, alternates, eyebrow=s.get("crumb_root", "For companies"))
+
     # ------------------------------------------------------------------ head tags and structured data
-    def head(self, doc, title, desc, path, graph, og_type=None):
+    def head(self, doc, title, desc, path, graph, og_type=None, alternates=None, lang=None):
+        """alternates: [(lang, path)] of every language version of the page (hreflang, with x-default on the English one);
+        lang: the page's language, written into <html lang>."""
         doc = re.sub(r"<title>.*?</title>", lambda m: f"<title>{esc(title)}</title>", doc, count=1, flags=re.S)
+        if lang:
+            doc = re.sub(r'<html lang="[a-zA-Z-]+">', f'<html lang="{esc(lang)}">', doc, count=1)
         for attr, key, value in (("name", "description", desc), ("property", "og:title", title), ("property", "og:description", desc),
                                  ("property", "og:type", og_type)):
             if value:
@@ -409,6 +607,10 @@ class Seo:
                  '  <meta property="og:image:alt" content="SORlean: schema first, interface optional">']
         if self.base:
             extra += [f'  <link rel="canonical" href="{esc(self.url(path))}">', f'  <meta property="og:url" content="{esc(self.url(path))}">']
+            if alternates and len(alternates) > 1:
+                extra += [f'  <link rel="alternate" hreflang="{esc(l)}" href="{esc(self.url(pth))}">' for l, pth in alternates]
+                default = next((pth for l, pth in alternates if l == "en"), alternates[0][1])
+                extra.append(f'  <link rel="alternate" hreflang="x-default" href="{esc(self.url(default))}">')
         ld = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False, separators=(",", ":"))
         extra.append('  <script type="application/ld+json">' + ld.replace("</", "<\\/") + "</script>")
         return doc.replace("</head>", "\n".join(extra) + "\n</head>", 1)
@@ -462,6 +664,9 @@ class Seo:
         rows = [("/", None), ("/docs", None), ("/prompt-builder", None), ("/api-spec", None), ("/3d-immersive", None)]
         rows += [(self.docs_path(p["slug"]), p.get("updated")) for p in man.get("pages", []) if p.get("slug") != "start"]
         rows += [("/docs/schema", None)] + [(f"/docs/schema/{d}", None) for d in self.domains()]
+        rows += [(self.hub_url(p), p.get("updated")) for p in self.hub_manifest().get("pages", [])]
+        rows += [(("" if lang == "en" else "/" + lang) + f["url"], None) for f in self.hub_manifest().get("families", []) if not f.get("single")
+                 for lang in self.hub_manifest().get("languages", ["en"]) if any(p["section"] == f["code"] and p["lang"] == lang for p in self.hub_manifest().get("pages", []))]
         urls = "".join(f"<url><loc>{esc(self.url(path))}</loc>" + (f"<lastmod>{esc(mod)}</lastmod>" if mod else "") + "</url>"
                        for path, mod in rows)
         return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -487,6 +692,13 @@ class Seo:
                 out += [f"- [{p['title']}]({self.url(self.docs_path(p['slug']))}): {p.get('summary', '')} "
                         f"(Markdown: {self.url('/app/docs/' + p['slug'] + '.md')})" for p in pages]
                 out.append("")
+        hub = [p for p in self.hub_manifest().get("pages", []) if p["lang"] == "en"]
+        if hub:
+            out += ["## For companies", "For owners and managers deciding how to run a 20-to-50-person company: why a system of record "
+                    "you own, what it costs (the software is free; you pay for implementation and care), comparisons on documented facts, "
+                    "one page per kind of business, and how to talk to the implementer."]
+            out += [f"- [{p['title']}]({self.url(self.hub_url(p))}): {p.get('summary', '')}" for p in hub]
+            out.append("")
         if self.domains():
             out += ["## Schema reference", f"- [Every domain]({self.url('/docs/schema')}): tables, fields and actions, one page per domain, from the generated contract"]
             out += [f"- [{d}]({self.url('/docs/schema/' + d)})" for d in self.domains()]
@@ -568,8 +780,135 @@ def _inline(text):
     return "".join(out)
 
 
-def markdown(md):
-    """The docs Markdown as simple semantic HTML. Returns (html, title of the "# " heading)."""
+def _q(v):
+    import urllib.parse
+    return urllib.parse.quote(str(v), safe="")
+
+
+def _num(s):
+    m = re.search(r"-?[\d][\d,]*(?:\.\d+)?", str(s).replace(" ", ""))
+    return float(m.group(0).replace(",", "")) if m else 0.0
+
+
+def _money(v):
+    return f"{int(round(v)):,}"
+
+
+def _cells(line):
+    return [c.strip() for c in line.strip()[2:].split("|")]
+
+
+def _bars(caption, rows):
+    """:::bars Caption / - Label | value | note: themed bars with a hidden table, readable without scripts or styles."""
+    data = [(c[0], _num(c[1]) if len(c) > 1 else 0.0, c[1] if len(c) > 1 else "", c[2] if len(c) > 2 else "") for c in rows]
+    top = max([abs(v) for _, v, _, _ in data] + [1.0])
+    body = "".join(
+        f'<div class="hub-bar"><span class="hub-bar-label">{_inline(label)}</span>'
+        f'<span class="hub-bar-track"><span class="hub-bar-fill" style="width:{max(0, round(abs(v) / top * 100))}%"></span></span>'
+        f'<span class="hub-bar-value">{esc(raw)}</span></div>' + (f'<p class="hub-bar-note">{_inline(note)}</p>' if note else "")
+        for label, v, raw, note in data)
+    table = "".join(f"<tr><td>{esc(label)}</td><td>{esc(raw)}</td><td>{esc(note)}</td></tr>" for label, v, raw, note in data)
+    return (f'<figure class="hub-figure"><figcaption>{_inline(caption)}</figcaption><div class="hub-bars" aria-hidden="true">{body}</div>'
+            f'<table class="sr-only"><caption>{esc(caption)}</caption><thead><tr><th>Item</th><th>Value</th><th>Note</th></tr></thead><tbody>{table}</tbody></table></figure>')
+
+
+def _matrix(caption, header, rows):
+    """:::matrix Caption / a header line of columns / - Row | yes | partial | no | text: a table with glyphs that also reads as text."""
+    glyph = {"yes": ('<span class="hub-yes" aria-hidden="true">&#10003;</span><span class="sr-only">yes</span>'),
+             "partial": ('<span class="hub-partial" aria-hidden="true">&#9680;</span><span class="sr-only">partly</span>'),
+             "no": ('<span class="hub-no" aria-hidden="true">&#8211;</span><span class="sr-only">no</span>')}
+    head = "".join(f"<th>{_inline(h)}</th>" for h in header)
+    body = "".join("<tr>" + "".join(f"<{'th' if j == 0 else 'td'}>{glyph.get(c.lower(), None) or _inline(c)}</{'th' if j == 0 else 'td'}>"
+                                    for j, c in enumerate(cells)) + "</tr>" for cells in rows)
+    return (f'<figure class="hub-figure"><figcaption>{_inline(caption)}</figcaption><div class="hub-matrix" style="overflow-x:auto">'
+            f'<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div></figure>')
+
+
+def _faq(block, used, collect):
+    """:::faq with ### questions: sections with anchors, collected for FAQPage structured data."""
+    out, q, ans = [], None, []
+
+    def flush():
+        if q is not None:
+            html_a, _ = markdown("\n".join(ans))
+            text_a = " ".join(re.sub(r"<[^>]+>", "", html_a).split())
+            aid = _anchor(q, used)
+            out.append(f'<section class="hub-faq-item"><h3 id="{aid}">{_inline(q)}</h3>{html_a}</section>')
+            if collect is not None:
+                collect.setdefault("faq", []).append((re.sub(r"[`*_]", "", q), html_a, text_a))
+    for line in block:
+        m = re.match(r"^###\s+(.*)$", line)
+        if m:
+            flush()
+            q, ans = m.group(1).strip(), []
+        else:
+            ans.append(line)
+    flush()
+    return '<section class="hub-faq">' + "".join(out) + "</section>"
+
+
+def _cost(rows):
+    """:::cost with `- key | value | label` lines: the comparator's inputs and a worked example computed here, so the page is complete
+    without a script (hub.js recomputes the same figures as the reader changes the inputs)."""
+    vals, labels = {}, {}
+    for c in rows:
+        if len(c) >= 2:
+            vals[c[0]] = c[1]
+            if len(c) > 2:
+                labels[c[0]] = c[2]
+    n = {k: _num(vals.get(k, 0)) for k in ("seats", "alt_per_seat", "alt_setup", "alt_support", "sor_setup", "sor_care", "years", "ceiling")}
+    years = max(1, int(n["years"] or 5))
+    alt = n["seats"] * n["alt_per_seat"] * 12 * years + n["alt_setup"] + n["alt_support"] * years
+    sor = n["sor_setup"] + n["sor_care"] * years
+    cur = vals.get("currency", "€")
+    L = lambda k, d: esc(labels.get(k) or vals.get(k) or d)
+
+    def field(k, step="1"):
+        return (f'<label class="hub-field"><span>{L(k, k)}</span><input class="input" type="number" min="0" step="{step}" name="{k}" id="cost-{k}" '
+                f'value="{int(n[k]) if n[k] == int(n[k]) else n[k]}"></label>')
+    form = ('<form class="hub-cost" data-cost novalidate><fieldset><legend>' + L("legend_alt", "The alternative, priced per seat") + "</legend>"
+            + field("seats") + field("alt_per_seat") + field("alt_setup", "100") + field("alt_support", "100") + "</fieldset><fieldset><legend>"
+            + L("legend_sor", "SORlean: free software, paid work") + "</legend>" + field("sor_setup", "100") + field("sor_care", "100") + "</fieldset>"
+            + '<fieldset><legend>' + L("legend_horizon", "Horizon") + "</legend>" + field("years") + field("ceiling", "100") + "</fieldset>"
+            f'<div class="hub-cost-out"><p><span>{L("l_alt_total", "Alternative, total")}</span><output name="alt_total" for="cost-seats">{cur} {_money(alt)}</output></p>'
+            f'<p><span>{L("l_sor_total", "SORlean, total")}</span><output name="sor_total">{cur} {_money(sor)}</output></p>'
+            f'<p><span>{L("l_alt_year", "Alternative, per year")}</span><output name="alt_year">{cur} {_money(alt / years)}</output></p>'
+            f'<p><span>{L("l_sor_year", "SORlean, per year")}</span><output name="sor_year">{cur} {_money(sor / years)}</output></p>'
+            f'<p class="hub-cost-ceiling"><span>{L("l_ceiling_check", "Within the junior-employee ceiling")}</span><output name="ceiling_ok">'
+            f'{esc(vals.get("yes", "yes") if n["sor_care"] <= n["ceiling"] or not n["ceiling"] else vals.get("no", "no"))}</output></p></div></form>')
+    rows_html = (f'<tr><th>{L("l_software", "Software")}</th><td>{cur} {_money(n["seats"] * n["alt_per_seat"] * 12 * years)}</td><td>{cur} 0</td></tr>'
+                 f'<tr><th>{L("l_setup", "Implementation")}</th><td>{cur} {_money(n["alt_setup"])}</td><td>{cur} {_money(n["sor_setup"])}</td></tr>'
+                 f'<tr><th>{L("l_care", "Support, iterations and maintenance")}</th><td>{cur} {_money(n["alt_support"] * years)}</td><td>{cur} {_money(n["sor_care"] * years)}</td></tr>'
+                 f'<tr><th>{L("l_total", "Total")}</th><td><strong>{cur} {_money(alt)}</strong></td><td><strong>{cur} {_money(sor)}</strong></td></tr>')
+    example = (f'<figure class="hub-figure"><figcaption>{L("caption", f"A worked example over {years} years")}</figcaption><div style="overflow-x:auto"><table>'
+               f'<thead><tr><th></th><th>{L("h_alt", "Per-seat software")}</th><th>{L("h_sor", "SORlean")}</th></tr></thead><tbody>{rows_html}</tbody></table></div>'
+               + (f'<p class="hub-bar-note">{_inline(vals["note"])}</p>' if vals.get("note") else "") + "</figure>")
+    return example + form
+
+
+def _contact(rows, collect):
+    """:::contact with `- field | label` lines: the enquiry form, posted to /contact (a script enhances it, the plain post works too)."""
+    L = {c[0]: (c[1] if len(c) > 1 else c[0]) for c in rows}
+    lang = (collect or {}).get("lang", "en")
+    page = (collect or {}).get("path", "/contact")
+
+    def inp(name, kind="text", extra=""):
+        return (f'<label class="hub-field"><span>{esc(L.get(name, name))}</span><{"textarea" if kind == "textarea" else "input"} class="input" name="{name}" id="contact-{name}" '
+                f'{"" if kind == "textarea" else f"type={chr(34)}{kind}{chr(34)}"} {extra}>' + ("</textarea>" if kind == "textarea" else "") + "</label>")
+    return (f'<form class="hub-contact card" method="post" action="/contact" data-contact novalidate>'
+            f'<input type="hidden" name="page" value="{esc(page)}"><input type="hidden" name="lang" value="{esc(lang)}">'
+            f'<div class="sr-only" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>'
+            + inp("name", "text", 'required maxlength="200" autocomplete="name"') + inp("email", "email", 'required maxlength="254" autocomplete="email"')
+            + inp("company_name", "text", 'maxlength="200" autocomplete="organization"') + inp("seats", "number", 'min="1" max="500" inputmode="numeric"')
+            + inp("message", "textarea", 'required maxlength="5000" rows="5"')
+            + f'<p class="field-error" id="contact-error" hidden role="alert">{esc(L.get("error", "Something went wrong. Please try again, or write to us."))}</p>'
+            f'<p class="hub-sent" id="contact-sent" hidden role="status">{esc(L.get("sent", "Thank you. We will answer within two working days."))}</p>'
+            f'<button type="submit" class="btn btn-primary">{esc(L.get("submit", "Send"))}</button></form>')
+
+
+def markdown(md, collect=None):
+    """The docs Markdown as simple semantic HTML. Returns (html, title of the "# " heading). collect, when given, receives what
+    the hub needs beyond the HTML: the FAQ questions and answers ("faq"), and carries the page's "lang" and "path" to the blocks."""
     lines = md.replace("\r\n", "\n").split("\n")
     out, title, i, used = [], None, 0, set()
     while i < len(lines):
@@ -587,12 +926,31 @@ def markdown(md):
             out.append(f"<pre><code>{esc(chr(10).join(buf))}</code></pre>")
             continue
         m = re.match(r"^:::(\S+)(?:\s+(.*))?$", line)
-        if m:   # flow, steps, schema-map: their lines as a plain list
+        if m:   # flow, steps, schema-map: their lines as a plain list; the hub blocks draw themselves
             buf, i = [], i + 1
             while i < len(lines) and not re.match(r"^:::\s*$", lines[i]):
                 buf.append(lines[i])
                 i += 1
             i += 1
+            kind, caption = m.group(1), (m.group(2) or "").strip()
+            rows = [_cells(b) for b in buf if b.strip().startswith("- ")]
+            if kind == "bars":
+                out.append(_bars(caption, rows))
+                continue
+            if kind == "matrix":
+                body = [b.strip() for b in buf if b.strip()]
+                header = [c.strip() for c in body[0].lstrip("- ").split("|")] if body else []
+                out.append(_matrix(caption, header, [[c.strip() for c in b.lstrip("- ").split("|")] for b in body[1:]]))
+                continue
+            if kind == "faq":
+                out.append(_faq(buf, used, collect))
+                continue
+            if kind == "cost":
+                out.append(_cost(rows))
+                continue
+            if kind == "contact":
+                out.append(_contact(rows, collect))
+                continue
             items = []
             for b in buf:
                 b = b.strip()

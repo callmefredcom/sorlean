@@ -26,7 +26,7 @@ else
   if "$PY" tools/gen_stats.py "${DB}_stats" "$(grep -c 'NOTICE:  ok' "$LOG")"; then
     dropdb --if-exists "${DB}_stats"
     # the figures the repository quotes must be the measured ones: CI fails on this diff (.github/workflows/test.yml)
-    git diff --quiet -- README.md client/public/landing.html client/public/docs client/public/js/stats.js openapi 2>/dev/null \
+    git diff --quiet -- README.md client/public/landing.html client/public/docs client/public/hub client/public/js/stats.js client/public/capabilities.json openapi 2>/dev/null \
       || echo "== quoted figures or the contract changed: commit them with the change that moved them (python3 tools/contract_check.py first)"
   else FAILED="$FAILED stats"; fi
 fi

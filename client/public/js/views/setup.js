@@ -5,13 +5,14 @@ import { h, icon, logo, avatar, clear, fill, toast, modal, stepper } from "../ui
 import { applyTheme, currentTheme } from "../state.js";
 
 const SEATS_KEY = "sorlean.seats";   // the visitor's seats, kept for "switch seat" (sessionStorage, like the demo keys)
+// [code, label, text]: the code is what a link may carry (/app/setup?preset=wholesaler, from the hub's pages)
 const PRESETS = [
-  ["Sales-led agency", "We're a sales-led agency: account managers prospect, quote and invoice B2B clients, no stock."],
-  ["Wholesaler / trader", "We're a wholesaler: we buy goods from suppliers, keep them in a warehouse and sell to retailers."],
-  ["Manufacturer", "We manufacture products from components in our own workshop, with stock, suppliers and B2B customers."],
-  ["Shop with online store", "We run a shop with a till and an online store, selling the same catalogue to walk-in and web customers."],
-  ["Services & projects", "We're a services firm delivering projects and billing by the hour, with a small team and a few key clients."],
-  ["The full suite", "Everything: wholesale, manufacturing, a shop and web store, projects, HR, marketing and the full books."],
+  ["agency", "Sales-led agency", "We're a sales-led agency: account managers prospect, quote and invoice B2B clients, no stock."],
+  ["wholesaler", "Wholesaler / trader", "We're a wholesaler: we buy goods from suppliers, keep them in a warehouse and sell to retailers."],
+  ["manufacturer", "Manufacturer", "We manufacture products from components in our own workshop, with stock, suppliers and B2B customers."],
+  ["shop", "Shop with online store", "We run a shop with a till and an online store, selling the same catalogue to walk-in and web customers."],
+  ["services", "Services & projects", "We're a services firm delivering projects and billing by the hour, with a small team and a few key clients."],
+  ["full", "The full suite", "Everything: wholesale, manufacturing, a shop and web store, projects, HR, marketing and the full books."],
 ];
 const CURRENCIES = ["EUR", "GBP", "USD", "CHF"];
 const ROLE_TONE = { admin: "badge-violet", portal: "badge-amber", agent_readonly: "badge-blue", public: "badge-amber" };
@@ -128,7 +129,7 @@ export async function renderSetup(root, { onSignedIn }) {
     const go = h("button", { type: "submit", class: "btn btn-primary" }, icon("sparkles", "w-4 h-4"), "Propose a setup");
     const updateCount = () => { count.textContent = `${ta.value.length.toLocaleString()} / ${info.limits.description.toLocaleString()}`; };
     ta.addEventListener("input", updateCount); updateCount();
-    const pills = h("div", { class: "flex flex-wrap gap-1.5", role: "group", "aria-label": "Presets" }, PRESETS.map(([label, text]) =>
+    const pills = h("div", { class: "flex flex-wrap gap-1.5", role: "group", "aria-label": "Presets" }, PRESETS.map(([, label, text]) =>
       h("button", { type: "button", class: "btn btn-sm", onclick: () => {
         const v = ta.value.trim();
         ta.value = v ? v + (/[.!?]$/.test(v) ? " " : ". ") + text : text;
@@ -307,7 +308,13 @@ export async function renderSetup(root, { onSignedIn }) {
   }
 
   const stored = storedSeats();
-  if (stored?.users?.length && new URLSearchParams(location.search).get("seats") === "1") {
+  const q = new URLSearchParams(location.search);
+  if (stored?.users?.length && q.get("seats") === "1") {
     seats({ name: stored.company, users: stored.users, expires_hours: info.expires_hours });
-  } else describe();
+  } else {
+    // a link from the hub's pages prefills the description: ?preset=<code>&description=<the visitor's own words>
+    const preset = PRESETS.find(([code]) => code === q.get("preset"));
+    const extra = (q.get("description") || "").replace(/[\u0000-\u001f]/g, " ").trim();
+    describe([preset?.[2], extra].filter(Boolean).join(" ").slice(0, info.limits.description));
+  }
 }

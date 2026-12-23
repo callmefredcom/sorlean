@@ -583,6 +583,59 @@ class App:
         raise Problem(503, "signin_not_configured", "magic-link sign-in needs SORLEAN_BASE_URL",
                       "Set SORLEAN_BASE_URL to this deployment's public address, e.g. https://erp.example.com.")
 
+    def contact_submit(self, req):
+        """POST /contact: the hub's enquiry form, as JSON (the page's script) or as a form post (no script). The enquiry becomes a CRM
+        lead (web.enquiry_submit) and, with SORLEAN_CONTACT_TO set, a notification mail; the mail never changes the answer."""
+        ip = self.client_ip(req)
+        self.limit(req, "contact", ip)
+        ctype = req.environ.get("CONTENT_TYPE", "") or ""   # WSGI keeps the content type outside the HTTP_* headers
+        as_json = ctype.startswith("application/json") or "application/json" in req.headers.get("accept", "")
+        if ctype.startswith("application/json"):
+            data = req.json()
+            if not isinstance(data, dict):
+                raise Problem(400, "bad_request", "the body is a JSON object with name, email and message")
+        else:
+            if len(req.body) > 64 * 1024:
+                raise Problem(413, "payload_too_large", "the form is too large")
+            data = dict(parse_qsl(req.body.decode("utf-8", "replace"), keep_blank_values=True))
+        text = lambda k, n: (str(data.get(k) or "")).strip()[:n]
+        page = text("page", 200)
+        back = page if self.seo and self.seo.hub_family([p for p in page.split("/") if p]) else "/contact"
+        try:
+            if text("website", 100):   # the honeypot: a script filled a field people never see
+                row = {"received": True}
+            else:
+                seats = text("seats", 6)
+                seats_n = int(seats) if seats.isdigit() else None
+                site_id = int(os.environ.get("SORLEAN_SITE_ID", "1")) if os.environ.get("SORLEAN_STOREFRONT_HOST") else None
+                with self.pool.connection() as conn:
+                    row = conn.execute("select web.enquiry_submit(%s, %s, %s, %s, %s, %s, %s, %s)",
+                                       (text("name", 200), text("email", 254), text("message", 5000), text("company_name", 200) or None, seats_n,
+                                        page or None, text("lang", 5) or None, site_id)).fetchone()[0]
+                    conn.commit()
+                to = os.environ.get("SORLEAN_CONTACT_TO", "").strip()
+                if to:
+                    body = "".join(f"<p><b>{seo_mod.esc(k)}</b>: {seo_mod.esc(text(k, 5000)).replace(chr(10), '<br>')}</p>"
+                                   for k in ("name", "email", "company_name", "seats", "message", "page", "lang") if text(k, 5000))
+                    try:
+                        mailer_mod.send(to, f"Enquiry from {text('name', 80) or 'the website'}", body)
+                    except RuntimeError as e:   # logged server-side only: the enquiry is already a lead
+                        print(f"[contact] mail delivery failed: {e}", file=sys.stderr, flush=True)
+        except Problem as e:
+            if as_json:
+                raise
+            return 303, None, None, [("Location", f"{back}?error={e.code}"), ("Cache-Control", "no-store")]
+        except psycopg.Error as e:
+            p = problem_from_db(e)
+            if p is None:
+                raise
+            if as_json:
+                raise p
+            return 303, None, None, [("Location", f"{back}?error={p.code}"), ("Cache-Control", "no-store")]
+        if as_json:
+            return 200, row, "application/json", [("Cache-Control", "no-store")]
+        return 303, None, None, [("Location", f"{back}?sent=1"), ("Cache-Control", "no-store")]
+
     def signin_request(self, req):
         """POST /auth/signin {email}: mail a single-use sign-in link. The answer is the same 200
         whatever happens (unknown address, rate cap, provider down), so addresses cannot be probed."""
@@ -784,6 +837,17 @@ class App:
                     status, body, ctype, headers = self.html(self.seo.docs_missing(), req)
                     return (404 if status == 200 else status), body, ctype, headers
                 return self.html(page, req)
+            if self.client_dir and self.seo.hub_family(parts):
+                # the buyers' hub (/why, /guides/<slug>, /compare/<slug>, /for/<slug>, /cost, /contact, /for-companies and /fr, /nl): prerendered
+                page = self.seo.hub(parts)
+                if page is None:
+                    status, body, ctype, headers = self.html(self.seo.hub_missing(), req)
+                    return (404 if status == 200 else status), body, ctype, headers
+                q = dict(req.query)
+                if "sent" in q or "error" in q:   # a no-script contact post comes back here: show its outcome in the page as served
+                    shown = b'id="contact-sent" hidden' if "sent" in q else b'id="contact-error" hidden'
+                    page = page.replace(shown, shown[:-7], 1)
+                return self.html(page, req)
             if self.client_dir and parts in (["robots.txt"], ["sitemap.xml"], ["llms.txt"], ["llms-full.txt"]):
                 body = {"robots.txt": self.seo.robots, "sitemap.xml": self.seo.sitemap, "llms.txt": self.seo.llms, "llms-full.txt": self.seo.llms_full}[parts[0]]()
                 ctype = "application/xml" if parts[0] == "sitemap.xml" else "text/plain"
@@ -797,6 +861,8 @@ class App:
         if parts == ["prompt-builder", "built"] and req.method == "POST":
             return self.prompt_built(req)
 
+        if parts == ["contact"] and req.method == "POST":
+            return self.contact_submit(req)
         if parts == ["auth", "signin"] and req.method == "POST":
             return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":

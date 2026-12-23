@@ -212,8 +212,8 @@
   "Railway template (.railway/railway.ts)"
  ],
  "tests": {
-  "sql_assertions": 1824,
-  "api_checks": 195,
+  "sql_assertions": 1847,
+  "api_checks": 209,
   "suites": [
    "sql",
    "docs",

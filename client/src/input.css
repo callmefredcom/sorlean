@@ -90,6 +90,41 @@
   .docs-prerender th, .docs-prerender td { @apply px-3 py-2 text-left align-top border-b border-line; }
   .docs-prerender blockquote { @apply my-5 rounded-lg border border-line px-4 py-3; }
 
+  /* the buyers' hub (hub.html, server/seo.py): the same prose rules, a size up, plus its figures and forms */
+  .hub-prerender p, .hub-prerender li { @apply text-base leading-8; }
+  .hub-prerender > p:first-of-type { @apply text-lg leading-8 text-ink; }
+  .hub-prerender h2 { @apply text-2xl mt-12; }
+  .hub-figure { @apply my-8 rounded-xl border border-line bg-surface p-4 sm:p-5; }
+  .hub-figure figcaption { @apply text-sm font-semibold text-ink mb-3; }
+  .hub-figure table { @apply my-0 border-0; }
+  .hub-bar { @apply flex items-center gap-3 text-sm py-1; }
+  .hub-bar-label { @apply w-32 sm:w-44 shrink-0 text-ink-2 leading-5; }
+  .hub-bar-track { @apply flex-1 h-5 rounded bg-subtle overflow-hidden; }
+  .hub-bar-fill { @apply block h-5 rounded bg-accent; }
+  .hub-bar-value { @apply w-24 shrink-0 text-right tabular-nums text-ink; }
+  .hub-bar-note { @apply text-xs text-ink-3 leading-5 mt-1 mb-2 pl-0 sm:pl-[11.75rem]; }
+  .hub-matrix th:first-child { @apply text-left font-medium text-ink; }
+  .hub-matrix td { @apply text-center; }
+  .hub-yes { @apply text-emerald-600 dark:text-emerald-400 font-semibold; }
+  .hub-partial { @apply text-amber-600 dark:text-amber-400; }
+  .hub-no { @apply text-ink-3; }
+  .hub-field { @apply block; }
+  .hub-field > span { @apply block text-xs font-medium text-ink-2 mb-1; }
+  .hub-cost { @apply my-6 grid gap-5 sm:grid-cols-2 card p-5; }
+  .hub-cost fieldset { @apply grid gap-3 min-w-0; }
+  .hub-cost legend { @apply text-sm font-semibold text-ink mb-2; }
+  .hub-cost-out { @apply sm:col-span-2 grid gap-2 sm:grid-cols-2 border-t border-line pt-4; }
+  .hub-cost-out p { @apply my-0 flex items-baseline justify-between gap-3 text-sm; }
+  .hub-cost-out output { @apply font-semibold tabular-nums text-ink; }
+  .hub-cost-ceiling { @apply sm:col-span-2; }
+  .hub-contact { @apply my-6 grid gap-4 p-5; }
+  .hub-contact textarea.input { @apply h-auto py-2; }
+  .hub-sent { @apply text-sm text-emerald-700 dark:text-emerald-400 font-medium; }
+  .hub-faq-item { @apply border-t border-line pt-4 mt-4; }
+  .hub-faq-item h3 { @apply mt-0; }
+  .hub-faq-item p { @apply text-[15px] leading-7; }
+  .hub-prerender .text-balance { text-wrap: balance; }
+
   .btn { @apply inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-sm font-medium border border-line bg-surface text-ink shadow-sm transition-colors select-none whitespace-nowrap hover:bg-subtle disabled:opacity-50 disabled:pointer-events-none; }
   .btn-primary { @apply bg-accent text-accent-ink border-transparent hover:bg-accent/90; }
   .btn-danger { @apply bg-red-600 text-white border-transparent hover:bg-red-700; }

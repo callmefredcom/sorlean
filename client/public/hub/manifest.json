@@ -1,0 +1,1060 @@
+{
+  "families": [
+    {
+      "code": "companies",
+      "label": "For companies",
+      "url": "/for-companies",
+      "single": true,
+      "labels": {
+        "fr": "Pour les entreprises",
+        "nl": "Voor bedrijven"
+      }
+    },
+    {
+      "code": "why",
+      "label": "Why SORlean",
+      "url": "/why",
+      "single": true,
+      "labels": {
+        "fr": "Pourquoi SORlean",
+        "nl": "Waarom SORlean"
+      }
+    },
+    {
+      "code": "guides",
+      "label": "Guides",
+      "url": "/guides",
+      "intro": "Plain answers to the questions owners and managers ask before they change how the company is run: when spreadsheets stop working, what a system costs, whether to build or buy, who owns the data, what the e-invoicing mandate means.",
+      "labels": {
+        "fr": "Guides",
+        "nl": "Gidsen"
+      },
+      "intros": {
+        "fr": "Des réponses claires aux questions que se posent les dirigeants avant de changer la façon dont l'entreprise est gérée : quand les tableurs ne suffisent plus, ce que coûte un système, faire ou acheter, à qui appartiennent les données, ce que signifie l'obligation de facturation électronique.",
+        "nl": "Gewone antwoorden op de vragen die zaakvoerders stellen voor ze veranderen hoe het bedrijf gerund wordt: wanneer rekenbladen niet meer volstaan, wat een systeem kost, bouwen of kopen, wie de gegevens bezit, wat de verplichte e-facturatie betekent."
+      }
+    },
+    {
+      "code": "compare",
+      "label": "Compare",
+      "url": "/compare",
+      "intro": "SORlean next to the products and approaches a 20-to-50-person company considers, on documented facts: licence, pricing model, hosting, data access, customisation, who implements. Each page says when the other choice is the better one.",
+      "labels": {
+        "fr": "Comparer",
+        "nl": "Vergelijken"
+      },
+      "intros": {
+        "fr": "SORlean face aux produits et aux approches qu'une entreprise de 20 à 50 personnes envisage, sur des faits documentés : licence, modèle de prix, hébergement, accès aux données, personnalisation, qui implémente. Chaque page dit quand l'autre choix est le meilleur. Pages en anglais.",
+        "nl": "SORlean naast de producten en aanpakken die een bedrijf van 20 tot 50 mensen overweegt, op gedocumenteerde feiten: licentie, prijsmodel, hosting, toegang tot gegevens, maatwerk, wie implementeert. Elke pagina zegt wanneer de andere keuze de betere is. Pagina's in het Engels."
+      }
+    },
+    {
+      "code": "for",
+      "label": "For your business",
+      "url": "/for",
+      "intro": "What running on SORlean looks like for a business like yours, shown on the live demo: the day's work, what is covered today, what you would add, and the limits.",
+      "labels": {
+        "fr": "Pour votre activité",
+        "nl": "Voor uw bedrijf"
+      },
+      "intros": {
+        "fr": "À quoi ressemble le travail sur SORlean pour une entreprise comme la vôtre, montré sur la démo en direct : la journée, ce qui est couvert aujourd'hui, ce que vous ajouteriez et les limites.",
+        "nl": "Hoe werken op SORlean eruitziet voor een bedrijf als het uwe, getoond op de live demo: het werk van de dag, wat vandaag gedekt is, wat u zou toevoegen en de beperkingen."
+      }
+    },
+    {
+      "code": "cost",
+      "label": "What it costs",
+      "url": "/cost",
+      "single": true,
+      "labels": {
+        "fr": "Ce que ça coûte",
+        "nl": "Wat het kost"
+      }
+    },
+    {
+      "code": "contact",
+      "label": "Talk to us",
+      "url": "/contact",
+      "single": true,
+      "labels": {
+        "fr": "Parlez-nous",
+        "nl": "Praat met ons"
+      }
+    }
+  ],
+  "languages": [
+    "en",
+    "fr",
+    "nl"
+  ],
+  "strings": {
+    "en": {
+      "menu": "For companies",
+      "crumb_root": "For companies",
+      "cta_title": "See it for yourself",
+      "cta_text": "The demo is a real company with a year of history. Nothing you try can break it.",
+      "cta_try": "Try it as nine users",
+      "cta_setup": "Set up your company",
+      "cta_talk": "Talk to the implementer"
+    },
+    "fr": {
+      "menu": "Pour les entreprises",
+      "crumb_root": "Pour les entreprises",
+      "cta_title": "Voyez par vous-même",
+      "cta_text": "La démo est une vraie société avec un an d'historique. Rien de ce que vous essayez ne peut la casser.",
+      "cta_try": "Essayez avec neuf utilisateurs",
+      "cta_setup": "Créez votre société",
+      "cta_talk": "Parlez à l'intégrateur"
+    },
+    "nl": {
+      "menu": "Voor bedrijven",
+      "crumb_root": "Voor bedrijven",
+      "cta_title": "Zie het zelf",
+      "cta_text": "De demo is een echt bedrijf met een jaar geschiedenis. Niets wat u probeert kan het breken.",
+      "cta_try": "Probeer het als negen gebruikers",
+      "cta_setup": "Maak uw bedrijf aan",
+      "cta_talk": "Praat met de implementatiepartner"
+    }
+  },
+  "pages": [
+    {
+      "slug": "for-companies",
+      "path": "en/for-companies.md",
+      "section": "companies",
+      "lang": "en",
+      "title": "SORlean for companies of 20 to 50 people",
+      "summary": "Why a system of record you own, what it costs, how it compares, and what it looks like for a business like yours.",
+      "keywords": [
+        "business management software",
+        "small business",
+        "system of record",
+        "SME",
+        "ERP alternative"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "why",
+      "path": "en/why.md",
+      "section": "why",
+      "lang": "en",
+      "title": "Own your system of record",
+      "summary": "Why a 20-to-50-person company should build on a system of record it owns, in plain words, with five claims you can check in the demo.",
+      "keywords": [
+        "why sorlean",
+        "own your business data",
+        "system of record",
+        "software for small business",
+        "run my business in one place"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "cost",
+      "path": "en/cost.md",
+      "section": "cost",
+      "lang": "en",
+      "title": "What SORlean costs",
+      "summary": "The software is free, with no seats and no subscription. You pay for implementation, iterations and maintenance, scoped to your business and capped at the cost of a junior employee.",
+      "keywords": [
+        "erp cost small business",
+        "software cost per user",
+        "total cost of ownership",
+        "free ERP",
+        "implementation cost"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "contact",
+      "path": "en/contact.md",
+      "section": "contact",
+      "lang": "en",
+      "title": "Talk to the implementer",
+      "summary": "ADSYME builds and runs SORlean implementations. Tell us what you run today and what hurts; we answer within two working days.",
+      "keywords": [
+        "contact",
+        "implementer",
+        "ADSYME",
+        "ERP implementation Belgium"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "for-companies",
+      "path": "fr/for-companies.md",
+      "section": "companies",
+      "lang": "fr",
+      "translation_of": "for-companies",
+      "title": "SORlean pour les PME de 20 à 50 personnes",
+      "summary": "Pourquoi un système de référence qui vous appartient, ce qu'il coûte, comment il se compare, et à quoi il ressemble pour une entreprise comme la vôtre.",
+      "keywords": [
+        "logiciel de gestion PME",
+        "logiciel de gestion d'entreprise Belgique",
+        "alternative ERP PME",
+        "système de référence entreprise",
+        "gestion commerciale et comptabilité PME",
+        "remplacer Excel gestion entreprise"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "why",
+      "path": "fr/why.md",
+      "section": "why",
+      "lang": "fr",
+      "translation_of": "why",
+      "title": "Possédez votre système de référence",
+      "summary": "Pourquoi une PME de 20 à 50 personnes devrait bâtir sur un système de référence qui lui appartient, en mots simples, avec cinq affirmations à vérifier dans la d",
+      "keywords": [
+        "pourquoi SORlean",
+        "posséder ses données d'entreprise",
+        "système de référence PME",
+        "logiciel de gestion sans abonnement",
+        "ERP open source PME Belgique",
+        "gérer son entreprise au même endroit"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "cost",
+      "path": "fr/cost.md",
+      "section": "cost",
+      "lang": "fr",
+      "translation_of": "cost",
+      "title": "Ce que coûte SORlean",
+      "summary": "Le logiciel est gratuit, sans licence par utilisateur ni abonnement. Vous payez la mise en place, les itérations et la maintenance, plafonnées au coût d'un empl",
+      "keywords": [
+        "prix ERP PME",
+        "coût logiciel de gestion par utilisateur",
+        "coût total de possession ERP",
+        "ERP gratuit",
+        "coût de mise en place ERP Belgique",
+        "budget logiciel de gestion PME"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "contact",
+      "path": "fr/contact.md",
+      "section": "contact",
+      "lang": "fr",
+      "translation_of": "contact",
+      "title": "Parler à l'intégrateur",
+      "summary": "ADSYME construit et fait tourner les mises en place de SORlean. Dites-nous sur quoi vous tournez aujourd'hui et ce qui coince ; réponse sous deux jours ouvrable",
+      "keywords": [
+        "contact SORlean",
+        "intégrateur ERP Belgique",
+        "ADSYME",
+        "mise en place ERP PME",
+        "intégrateur logiciel de gestion Wallonie Bruxelles"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "for-companies",
+      "path": "nl/for-companies.md",
+      "section": "companies",
+      "lang": "nl",
+      "translation_of": "for-companies",
+      "title": "SORlean voor bedrijven van 20 tot 50 mensen",
+      "summary": "Waarom een bedrijfssysteem dat van u is, wat het kost, hoe het zich verhoudt tot de alternatieven, en hoe het eruitziet voor een zaak als de uwe.",
+      "keywords": [
+        "bedrijfssoftware kmo",
+        "erp voor kmo",
+        "alternatief voor erp",
+        "bedrijfsbeheer software",
+        "boekhouding en voorraad in één systeem",
+        "software voor kmo België"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "why",
+      "path": "nl/why.md",
+      "section": "why",
+      "lang": "nl",
+      "translation_of": "why",
+      "title": "Wees eigenaar van het systeem waarop uw bedrijf draait",
+      "summary": "Waarom een bedrijf van 20 tot 50 mensen beter bouwt op een bedrijfssysteem dat het zelf bezit, in gewone woorden, met vijf beweringen die u in de demo nagaat.",
+      "keywords": [
+        "waarom sorlean",
+        "eigenaar van uw bedrijfsgegevens",
+        "open source erp kmo",
+        "software zonder licentie per gebruiker",
+        "heel mijn bedrijf in één systeem",
+        "erp zonder abonnement"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "cost",
+      "path": "nl/cost.md",
+      "section": "cost",
+      "lang": "nl",
+      "translation_of": "cost",
+      "title": "Wat SORlean kost",
+      "summary": "Gratis software, geen licenties per gebruiker, geen abonnement. U betaalt implementatie, iteraties en onderhoud, begrensd op de kost van een junior medewerker.",
+      "keywords": [
+        "kostprijs erp kmo",
+        "wat kost een erp",
+        "prijs software per gebruiker",
+        "gratis erp",
+        "implementatiekost erp",
+        "totale kost bedrijfssoftware",
+        "erp kosten België"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "contact",
+      "path": "nl/contact.md",
+      "section": "contact",
+      "lang": "nl",
+      "translation_of": "contact",
+      "title": "Praat met de implementator",
+      "summary": "ADSYME bouwt en draait SORlean-implementaties. Vertel ons waarop u vandaag draait en waar het wringt; we antwoorden binnen twee werkdagen.",
+      "keywords": [
+        "contact",
+        "implementator",
+        "ADSYME",
+        "erp implementatie België",
+        "erp partner Vlaanderen"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "how-to-run-a-company-in-one-system",
+      "path": "en/guides/how-to-run-a-company-in-one-system.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "How to run a 20-to-50-person company in one system",
+      "summary": "The eight things one system must cover, why they belong together, the signs you have outgrown separate tools, and how to see it on the demo.",
+      "keywords": [
+        "run a business in one system",
+        "all-in-one business software",
+        "small business ERP",
+        "outgrown spreadsheets",
+        "orders stock invoicing",
+        "one system of record",
+        "SME software Belgium"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "leaving-spreadsheets",
+      "path": "en/guides/leaving-spreadsheets.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "Leaving spreadsheets without losing what works",
+      "summary": "Seven signs a sheet has become a liability, what each common sheet becomes, a migration path that keeps the sheets as imports, and what you give up.",
+      "keywords": [
+        "replace spreadsheets",
+        "excel to ERP",
+        "stock spreadsheet",
+        "order book spreadsheet",
+        "migrate from excel",
+        "small business system",
+        "spreadsheet migration"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "what-an-erp-costs-for-20-to-50-people",
+      "path": "en/guides/what-an-erp-costs-for-20-to-50-people.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "What a business system costs for 20 to 50 people",
+      "summary": "The four cost posts, the market ranges with sources, how SORlean's costs are structured, and a five-year example for 25 people.",
+      "keywords": [
+        "ERP cost",
+        "ERP price per user",
+        "total cost of ownership",
+        "ERP implementation cost",
+        "business software cost SME",
+        "ERP cost Belgium",
+        "five-year TCO"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "build-or-buy",
+      "path": "en/guides/build-or-buy.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "Build, buy, or start from an open foundation",
+      "summary": "Off the shelf, custom build and open foundation side by side on eight questions, when each is right, and what starting from a foundation means.",
+      "keywords": [
+        "build vs buy software",
+        "custom ERP vs off the shelf",
+        "open source ERP foundation",
+        "bespoke business system",
+        "ERP alternative",
+        "build or buy decision"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "who-owns-your-data",
+      "path": "en/guides/who-owns-your-data.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "Who owns your business data, and what happens when you leave",
+      "summary": "The exit from a hosted suite, a SaaS accounting tool and a self-run system, export versus database copy, and five questions to ask any vendor.",
+      "keywords": [
+        "data ownership",
+        "ERP exit",
+        "vendor lock-in",
+        "data export",
+        "database dump",
+        "audit log",
+        "leaving a SaaS",
+        "own your business data"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "peppol-e-invoicing-belgium",
+      "path": "en/guides/peppol-e-invoicing-belgium.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "Peppol and e-invoicing in Belgium: what a small company must do",
+      "summary": "The Belgian B2B e-invoicing obligation since 1 January 2026, what an access point is, the 120% deduction, what SORlean produces, and what to ask a vendor.",
+      "keywords": [
+        "Peppol Belgium",
+        "e-invoicing Belgium 2026",
+        "structured electronic invoice",
+        "Peppol access point",
+        "120% deduction e-invoicing",
+        "Peppol BIS 3",
+        "Factur-X"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "ai-in-the-back-office",
+      "path": "en/guides/ai-in-the-back-office.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "What AI can safely do in a small company's back office",
+      "summary": "What AI can read, draft, propose and answer, what stays with people, why rules in the database make it safe, and what to see on the demo.",
+      "keywords": [
+        "AI back office",
+        "AI agents small business",
+        "AI accounting safety",
+        "AI assistant ERP",
+        "digital employee",
+        "AI invoice extraction",
+        "AI permissions"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "choosing-an-implementer",
+      "path": "en/guides/choosing-an-implementer.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "Choosing an implementer for your business system",
+      "summary": "The questions to ask, the red flags, why a change of partner is a handover on SORlean, and what ADSYME commits to.",
+      "keywords": [
+        "choose ERP implementer",
+        "ERP integrator questions",
+        "implementation partner",
+        "ERP consultant red flags",
+        "fixed scope vs hourly",
+        "ERP handover",
+        "ADSYME"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "wholesale-distribution",
+      "path": "en/for/wholesale-distribution.md",
+      "section": "for",
+      "lang": "en",
+      "title": "SORlean for wholesalers and distributors",
+      "summary": "A day on the demo for a wholesaler: quotation to cash, purchasing and receipts, stock and reordering, deliveries, the bank and the books of three companies.",
+      "keywords": [
+        "wholesale ERP",
+        "distribution software",
+        "stock management small business",
+        "order to cash",
+        "bank reconciliation",
+        "multi-company accounting",
+        "wholesaler Belgium"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "professional-services",
+      "path": "en/for/professional-services.md",
+      "section": "for",
+      "lang": "en",
+      "title": "SORlean for consultancies, agencies and engineering firms",
+      "summary": "A day on the demo for a services firm: leads and quotations, projects and milestones, timesheets, invoicing from time, expenses and the books. No payroll.",
+      "keywords": [
+        "consultancy software",
+        "agency management",
+        "project invoicing",
+        "timesheets",
+        "professional services automation",
+        "engineering firm ERP",
+        "expenses approval"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "services"
+      }
+    },
+    {
+      "slug": "light-manufacturing",
+      "path": "en/for/light-manufacturing.md",
+      "section": "for",
+      "lang": "en",
+      "title": "SORlean for small manufacturers",
+      "summary": "A day on the demo for a maker: bills of materials, production and work orders, the plant floor with downtime and OEE, components, stock and selling the output.",
+      "keywords": [
+        "small manufacturer ERP",
+        "bill of materials",
+        "production orders",
+        "plant floor",
+        "OEE",
+        "assemble to order",
+        "make to stock",
+        "component purchasing"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "manufacturer"
+      }
+    },
+    {
+      "slug": "retail-with-online-shop",
+      "path": "en/for/retail-with-online-shop.md",
+      "section": "for",
+      "lang": "en",
+      "title": "SORlean for shops with a till and a web store",
+      "summary": "A day on the demo for a shop: the till with sessions and refunds, the storefront with cart and checkout, one stock for both, customers and the books.",
+      "keywords": [
+        "point of sale",
+        "retail software",
+        "online shop",
+        "till and web store",
+        "one stock two channels",
+        "headless storefront",
+        "shop Belgium"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "shop"
+      }
+    },
+    {
+      "slug": "odoo",
+      "path": "en/compare/odoo.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "SORlean and Odoo",
+      "summary": "Odoo's editions, per-user plans and hosting next to SORlean's free, self-hosted system of record, on facts from odoo.com, with when each is the better choice.",
+      "keywords": [
+        "odoo alternative",
+        "odoo pricing per user",
+        "odoo community vs enterprise",
+        "open source ERP Belgium",
+        "odoo vs sorlean",
+        "ERP for small business"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "erpnext",
+      "path": "en/compare/erpnext.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "SORlean and ERPNext",
+      "summary": "Two open-source systems compared: ERPNext under GPL v3 with Frappe Cloud hosting, SORlean under MIT with rules in PostgreSQL, and when each one fits.",
+      "keywords": [
+        "erpnext alternative",
+        "erpnext vs sorlean",
+        "open source ERP",
+        "GPL vs MIT ERP",
+        "frappe cloud pricing",
+        "self-hosted ERP"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "dynamics-365-business-central",
+      "path": "en/compare/dynamics-365-business-central.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "SORlean and Microsoft Dynamics 365 Business Central",
+      "summary": "Business Central's per-user licences, partner channel and cloud or on-premises deployment next to SORlean, on facts from microsoft.com, with the limits of both.",
+      "keywords": [
+        "business central alternative",
+        "dynamics 365 business central pricing",
+        "business central essentials premium",
+        "ERP small business Belgium",
+        "business central vs sorlean",
+        "open source alternative to business central"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "manufacturer"
+      }
+    },
+    {
+      "slug": "exact-online",
+      "path": "en/compare/exact-online.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "SORlean and Exact Online",
+      "summary": "Exact Online's accounting and trade tiers for Belgium, with user and volume limits, next to SORlean's single system of record for books, orders and stock.",
+      "keywords": [
+        "exact online alternative",
+        "exact online prijzen",
+        "exact online handel",
+        "exact online vs sorlean",
+        "boekhouding en voorraad in een systeem",
+        "ERP Belgium SME"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "teamleader",
+      "path": "en/compare/teamleader.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "SORlean and Teamleader Focus",
+      "summary": "Teamleader Focus's packages, Boosters and accounting connector next to SORlean's back office with books, stock and projects in one database, and when each fits.",
+      "keywords": [
+        "teamleader alternative",
+        "teamleader focus pricing",
+        "teamleader vs sorlean",
+        "CRM quotes invoicing Belgium",
+        "agency software Belgium",
+        "teamleader boosters"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "agency"
+      }
+    },
+    {
+      "slug": "accounting-software-plus-add-ons",
+      "path": "en/compare/accounting-software-plus-add-ons.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "SORlean and an accounting tool with add-ons",
+      "summary": "What a cloud accounting tool plus stock, CRM and project apps gives you, what it costs in reconciliation and integrations, and where the rules end up.",
+      "keywords": [
+        "accounting software with add-ons",
+        "xero quickbooks alternative small business",
+        "yuki billit alternative",
+        "one system for accounting and stock",
+        "integration costs small business",
+        "system of record vs apps"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "shop"
+      }
+    },
+    {
+      "slug": "custom-software",
+      "path": "en/compare/custom-software.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "SORlean and custom software",
+      "summary": "Building your own system with an agency or in-house developer, against building on SORlean: what you get, what you rebuild, and who maintains it later.",
+      "keywords": [
+        "custom software vs ERP",
+        "build or buy business system",
+        "bespoke ERP agency",
+        "in-house developer business system",
+        "custom build vs sorlean",
+        "open source foundation for custom software"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "how-to-run-a-company-in-one-system",
+      "path": "fr/guides/how-to-run-a-company-in-one-system.md",
+      "section": "guides",
+      "lang": "fr",
+      "translation_of": "how-to-run-a-company-in-one-system",
+      "title": "Gérer une entreprise de 20 à 50 personnes dans un seul système",
+      "summary": "Les huit choses qu'un seul système doit couvrir, pourquoi elles vont ensemble, les signes que vos outils séparés ne suivent plus, et comment le voir en démo.",
+      "keywords": [
+        "gérer son entreprise dans un seul système",
+        "logiciel de gestion tout-en-un",
+        "ERP PME",
+        "tableurs dépassés",
+        "commandes stock facturation",
+        "système de référence unique",
+        "logiciel PME Belgique"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "leaving-spreadsheets",
+      "path": "fr/guides/leaving-spreadsheets.md",
+      "section": "guides",
+      "lang": "fr",
+      "translation_of": "leaving-spreadsheets",
+      "title": "Quitter les tableurs sans perdre ce qui marche",
+      "summary": "Sept signes qu'un tableur est devenu un risque, ce que devient chaque feuille, une migration qui garde les tableurs comme imports, et ce que vous abandonnez.",
+      "keywords": [
+        "remplacer les tableurs",
+        "passer d'Excel à un ERP",
+        "tableur de stock",
+        "carnet de commandes Excel",
+        "migrer depuis Excel",
+        "logiciel de gestion PME",
+        "migration tableur"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "what-an-erp-costs-for-20-to-50-people",
+      "path": "fr/guides/what-an-erp-costs-for-20-to-50-people.md",
+      "section": "guides",
+      "lang": "fr",
+      "translation_of": "what-an-erp-costs-for-20-to-50-people",
+      "title": "Ce que coûte un système de gestion pour 20 à 50 personnes",
+      "summary": "Les quatre postes de coût, les fourchettes du marché avec leurs sources, la structure des coûts de SORlean, et un exemple sur cinq ans pour 25 personnes.",
+      "keywords": [
+        "coût d'un ERP",
+        "prix ERP par utilisateur",
+        "coût total de possession",
+        "coût d'implémentation ERP",
+        "coût logiciel de gestion PME",
+        "prix ERP Belgique",
+        "TCO cinq ans"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "build-or-buy",
+      "path": "fr/guides/build-or-buy.md",
+      "section": "guides",
+      "lang": "fr",
+      "translation_of": "build-or-buy",
+      "title": "Faire, acheter, ou partir d'un socle ouvert",
+      "summary": "Sur étagère, sur mesure et socle ouvert côte à côte sur huit questions, quand chacun est le bon choix, et ce que partir d'un socle veut dire.",
+      "keywords": [
+        "faire ou acheter un logiciel",
+        "ERP sur mesure ou sur étagère",
+        "socle ERP open source",
+        "système de gestion sur mesure",
+        "alternative ERP",
+        "décision make or buy"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "who-owns-your-data",
+      "path": "fr/guides/who-owns-your-data.md",
+      "section": "guides",
+      "lang": "fr",
+      "translation_of": "who-owns-your-data",
+      "title": "À qui appartiennent vos données d'entreprise, et que se passe-t-il quand vous partez",
+      "summary": "Sortir d'une suite hébergée, d'un outil comptable SaaS ou d'un système que vous exploitez, export contre copie de base, et cinq questions à poser à l'éditeur.",
+      "keywords": [
+        "propriété des données",
+        "sortir d'un ERP",
+        "dépendance à l'éditeur",
+        "export des données",
+        "copie de la base de données",
+        "journal d'audit",
+        "quitter un SaaS",
+        "posséder ses données d'entreprise"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "peppol-e-invoicing-belgium",
+      "path": "fr/guides/peppol-e-invoicing-belgium.md",
+      "section": "guides",
+      "lang": "fr",
+      "translation_of": "peppol-e-invoicing-belgium",
+      "title": "Peppol et facturation électronique en Belgique : ce qu'une petite entreprise doit faire",
+      "summary": "L'obligation belge de facturation électronique B2B depuis 2026, le point d'accès, la déduction de 120 %, ce que SORlean produit, et quoi demander à un éditeur.",
+      "keywords": [
+        "Peppol Belgique",
+        "facturation électronique Belgique 2026",
+        "facture électronique structurée",
+        "point d'accès Peppol",
+        "déduction 120 % facturation électronique",
+        "Peppol BIS 3",
+        "Factur-X"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "how-to-run-a-company-in-one-system",
+      "path": "nl/guides/how-to-run-a-company-in-one-system.md",
+      "section": "guides",
+      "lang": "nl",
+      "translation_of": "how-to-run-a-company-in-one-system",
+      "title": "Hoe u een bedrijf van 20 tot 50 mensen in één systeem runt",
+      "summary": "De acht dingen die één systeem moet dekken, waarom ze bij elkaar horen, de tekenen dat u uw losse tools ontgroeid bent, en hoe u het in de demo ziet.",
+      "keywords": [
+        "heel mijn bedrijf in één systeem",
+        "alles-in-één bedrijfssoftware",
+        "erp voor kmo",
+        "rekenbladen ontgroeid",
+        "bestellingen voorraad facturatie",
+        "één bedrijfssysteem",
+        "bedrijfssoftware kmo België"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "leaving-spreadsheets",
+      "path": "nl/guides/leaving-spreadsheets.md",
+      "section": "guides",
+      "lang": "nl",
+      "translation_of": "leaving-spreadsheets",
+      "title": "Rekenbladen achterlaten zonder te verliezen wat werkt",
+      "summary": "Zeven tekenen dat een rekenblad een risico geworden is, wat elk blad wordt, een migratiepad dat de bladen als import gebruikt, en wat u opgeeft.",
+      "keywords": [
+        "rekenbladen vervangen",
+        "van excel naar erp",
+        "voorraad in excel",
+        "bestellingen in excel bijhouden",
+        "excel vervangen door software",
+        "bedrijfssysteem kmo",
+        "migratie van excel"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "what-an-erp-costs-for-20-to-50-people",
+      "path": "nl/guides/what-an-erp-costs-for-20-to-50-people.md",
+      "section": "guides",
+      "lang": "nl",
+      "translation_of": "what-an-erp-costs-for-20-to-50-people",
+      "title": "Wat een bedrijfssysteem kost voor 20 tot 50 mensen",
+      "summary": "De vier kostenposten, de marktvorken met hun bronnen, hoe de kosten van SORlean opgebouwd zijn, en een voorbeeld over vijf jaar voor 25 mensen.",
+      "keywords": [
+        "wat kost een erp",
+        "erp prijs per gebruiker",
+        "totale kost erp",
+        "implementatiekost erp",
+        "kostprijs bedrijfssoftware kmo",
+        "erp kosten België",
+        "erp kost over vijf jaar"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "build-or-buy",
+      "path": "nl/guides/build-or-buy.md",
+      "section": "guides",
+      "lang": "nl",
+      "translation_of": "build-or-buy",
+      "title": "Bouwen, kopen, of vertrekken van een open fundament",
+      "summary": "Van de plank, maatwerk en open fundament naast elkaar op acht vragen, wanneer elk juist is, en wat vertrekken van een fundament concreet betekent.",
+      "keywords": [
+        "software bouwen of kopen",
+        "maatwerk of standaardpakket",
+        "open source erp basis",
+        "erp op maat kmo",
+        "alternatief voor erp",
+        "zelf bouwen of kopen beslissing"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "who-owns-your-data",
+      "path": "nl/guides/who-owns-your-data.md",
+      "section": "guides",
+      "lang": "nl",
+      "translation_of": "who-owns-your-data",
+      "title": "Wie uw bedrijfsgegevens bezit, en wat er gebeurt als u vertrekt",
+      "summary": "Het vertrek uit een gehost pakket, een online boekhoudpakket en een zelf gedraaid systeem, export tegenover databankkopie, en vijf vragen voor elke leverancier.",
+      "keywords": [
+        "eigenaar van bedrijfsgegevens",
+        "erp verlaten",
+        "vendor lock-in vermijden",
+        "gegevens exporteren erp",
+        "databank kopie",
+        "auditspoor",
+        "saas opzeggen gegevens",
+        "eigen bedrijfsdata"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "peppol-e-invoicing-belgium",
+      "path": "nl/guides/peppol-e-invoicing-belgium.md",
+      "section": "guides",
+      "lang": "nl",
+      "translation_of": "peppol-e-invoicing-belgium",
+      "title": "Peppol en e-facturatie in België: wat een kmo moet doen",
+      "summary": "De Belgische e-facturatieplicht sinds 1 januari 2026, wat een toegangspunt is, de aftrek van 120 procent, wat SORlean aanmaakt en wat u een leverancier vraagt.",
+      "keywords": [
+        "peppol België",
+        "e-facturatie verplicht 2026",
+        "gestructureerde elektronische factuur",
+        "peppol toegangspunt",
+        "aftrek 120 procent e-facturatie",
+        "peppol bis 3",
+        "elektronisch factureren kmo"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "wholesale-distribution",
+      "path": "fr/for/wholesale-distribution.md",
+      "section": "for",
+      "lang": "fr",
+      "translation_of": "wholesale-distribution",
+      "title": "SORlean pour les grossistes et les distributeurs",
+      "summary": "Une journée sur la démo pour un grossiste : devis, achats et réceptions, stock et réapprovisionnement, livraisons, banque et comptabilité de trois sociétés.",
+      "keywords": [
+        "ERP grossiste",
+        "logiciel de gestion de stock PME",
+        "logiciel distribution Belgique",
+        "gestion des commandes et livraisons",
+        "rapprochement bancaire CODA",
+        "comptabilité multi-sociétés",
+        "ERP pour grossiste Belgique"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "professional-services",
+      "path": "fr/for/professional-services.md",
+      "section": "for",
+      "lang": "fr",
+      "translation_of": "professional-services",
+      "title": "SORlean pour les bureaux de conseil, les agences et les bureaux d'études",
+      "summary": "Une journée sur la démo pour une société de services : devis, projets et jalons, feuilles de temps, facturation du temps, notes de frais et comptes. Sans paie.",
+      "keywords": [
+        "logiciel bureau de conseil",
+        "gestion de projet et facturation",
+        "feuilles de temps et facturation",
+        "logiciel pour agence",
+        "ERP bureau d'études",
+        "approbation des notes de frais",
+        "facturation au temps passé"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "services"
+      }
+    },
+    {
+      "slug": "wholesale-distribution",
+      "path": "nl/for/wholesale-distribution.md",
+      "section": "for",
+      "lang": "nl",
+      "translation_of": "wholesale-distribution",
+      "title": "SORlean voor groothandels en verdelers",
+      "summary": "Een dag op de demo voor een groothandel: offerte tot betaling, aankoop, voorraad en herbevoorrading, leveringen, de bank en de boeken van drie vennootschappen.",
+      "keywords": [
+        "erp groothandel",
+        "software voor groothandel",
+        "voorraadbeheer kmo",
+        "van offerte tot factuur",
+        "bank afpunten software",
+        "boekhouding meerdere vennootschappen",
+        "groothandel België",
+        "verdeler software"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "professional-services",
+      "path": "nl/for/professional-services.md",
+      "section": "for",
+      "lang": "nl",
+      "translation_of": "professional-services",
+      "title": "SORlean voor adviesbureaus, creatieve bureaus en studiebureaus",
+      "summary": "Een dag op de demo voor een dienstverlener: leads, offertes, projecten en mijlpalen, timesheets, onkosten en de boeken. Geen loonadministratie.",
+      "keywords": [
+        "software adviesbureau",
+        "projectbeheer en facturatie",
+        "timesheets kmo",
+        "facturatie op basis van uren",
+        "software studiebureau",
+        "onkostennota's goedkeuren",
+        "erp dienstenbedrijf",
+        "software creatief bureau"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "services"
+      }
+    }
+  ]
+}

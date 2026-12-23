@@ -58,6 +58,7 @@ Variables the file leaves alone are yours to set in the dashboard:
 - **AI providers:** `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `HF_API_KEY`, `HF_VISION_MODEL`. See [Run and configure the demo](/docs/demo#environment-variables).
 - **Bank feeds:** `ENABLEBANKING_*`. See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
 - **Tuning:** `SORLEAN_RATE_*`, `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `SORLEAN_THREADS` (default 8), `SORLEAN_POOL_SIZE`, `SORLEAN_JOBS_EVERY` (seconds between scheduled-job runs, default 600, `0` turns them off), `SORLEAN_WORKER_EVERY` (seconds between webhook and e-mail rounds, default 5, `0` turns the worker off). See [Run it in production](/docs/operations).
+- **The contact form:** `SORLEAN_CONTACT_TO`, the address that receives each enquiry sent from the buyers' pages (`/contact`); the enquiry is also a CRM lead of the storefront's company (`SORLEAN_SITE_ID`) or a shared lead without one. Without the variable the lead is still created. `SORLEAN_RATE_CONTACT` (default `5/3600`) caps enquiries per address.
 - **Upgrades:** a start applies pending migrations. `SORLEAN_AUTO_MIGRATE=0` makes it refuse to start instead, for upgrades by hand after a backup. See [Upgrade safely](/docs/upgrades).
 - **Storefront:** `SORLEAN_STOREFRONT_HOST` and `SORLEAN_SITE_ID`, in [A public demo](#a-public-demo) below; the same two variables serve your own shop.
 - **Demo:** `SORLEAN_SEED_DEMO`, `SORLEAN_PUBLIC_DEMO` and `SORLEAN_RATE_AI_DAILY`, below.

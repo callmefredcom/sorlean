@@ -177,6 +177,9 @@ PLACES = [
     ("client/public/docs/demo.md", "over HTTP as AI agents ({api_checks} checks)"),
     ("client/public/docs/localisation.md", "That gives {countries} countries, {currencies} currencies and {languages} languages."),
     ("client/public/docs/choosing.md", "a PostgreSQL schema of {tables} tables across {domains} domains"),
+    ("client/public/hub/en/why.md", "{tables} tables and {actions} business actions cover"),
+    ("client/public/hub/fr/why.md", "{tables} tables et {actions} actions métier couvrent"),
+    ("client/public/hub/nl/why.md", "{tables} tabellen en {actions} bedrijfsacties dekken"),
     ("client/public/docs/manifesto.md", "about {gateway_lines} lines of generic Python"),
     ("client/public/docs/manifesto.md", "The result is {operations} operations over {tables} tables, {views} views and {actions} actions"),
 ]

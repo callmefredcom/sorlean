@@ -607,12 +607,20 @@ def get_bytes(key, path):
         return e.code, e.read(), e.headers
 
 
-def raw(base, method, path, body=None, key=None, host=None, headers=None):
-    """A request outside the contract check (storefront pages, public-demo refusals): (status, body text, headers)."""
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **kw):
+        return None
+
+
+def raw(base, method, path, body=None, key=None, host=None, headers=None, follow=True):
+    """A request outside the contract check (storefront pages, public-demo refusals): (status, body text, headers). A string body
+    is sent as is (a form post); follow=False returns a redirect instead of following it."""
     h = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {}), **({"Host": host} if host else {}), **(headers or {})}
-    req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), method=method, headers=h)
+    data = None if body is None else body.encode() if isinstance(body, str) else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers=h)
+    opener = urllib.request.urlopen if follow else urllib.request.build_opener(_NoRedirect()).open
     try:
-        with urllib.request.urlopen(req) as r:
+        with opener(req) as r:
             return r.status, r.read().decode(), r.headers
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode(), e.headers
@@ -642,7 +650,8 @@ def public_demo(env, showroom_key, other_key):
                 SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400",
                 SORLEAN_ALIVE="1", SORLEAN_ALIVE_EVERY="1", SORLEAN_PROVISION_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}",
                 SORLEAN_INSPECTOR_URL=f"http://127.0.0.1:{PORT + 1}", SORLEAN_WEBHOOK_ALLOW_PRIVATE="1", SORLEAN_WORKER_EVERY="1",
-                SORLEAN_RATE_ALIVE_HAND="50/3600")   # this run asks for more seats and inspectors than one visitor may
+                SORLEAN_RATE_ALIVE_HAND="50/3600",   # this run asks for more seats and inspectors than one visitor may
+                SORLEAN_CONTACT_TO="sales@e2e.test", SORLEAN_RATE_CONTACT="7/3600")   # the hub's enquiries: notified to the console mailer, 7 per address here
     code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
             f"make_server('127.0.0.1', {PORT + 1}, g.create_app(), server_class=g.ThreadingWSGIServer, handler_class=g.QuietHandler).serve_forever()")
     srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env2)
@@ -738,6 +747,54 @@ def public_demo(env, showroom_key, other_key):
         ok("<loc>https://e2e.test/docs/schema</loc>" in b and "<loc>https://e2e.test/docs/schema/accounting</loc>" in b, "sitemap.xml lists the schema reference")
         st, b, _ = raw(base, "GET", "/llms.txt")
         ok("## Schema reference" in b and "/docs/schema/inventory" in b, "llms.txt lists the schema reference")
+        # the buyers' hub: every page prerendered with its data, the menu on the landing page, the contact form end to end
+        hub = json.load(open(os.path.join(ROOT, "client", "public", "hub", "manifest.json")))
+        fams = {f["code"]: f for f in hub["families"]}
+        hub_url = lambda p: ("" if p["lang"] == "en" else "/" + p["lang"]) + fams[p["section"]]["url"] + ("" if fams[p["section"]].get("single") else "/" + p["slug"])
+        for p in hub["pages"]:
+            path = hub_url(p)
+            st, b, _ = raw(base, "GET", path)
+            md = open(os.path.join(ROOT, "client", "public", "hub", p["path"]), encoding="utf-8").read()
+            ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', b, re.S)
+            graph = json.loads(ld.group(1).replace("<\\/", "</"))["@graph"] if ld else []
+            types = [n["@type"] for n in graph]
+            h2 = re.search(r"^## (.*)$", md, re.M)
+            slug_h2 = re.sub(r"^-+|-+$", "", re.sub(r"[^a-z0-9]+", "-", re.sub(r"[`*_\[\]()]", "", h2.group(1).lower()))) if h2 else None
+            group = [q for q in hub["pages"] if q["section"] == p["section"] and (q.get("translation_of") or q["slug"]) == (p.get("translation_of") or p["slug"])]
+            ok(st == 200 and f'<link rel="canonical" href="https://e2e.test{path}">' in b and b.count("<h1") == 1 and f'<html lang="{p["lang"]}">' in b
+               and "Article" in types and "BreadcrumbList" in types and (slug_h2 is None or f'id="{slug_h2}"' in b)
+               and (("FAQPage" in types) == (":::faq" in md)) and b.count("data-cta-card") == 2 and "/app/js/hub.js" in b
+               and (len(group) < 2 or (f'hreflang="{p["lang"]}" href="https://e2e.test{path}"' in b and 'hreflang="x-default"' in b)),
+               f"hub: {path} is prerendered with its title, canonical, language, structured data, anchors, FAQ and CTA card")
+        st, b, _ = raw(base, "GET", "/guides/no-such-guide")
+        ok(st == 404 and 'content="noindex"' in b, "hub: an unknown page is a real 404")
+        st, b, _ = raw(base, "GET", "/")
+        ok('id="co-menu"' in b and 'href="/why"' in b and 'href="/cost"' in b and 'href="/for-companies"' in b, "landing: the For companies menu lists the hub")
+        st, b, _ = raw(base, "GET", "/sitemap.xml")
+        ok("<loc>https://e2e.test/why</loc>" in b and "<loc>https://e2e.test/cost</loc>" in b, "sitemap.xml lists the hub")
+        st, b, _ = raw(base, "GET", "/llms.txt")
+        ok("## For companies" in b and "/cost" in b, "llms.txt lists the hub")
+        st, b, _ = raw(base, "GET", "/cost")
+        ok('<form class="hub-cost" data-cost' in b and '<output name="alt_total"' in b and "€ 1" in b, "the cost page carries its worked example and comparator in the HTML")
+        # the contact form: JSON (the page's script), a refusal naming its field, the honeypot, the plain form post, the caps
+        hdr = {"Content-Type": "application/json", "Accept": "application/json"}
+        st, b, _ = raw(base, "POST", "/contact", {"name": "Eva Owner", "email": "eva@e2e.test", "company_name": "Eva BV", "seats": "30", "message": "We run on spreadsheets.", "page": "/why", "lang": "en"}, headers=hdr)
+        ok(st == 200 and json.loads(b)["received"] is True, "contact: a JSON enquiry is received")
+        ok(psql("select count(*) from crm.lead where email = 'eva@e2e.test' and source = 'hub' and company_id = 1") == "1", "contact: it is a lead of the site's company")
+        st, b, _ = raw(base, "POST", "/contact", {"name": "Eva Owner", "email": "not-an-address", "message": "hello"}, headers=hdr)
+        ok(st == 422 and json.loads(b)["code"] == "email_invalid" and json.loads(b)["field"] == "email", "contact: a bad address is refused naming the field")
+        st, b, _ = raw(base, "POST", "/contact", {"name": "Bot", "email": "bot@e2e.test", "message": "spam", "website": "http://spam"}, headers=hdr)
+        ok(st == 200 and psql("select count(*) from crm.lead where email = 'bot@e2e.test'") == "0", "contact: the honeypot answers yes and writes nothing")
+        st, b, hd = raw(base, "POST", "/contact", "name=Form+Poster&email=form%40e2e.test&message=plain+post&page=%2Fcontact&lang=en", headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "text/html"}, follow=False)
+        ok(st == 303 and hd.get("Location", "").endswith("/contact?sent=1"), "contact: a form post without a script is redirected back with sent=1")
+        st, b, _ = raw(base, "GET", "/contact?sent=1")
+        ok(st == 200 and 'id="contact-sent"' in b and 'id="contact-sent" hidden' not in b, "contact: the page then shows the thanks line")
+        for n in range(2):
+            raw(base, "POST", "/contact", {"name": "Eva Owner", "email": "eva@e2e.test", "message": f"again {n}"}, headers=hdr)
+        st, b, _ = raw(base, "POST", "/contact", {"name": "Eva Owner", "email": "eva@e2e.test", "message": "once more"}, headers=hdr)
+        ok(st == 422 and json.loads(b)["code"] == "too_many_messages", "contact: the fourth message from one address in an hour is refused")
+        st, b, hd = raw(base, "POST", "/contact", {"name": "Someone", "email": "x@e2e.test", "message": "over the limit"}, headers=hdr)
+        ok(st == 429 and hd.get("Retry-After"), "contact: the gateway's limit per address answers 429 with Retry-After")
         st, b, _ = raw(base, "GET", "/")
         ok("open-source" in b and 'codeRepository' in b, "the landing page says open-source and names the repository in its structured data")
         st, b, hd = raw(base, "GET", "/", host="shop.e2e.test")

@@ -24,7 +24,7 @@ Because the rules are in the database, they apply to whoever connects. There is 
 
 The browser client, the AI assistant, the PDF renderer, an agent with `curl` and "your next app" are all heads. None of them contains a business rule:
 
-- The **API gateway** (`server/sorlean_api.py`, about 1,500 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
+- The **API gateway** (`server/sorlean_api.py`, about 1,550 lines of generic Python) has no code per resource. It reads the catalog at start-up, authenticates the key, switches to the caller's database role, runs one query or one action, and commits.
 - The **browser client** knows nothing about invoices or deliveries. It reads `/openapi.json` and renders lists, forms, action buttons and locks from it. Rewrite it in another framework and not one rule moves.
 - **AI agents** are users with API keys and roles. A read-only agent can read everything its role allows and is refused every action, by the same functions that refuse a person.
 - The **assistant's SQL** runs on the asking user's own connection, read-only, under their row-level security. The same question returns fewer rows for a salesperson than for a sales manager.

@@ -19,7 +19,90 @@ import json, os, re, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "client", "public", "docs")
 DOMAINS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing", "mfg", "hr", "project", "pos", "web", "marketing"]
+HUB = os.path.join(ROOT, "client", "public", "hub")
+PRESETS = {"agency", "wholesaler", "manufacturer", "shop", "services", "full"}   # client/public/js/views/setup.js
 failures = []
+
+
+def hub_url(man, page):
+    fam = next((f for f in man.get("families", []) if f["code"] == page["section"]), None)
+    if fam is None:
+        return None
+    return ("" if page["lang"] == "en" else "/" + page["lang"]) + fam["url"] + ("" if fam.get("single") else "/" + page["slug"])
+
+
+def hub_load():
+    """The hub's manifest, its pages' Markdown and their URLs; manifest and files must agree both ways."""
+    path = os.path.join(HUB, "manifest.json")
+    if not os.path.isfile(path):
+        return {}, {}, {}
+    man = json.load(open(path, encoding="utf-8"))
+    pages, urls, langs = {}, {}, set(man.get("languages", ["en"]))
+    for p in man.get("pages", []):
+        for key in ("slug", "path", "section", "lang", "title", "summary", "keywords"):
+            if key not in p:
+                fail(path, 1, f"hub page {p.get('slug')} lacks {key}")
+        if p.get("lang") not in langs:
+            fail(path, 1, f"hub page {p.get('slug')}: unknown language {p.get('lang')}")
+        url = hub_url(man, p)
+        if url is None:
+            fail(path, 1, f"hub page {p.get('slug')}: unknown section {p.get('section')}")
+            continue
+        if url in urls:
+            fail(path, 1, f"two hub pages share the address {url}")
+        f = os.path.join(HUB, p["path"])
+        if not os.path.isfile(f):
+            fail(path, 1, f"hub page {url} has no file {p['path']}")
+            continue
+        if p.get("translation_of") and not any(q["section"] == p["section"] and q["slug"] == p["translation_of"] and q["lang"] == "en" for q in man["pages"]):
+            fail(path, 1, f"hub page {url}: translation_of {p['translation_of']} is not an English page of the same section")
+        if (p.get("cta") or {}).get("preset") and p["cta"]["preset"] not in PRESETS:
+            fail(path, 1, f"hub page {url}: cta.preset {p['cta']['preset']} is not a wizard preset ({', '.join(sorted(PRESETS))})")
+        md = open(f, encoding="utf-8").read()
+        if not re.search(r"^# .+", md, re.M):
+            fail(f, 1, "a hub page starts with a # title")
+        pages[url] = (f, md)
+        urls[url] = p
+    listed = {os.path.normpath(p["path"]) for p in man.get("pages", [])}
+    for d, _, fs in os.walk(HUB):
+        for name in fs:
+            rel = os.path.normpath(os.path.relpath(os.path.join(d, name), HUB))
+            if name.endswith(".md") and rel not in listed:
+                fail(os.path.join(d, name), 1, "not registered in hub/manifest.json")
+    return man, pages, urls
+
+
+def hub_blocks(path, md):
+    """The hub's blocks are well formed: bars rows have a numeric value, matrix rows match the header, faq has questions."""
+    lines, i = md.splitlines(), 0
+    while i < len(lines):
+        m = re.match(r"^:::(\w+)(?:\s+(.*))?$", lines[i])
+        if not m:
+            i += 1
+            continue
+        kind, start, buf = m.group(1), i + 1, []
+        i += 1
+        while i < len(lines) and not re.match(r"^:::\s*$", lines[i]):
+            buf.append(lines[i])
+            i += 1
+        i += 1
+        rows = [[c.strip() for c in b.strip()[2:].split("|")] for b in buf if b.strip().startswith("- ")]
+        if kind == "bars":
+            for r in rows:
+                if len(r) < 2 or not re.search(r"\d", r[1]):
+                    fail(path, start, f"bars row needs `Label | value`: {' | '.join(r)}")
+        elif kind == "matrix":
+            body = [b.strip().lstrip("- ") for b in buf if b.strip()]
+            if len(body) < 2:
+                fail(path, start, "matrix needs a header line of columns and at least one row")
+            else:
+                header = body[0].split("|")
+                for b in body[1:]:
+                    if len(b.split("|")) != len(header):
+                        fail(path, start, f"matrix row has {len(b.split('|'))} cells, the header {len(header)}: {b}")
+        elif kind == "faq":
+            if not any(b.startswith("### ") for b in buf):
+                fail(path, start, "faq needs at least one ### question")
 
 
 def fail(path, line, msg):
@@ -68,9 +151,16 @@ def main():
         if name.endswith(".md") and name[:-3] not in slugs:
             fail(os.path.join(DOCS, name), 1, "not registered in manifest.json")
     heads = {slug: anchors(md) for slug, md in pages.items()}
+    hub_man, hub_pages, hub_urls = hub_load()
+    hub_heads = {url: anchors(md) for url, (f, md) in hub_pages.items()}
+    hub_family_urls = {(("" if pg["lang"] == "en" else "/" + pg["lang"]) + f["url"]) for f in hub_man.get("families", [])
+                       for pg in hub_man.get("pages", []) if pg["section"] == f["code"]}   # a language's index exists once it has pages
+    for url, (f, md) in hub_pages.items():
+        hub_blocks(f, md)
 
     # --- links
     files = [(os.path.join(DOCS, s + ".md"), s) for s in sorted(pages)] + [(os.path.join(ROOT, "README.md"), None), (os.path.join(ROOT, "AGENTS.md"), None)]
+    files += [(f, "hub:" + url) for url, (f, md) in sorted(hub_pages.items())]
     link_re = re.compile(r"\]\(([^)\s]+)\)")
     for path, slug in files:
         fenced = False
@@ -83,6 +173,12 @@ def main():
                 if href.startswith(("http://", "https://", "mailto:")):
                     continue
                 target, _, anchor = href.partition("#")
+                if target in hub_urls or target in hub_family_urls:   # the buyers' hub, from client/public/hub/manifest.json
+                    if anchor and target in hub_heads and anchor not in hub_heads[target]:
+                        fail(path, n, f"link to missing anchor {href}")
+                    continue
+                if re.match(r"^(/(fr|nl))?/(why|guides|compare|for|cost|contact|for-companies)(/|$)", target):
+                    fail(path, n, f"link to unknown hub page {href}")
                 m = re.fullmatch(r"/docs/schema(?:/([a-z]+))?", target)
                 if m:   # the schema reference, rendered from openapi/domains/<domain>.yaml: the domain must have a spec, the anchor a table
                     if m.group(1) and not os.path.isfile(os.path.join(ROOT, "openapi", "domains", m.group(1) + ".yaml")):
@@ -97,7 +193,7 @@ def main():
                     elif anchor and anchor not in heads[page]:
                         fail(path, n, f"link to missing anchor {href} (headings of {page}: no '{anchor}')")
                 elif target == "" and anchor:
-                    if slug is None:   # README and AGENTS.md: their own headings
+                    if slug is None or slug.startswith("hub:"):   # README, AGENTS.md and the hub pages: their own headings
                         own = anchors(open(path, encoding="utf-8").read())
                     else:
                         own = heads[slug]
@@ -108,6 +204,8 @@ def main():
                 elif slug is None:   # a relative path in the repository
                     if not os.path.exists(os.path.join(os.path.dirname(path), target)):
                         fail(path, n, f"link to missing file {target}")
+                elif slug.startswith("hub:"):
+                    fail(path, n, f"hub pages link to addresses, not files: {target}")
 
     # --- AGENTS.md is the base prompt
     agents = open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8").read().rstrip("\n")
@@ -157,7 +255,7 @@ def main():
             rows = [l.split("|") for l in r.stdout.strip().splitlines()]
             total = sum(int(x[1]) for x in rows)
             print("columns without a comment (their contract description is invented): " + ", ".join(f"{d} {m}/{t}" for d, m, t in rows) + f"; {total} in all")
-    print(f"check_docs: {len(pages)} pages, every link, anchor, quoted endpoint and the base prompt check out")
+    print(f"check_docs: {len(pages)} docs pages and {len(hub_pages)} hub pages: every link, anchor, quoted endpoint, block and the base prompt check out")
 
 
 if __name__ == "__main__":

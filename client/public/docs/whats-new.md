@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 23 December 2026 — pages for the people who decide
+
+- **A hub for companies.** [sorlean.com/for-companies](/for-companies) speaks to owners and managers of 20-to-50-person companies rather than to developers: [why own your system of record](/why), [what it costs](/cost) (the software is free; you pay for scoped implementation, iterations and maintenance, never more per year than a junior employee), guides to the questions owners ask, comparisons with the products and approaches they consider on documented facts, one page per kind of business shown on the demo, and [a contact form](/contact) that lands in the CRM and in your mailbox (`SORLEAN_CONTACT_TO`, see [Deploy](/docs/deploy)). The cornerstones exist in French and Dutch too (`/fr/...`, `/nl/...`, linked by hreflang): the hub index, why, cost, contact, six guides and the wholesale and professional-services pages. The pages are Markdown in `client/public/hub/` with their own manifest, prerendered like the docs with comparative figures drawn by the server, listed in the sitemap and `/llms.txt`, and checked by `tools/check_docs.py` and the end-to-end suite.
+- **Links that prefill the setup wizard.** `/app/setup?preset=wholesaler&description=...` starts the wizard with a business already described, so a page about wholesalers hands the reader a company of their own in one click.
+
 ## 23 December 2026 — every column described
 
 - **The schema as readable pages.** [/docs/schema](/docs/schema) lists every domain; each domain page shows its tables with every field's type, allowed values, what sets it, what it references and what it means, and its actions with the states they apply to and the events they emit, all rendered from the generated contract and crawlable without JavaScript. Linked from [How it is built](/docs/architecture), [Using the API](/docs/api) and [AI agents on SORlean](/docs/agents), and listed in the sitemap and `/llms.txt`.
