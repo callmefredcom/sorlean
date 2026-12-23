@@ -50,6 +50,39 @@ Zaakvoerders vrezen twee dingen bij het verlaten van rekenbladen: gegevens verli
 
 De demo toont hoe de bestemming eruitziet. Northwind is een groothandel met een jaar geschiedenis: log in als de magazijnier of de boekhouder via [de scenario's](/#try) en bekijk de voorraad of de klantenvorderingen zoals ze eruitzien zodra de bladen weg zijn. De [voorinstelling groothandel](/app/setup?preset=wholesaler) van de installatiewizard start een leeg bedrijf dat op dezelfde manier opgebouwd is, klaar voor uw eigen imports.
 
+## De gegevens erin krijgen: geef de bladen aan een agent
+
+De bladen laden was vroeger de eerste week van de implementatiepartner. Het is nu werk dat u aan een AI-agent kunt geven, omdat SORlean elke tabel en elk veld in zijn API-contract beschrijft en alles weigert wat een regel breekt: de agent kan precies verteld worden wat hij moet doen, en nagekeken worden op wat hij deed.
+
+Zet de rekenbladen in één map, zoals ze zijn: de klantenlijst, de productlijst met prijzen, de voorraadtelling, de openstaande bestellingen, de onbetaalde facturen, de leverancierslijst.
+
+:::folder Bedrijfsbestanden
+- klanten.xlsx | 412 rijen, 2 bladen | Relaties en contacten
+- producten-en-prijzen.xlsx | 1.180 rijen | Producten, varianten en een prijslijst
+- voorraadtelling-december.xlsx | 1.180 rijen, 2 magazijnen | Voorraadniveaus
+- openstaande-bestellingen.xlsx | 86 rijen | Verkooporders
+- onbetaalde-facturen.csv | 143 rijen | Openstaande klantenfacturen
+- leveranciers.xlsx | 97 rijen | Relaties, rol leverancier
+:::
+
+**Werkt u in een IDE** met Claude Code, Codex of Gemini, open dan de map en geef de agent de prompt hieronder. Hij bekijkt elk bestand, zoekt uit bij welke SORlean-tabellen de kolommen horen, vraagt naar de kolommen die hij niet kan plaatsen, en laadt de rest via de API, eerst als proefrun en met een afstemming op het einde.
+
+**Gebruikt u een persoonlijke agent** zoals Claude Duet, Dots, Muse, Grok Bot of Instinct, deel dan de map met hem, of wijs hem de map aan op een computer die hij kan gebruiken, en vraag hem pas verder te gaan na een zorgvuldige inspectie. Dezelfde prompt werkt: de agent gebruikt zijn eigen computer en browser, en komt bij u terug met zijn vragen.
+
+:::copy De prompt (in het Engels; vul de map en het adres in)
+I have put the spreadsheets that run my company in the folder <path or link>. SORlean is running at https://<my domain>/app/ and I have an administrator key: ask me to put it in your environment, never into this conversation.
+
+1. Inspect every file in the folder before touching anything: sheets, columns, row counts, units, dates, currencies, duplicates, and which columns refer to other sheets (a customer code on an order, a product code on a stock line).
+2. Read https://sorlean.com/docs/api and https://sorlean.com/api-spec, then tell me which SORlean tables each sheet maps to (parties and contacts, products and variants, price lists, sales orders, purchase orders, stock levels, open invoices) and which columns you cannot place. Ask me about those; do not guess.
+3. Create a scoped key for yourself with api_key_create, limited to the domains you need and with an expiry, and use that key rather than mine.
+4. Load in dependency order: parties, products, price lists, then stock levels, open orders and open invoices. Send every request with "Prefer: dry-run" first and show me the counts and the refusals; after my go-ahead, send them for real with an Idempotency-Key per row so a retry never duplicates anything.
+5. Finish with a reconciliation per sheet: rows read, rows loaded, rows refused and why, and the totals the system now shows (customers, products, stock value, receivables) next to the totals in the sheets.
+
+Stop and ask before anything that changes the books. Opening balances are entered with my accountant, not by you.
+:::
+
+**Hoe goed dit gaat, hangt af van de bladen.** Zuivere kolommen met één betekenis, één rij per ding en codes die dezelfde bleven, laden op een namiddag. Samengevoegde cellen, meerdere dingen in één kolom, datums als vrije tekst en codes die door de jaren veranderden, brengen de vragen mee die de agent u zal stellen, en soms eerst een beurt door het blad. In elk geval weigert de databank wat niet past, kan elk verzoek als proefrun herhaald worden, en zegt de afstemming op het einde wat erin kwam en wat niet. Openingsbalansen zijn het enige wat u met uw boekhouder invoert in plaats van met een agent. Hoe agenten op SORlean werken, en wat ze nooit kunnen, staat op [AI agents on SORlean](/docs/agents) (in het Engels).
+
 ## Wat het bedrijf wint
 
 **Eén waarheid.** Er is één registratie van elk product, elke klant, elke bestelling. Als de prijs verandert, verandert hij één keer. Als het magazijn verstuurt, weet de bestelling het. De vrijdagtelefoontjes stoppen omdat iedereen hetzelfde feit leest.

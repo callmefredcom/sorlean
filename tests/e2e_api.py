@@ -776,6 +776,9 @@ def public_demo(env, showroom_key, other_key):
         for a in agents:
             st, b, _ = raw(base, "GET", "/deploy/" + a["slug"])
             ok(st == 200 and f'data-prompt="{a["slug"]}"' in b and "data-copy" in b and a["preface"][:40].replace("'", "&#x27;") in b, f"/deploy/{a['slug']} carries its own prompt")
+        st, b, _ = raw(base, "GET", "/guides/leaving-spreadsheets")
+        ok(st == 200 and 'class="hub-figure hub-folder' in b and b.count("</li>") >= 6 and "data-copy-text" in b and "Prefer: dry-run" in b,
+           "the spreadsheets guide carries the folder mockup and the copyable import prompt")
         st, b, _ = raw(base, "GET", "/deploy")
         ok(st == 200 and all(f'href="/deploy/{a["slug"]}"' in b for a in agents), "/deploy lists every agent")
         st, b, hd = raw(base, "GET", "/fr", follow=False)

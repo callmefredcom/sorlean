@@ -1000,6 +1000,35 @@ def _cost(rows):
     return example + form
 
 
+SHEET_ICON = "M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3v5h5M8 12h8M8 16h8M12 12v8"
+
+
+def _folder(caption, rows):
+    """:::folder <window title> with `- file | detail | what it becomes` lines: a mockup of a folder of spreadsheets, drawn in HTML."""
+    tiles = []
+    for c in rows:
+        name, detail, becomes = (c + ["", ""])[:3]
+        tone = "text-emerald-600 dark:text-emerald-400" if name.lower().endswith((".xlsx", ".xls", ".ods", ".numbers")) else "text-ink-3"
+        tiles.append(f'<li class="min-w-0 flex flex-col gap-1 rounded-lg border border-line bg-surface p-3">'
+                     f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-8 h-8 {tone}"><path d="{SHEET_ICON}"/></svg>'
+                     f'<span class="text-sm font-medium text-ink break-all">{esc(name)}</span>'
+                     + (f'<span class="text-xs text-ink-3">{esc(detail)}</span>' if detail else "")
+                     + (f'<span class="text-xs text-accent">→ {esc(becomes)}</span>' if becomes else "") + "</li>")
+    return (f'<figure class="hub-figure hub-folder p-0 sm:p-0 overflow-hidden"><div class="flex items-center gap-2 px-3 py-2 border-b border-line bg-subtle text-xs text-ink-3">'
+            f'<span class="flex gap-1" aria-hidden="true"><i class="w-2.5 h-2.5 rounded-full bg-red-400"></i><i class="w-2.5 h-2.5 rounded-full bg-amber-400"></i><i class="w-2.5 h-2.5 rounded-full bg-emerald-400"></i></span>'
+            f'<figcaption class="font-medium text-ink-2 !mb-0 !text-xs">{_inline(caption)}</figcaption><span class="ml-auto">{len(tiles)} files</span></div>'
+            f'<ul class="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 list-none m-0">{"".join(tiles)}</ul></figure>')
+
+
+def _copy_block(caption, buf, collect):
+    """:::copy <title> with the text as is: a prompt the reader copies in one click (deploy.js), complete without a script."""
+    s = (collect or {}).get("seo"); words = s.hub_strings((collect or {}).get("lang", "en")) if s else {}
+    text = "\n".join(buf).strip("\n")
+    return (f'<figure class="hub-figure" data-copy-block><figcaption>{_inline(caption)}</figcaption><pre class="hub-deploy-prompt !mt-0" tabindex="0"><code>{esc(text)}</code></pre>'
+            f'<p class="mt-3 mb-0"><button type="button" class="btn btn-primary btn-sm" data-copy-text data-copied="{esc(words.get("deploy_copied", "Copied"))}" '
+            f'data-select="{esc(words.get("deploy_select", "Select the text and copy it"))}">{esc(words.get("deploy_copy", "Copy the prompt"))}</button></p></figure>')
+
+
 def _prompt(slug, collect):
     seo = (collect or {}).get("seo")
     agent = seo.agent(slug) if seo else None
@@ -1078,6 +1107,12 @@ def markdown(md, collect=None):
                 continue
             if kind == "contact":
                 out.append(_contact(rows, collect))
+                continue
+            if kind == "folder":   # :::folder <title>: a mockup of a folder of spreadsheets
+                out.append(_folder(caption, rows))
+                continue
+            if kind == "copy":   # :::copy <title>: text with a copy button
+                out.append(_copy_block(caption, buf, collect))
                 continue
             if kind == "prompt":   # :::prompt <agent slug>: that agent's deployment prompt, from hub/agents.json (the page about the agent)
                 out.append(_prompt(caption, collect))

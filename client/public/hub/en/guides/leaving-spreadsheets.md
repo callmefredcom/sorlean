@@ -50,6 +50,39 @@ Owners fear two things about leaving spreadsheets: losing data in the move and l
 
 The demo shows what the destination looks like. Northwind is a distributor with a year of history: sign in as the warehouse user or the accountant from [the scenarios](/#try) and look at the stock or the receivables as they appear once the sheets have gone. The [wholesaler preset](/app/setup?preset=wholesaler) of the setup wizard starts an empty company shaped the same way, ready for your own imports.
 
+## Getting the data in: hand the sheets to an agent
+
+Loading the sheets used to be the implementer's first week. It is now a job you can hand to an AI agent, because SORlean describes every table and field in its API contract and refuses anything that breaks a rule: the agent can be told exactly what to do and checked on what it did.
+
+Put the spreadsheets in one folder, as they are: the customer list, the product list with prices, the stock count, the open orders, the unpaid invoices, the supplier list.
+
+:::folder Business files
+- customers.xlsx | 412 rows, 2 sheets | Parties and contacts
+- products-and-prices.xlsx | 1,180 rows | Products, variants and a price list
+- stock-count-december.xlsx | 1,180 rows, 2 warehouses | Stock levels
+- open-orders.xlsx | 86 rows | Sales orders
+- unpaid-invoices.csv | 143 rows | Customer invoices, open
+- suppliers.xlsx | 97 rows | Parties, supplier role
+:::
+
+**If you work in an IDE** with Claude Code, Codex or Gemini, open the folder and give the agent the prompt below. It inspects every file, works out which SORlean tables the columns belong to, asks about the ones it cannot place, and loads the rest through the API, with a dry run first and a reconciliation at the end.
+
+**If you use a personal agent** such as Claude Duet, Dots, Muse, Grok Bot or Instinct, share the folder with it, or point it at the folder on a computer it can use, and ask it to proceed only after a careful inspection. The same prompt works: the agent uses its own computer and browser, and comes back to you with the questions.
+
+:::copy The prompt (in English; fill in the folder and the address)
+I have put the spreadsheets that run my company in the folder <path or link>. SORlean is running at https://<my domain>/app/ and I have an administrator key: ask me to put it in your environment, never into this conversation.
+
+1. Inspect every file in the folder before touching anything: sheets, columns, row counts, units, dates, currencies, duplicates, and which columns refer to other sheets (a customer code on an order, a product code on a stock line).
+2. Read https://sorlean.com/docs/api and https://sorlean.com/api-spec, then tell me which SORlean tables each sheet maps to (parties and contacts, products and variants, price lists, sales orders, purchase orders, stock levels, open invoices) and which columns you cannot place. Ask me about those; do not guess.
+3. Create a scoped key for yourself with api_key_create, limited to the domains you need and with an expiry, and use that key rather than mine.
+4. Load in dependency order: parties, products, price lists, then stock levels, open orders and open invoices. Send every request with "Prefer: dry-run" first and show me the counts and the refusals; after my go-ahead, send them for real with an Idempotency-Key per row so a retry never duplicates anything.
+5. Finish with a reconciliation per sheet: rows read, rows loaded, rows refused and why, and the totals the system now shows (customers, products, stock value, receivables) next to the totals in the sheets.
+
+Stop and ask before anything that changes the books. Opening balances are entered with my accountant, not by you.
+:::
+
+**How well this goes depends on the sheets.** Clean columns with one meaning each, one row per thing and codes that stayed the same load in an afternoon. Merged cells, several things in one column, free-text dates and codes that changed over the years bring the questions the agent will ask you, and sometimes a pass through the sheet first. Either way the database refuses what does not fit, every request can be rehearsed as a dry run, and the reconciliation at the end tells you what landed and what did not. Opening balances are the one thing to enter with your accountant rather than an agent. How agents work on SORlean, and what they can never do, is on [AI agents on SORlean](/docs/agents).
+
 ## What the company gains
 
 **One truth.** There is one record of each product, each customer, each order. When the price changes, it changes once. When the warehouse ships, the order knows. The Friday phone calls stop because everyone is reading the same fact.

@@ -117,6 +117,12 @@ def hub_blocks(path, md):
             for k in need:
                 if k not in keys:
                     fail(path, start, f"cost block needs a numeric `{k}` line")
+        elif kind == "folder":
+            if not rows or any(len(r) < 1 or not r[0] for r in rows):
+                fail(path, start, "folder block needs `- file | detail | what it becomes` rows")
+        elif kind == "copy":
+            if not any(b.strip() for b in buf) or not (m.group(2) or "").strip():
+                fail(path, start, "copy block needs a title and text")
         elif kind == "prompt":
             if (m.group(2) or "").strip() not in AGENTS:
                 fail(path, start, f"prompt block names no agent of client/public/hub/agents.json: {m.group(2)!r}")

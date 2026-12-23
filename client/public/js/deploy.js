@@ -40,6 +40,21 @@ function mountDeploy(root = document) {
   }
 }
 
+for (const b of document.querySelectorAll("[data-copy-text]")) {   // :::copy blocks: a prompt with a copy button
+  b.addEventListener("click", async () => {
+    const code = b.closest("[data-copy-block]")?.querySelector("pre code");
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      flash(b, b.dataset.copied || "Copied");
+    } catch {
+      const range = document.createRange(); range.selectNodeContents(code);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      flash(b, b.dataset.select || "Select the text and copy it");
+    }
+  });
+}
+
 function flash(button, text) {
   const was = button.textContent;
   button.textContent = text;

@@ -50,6 +50,39 @@ Les dirigeants craignent deux choses en quittant les tableurs : perdre des donn
 
 La démo montre à quoi ressemble la destination. Northwind est un distributeur avec un an d'historique : connectez-vous comme le magasinier ou comme le comptable depuis [les scénarios](/#try) et regardez le stock ou les créances tels qu'ils apparaissent une fois les fichiers disparus. Le [modèle « grossiste »](/app/setup?preset=wholesaler) de l'assistant de paramétrage crée une entreprise vide façonnée de la même manière, prête pour vos propres imports.
 
+## Faire entrer les données : confiez les fichiers à un agent
+
+Charger les fichiers était la première semaine de l'intégrateur. C'est devenu un travail que vous pouvez confier à un agent IA, parce que SORlean décrit chaque table et chaque champ dans son contrat d'API et refuse tout ce qui enfreint une règle : on peut dire exactement à l'agent quoi faire, et vérifier ce qu'il a fait.
+
+Mettez les tableurs dans un seul dossier, tels quels : la liste des clients, la liste des produits avec les prix, l'inventaire, les commandes en cours, les factures impayées, la liste des fournisseurs.
+
+:::folder Fichiers de l'entreprise
+- clients.xlsx | 412 lignes, 2 feuilles | Tiers et contacts
+- produits-et-prix.xlsx | 1 180 lignes | Produits, variantes et une liste de prix
+- inventaire-decembre.xlsx | 1 180 lignes, 2 entrepôts | Niveaux de stock
+- commandes-en-cours.xlsx | 86 lignes | Commandes clients
+- factures-impayees.csv | 143 lignes | Factures clients ouvertes
+- fournisseurs.xlsx | 97 lignes | Tiers, rôle fournisseur
+:::
+
+**Si vous travaillez dans un IDE** avec Claude Code, Codex ou Gemini, ouvrez le dossier et donnez à l'agent le prompt ci-dessous. Il inspecte chaque fichier, détermine à quelles tables de SORlean les colonnes appartiennent, vous interroge sur celles qu'il ne sait pas placer, et charge le reste par l'API, avec un essai à blanc d'abord et un rapprochement à la fin.
+
+**Si vous utilisez un agent personnel** comme Claude Duet, Dots, Muse, Grok Bot ou Instinct, partagez le dossier avec lui, ou indiquez-lui le dossier sur un ordinateur qu'il peut utiliser, et demandez-lui de ne procéder qu'après une inspection attentive. Le même prompt fonctionne : l'agent utilise son propre ordinateur et son navigateur, et revient vers vous avec ses questions.
+
+:::copy Le prompt (en anglais ; indiquez le dossier et l'adresse)
+I have put the spreadsheets that run my company in the folder <path or link>. SORlean is running at https://<my domain>/app/ and I have an administrator key: ask me to put it in your environment, never into this conversation.
+
+1. Inspect every file in the folder before touching anything: sheets, columns, row counts, units, dates, currencies, duplicates, and which columns refer to other sheets (a customer code on an order, a product code on a stock line).
+2. Read https://sorlean.com/docs/api and https://sorlean.com/api-spec, then tell me which SORlean tables each sheet maps to (parties and contacts, products and variants, price lists, sales orders, purchase orders, stock levels, open invoices) and which columns you cannot place. Ask me about those; do not guess.
+3. Create a scoped key for yourself with api_key_create, limited to the domains you need and with an expiry, and use that key rather than mine.
+4. Load in dependency order: parties, products, price lists, then stock levels, open orders and open invoices. Send every request with "Prefer: dry-run" first and show me the counts and the refusals; after my go-ahead, send them for real with an Idempotency-Key per row so a retry never duplicates anything.
+5. Finish with a reconciliation per sheet: rows read, rows loaded, rows refused and why, and the totals the system now shows (customers, products, stock value, receivables) next to the totals in the sheets.
+
+Stop and ask before anything that changes the books. Opening balances are entered with my accountant, not by you.
+:::
+
+**La qualité du résultat dépend des fichiers.** Des colonnes propres à un seul sens, une ligne par chose et des codes restés stables se chargent en un après-midi. Des cellules fusionnées, plusieurs choses dans une colonne, des dates en texte libre et des codes qui ont changé au fil des ans amènent les questions que l'agent vous posera, et parfois un passage dans le fichier d'abord. Dans tous les cas, la base refuse ce qui ne rentre pas, chaque requête peut être répétée à blanc, et le rapprochement final vous dit ce qui est entré et ce qui ne l'est pas. Les soldes d'ouverture sont la seule chose à saisir avec votre comptable plutôt qu'avec un agent. Comment les agents travaillent sur SORlean, et ce qu'ils ne peuvent jamais faire, est expliqué sur [AI agents on SORlean](/docs/agents) (en anglais).
+
 ## Ce que l'entreprise gagne
 
 **Une seule vérité.** Il y a un seul enregistrement de chaque produit, de chaque client, de chaque commande. Quand le prix change, il change une fois. Quand l'entrepôt expédie, la commande le sait. Les coups de fil du vendredi s'arrêtent parce que tout le monde lit le même fait.
