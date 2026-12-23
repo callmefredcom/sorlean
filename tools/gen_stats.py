@@ -82,7 +82,7 @@ def schema(domains):
         'languages', (select count(*) from core.language),
         'party_refs', (select count(distinct k.conrelid) from pg_constraint k join rel on rel.oid = k.conrelid
                         where k.contype = 'f' and k.confrelid = 'core.party'::regclass),
-        'domain_tables', (select json_object_agg(nspname, n) from (select nspname, count(*) n from rel where relkind in ('r', 'p') group by 1) d),
+        'domain_tables', (select json_object_agg(nspname, n order by nspname) from (select nspname, count(*) n from rel where relkind in ('r', 'p') group by 1) d),
         'table_columns', (select json_object_agg(nspname || '.' || relname, n order by nspname, relname) from (
                            select rel.nspname, rel.relname, count(*) n from rel join pg_attribute a on a.attrelid = rel.oid
                             where rel.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped group by 1, 2) t))"""))
