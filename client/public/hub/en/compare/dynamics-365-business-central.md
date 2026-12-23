@@ -39,7 +39,7 @@ API and AI agents | REST API v2.0 with an OpenAPI specification; Sales Order Age
 Countries and e-invoicing | Microsoft-delivered localisations for Belgium, France, the Netherlands and the United Kingdom, partner localisation for Luxembourg, many more countries; e-documents sent to a configured access point or downloaded | Localisation packs for BE, FR, GB, LU, NL; Peppol BIS 3 and Factur-X exported, transmission by your access point
 :::
 
-A note on the pricing cells. The prices above are the US list prices Microsoft publishes; the page shown to a Belgian or Dutch buyer is in euros and may differ, and purchase is through a partner. Essentials covers finance, sales, purchasing, inventory, projects and warehousing; Premium adds service order management and manufacturing. Team Members is a limited licence to read data, approve workflows and update selected information. The two AI agents on the pricing page require Copilot Credits bought separately, either pre-purchased or pay-as-you-go.
+A note on the pricing cells. The prices above are the US list prices Microsoft publishes; the page shown to a European buyer is in euros or pounds and may differ, and purchase is through a partner. Essentials covers finance, sales, purchasing, inventory, projects and warehousing; Premium adds service order management and manufacturing. Team Members is a limited licence to read data, approve workflows and update selected information. The two AI agents on the pricing page require Copilot Credits bought separately, either pre-purchased or pay-as-you-go.
 
 ## Where Business Central is the better choice
 

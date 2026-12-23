@@ -1,6 +1,6 @@
 # SORlean and Odoo
 
-This page is for the owner or finance lead of a company of 20 to 50 people who has Odoo on the shortlist, or already runs an Odoo app or two, and wants to know how SORlean differs before talking to anyone. Odoo is the suite most companies in Belgium, France and the Netherlands hear about first. By the end you will know what each one is, what each one costs and where the rules of your business end up in either case, with every fact about Odoo taken from Odoo's own pages and dated.
+This page is for the owner or finance lead of a company of 20 to 50 people who has Odoo on the shortlist, or already runs an Odoo app or two, and wants to know how SORlean differs before talking to anyone. Odoo is the suite many companies of this size hear about first. By the end you will know what each one is, what each one costs and where the rules of your business end up in either case, with every fact about Odoo taken from Odoo's own pages and dated.
 
 ## In short
 

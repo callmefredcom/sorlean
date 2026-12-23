@@ -1,6 +1,6 @@
 # SORlean and Exact Online
 
-This page is for the owner or finance lead of a Belgian or Dutch company of 20 to 50 people that keeps its books in Exact Online, or whose accountant does, and is now looking at stock, orders and projects on top. By the end you will know what Exact Online offers at each tier, what it costs as the company grows, where its rules live, and when it remains the right choice. Every fact about Exact comes from Exact's own Belgian pricing pages and documentation, with the month we checked.
+This page is for the owner or finance lead of a company of 20 to 50 people that keeps its books in Exact Online, or whose accountant does, and is now looking at stock, orders and projects on top. By the end you will know what Exact Online offers at each tier, what it costs as the company grows, where its rules live, and when it remains the right choice. Every fact about Exact comes from Exact's own Belgian pricing pages and documentation, with the month we checked.
 
 ## In short
 

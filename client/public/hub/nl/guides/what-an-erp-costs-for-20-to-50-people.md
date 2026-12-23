@@ -19,7 +19,7 @@ Drie recente bronnen geven vorken voor bedrijven van deze grootte. Ze verschille
 
 **ERP Research**, dat de prijzen van meer dan vijfentwintig systemen opvolgt, zet een klein bedrijf van 1 tot 50 gebruikers op 10.000 tot 75.000 Amerikaanse dollar per jaar aan software, 15.000 tot 150.000 dollar implementatie, en een totaal over vijf jaar van 75.000 tot 500.000 dollar (2026).
 
-**ADEBO**, een Belgische implementatiepartner die in november 2026 voor Belgische kmo's schrijft, geeft 50 tot 150 euro per gebruiker per maand aan licenties en 15.000 tot 50.000 euro implementatie voor een bedrijf van 10 werknemers, met een totaal over vijf jaar van 80.000 tot 180.000 euro. Voor 25 werknemers geeft dezelfde bron 80 tot 200 euro per gebruiker per maand, 50.000 tot 150.000 euro implementatie en een totaal over vijf jaar van 250.000 tot 600.000 euro.
+**ADEBO**, een implementatiepartner die in november 2026 voor kmo's in België schrijft, geeft 50 tot 150 euro per gebruiker per maand aan licenties en 15.000 tot 50.000 euro implementatie voor een bedrijf van 10 werknemers, met een totaal over vijf jaar van 80.000 tot 180.000 euro. Voor 25 werknemers geeft dezelfde bron 80 tot 200 euro per gebruiker per maand, 50.000 tot 150.000 euro implementatie en een totaal over vijf jaar van 250.000 tot 600.000 euro.
 
 **erp-pilot.com**, dat in 2026 catalogusprijzen vergelijkt, zet Odoo Enterprise op 25 tot 45 dollar per gebruiker per maand, Dynamics 365 Business Central op 80 tot 110, en SAP Business One op 110 tot 219, en merkt op dat de vork binnen één product vaak breder is dan het verschil tussen twee producten.
 
@@ -41,11 +41,11 @@ Waarom kan een eenvoudige opzet concurreren met een abonnement, zelfs voor een k
 
 ## Een voorbeeld over vijf jaar voor 25 mensen
 
-De cijfers hieronder zijn die van de vergelijker op de [kostenpagina](/nl/cost). De abonnementsroute neemt een product uit het middensegment aan 60 euro per persoon per maand, binnen de vorken hierboven, een implementatie van 15.000 euro aan de onderkant van de Belgische vork, en een ondersteuningsplan van 3.000 euro per jaar. De SORlean-route neemt een illustratieve afbakening die ADSYME zou offreren voor een bedrijf van die grootte: 18.000 euro implementatie en 15.000 euro per jaar aan iteraties en onderhoud, hosting inbegrepen.
+De cijfers hieronder zijn die van de vergelijker op de [kostenpagina](/nl/cost). De abonnementsroute neemt een product uit het middensegment aan 60 euro per persoon per maand, binnen de vorken hierboven, een implementatie van 15.000 euro aan de onderkant van de gepubliceerde vork, en een ondersteuningsplan van 3.000 euro per jaar. De SORlean-route neemt een illustratieve afbakening die ADSYME zou offreren voor een bedrijf van die grootte: 18.000 euro implementatie en 15.000 euro per jaar aan iteraties en onderhoud, hosting inbegrepen.
 
 :::bars Hetzelfde bedrijf, twee manieren, over vijf jaar
 - Abonnementsroute: software | € 90.000 | 25 mensen aan 60 € per maand, 60 maanden
-- Abonnementsroute: implementatie | € 15.000 | onderkant van de Belgische vork
+- Abonnementsroute: implementatie | € 15.000 | onderkant van de gepubliceerde vork
 - Abonnementsroute: ondersteuning | € 15.000 | 3.000 € per jaar
 - Abonnementsroute: totaal | € 120.000
 - SORlean-route: software | € 0 | gratis, MIT-licentie, geen gebruikerslicenties
@@ -69,7 +69,7 @@ Het voorbeeld is voor een eenvoudige opzet. Een bedrijf met zware productie, mee
 Omdat de waarde zit in het systeem waarop uw bedrijf draait en in het werk dat het op maat van een bedrijf maakt, niet in het verhuren van de code. Gratis software betekent geen gebruikerslicenties, dus de kost groeit niet mee met aanwervingen, en het betekent dat elke implementatiepartner het werk kan overnemen, dus het bedrijf zit nooit vast aan één leverancier.
 
 ### Wat kost een junior medewerker, alles inbegrepen?
-Dat hangt af van het land en de functie. De vergelijker neemt 45.000 euro per jaar als rond cijfer voor België, met loon, patronale bijdragen en de gebruikelijke overhead. Vul uw eigen cijfer in: de verbintenis geldt tegenover die maatstaf, wat hij voor u ook is.
+Dat hangt af van het land en de functie. De vergelijker neemt 45.000 euro per jaar als rond cijfer, met loon, patronale bijdragen en de gebruikelijke overhead; in Londen ligt het hoger, elders lager. Vul uw eigen cijfer in: de verbintenis geldt tegenover die maatstaf, wat hij voor u ook is.
 
 ### Kan de jaarkost lager liggen dan in het voorbeeld?
 Ja. De 15.000 euro per jaar is een illustratieve afbakening met een gestage stroom iteraties. Een bedrijf dat hosting, back-ups en upgrades wil met weinig wijzigingen, betaalt minder. Het plafond is een maximum, geen streefcijfer.

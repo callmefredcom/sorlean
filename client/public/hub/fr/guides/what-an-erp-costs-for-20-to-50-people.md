@@ -19,7 +19,7 @@ Trois sources récentes donnent des fourchettes pour des entreprises de cette ta
 
 **ERP Research**, qui suit les prix de plus de vingt-cinq systèmes, situe une petite entreprise de 1 à 50 utilisateurs entre 10 000 et 75 000 dollars américains par an de logiciel, 15 000 à 150 000 dollars de mise en place, et un total sur cinq ans de 75 000 à 500 000 dollars (2026).
 
-**ADEBO**, un intégrateur belge qui écrit pour les PME belges en novembre 2026, donne 50 à 150 euros par utilisateur et par mois de licences et 15 000 à 50 000 euros de mise en place pour une entreprise de 10 employés, avec un total sur cinq ans de 80 000 à 180 000 euros. Pour 25 employés, la même source donne 80 à 200 euros par utilisateur et par mois, 50 000 à 150 000 euros de mise en place et un total sur cinq ans de 250 000 à 600 000 euros.
+**ADEBO**, un intégrateur qui écrit pour les PME en Belgique en novembre 2026, donne 50 à 150 euros par utilisateur et par mois de licences et 15 000 à 50 000 euros de mise en place pour une entreprise de 10 employés, avec un total sur cinq ans de 80 000 à 180 000 euros. Pour 25 employés, la même source donne 80 à 200 euros par utilisateur et par mois, 50 000 à 150 000 euros de mise en place et un total sur cinq ans de 250 000 à 600 000 euros.
 
 **erp-pilot.com**, qui compare les prix catalogue en 2026, situe Odoo Enterprise entre 25 et 45 dollars par utilisateur et par mois, Dynamics 365 Business Central entre 80 et 110, et SAP Business One entre 110 et 219, et remarque que l'écart au sein d'un même produit est souvent plus large que celui entre deux produits.
 
@@ -41,11 +41,11 @@ Pourquoi une mise en place simple peut-elle rivaliser avec un abonnement, même 
 
 ## Un exemple sur cinq ans pour 25 personnes
 
-Les chiffres ci-dessous sont ceux que la [page des coûts](/fr/cost) utilise dans son comparateur. La voie abonnement prend un produit de milieu de gamme à 60 euros par personne et par mois, dans les fourchettes ci-dessus, une mise en place de 15 000 euros dans le bas de la fourchette belge, et un contrat de support de 3 000 euros par an. La voie SORlean prend un périmètre indicatif qu'ADSYME proposerait à une entreprise de cette taille : 18 000 euros de mise en place et 15 000 euros par an d'itérations et de maintenance, hébergement compris.
+Les chiffres ci-dessous sont ceux que la [page des coûts](/fr/cost) utilise dans son comparateur. La voie abonnement prend un produit de milieu de gamme à 60 euros par personne et par mois, dans les fourchettes ci-dessus, une mise en place de 15 000 euros dans le bas de la fourchette publiée, et un contrat de support de 3 000 euros par an. La voie SORlean prend un périmètre indicatif qu'ADSYME proposerait à une entreprise de cette taille : 18 000 euros de mise en place et 15 000 euros par an d'itérations et de maintenance, hébergement compris.
 
 :::bars La même entreprise, deux voies, sur cinq ans
 - Voie abonnement : logiciel | 90 000 € | 25 personnes à 60 € par mois, 60 mois
-- Voie abonnement : mise en place | 15 000 € | bas de la fourchette belge
+- Voie abonnement : mise en place | 15 000 € | bas de la fourchette publiée
 - Voie abonnement : support | 15 000 € | 3 000 € par an
 - Voie abonnement : total | 120 000 €
 - Voie SORlean : logiciel | 0 € | gratuit, licence MIT, pas de licence par utilisateur
@@ -69,7 +69,7 @@ L'exemple vaut pour une mise en place simple. Une entreprise avec une production
 Parce que la valeur est dans le système de référence et dans le travail qui l'adapte à une entreprise, pas dans la location du code. Un logiciel gratuit, c'est aucune licence par utilisateur, donc un coût qui ne grossit pas avec les engagements ; c'est aussi n'importe quel intégrateur qui peut reprendre le travail, donc une entreprise jamais liée à un seul fournisseur.
 
 ### Que coûte un employé junior, charges comprises ?
-Cela dépend du pays et de la fonction. Le comparateur retient 45 000 euros par an comme chiffre rond pour la Belgique, salaire, cotisations patronales et frais habituels compris. Mettez-y votre propre chiffre : l'engagement porte sur ce repère, quel qu'il soit chez vous.
+Cela dépend du pays et de la fonction. Le comparateur retient 45 000 euros par an comme chiffre rond, salaire, cotisations patronales et frais habituels compris ; c'est plus à Londres et moins ailleurs. Mettez-y votre propre chiffre : l'engagement porte sur ce repère, quel qu'il soit chez vous.
 
 ### Le coût annuel peut-il être plus bas que dans l'exemple ?
 Oui. Les 15 000 euros par an correspondent à un périmètre indicatif avec un flux régulier d'itérations. Une entreprise qui veut l'hébergement, les sauvegardes et les mises à jour avec peu de changements paie moins. Le plafond est un maximum, pas une cible.

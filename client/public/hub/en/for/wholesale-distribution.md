@@ -47,7 +47,7 @@ A distributor's first iterations are usually about control and about the partner
 - **A supplier must be approved before it receives a purchase order.** A small table, one action and one rule that refuses the confirmation until procurement has approved the supplier: [the supplier approval recipe](/docs/recipes#create-a-supplier-approval-process).
 - **Purchase orders above an amount need a second signature.** Either a workflow with an approval step, which needs no new table, or the same pattern as the sales approval the demo already runs: [purchase order authorisation above a threshold](/docs/recipes#implement-purchase-order-authorisation-above-a-threshold).
 - **Confirmed orders go to the carrier, and its confirmations come back.** Events and signed webhooks on the way out, one idempotent action on the way in: [integrate an external operational system](/docs/recipes#integrate-an-external-operational-system).
-- **One customer gets its own prices with quantity breaks.** Price lists and price rules already do this without any schema change: [a customer-specific pricing rule](/docs/recipes#add-a-customer-specific-pricing-rule). When Belgian B2B e-invoicing has to be sent rather than exported, the [Peppol extension](/docs/ext-peppol) adds a certified access point.
+- **One customer gets its own prices with quantity breaks.** Price lists and price rules already do this without any schema change: [a customer-specific pricing rule](/docs/recipes#add-a-customer-specific-pricing-rule). When B2B e-invoices have to be sent rather than exported, the [Peppol extension](/docs/ext-peppol) adds a certified access point.
 
 ## The limits
 

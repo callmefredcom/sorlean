@@ -1,6 +1,6 @@
 # SORlean and Teamleader Focus
 
-This page is for the owner of a Belgian or Dutch company of 20 to 50 people, often a services firm or an agency, that runs quotes, projects and invoices in Teamleader Focus or is about to, and wonders what happens when stock, purchasing, several entities or real accounting come into the picture. By the end you will know what Teamleader Focus is and costs, where it stops, where its rules live, and when it remains the right tool. Every fact about Teamleader comes from Teamleader's own pricing, developer and company pages, with the month we checked.
+This page is for the owner of a company of 20 to 50 people, often a services firm or an agency, that runs quotes, projects and invoices in Teamleader Focus or is about to, and wonders what happens when stock, purchasing, several entities or real accounting come into the picture. By the end you will know what Teamleader Focus is and costs, where it stops, where its rules live, and when it remains the right tool. Every fact about Teamleader comes from Teamleader's own pricing, developer and company pages, with the month we checked.
 
 ## In short
 

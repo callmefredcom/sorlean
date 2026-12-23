@@ -18,7 +18,7 @@ ADSYME, the implementer behind SORlean, prices its work against one benchmark: t
 
 ## A worked example
 
-Twenty-five people, five years. The per-seat column uses a mid-market subscription and the implementation ranges published for Belgian SMEs; the SORlean column uses an illustrative scope ADSYME would quote for a company of that size. Change any number below and the totals follow.
+Twenty-five people, five years. The per-seat column uses a mid-market subscription and published implementation ranges for SMEs; the SORlean column uses an illustrative scope ADSYME would quote for a company of that size. Change any number below and the totals follow.
 
 :::cost
 - currency | €
@@ -47,7 +47,7 @@ Twenty-five people, five years. The per-seat column uses a mid-market subscripti
 - l_ceiling_check | SORlean's yearly cost stays under the junior-employee ceiling
 - yes | yes
 - no | no
-- note | Market ranges: 50 to 150 € per user per month and 15,000 to 50,000 € of implementation for a 10-person Belgian SME (ADEBO, November 2026); 10,000 to 75,000 USD a year of software and 15,000 to 150,000 USD of implementation for 1 to 50 users (ERP Research, 2026). The SORlean figures are illustrative: your scope sets them.
+- note | Market ranges: 50 to 150 € per user per month and 15,000 to 50,000 € of implementation for a 10-person SME (ADEBO, Belgium, November 2026); 10,000 to 75,000 USD a year of software and 15,000 to 150,000 USD of implementation for 1 to 50 users (ERP Research, 2026). The SORlean figures are illustrative: your scope sets them.
 :::
 
 Two things the table does not show. The subscription route's software line grows with every person you hire; the SORlean route's stays at zero. And the SORlean route's spend buys changes to a system you own, so an iteration paid for in year two is still yours in year ten.

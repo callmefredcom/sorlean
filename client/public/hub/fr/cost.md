@@ -18,7 +18,7 @@ ADSYME, l'intégrateur derrière SORlean, chiffre son travail contre un seul rep
 
 ## Un exemple chiffré
 
-Vingt-cinq personnes, cinq ans. La colonne « par utilisateur » reprend un abonnement de milieu de gamme et les fourchettes de mise en place publiées pour les PME belges ; la colonne SORlean reprend un périmètre indicatif qu'ADSYME proposerait à une entreprise de cette taille. Changez n'importe quel chiffre ci-dessous et les totaux suivent.
+Vingt-cinq personnes, cinq ans. La colonne « par utilisateur » reprend un abonnement de milieu de gamme et les fourchettes de mise en place publiées pour les PME ; la colonne SORlean reprend un périmètre indicatif qu'ADSYME proposerait à une entreprise de cette taille. Changez n'importe quel chiffre ci-dessous et les totaux suivent.
 
 :::cost
 - currency | €
@@ -47,7 +47,7 @@ Vingt-cinq personnes, cinq ans. La colonne « par utilisateur » reprend un ab
 - l_ceiling_check | Le coût annuel de SORlean reste sous le plafond de l'employé junior
 - yes | oui
 - no | non
-- note | Fourchettes du marché : 50 à 150 € par utilisateur et par mois et 15 000 à 50 000 € de mise en place pour une PME belge de 10 personnes (ADEBO, novembre 2026) ; 10 000 à 75 000 USD par an de logiciel et 15 000 à 150 000 USD de mise en place pour 1 à 50 utilisateurs (ERP Research, 2026). Sources consultées en décembre 2026. Les chiffres SORlean sont indicatifs : c'est votre périmètre qui les fixe.
+- note | Fourchettes du marché : 50 à 150 € par utilisateur et par mois et 15 000 à 50 000 € de mise en place pour une PME de 10 personnes (ADEBO, Belgique, novembre 2026) ; 10 000 à 75 000 USD par an de logiciel et 15 000 à 150 000 USD de mise en place pour 1 à 50 utilisateurs (ERP Research, 2026). Sources consultées en décembre 2026. Les chiffres SORlean sont indicatifs : c'est votre périmètre qui les fixe.
 :::
 
 Deux choses que le tableau ne montre pas. La ligne logiciel de la voie abonnement grossit à chaque personne que vous engagez ; celle de la voie SORlean reste à zéro. Et la dépense de la voie SORlean achète des changements à un système qui vous appartient : une itération payée la deuxième année est encore à vous la dixième.

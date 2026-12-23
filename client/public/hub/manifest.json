@@ -180,7 +180,7 @@
         "contact",
         "implementer",
         "ADSYME",
-        "ERP implementation Belgium"
+        "ERP implementation partner"
       ],
       "updated": "2026-12-23"
     },
@@ -194,7 +194,7 @@
       "summary": "Pourquoi un système de référence qui vous appartient, ce qu'il coûte, comment il se compare, et à quoi il ressemble pour une entreprise comme la vôtre.",
       "keywords": [
         "logiciel de gestion PME",
-        "logiciel de gestion d'entreprise Belgique",
+        "logiciel de gestion d'entreprise PME",
         "alternative ERP PME",
         "système de référence entreprise",
         "gestion commerciale et comptabilité PME",
@@ -215,7 +215,7 @@
         "posséder ses données d'entreprise",
         "système de référence PME",
         "logiciel de gestion sans abonnement",
-        "ERP open source PME Belgique",
+        "ERP open source PME",
         "gérer son entreprise au même endroit"
       ],
       "updated": "2026-12-23",
@@ -236,7 +236,7 @@
         "coût logiciel de gestion par utilisateur",
         "coût total de possession ERP",
         "ERP gratuit",
-        "coût de mise en place ERP Belgique",
+        "coût de mise en place ERP",
         "budget logiciel de gestion PME"
       ],
       "updated": "2026-12-23"
@@ -251,7 +251,7 @@
       "summary": "ADSYME construit et fait tourner les mises en place de SORlean. Dites-nous sur quoi vous tournez aujourd'hui et ce qui coince ; réponse sous deux jours ouvrable",
       "keywords": [
         "contact SORlean",
-        "intégrateur ERP Belgique",
+        "intégrateur ERP PME",
         "ADSYME",
         "mise en place ERP PME",
         "intégrateur logiciel de gestion Wallonie Bruxelles"
@@ -272,7 +272,7 @@
         "alternatief voor erp",
         "bedrijfsbeheer software",
         "boekhouding en voorraad in één systeem",
-        "software voor kmo België"
+        "software voor kmo en mkb"
       ],
       "updated": "2026-12-23"
     },
@@ -312,7 +312,7 @@
         "gratis erp",
         "implementatiekost erp",
         "totale kost bedrijfssoftware",
-        "erp kosten België"
+        "erp kosten kmo en mkb"
       ],
       "updated": "2026-12-23"
     },
@@ -328,7 +328,7 @@
         "contact",
         "implementator",
         "ADSYME",
-        "erp implementatie België",
+        "erp implementatiepartner",
         "erp partner Vlaanderen"
       ],
       "updated": "2026-12-23"
@@ -347,7 +347,7 @@
         "outgrown spreadsheets",
         "orders stock invoicing",
         "one system of record",
-        "SME software Belgium"
+        "SME software UK and Europe"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -388,7 +388,7 @@
         "total cost of ownership",
         "ERP implementation cost",
         "business software cost SME",
-        "ERP cost Belgium",
+        "ERP cost UK",
         "five-year TCO"
       ],
       "updated": "2026-12-23"
@@ -503,7 +503,7 @@
         "order to cash",
         "bank reconciliation",
         "multi-company accounting",
-        "wholesaler Belgium"
+        "wholesale ERP UK"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -567,7 +567,7 @@
         "till and web store",
         "one stock two channels",
         "headless storefront",
-        "shop Belgium"
+        "small retailer ERP"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -585,7 +585,7 @@
         "odoo alternative",
         "odoo pricing per user",
         "odoo community vs enterprise",
-        "open source ERP Belgium",
+        "open source ERP Europe",
         "odoo vs sorlean",
         "ERP for small business"
       ],
@@ -625,7 +625,7 @@
         "business central alternative",
         "dynamics 365 business central pricing",
         "business central essentials premium",
-        "ERP small business Belgium",
+        "ERP small business UK",
         "business central vs sorlean",
         "open source alternative to business central"
       ],
@@ -647,7 +647,7 @@
         "exact online handel",
         "exact online vs sorlean",
         "boekhouding en voorraad in een systeem",
-        "ERP Belgium SME"
+        "Exact Online alternative"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -665,8 +665,8 @@
         "teamleader alternative",
         "teamleader focus pricing",
         "teamleader vs sorlean",
-        "CRM quotes invoicing Belgium",
-        "agency software Belgium",
+        "CRM quotes invoicing one system",
+        "agency software",
         "teamleader boosters"
       ],
       "updated": "2026-12-23",
@@ -729,7 +729,7 @@
         "tableurs dépassés",
         "commandes stock facturation",
         "système de référence unique",
-        "logiciel PME Belgique"
+        "logiciel PME"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -772,7 +772,7 @@
         "coût total de possession",
         "coût d'implémentation ERP",
         "coût logiciel de gestion PME",
-        "prix ERP Belgique",
+        "prix ERP PME",
         "TCO cinq ans"
       ],
       "updated": "2026-12-23"
@@ -855,7 +855,7 @@
         "rekenbladen ontgroeid",
         "bestellingen voorraad facturatie",
         "één bedrijfssysteem",
-        "bedrijfssoftware kmo België"
+        "bedrijfssoftware kmo en mkb"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -898,7 +898,7 @@
         "totale kost erp",
         "implementatiekost erp",
         "kostprijs bedrijfssoftware kmo",
-        "erp kosten België",
+        "erp kosten kmo en mkb",
         "erp kost over vijf jaar"
       ],
       "updated": "2026-12-23"
@@ -977,11 +977,11 @@
       "keywords": [
         "ERP grossiste",
         "logiciel de gestion de stock PME",
-        "logiciel distribution Belgique",
+        "logiciel distribution PME",
         "gestion des commandes et livraisons",
         "rapprochement bancaire CODA",
         "comptabilité multi-sociétés",
-        "ERP pour grossiste Belgique"
+        "ERP pour grossiste"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -1025,7 +1025,6 @@
         "van offerte tot factuur",
         "bank afpunten software",
         "boekhouding meerdere vennootschappen",
-        "groothandel België",
         "verdeler software"
       ],
       "updated": "2026-12-23",

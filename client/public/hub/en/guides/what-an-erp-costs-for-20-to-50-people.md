@@ -19,7 +19,7 @@ Three recent sources give ranges for companies of this size. They differ in geog
 
 **ERP Research**, which tracks pricing across more than twenty-five systems, puts a small business of 1 to 50 users at 10,000 to 75,000 US dollars a year of software, 15,000 to 150,000 dollars of implementation, and a five-year total of 75,000 to 500,000 dollars (2026).
 
-**ADEBO**, a Belgian implementer writing for Belgian SMEs in November 2026, gives 50 to 150 euros per user per month in licences and 15,000 to 50,000 euros of implementation for a company of 10 employees, with a five-year total of 80,000 to 180,000 euros. For 25 employees the same source gives 80 to 200 euros per user per month, 50,000 to 150,000 euros of implementation and a five-year total of 250,000 to 600,000 euros.
+**ADEBO**, an implementer writing for SMEs in Belgium in November 2026, gives 50 to 150 euros per user per month in licences and 15,000 to 50,000 euros of implementation for a company of 10 employees, with a five-year total of 80,000 to 180,000 euros. For 25 employees the same source gives 80 to 200 euros per user per month, 50,000 to 150,000 euros of implementation and a five-year total of 250,000 to 600,000 euros.
 
 **erp-pilot.com**, comparing list prices in 2026, puts Odoo Enterprise at 25 to 45 dollars per user per month, Dynamics 365 Business Central at 80 to 110, and SAP Business One at 110 to 219, and notes that the range inside one product is often wider than the gap between two.
 
@@ -41,11 +41,11 @@ Why can a simple build rival a subscription even for a small team? Because the s
 
 ## A five-year example for 25 people
 
-The figures below are the ones the [cost page](/cost) uses in its comparator. The subscription route takes a mid-market product at 60 euros per person per month, within the ranges above, an implementation of 15,000 euros at the low end of the Belgian range, and a support plan of 3,000 euros a year. The SORlean route takes an illustrative scope ADSYME would quote for a company of that size: 18,000 euros of implementation and 15,000 euros a year of iterations and maintenance, hosting included.
+The figures below are the ones the [cost page](/cost) uses in its comparator. The subscription route takes a mid-market product at 60 euros per person per month, within the ranges above, an implementation of 15,000 euros at the low end of the published range, and a support plan of 3,000 euros a year. The SORlean route takes an illustrative scope ADSYME would quote for a company of that size: 18,000 euros of implementation and 15,000 euros a year of iterations and maintenance, hosting included.
 
 :::bars The same company, two ways, over five years
 - Subscription route: software | € 90,000 | 25 people at 60 € a month, 60 months
-- Subscription route: implementation | € 15,000 | low end of the Belgian range
+- Subscription route: implementation | € 15,000 | low end of the published range
 - Subscription route: support | € 15,000 | 3,000 € a year
 - Subscription route: total | € 120,000
 - SORlean route: software | € 0 | free, MIT licence, no seats
@@ -69,7 +69,7 @@ The example is for a simple build. A company with heavy manufacturing, several w
 Because the value is in the system of record and the work that shapes it to a business, not in renting the code. Free software means no seats, so the cost does not grow with hiring, and it means any implementer can take the work over, so the company is never locked to one vendor.
 
 ### What does a junior employee cost, fully loaded?
-It depends on the country and the role. The comparator uses 45,000 euros a year as a round figure for Belgium, covering salary, employer contributions and the usual overheads. Put your own figure in: the commitment is to that benchmark, whatever it is for you.
+It depends on the country and the role. The comparator uses 45,000 euros a year as a round figure, covering salary, employer contributions and the usual overheads; it is higher in London and lower in other places. Put your own figure in: the commitment is to that benchmark, whatever it is for you.
 
 ### Can the yearly cost be lower than the example?
 Yes. The 15,000 euros a year is an illustrative scope with a steady flow of iterations. A company that wants hosting, backups and upgrades with few changes pays less. The ceiling is a maximum, not a target.

@@ -89,8 +89,8 @@ To set up, yes: an implementation is a project, and a few apps are not. To run, 
 ### Our stock app is better at stock than any complete system. Do we lose that?
 Possibly, in depth. SORlean's inventory covers warehouses, locations, transfers, lots, reorder rules, barcodes and landed costs, but a specialised app may go further in your niche. The trade is depth in one field against one copy of the business with the rules enforced for everyone. If the niche depth is what your business runs on, keep the app and connect it through SORlean's API and webhooks.
 
-### What about e-invoicing in Belgium? Our accounting tool sends them.
-Structured e-invoices between Belgian VAT-registered companies have been compulsory since 1 January 2026. SORlean produces the Peppol BIS 3 file and you transmit it through an access point; the extension prompt in the documentation describes adding a certified access point as implementation work. If transmission from inside the tool is what you value, that is a real point for the accounting tool today.
+### What about mandatory e-invoicing? Our accounting tool sends them.
+In Belgium, structured e-invoices between VAT-registered companies have been compulsory since 1 January 2026, and other countries are introducing the same obligation on their own calendars. SORlean produces the Peppol BIS 3 file and you transmit it through an access point; the extension prompt in the documentation describes adding a certified access point as implementation work. If transmission from inside the tool is what you value, that is a real point for the accounting tool today.
 :::
 
 ## Sources

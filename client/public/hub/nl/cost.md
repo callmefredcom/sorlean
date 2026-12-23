@@ -18,7 +18,7 @@ ADSYME, de implementatiepartner achter SORlean, prijst zijn werk tegen één maa
 
 ## Een uitgewerkt voorbeeld
 
-Vijfentwintig mensen, vijf jaar. De kolom per gebruiker gebruikt een abonnement uit het middensegment en de implementatievorken die voor Belgische kmo's gepubliceerd zijn; de SORlean-kolom gebruikt een illustratieve afbakening die ADSYME zou offreren voor een bedrijf van die grootte. Wijzig hieronder om het even welk cijfer en de totalen volgen.
+Vijfentwintig mensen, vijf jaar. De kolom per gebruiker gebruikt een abonnement uit het middensegment en de gepubliceerde implementatievorken voor kmo's; de SORlean-kolom gebruikt een illustratieve afbakening die ADSYME zou offreren voor een bedrijf van die grootte. Wijzig hieronder om het even welk cijfer en de totalen volgen.
 
 :::cost
 - currency | €
@@ -47,7 +47,7 @@ Vijfentwintig mensen, vijf jaar. De kolom per gebruiker gebruikt een abonnement 
 - l_ceiling_check | De jaarkost van SORlean blijft onder het plafond van een junior medewerker
 - yes | ja
 - no | nee
-- note | Marktvorken: € 50 tot € 150 per gebruiker per maand en € 15.000 tot € 50.000 implementatie voor een Belgische kmo van 10 mensen (ADEBO, november 2026); 10.000 tot 75.000 USD per jaar aan software en 15.000 tot 150.000 USD implementatie voor 1 tot 50 gebruikers (ERP Research, 2026). Beide bronnen geraadpleegd in december 2026. De SORlean-cijfers zijn illustratief: uw afbakening bepaalt ze.
+- note | Marktvorken: € 50 tot € 150 per gebruiker per maand en € 15.000 tot € 50.000 implementatie voor een kmo van 10 mensen (ADEBO, België, november 2026); 10.000 tot 75.000 USD per jaar aan software en 15.000 tot 150.000 USD implementatie voor 1 tot 50 gebruikers (ERP Research, 2026). Beide bronnen geraadpleegd in december 2026. De SORlean-cijfers zijn illustratief: uw afbakening bepaalt ze.
 :::
 
 Twee dingen die de tabel niet toont. De softwarelijn van de abonnementsroute groeit met elke persoon die u aanwerft; die van de SORlean-route blijft op nul. En wat u op de SORlean-route uitgeeft, koopt wijzigingen aan een systeem dat van u is, dus een iteratie die u in jaar twee betaalt, is in jaar tien nog altijd van u.
