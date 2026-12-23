@@ -622,7 +622,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
         <ul class="grid gap-3">
           <li class="card p-4"><p class="font-medium">Not a finished product.</p><p class="mt-1 text-sm text-ink-2 leading-6">Every functional area has its tables and its main flow works; many details are simplified. <a href="/docs/limitations" class="text-accent hover:underline">Known limitations</a> lists them, most important first, and <a href="/docs/choosing" class="text-accent hover:underline">Is SORlean the right foundation?</a> says when to choose something else.</p></li>
           <li class="card p-4"><p class="font-medium">Localisation is starter data.</p><p class="mt-1 text-sm text-ink-2 leading-6">Charts of accounts and taxes for Belgium, France, the UK, Luxembourg and the Netherlands are a starting point and need an accountant's review. Nothing is filed electronically.</p></li>
-          <li class="card p-4"><p class="font-medium">No payroll, no workers.</p><p class="mt-1 text-sm text-ink-2 leading-6">Payroll is out of scope. Sending e-mail, rendering PDFs and delivering webhooks are left to worker processes that read the database's queues.</p></li>
+          <li class="card p-4"><p class="font-medium">No payroll.</p><p class="mt-1 text-sm text-ink-2 leading-6">Payroll is out of scope on purpose. Contracts, leave, attendance and expenses are in the system; wages stay with your payroll provider, and the figures are booked as a journal entry.</p></li>
         </ul>
       </div>
     </section>
