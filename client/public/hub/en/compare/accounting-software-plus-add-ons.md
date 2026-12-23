@@ -60,7 +60,7 @@ SORlean puts the rule in the one place every application has to go through: the 
 
 ## What an accounting tool with add-ons gives that SORlean does not, and what it takes to add it
 
-Every app in the stack is a set of tables, rules and screens. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that on the database you already have, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern and [Extending SORlean](/docs/extending) the rules.
+Every app in the stack is a set of tables, rules and screens. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that on the database you already have, with a migration and tests. The [prompt library](/prompts) holds ready-made ones, and [Extending SORlean](/docs/extending) has the rules.
 
 - **The accountant's own tool.** SORlean keeps double-entry books with statutory statements and VAT returns in the official layouts for five countries, and your accountant gets a seat at no cost because there are no seats. What it takes: the accountant's review of the localisation pack before statutory books are kept on it, which the [cost page](/cost) counts as an outside cost.
 - **Transmission of e-invoices and returns from inside the product.** SORlean exports the Peppol BIS 3 file, the Intervat XML and the HMRC MTD return; your access point or the tax portal transmits them. What it takes: the [Peppol extension](/docs/ext-peppol) adds a certified access point as implementation work, in the kickoff scope when you invoice on Peppol from day one.

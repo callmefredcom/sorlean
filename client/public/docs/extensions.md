@@ -1,4 +1,4 @@
-# Extension prompts: compliance frameworks for SORlean
+# Compliance extensions: add-ons built from prompts
 
 An extension prompt turns a compliance framework into rules that your SORlean database enforces. Each one is a page that explains the framework in plain language, maps its requirements onto SORlean's mechanisms, and ends with a prompt you give to a coding agent such as Claude Code or Codex. The agent builds the extension as an add-on with its own tests and a traceability matrix. From then on the database applies the rules to everyone who connects: the web client, the API, your scripts and your AI agents.
 

@@ -1,4 +1,4 @@
-# Extension prompts: the library
+# The extension prompt library
 
 Extending SORlean is one prompt away. Each card below is a request companies of 20 to 50 people make, written as a prompt a coding agent carries out on your SORlean repository: a column, a rule, a state, a new entity, a report, an integration, a country pack or a compliance framework. Search, open the prompt, copy it, and hand it to Claude Code, Codex, Gemini or your implementer. [How this works](/guides/extension-prompts), and what stays with people, is in the guide.
 

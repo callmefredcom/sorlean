@@ -10,7 +10,7 @@ Most companies of this size run on a mix of spreadsheets, an accounting tool and
 
 ## Guides
 
-Plain answers to the questions owners ask before changing how the company is run: when spreadsheets stop working, what a system costs, whether to build or buy, who owns the data, what the e-invoicing mandate means, what AI can safely do in a back office, how customisation works through extension prompts, and how to choose an implementer. [All guides](/guides).
+Plain answers to the questions owners ask before changing how the company is run: when spreadsheets stop working, what a system costs, whether to build or buy, who owns the data, what the e-invoicing mandate means, what AI can safely do in a back office, how customisation works through [extension prompts](/guides/extension-prompts), and how to choose an implementer. [All guides](/guides).
 
 ## Compare
 

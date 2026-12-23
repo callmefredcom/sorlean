@@ -158,7 +158,7 @@ class Seo:
         title = _meta(doc, "title") or SITE
         desc = _meta(doc, "description") or ""
         if name == "landing.html":
-            doc = self.deploy_chrome(self.hub_chrome(doc, "en"), "en")
+            doc = self.deploy_chrome(self.hub_chrome(doc, "en"), "en").replace("<!-- popular-prompts -->", self.popular_prompts(), 1)
             graph = self.site_graph(desc)
         else:
             node = {"@type": kind, "name": label, "headline": label, "description": desc, "url": self.url(path),
@@ -740,6 +740,14 @@ class Seo:
 
     POPULAR_PROMPTS = ("delivery-window", "second-approval", "customer-returns", "credit-hold", "weekly-kpi-digest", "shop-order-import")
 
+    def popular_prompts(self):
+        """The landing page's sample of the prompt library: the popular prompts as cards, each opening its card in /prompts."""
+        by_slug = {p["slug"]: p for p in self.prompts().get("prompts", [])}
+        picks = [by_slug[x] for x in self.POPULAR_PROMPTS if x in by_slug]
+        return "".join(f'<a href="/prompts#prompt-{esc(p["slug"])}" class="card p-5 block hover:border-accent/60 transition-colors">'
+                       f'<p class="text-xs text-ink-3">{esc(p["category"])} · {esc(p.get("kind", ""))}</p><h3 class="mt-1 text-lg font-medium text-ink">{esc(p["title"])}</h3>'
+                       f'<p class="mt-2 text-sm text-ink-2 leading-6">{esc(p["summary"])}</p></a>' for p in picks)
+
     def extensions_menu(self):
         """The Extensions menu, built from the prompt library: the areas with their counts, a few popular prompts, and the compliance
         add-ons, every link into /prompts (the docs page stays as "how they are built", in the shell's footer line)."""
@@ -1078,7 +1086,7 @@ def _library(collect):
             f'<div class="relative">{_svg("search", "w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none")}'
             f'<input id="library-q" type="search" class="input w-full !pl-10 !h-12 !text-base" placeholder="{esc(words.get("library_placeholder", "Search: approval, returns, Shopify, VAT, Ireland…"))}" autocomplete="off" spellcheck="false"></div>'
             f'<div class="mt-3 flex flex-wrap gap-2">{chips}</div>'
-            f'<p class="mt-2 text-xs text-ink-3 !my-0 !text-xs"><span data-count>{len(prompts)}</span> {esc(words.get("library_count", "prompts"))} · {esc(words.get("library_hint", "press / to search"))}</p></div>'
+            f'<p class="mt-2 text-xs text-ink-3 !my-0 !text-xs">{esc(words.get("library_showing", "Showing")) } <span data-count>{len(prompts)}</span> {esc(words.get("library_of", "of"))} {len(prompts)} {esc(words.get("library_count", "prompts"))}</p></div>'
             f'<div class="grid gap-4 sm:grid-cols-2 mt-4">{"".join(cards)}</div>'
             f'<p class="text-ink-3 mt-6" data-empty hidden>{esc(words.get("library_empty", "No prompt matches. Try another word, or write your own with the guide below."))}</p></div>')
 

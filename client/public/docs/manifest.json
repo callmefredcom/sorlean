@@ -784,18 +784,18 @@
     {
       "slug": "extensions",
       "section": "Extension prompts",
-      "title": "Extension prompts",
-      "summary": "Compliance frameworks as prompts for Claude Code or Codex: each one makes your SORlean database enforce a regulation, with tests and a traceability matrix.",
+      "title": "Compliance extensions",
+      "summary": "Ten compliance frameworks as add-ons with their own schema, each built from a prompt for Claude Code or Codex: how to run one, how they are built, how to write your own.",
       "keywords": [
         "compliance",
         "regulated industries",
-        "extension",
         "add-on",
-        "claude code",
-        "codex",
+        "own schema",
+        "hooks",
         "traceability matrix",
         "governance",
-        "audit"
+        "audit",
+        "write your own extension"
       ],
       "updated": "2026-12-20"
     },

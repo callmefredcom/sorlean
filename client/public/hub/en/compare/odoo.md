@@ -41,7 +41,7 @@ A note on the pricing cells. Odoo's page lists the Standard plan at US$ 31.10 to
 
 ## What Odoo ships that SORlean does not, and what it takes to add it
 
-Every Odoo app is a set of tables, rules and screens. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that: tables that follow the conventions, rules the database enforces, screens generated from the contract, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern, and [Extending SORlean](/docs/extending) the rules.
+Every Odoo app is a set of tables, rules and screens. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that: tables that follow the conventions, rules the database enforces, screens generated from the contract, with a migration and tests. The [prompt library](/prompts) holds ready-made ones, and [Extending SORlean](/docs/extending) has the rules.
 
 - **Apps SORlean does not cover today: helpdesk, e-signature, rental, field service, planning, appointments.** Each is an extension prompt on the schema you already have, written and tested by the implementer inside the monthly plan, and shaped to how your company actually does it rather than to Odoo's version of it. Payroll is the exception: SORlean leaves it to your payroll provider on purpose, and so do most companies of this size.
 - **Peppol transmission from inside the product.** The [Peppol extension](/docs/ext-peppol) adds a certified access point; when you invoice on Peppol from day one, it goes into the kickoff scope. Until then SORlean exports the BIS 3 file and your accountant's access point sends it.

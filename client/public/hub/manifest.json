@@ -148,10 +148,11 @@
       "library_search": "Chercher un prompt",
       "library_placeholder": "Chercher : approbation, retours, Shopify, TVA, Irlande…",
       "library_count": "prompts",
-      "library_hint": "appuyez sur / pour chercher",
       "library_show": "Voir le prompt",
       "library_docs": "Lire l'extension",
-      "library_empty": "Aucun prompt ne correspond. Essayez un autre mot, ou écrivez le vôtre avec le guide ci-dessous."
+      "library_empty": "Aucun prompt ne correspond. Essayez un autre mot, ou écrivez le vôtre avec le guide ci-dessous.",
+      "library_showing": "Affichage de",
+      "library_of": "sur"
     },
     "nl": {
       "menu": "Voor bedrijven",
@@ -179,10 +180,11 @@
       "library_search": "Zoek een prompt",
       "library_placeholder": "Zoek: goedkeuring, retouren, Shopify, btw, Ierland…",
       "library_count": "prompts",
-      "library_hint": "druk op / om te zoeken",
       "library_show": "Toon de prompt",
       "library_docs": "Lees de uitbreiding",
-      "library_empty": "Geen prompt past. Probeer een ander woord, of schrijf uw eigen met de gids hieronder."
+      "library_empty": "Geen prompt past. Probeer een ander woord, of schrijf uw eigen met de gids hieronder.",
+      "library_showing": "Getoond:",
+      "library_of": "van"
     }
   },
   "pages": [
@@ -575,12 +577,12 @@
       "summary": "How rules are added to SORlean through prompts a coding agent carries out, six copyable prompts, the compliance extensions, and how it compares with customisation projects.",
       "keywords": [
         "ERP customisation",
-        "extension prompts",
         "customise ERP with AI agent",
+        "extension prompts explained",
         "add a field to ERP",
         "business rules in the database",
-        "ERP customisation cost",
-        "compliance extensions"
+        "customisation project vs extension prompt",
+        "ERP customisation cost"
       ],
       "updated": "2026-12-23",
       "cta": {
@@ -1311,15 +1313,15 @@
       "path": "en/prompts.md",
       "section": "prompts",
       "lang": "en",
-      "title": "Extension prompts: the library",
-      "summary": "Ready-made prompts for the things companies ask for: a column, a rule, a state, an entity, a report, an integration, a country, a compliance framework. Search, copy, hand it to your agent.",
+      "title": "The extension prompt library",
+      "summary": "Ready-made prompts to extend SORlean: a column, a rule, a state, an entity, a report, an integration, a country, a compliance add-on. Search, copy, hand it to your agent.",
       "keywords": [
-        "extension prompts",
+        "extension prompt library",
         "ERP customisation prompts",
-        "customise SORlean",
-        "AI agent ERP extension",
+        "ready-made prompts for coding agents",
         "prompt library",
-        "compliance extensions"
+        "customise SORlean",
+        "compliance add-ons"
       ],
       "updated": "2026-12-23",
       "cta": {

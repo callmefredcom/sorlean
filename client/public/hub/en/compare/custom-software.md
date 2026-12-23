@@ -62,7 +62,7 @@ SORlean changes this in two ways. The rules live in the database as SQL, with a 
 
 ## What a custom build gives that SORlean does not, and what it takes to add it
 
-A custom build is a set of tables, rules and screens written for one company. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that on top of what every company needs, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern and [Extending SORlean](/docs/extending) the rules.
+A custom build is a set of tables, rules and screens written for one company. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that on top of what every company needs, with a migration and tests. The [prompt library](/prompts) holds ready-made ones, and [Extending SORlean](/docs/extending) has the rules.
 
 - **An exact fit, with nothing you did not ask for.** What it takes: your part is an extension with its own tables and rules on the same schema, written and tested inside the monthly plan, with screens generated from the contract; a new field needs no schema change. The generic part is there whether you asked for it or not.
 - **A business that is mostly special.** Even then the invoice must balance and the VAT return must come out. What it takes: the special part is prompted into existence as an add-on with its own schema, reacting to orders, stock and books through events; the rest is already there.

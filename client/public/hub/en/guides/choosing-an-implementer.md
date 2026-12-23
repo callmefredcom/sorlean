@@ -46,7 +46,7 @@ The questions above are hard for most implementers because of how most systems a
 
 **The rules are readable SQL in a database you own.** Every rule the business enforces, who may confirm what, what happens when an order is confirmed, what a customer may see, is a function or a constraint in the database, written in plain SQL with a comment on every table and column saying what it is for. A new implementer opens the schema and reads what the business enforces. The [schema reference](/docs/schema) shows the same from a browser, generated from the live database so that it is never out of date.
 
-**The documentation ships with the software.** The help docs, the decision guide, the limitations, the implementation recipes and the extension prompts are part of the repository, so whoever takes over gets them with the code. What your implementer built for you sits in the same place, in the same style, because the project's conventions require it.
+**The documentation ships with the software.** The help docs, the decision guide, the limitations, the implementation recipes and the [extension prompts](/prompts) are part of the repository, so whoever takes over gets them with the code. What your implementer built for you sits in the same place, in the same style, because the project's conventions require it.
 
 **The instructions for coding agents ship too.** The repository carries its own brief for AI coding tools: where things live, what is generated and never edited by hand, the rules that never change, what needs a person's approval, and what "done" means. A new implementer's agents start with the same rules the previous implementer's did, so the work continues in one style. The [prompts for coding agents](/docs/agent-prompts) are public.
 

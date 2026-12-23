@@ -1,5 +1,5 @@
 // The extension prompt library (/prompts, rendered by server/seo.py from hub/prompts.json): instant search over the cards,
-// category chips, the count, and ?q= kept in the address so a search can be shared. The page is complete without this.
+// category chips, the count, and ?q= and ?category= kept in the address so a search can be shared. The page is complete without this.
 const lib = document.querySelector("[data-library]");
 if (lib) {
   const box = lib.querySelector("#library-q"), cards = [...lib.querySelectorAll("[data-card]")], chips = [...lib.querySelectorAll("[data-filter]")];
@@ -43,7 +43,4 @@ if (lib) {
     target.classList.add("ring-2", "ring-accent");
     setTimeout(() => target.scrollIntoView({ block: "center" }), 0);
   }
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && document.activeElement !== box && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) { e.preventDefault(); box.focus(); }
-  });
 }

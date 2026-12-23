@@ -798,6 +798,7 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 401, "a browser on an API path is still asked for a key")
         st, b, _ = raw(base, "GET", "/")
         ok('id="co-menu"' in b and 'href="/why"' in b and 'href="/cost"' in b and 'href="/for-companies"' in b, "landing: the For companies menu lists the hub")
+        ok('id="extend"' in b and b.count('href="/prompts#prompt-') >= 6 + 10 and "one prompt away" in b, "landing: the customisation section shows popular prompts from the library")
         ok('id="ext-menu"' in b and 'href="/prompts"' in b and 'href="/prompts?category=Sales"' in b and 'href="/prompts#prompt-gdpr"' in b, "landing: the Extensions menu links the prompt library")
         st, b, _ = raw(base, "GET", "/sitemap.xml")
         ok("<loc>https://e2e.test/why</loc>" in b and "<loc>https://e2e.test/cost</loc>" in b, "sitemap.xml lists the hub")
