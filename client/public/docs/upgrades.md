@@ -8,6 +8,7 @@ A company's database moves from one SORlean release to the next without being re
 - `migrations/NNNN_<what>.sql` holds the **changes**, one file per step, numbered 0001, 0002 ... without gaps. A migration is never edited once released.
 - `public.sorlean_migration` is the **ledger**: one row per migration applied, with its file's checksum.
 - `migrations/schema.json` is what a fresh load of this release gives: tables, columns in order with their types and comments, functions with their bodies, constraints, indexes, triggers and policies. `./test.sh` writes it from a freshly loaded database.
+- `migrations/privileges.json` is the security model that load grants, one line per object: row-level security and the API role's privileges per table and column, every policy's expression, who may execute each function, the access rules, the roles' grants and the field permissions. `tools/privilege_check.py` writes it and lists what a change widened; the diff is reviewed with the commit.
 - `migrations/baseline.json` is the schema of the last release before the ledger existed (commit 685159a). A database loaded before then is **adopted** at version 0 when its schema matches it.
 
 On start, `server/bootstrap.py serve` takes an advisory lock, so replicas starting together wait for each other, then:
@@ -72,7 +73,7 @@ Every change to `sql/` that changes the schema comes with a migration in the sam
    - New tables: the same `create table`, comments and indexes as in `sql/`. Reference rows a fresh install inserts for every table (field permissions in `sql/99_finalize.sql`, say) must be inserted for the new one too.
    - Changed `check` lists: drop the constraint and add it again under the same name.
    - Plain SQL that runs in a transaction: no `create index concurrently`, no `vacuum`.
-3. **Run `./test.sh <scratch_db>`.** It rewrites `migrations/schema.json` and says so when the schema changed.
+3. **Run `./test.sh <scratch_db>`.** It rewrites `migrations/schema.json` and says so when the schema changed. It also rewrites `migrations/privileges.json` and prints every privilege, policy or grant the change widened (`tools/privilege_check.py`), to review before the commit.
 4. **Run `python3 tests/upgrade.py`.** It takes the previous release from git, loads it with its own demo business, migrates it and checks that:
    - every row is still there, unchanged, and the trial balance, stock, open items, roles and grants are identical;
    - the schema equals a fresh install, privileges and policies included (`pg_dump --schema-only`);

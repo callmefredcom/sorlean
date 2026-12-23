@@ -8,7 +8,7 @@ The database queues work; a worker sends it. `server/bootstrap.py serve` starts 
 
 | What | Queue | Runs | On failure |
 |---|---|---|---|
-| Scheduled jobs (replenishment, accruals, posting schedules, purges) | `core.job` | `core.run_due_jobs()` every `SORLEAN_JOBS_EVERY` seconds (600) | The failed run changed nothing (each job is its own transaction); it runs again at `next_run_at` |
+| Scheduled jobs (replenishment, accruals, posting schedules, purges, the daily invariant check) | `core.job` | `core.run_due_jobs()` every `SORLEAN_JOBS_EVERY` seconds (600) | The failed run changed nothing (each job is its own transaction); it runs again at `next_run_at` |
 | Webhooks | `core.webhook_delivery` | `server/worker.py` every `SORLEAN_WORKER_EVERY` seconds (5) | Retried after 1, 2, 4 ... minutes; dead after 10 attempts (about eight and a half hours) |
 | E-mail | `comms.delivery` (channel `email`) | the same worker, through `SORLEAN_EMAIL_PROVIDER` | `failed` with the provider's reason; not retried by itself |
 
@@ -58,9 +58,14 @@ on conflict (key) do update set value = excluded.value;
 - no line is reconciled beyond its amount, and matched groups are settled;
 - stock on hand equals the stock movements done, and reservations equal what open movements hold;
 - a done transfer has nothing left to move, and a cancelled order ships nothing;
-- a credit transfer on its way pays only accounts a second person confirmed.
+- a credit transfer on its way pays only accounts a second person confirmed;
+- every note, follower, activity, rating, attachment, tag and translation hangs on a record that exists (no foreign key can say so);
+- a done or cancelled production order has no open component or product movement, no work order still to do and no time running on a finished work order;
+- a posted payroll run and a posted or paid expense have their posted entry, and the payroll entry costs what its lines say (gross pay plus employer contributions).
 
 Run it after a restore, after an upgrade (`tests/upgrade.py` does), and from monitoring (`ops_status` with `with_invariants`). The concurrency tests run it after every scenario. On the demo business grown to 7,000 orders it takes under 100 ms.
+
+The daily job `core.check_invariants` runs it for every company and emits one `core.invariants.violated` event per company whose invariants are broken (payload: `violations`, and `checks` by name; violations on rows that belong to no company are reported on the job itself), so a webhook on `core.invariants.*` hears of it. `ops_status` then reports `invariant_violated` with what that run found (`invariants_checked_at`, `invariant_violations`) until a clean run; `with_invariants` runs the check now instead.
 
 ## Back up
 

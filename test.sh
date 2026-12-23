@@ -12,6 +12,8 @@ FAILED=""
 # what a fresh load gives, before the suites add to it: an upgrade must arrive at exactly this (server/bootstrap.py migrate)
 DATABASE_URL="host=$PGHOST dbname=$DB user=$PGUSER" "$PY" server/bootstrap.py manifest migrations/schema.json || exit 1
 git diff --quiet -- migrations/schema.json 2>/dev/null || echo "== migrations/schema.json changed: add a migration (migrations/NNNN_<what>.sql) and run tests/upgrade.py"
+# the security model the schema grants, one line per object (migrations/privileges.json): what a change widened is printed for review
+"$PY" tools/privilege_check.py "$DB" --allow-widening || exit 1
 LOG=$(mktemp); trap 'rm -f "$LOG" "$LOG.run"' EXIT
 for f in tests/[0-9]*.sql; do
   echo "== $f"; psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" 2>&1 | tee -a "$LOG" | grep -vE '^$|^ *\([0-9]+ rows?\)|^[-+]+$|^ *(eq|denied|code|set_config|apply_conventions)? *$|^ *[0-9]+ +\| +[0-9]+ *$|tables secured' || true

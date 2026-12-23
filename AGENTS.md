@@ -25,7 +25,8 @@ WHAT IS AUTHORITATIVE, WHAT IS GENERATED
   right and the docs are fixed.
 - Generated, never edited by hand: openapi/ (tools/gen_openapi.py); client/public/js/stats.js and
   client/public/capabilities.json (tools/gen_stats.py, run by ./test.sh); migrations/schema.json
-  (server/bootstrap.py manifest); client/public/assets/app.css (client/build.sh);
+  (server/bootstrap.py manifest); migrations/privileges.json (tools/privilege_check.py, run by
+  ./test.sh); client/public/assets/app.css (client/build.sh);
   sql/90_reference_data.sql and packs/*.json (tools/build_reference_data.py).
 - Every figure the README, the landing page and the docs quote is measured by tools/gen_stats.py.
   Known limitations are listed once, in client/public/docs/limitations.md.
@@ -85,7 +86,8 @@ DEFINITION OF DONE
 3. The contract is regenerated (a clean ./test.sh does it; by hand: python3 tools/gen_openapi.py <db>
    openapi/), and the generated files are committed with the SQL that produced them.
    python3 tools/contract_check.py lists no breaking change, or the break follows the deprecation
-   rules in client/public/docs/api-compatibility.md.
+   rules in client/public/docs/api-compatibility.md. tools/privilege_check.py (run by test.sh) lists no
+   widened privilege, policy or grant you did not intend; its migrations/privileges.json is committed too.
 4. HTTP-visible changes have checks in tests/e2e_api.py. A new action that takes a record id passes
    tests/concurrency.py (company isolation). A changed screen has a step in tests/browser.py.
 5. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page

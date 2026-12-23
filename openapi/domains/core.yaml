@@ -657,8 +657,11 @@ paths:
       description: 'Check the invariants no business state may break: posted entries balance, no line is reconciled beyond
         its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open
         movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts
-        equal the stock valuation, a credit transfer on its way pays only confirmed accounts. Returns one row per violation
-        (none: all is well), limited to the rows you may see. Read-only.
+        equal the stock valuation, a credit transfer on its way pays only confirmed accounts, every note, follower, activity,
+        rating, attachment, tag and translation hangs on a record that exists, a done or cancelled production order has no
+        open movement, work order or running time, a posted payroll run and a posted or paid expense have their posted entry,
+        and the payroll entry costs what its lines say. Returns one row per violation (none: all is well), limited to the
+        rows you may see. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -1075,8 +1078,9 @@ paths:
       summary: What an operator needs to know, for the companies of the request
       description: 'What an operator needs to know, for the companies of the request: webhook and e-mail queues (pending,
         retrying, dead, failed, oldest), failed and overdue jobs, the last event, and a list of problems, each with whether
-        retrying is safe and what to do. status is ok, degraded or failing. p_with_invariants also runs core.check_invariants()
-        (slower). Administrators only; read-only.
+        retrying is safe and what to do. status is ok, degraded or failing. Without p_with_invariants, what the daily invariant
+        check last found (invariants_checked_at, invariant_violations); with it, core.check_invariants() runs now (slower).
+        Administrators only; read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

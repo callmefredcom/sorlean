@@ -1,7 +1,8 @@
 -- =====================================================================
 -- Operations: the invariants every business must keep, whatever happened (concurrent requests, retries, failed
 -- actions, upgrades). Tests run core.check_invariants() after contention and failure; operators run it after a
--- restore or an upgrade, and the gateway's /health/ready reports it.
+-- restore or an upgrade; the daily job core.check_invariants runs it for every company and core.ops_status reports
+-- what it found.
 -- =====================================================================
 
 create function accounting.stock_valuation_check(p_company_id bigint, p_as_of date default null)
@@ -28,6 +29,31 @@ returns table (account_id bigint, account_code text, ledger numeric, subledger n
    order by a.code
 $$;
 comment on function accounting.stock_valuation_check(bigint, date) is '@action Stock valuation against the ledger (perpetual valuation), per stock account at a date (default: today): the balance of the account, the value of stock in the valuation subledger, and the difference, which must be zero. Run it before closing a period. Read-only.';
+
+-- the rows attached to a record (core.purge_links deletes them with it): one row per link whose record is gone
+create function core.dangling_references() returns table (check_name text, company_id bigint, entity text, entity_id bigint, detail text)
+language plpgsql stable as $$
+declare t record; e record; v_company text; v_id text;
+begin
+  for t in select x.tbl,
+                  exists (select 1 from pg_attribute a where a.attrelid = x.tbl::regclass and a.attname = 'company_id' and not a.attisdropped) as has_company,
+                  exists (select 1 from pg_attribute a where a.attrelid = x.tbl::regclass and a.attname = 'id' and not a.attisdropped) as has_id
+             from unnest(array['comms.message', 'comms.follower', 'comms.activity', 'comms.rating', 'core.attachment', 'core.tagging', 'core.translation']) x(tbl) loop
+    v_company := case when t.has_company then 'r.company_id' else 'null::bigint' end;
+    v_id := case when t.has_id then 'r.id' else 'null::bigint' end;
+    for e in execute format('select distinct entity from %s r where entity is not null and entity_id is not null', t.tbl::regclass) loop
+      if to_regclass(e.entity) is null then
+        return query execute format('select ''dangling_reference''::text, %s, %L::text, %s, format(''%%s %%s: no such table'', r.entity, r.entity_id) from %s r where r.entity = %L',
+                                    v_company, t.tbl, v_id, t.tbl::regclass, e.entity);
+      else
+        return query execute format('select ''dangling_reference''::text, %s, %L::text, %s, format(''%%s %%s no longer exists'', r.entity, r.entity_id) from %s r'
+                                    ' where r.entity = %L and not exists (select 1 from %s x where x.id = r.entity_id)',
+                                    v_company, t.tbl, v_id, t.tbl::regclass, e.entity, e.entity::regclass);
+      end if;
+    end loop;
+  end loop;
+end $$;
+comment on function core.dangling_references() is 'core.check_invariants: the notes, followers, activities, ratings, attachments, tags and translations whose record no longer exists, one row each (dangling_reference). Read-only.';
 
 create function core.check_invariants() returns table (check_name text, company_id bigint, entity text, entity_id bigint, detail text)
 language sql stable as $$
@@ -99,8 +125,66 @@ language sql stable as $$
          format('%s is %s but line %s pays %s, no longer a confirmed account of %s', b.name, b.state, l.id, l.iban, l.party_name)
     from accounting.payment_batch b cross join lateral accounting.payment_batch_unconfirmed(b.id) l
    where b.kind = 'credit_transfer' and b.state in ('draft', 'exported', 'sent')
+  union all
+  -- 10. a note, follower, activity, rating, attachment, tag or translation hangs on a record that exists (no foreign key
+  --     can say so: the record is named by entity and entity_id)
+  select * from core.dangling_references()
+  union all
+  -- 11. a production order that is done or cancelled has consumed or released every component and received its product
+  select 'production_closed_open_moves', o.company_id, 'mfg.production_order', o.id, format('%s is %s but movement %s is %s', o.name, o.state, m.id, m.state)
+    from mfg.production_order o
+    join inventory.movement m on (m.production_id = o.id or m.consumed_in_production_id = o.id) and m.state not in ('done', 'cancelled')
+   where o.state in ('done', 'cancelled')
+  union all
+  -- 12. ... and no work order of it is still to do
+  select 'production_closed_open_work', o.company_id, 'mfg.production_order', o.id, format('%s is %s but work order %s is %s', o.name, o.state, w.id, w.state)
+    from mfg.production_order o join mfg.work_order w on w.production_id = o.id and w.state in ('pending', 'ready', 'in_progress')
+   where o.state in ('done', 'cancelled')
+  union all
+  -- 13. no time runs on a work order that is finished
+  select 'work_order_time_running', o.company_id, 'mfg.time_log', t.id, format('time still running on work order %s of %s, which is %s', w.id, o.name, w.state)
+    from mfg.time_log t join mfg.work_order w on w.id = t.work_order_id and w.state in ('done', 'cancelled')
+    join mfg.production_order o on o.id = w.production_id
+   where t.ended_at is null
+  union all
+  -- 14. a posted payroll run has its posted entry
+  select 'payroll_entry_missing', r.company_id, 'accounting.payroll_run', r.id, format('%s is posted but its entry %s is %s', r.name, r.journal_entry_id, coalesce(e.state, 'missing'))
+    from accounting.payroll_run r left join accounting.journal_entry e on e.id = r.journal_entry_id
+   where r.state = 'posted' and (e.id is null or e.state <> 'posted')
+  union all
+  -- 15. ... and that entry costs the company what the payroll lines say (gross pay plus employer contributions)
+  select 'payroll_entry_mismatch', r.company_id, 'accounting.payroll_run', r.id, format('%s: entry %s debits %s, the lines cost %s', r.name, e.name, x.debit, x.cost)
+    from accounting.payroll_run r join accounting.journal_entry e on e.id = r.journal_entry_id and e.state = 'posted'
+    cross join lateral (select (select sum(l.debit) from accounting.journal_line l where l.journal_entry_id = e.id) as debit,
+                               (select sum(p.gross + p.employer_contributions) from accounting.payroll_line p where p.payroll_run_id = r.id) as cost) x
+   where r.state = 'posted' and x.debit <> x.cost
+     and not exists (select 1 from accounting.payroll_line p where p.payroll_run_id = r.id and (p.gross < 0 or p.employer_contributions < 0))
+  union all
+  -- 16. a posted or paid expense has its posted entry
+  select 'expense_entry_missing', x.company_id, 'hr.expense', x.id, format('%s is %s but its entry %s is %s', x.name, x.state, x.journal_entry_id, coalesce(e.state, 'missing'))
+    from hr.expense x left join accounting.journal_entry e on e.id = x.journal_entry_id
+   where x.state in ('posted', 'paid') and (e.id is null or e.state <> 'posted')
 $$;
-comment on function core.check_invariants() is '@action Check the invariants no business state may break: posted entries balance, no line is reconciled beyond its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts equal the stock valuation, a credit transfer on its way pays only confirmed accounts. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.';
+comment on function core.check_invariants() is '@action Check the invariants no business state may break: posted entries balance, no line is reconciled beyond its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts equal the stock valuation, a credit transfer on its way pays only confirmed accounts, every note, follower, activity, rating, attachment, tag and translation hangs on a record that exists, a done or cancelled production order has no open movement, work order or running time, a posted payroll run and a posted or paid expense have their posted entry, and the payroll entry costs what its lines say. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.';
+
+-- the daily check: what it finds becomes an event per company, so webhooks hear of it and core.ops_status remembers it
+create function core.invariants_report() returns int language plpgsql as $$
+declare r record; v_total int := 0; v_job bigint;
+begin
+  perform core.require('core', 'admin');
+  select id into v_job from core.job where name = 'core.check_invariants';
+  for r in select v.company_id, sum(v.n)::int as n, jsonb_object_agg(v.check_name, v.n) as checks
+             from (select i.company_id, i.check_name, count(*) as n from core.check_invariants() i group by 1, 2) v
+            group by v.company_id loop
+    v_total := v_total + r.n;
+    -- violations on rows of no company (shared rows, links that carry none) are the platform's: reported on the job itself
+    perform core.emit('core.invariants.violated', case when r.company_id is null then 'core.job' else 'core.company' end,
+                      coalesce(r.company_id, v_job), jsonb_build_object('violations', r.n, 'checks', r.checks), r.company_id);
+  end loop;
+  return v_total;
+end $$;
+comment on function core.invariants_report() is 'The daily job core.check_invariants: runs core.check_invariants() over every company and emits core.invariants.violated for each company whose invariants are broken (payload: violations, checks by name; violations on rows of no company are reported on the job itself). core.ops_status shows what the last run found. Returns the number of violations.';
+insert into core.job (name, command, schedule) values ('core.check_invariants', 'select core.invariants_report()', '1 day');
 
 -- =====================================================================
 -- Webhook delivery: a queue filled in the transaction that emits the event (core.emit), emptied by the worker
@@ -318,9 +402,22 @@ begin
         'message', format('%s business invariants are broken', v ->> 'invariant_violations'),
         'action', 'Run core.check_invariants() for the rows concerned. Stop writes to them and restore or correct before going on (see /docs/operations).');
     end if;
+  else
+    -- what the daily check (job core.check_invariants) found last: the events of its last run
+    select j.last_run_at, coalesce(sum((e.payload ->> 'violations')::int), 0) as n into r
+      from core.job j left join core.event e on e.topic = 'core.invariants.violated' and e.occurred_at >= j.last_run_at
+     where j.name = 'core.check_invariants' and j.last_status = 'ok' group by j.last_run_at;
+    if found then
+      v := v || jsonb_build_object('invariants_checked_at', r.last_run_at, 'invariant_violations', r.n);
+      if r.n > 0 then
+        v_problems := v_problems || jsonb_build_object('code', 'invariant_violated', 'severity', 'critical', 'retry_safe', false,
+          'message', format('the daily check at %s found %s broken business invariants', to_char(r.last_run_at, 'YYYY-MM-DD HH24:MI'), r.n),
+          'action', 'Run core.check_invariants() for the rows concerned. Stop writes to them and restore or correct before going on (see /docs/operations).');
+      end if;
+    end if;
   end if;
   return v || jsonb_build_object('status', case when exists (select 1 from jsonb_array_elements(v_problems) x where x ->> 'severity' in ('error', 'critical')) then 'failing'
                                                 when jsonb_array_length(v_problems) > 0 then 'degraded' else 'ok' end,
                                  'problems', v_problems);
 end $$;
-comment on function core.ops_status(boolean) is '@action What an operator needs to know, for the companies of the request: webhook and e-mail queues (pending, retrying, dead, failed, oldest), failed and overdue jobs, the last event, and a list of problems, each with whether retrying is safe and what to do. status is ok, degraded or failing. p_with_invariants also runs core.check_invariants() (slower). Administrators only; read-only.';
+comment on function core.ops_status(boolean) is '@action What an operator needs to know, for the companies of the request: webhook and e-mail queues (pending, retrying, dead, failed, oldest), failed and overdue jobs, the last event, and a list of problems, each with whether retrying is safe and what to do. status is ok, degraded or failing. Without p_with_invariants, what the daily invariant check last found (invariants_checked_at, invariant_violations); with it, core.check_invariants() runs now (slower). Administrators only; read-only.';

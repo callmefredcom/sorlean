@@ -277,7 +277,8 @@ sql/33_operations.sql              business invariants, webhook delivery queue, 
 sql/90_reference_data.sql          251 countries, 152 currencies, 126 languages (from Unicode CLDR)
 sql/99_finalize.sql                conventions applied to every table: RLS, audit, guards, indexes, grants, roles
 migrations/                        one file per schema change since the baseline, the schema a fresh load gives
-                                   (schema.json) and the baseline's (baseline.json): see /docs/upgrades
+                                   (schema.json), the privileges it grants (privileges.json) and the baseline's schema
+                                   (baseline.json): see /docs/upgrades
 packs/be|fr|gb|lu|nl.json          charts of accounts, taxes and tax regimes, built from official national sources
 server/sorlean_api.py              the generic gateway (WSGI)
 server/kv.py                       rate limits, browser sessions and caches: Redis, or in-process without it
@@ -299,11 +300,12 @@ client/public/docs/                the Help Docs, served at /docs and inside the
 client/public/hub/agents.json      the agents a visitor can hand the deployment to, and their prompt (the card on every public page, /deploy)
 client/public/hub/                 the pages for companies (/for-companies, /why, /guides, /compare, /for, /cost, /contact; /fr and /nl):
                                    Markdown and a manifest, prerendered by server/seo.py on hub.html; the enquiry form lands in the CRM
-tests/01 … 41_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
+tests/01 … 42_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds, sign-in, website, storefront,
                                    users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
-                                   the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes
+                                   the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes,
+                                   the build's health
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
 tests/e2e_api.py                   227 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
@@ -315,6 +317,7 @@ tests/alive.py                     the living company born, worked for 200 steps
 examples/                          an integration client and webhook receiver; an add-on with its own migrations
 tools/gen_openapi.py               regenerates the contract from a loaded database
 tools/contract_check.py            lists what would break an existing client between two versions of the contract
+tools/privilege_check.py           records the security model a load grants (migrations/privileges.json) and lists what a change widened
 tools/bench.py, restore_drill.py   capacity under concurrent users; backup, restore and proof the copy is the business
 tools/gen_stats.py                 measures the figures this README, the landing page and the docs quote (run by test.sh)
 tools/gen_demo_media.py            draws the demo's product photos and staff portraits (demo/media) with an image model

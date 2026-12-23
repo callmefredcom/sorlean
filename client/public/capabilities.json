@@ -52,7 +52,7 @@
   "api_operations": 1603,
   "rls_policies": 1112,
   "audited_tables": 43,
-  "event_topics": 108,
+  "event_topics": 109,
   "domains": {
    "accounting": {
     "tables": 62,
@@ -212,7 +212,7 @@
   "Railway template (.railway/railway.ts)"
  ],
  "tests": {
-  "sql_assertions": 1848,
+  "sql_assertions": 1887,
   "api_checks": 227,
   "suites": [
    "sql",
