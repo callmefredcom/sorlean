@@ -542,6 +542,28 @@
       "menu": "Choosing an implementer"
     },
     {
+      "slug": "extension-prompts",
+      "path": "en/guides/extension-prompts.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "Customising SORlean with extension prompts",
+      "menu": "Customising with extension prompts",
+      "summary": "How rules are added to SORlean through prompts a coding agent carries out, six copyable prompts, the compliance extensions, and how it compares with customisation projects.",
+      "keywords": [
+        "ERP customisation",
+        "extension prompts",
+        "customise ERP with AI agent",
+        "add a field to ERP",
+        "business rules in the database",
+        "ERP customisation cost",
+        "compliance extensions"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
       "slug": "wholesale-distribution",
       "path": "en/for/wholesale-distribution.md",
       "section": "for",
