@@ -4,7 +4,7 @@ This page is for the owner or finance lead of a company of 20 to 50 people who h
 
 ## In short
 
-Odoo is a suite of business applications sold per user per month, hosted by Odoo or by you, with a free single-app tier and a company of 8,000 people and a partner network behind it. SORlean is a free system of record that puts every business rule in a PostgreSQL database you own, generates the interface from it, and costs you implementation work rather than seats. The choice is between renting a finished suite your company adapts to and owning a complete foundation your implementer shapes to your company. For a company of 20 to 50 people we think the second is the better choice, and this page says why: everything Odoo ships that SORlean does not is work on the same schema, scoped into the plan, while what SORlean gives you, rules the database enforces for every program, no seats and a system you own, cannot be added to Odoo at any price.
+Odoo is a suite of business applications sold per user per month, hosted by Odoo or by you, with a free single-app tier, a company of 8,000 people and a partner network behind it. It also has a free Community edition you can download and host yourself, which does not carry the full accounting of the Enterprise edition sold on odoo.com. SORlean is a free system of record that puts every business rule in a PostgreSQL database you own, generates the interface from it, and costs you implementation work rather than seats. The choice is between renting a finished suite your company adapts to and owning a complete foundation your implementer shapes to your company. For a company of 20 to 50 people we think the second is the better choice, and this page says why: everything Odoo ships that SORlean does not is work on the same schema, scoped into the plan, while what SORlean gives you, rules the database enforces for every program, no seats and a system you own, cannot be added to Odoo at any price.
 
 ## When Odoo is still the reasonable choice
 
@@ -53,7 +53,7 @@ Every Odoo app is a set of tables, rules and screens. SORlean's schema is built 
 
 - **The rules are enforced for every caller.** In SORlean a confirmed order cannot be edited, a posted invoice cannot change and a salesperson sees only their rows because the database refuses, whatever application or agent asks. In Odoo the rules live in the application; an integration or script that reaches the database directly is not bound by them.
 - **Cost does not follow headcount.** Odoo charges per paying user, and counts employee records without a user as paying users for HR purposes. SORlean has no seats: the twenty-fifth or fiftieth person costs nothing in software. The [cost page](/cost) has a worked example.
-- **The whole product under one open licence.** Odoo's Enterprise edition, which carries the accounting and most of the apps a company of this size wants, is usable only with a subscription. SORlean is MIT throughout: there is no edition you pay to unlock.
+- **The whole product under one open licence.** Odoo's Community edition is free to download and host yourself under the LGPL, and that is a real option. But Odoo's own editions page puts comprehensive accounting (the general ledger, bank reconciliation, the localisations and the reports), Studio and many of the apps a company of this size wants on the Enterprise side, which is usable only with a subscription. SORlean is MIT throughout, accounting and statutory statements included: there is no edition you pay to unlock.
 - **Leaving is a copy, not a project.** A SORlean installation is a standard PostgreSQL database and a set of SQL files any implementer can read. Odoo Online lets you download a backup, but reading it requires Odoo.
 - **AI agents under the same rules as people.** A SORlean agent is a user with a scoped key and a named human principal; the database refuses it exactly as it refuses a person, and the assistant answers from the books under the asker's own rights. You can check this in the demo as Robo, the read-only agent.
 
@@ -64,6 +64,9 @@ SORlean is not a hosted service: you run it, or your implementer runs it, on hos
 :::faq
 ### Can we start on Odoo's free plan and move to SORlean later?
 You can, and many companies start with one Odoo app for free. Moving later means exporting your data from the Odoo backup and loading it into SORlean's tables, which your implementer scopes as part of the implementation. The rules you configured in Odoo do not move; they are rewritten as SQL, which is also the moment to decide which of them you still want.
+
+### Odoo has a free edition too. Does that not make it free as well?
+Odoo Community can be downloaded and self-hosted free of charge; the Licence row above says so. What it does not include is the Enterprise edition's accounting, with the general ledger, bank reconciliation, localisations and reports, nor Studio and a number of other apps; Odoo's editions page lists which app sits on which side. A company of 20 to 50 people that wants its books in the system therefore ends up on Enterprise, priced per user. SORlean's accounting, statutory statements and VAT returns are in the free product.
 
 ### Is SORlean cheaper than Odoo?
 For the software, always: SORlean is free and Odoo is priced per paying user per month. For the whole, in the worked example on the [cost page](/cost), 25 people over five years cost £140,000 on a per-seat route with an integrator's implementation and £90,200 on SORlean on ADSYME's standard terms, with the most expensive year under the fully loaded cost of a junior employee. Fill in the comparator with your own numbers; the gap widens with every person you hire.
@@ -79,6 +82,7 @@ Yes, through the [Peppol extension](/docs/ext-peppol), which adds a certified ac
 
 - Odoo, "Odoo Pricing | Discover Odoo Plans", https://www.odoo.com/pricing, checked December 2026
 - Odoo, "Licenses — Odoo 19.0 documentation", https://www.odoo.com/documentation/19.0/legal/licenses.html, checked December 2026
+- Odoo, "Odoo Enterprise vs Community | Odoo Editions Comparison", https://www.odoo.com/page/editions, checked December 2026
 - Odoo, "External JSON-2 API — Odoo 19.0 documentation", https://www.odoo.com/documentation/19.0/developer/reference/external_api.html, checked December 2026
 - Odoo, "Electronic invoicing (EDI) — Odoo 19.0 documentation", https://www.odoo.com/documentation/19.0/applications/finance/accounting/customer_invoices/electronic_invoicing.html, checked December 2026
 - Odoo, "About Us", https://www.odoo.com/page/about-us, checked December 2026
