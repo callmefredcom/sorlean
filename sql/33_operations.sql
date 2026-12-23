@@ -92,8 +92,15 @@ language sql stable as $$
   select 'stock_value_drift', c.id, 'accounting.account', x.account_id, format('%s: ledger %s, stock valuation %s', x.account_code, x.ledger, x.subledger)
     from core.company c cross join lateral accounting.stock_valuation_check(c.id) x
    where x.difference <> 0
+  union all
+  -- 9. a credit transfer on its way pays only accounts a second person confirmed (the export refuses one; this catches a
+  --    file already out, and any later path that forgets the check)
+  select 'batch_pays_unconfirmed', b.company_id, 'accounting.payment_batch', b.id,
+         format('%s is %s but line %s pays %s, no longer a confirmed account of %s', b.name, b.state, l.id, l.iban, l.party_name)
+    from accounting.payment_batch b cross join lateral accounting.payment_batch_unconfirmed(b.id) l
+   where b.kind = 'credit_transfer' and b.state in ('draft', 'exported', 'sent')
 $$;
-comment on function core.check_invariants() is '@action Check the invariants no business state may break: posted entries balance, no line is reconciled beyond its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts equal the stock valuation. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.';
+comment on function core.check_invariants() is '@action Check the invariants no business state may break: posted entries balance, no line is reconciled beyond its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts equal the stock valuation, a credit transfer on its way pays only confirmed accounts. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.';
 
 -- =====================================================================
 -- Webhook delivery: a queue filled in the transaction that emits the event (core.emit), emptied by the worker

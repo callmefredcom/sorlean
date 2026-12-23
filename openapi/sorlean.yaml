@@ -6598,8 +6598,9 @@ paths:
       summary: Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit),…
       description: 'Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit),
         store it as an attachment of the batch and mark it exported. Refused (batch_altered) when the lines no longer add
-        up to the control sum or a payment changed since the batch was made. Returns {filename, content_type, content, attachment_id};
-        upload the content to your bank.
+        up to the control sum or a payment changed since the batch was made, and (bank_account_changed) when a payee account
+        was corrected or is no longer confirmed. Returns {filename, content_type, content, attachment_id}; upload the content
+        to your bank.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -30916,7 +30917,8 @@ paths:
       description: 'Check the invariants no business state may break: posted entries balance, no line is reconciled beyond
         its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open
         movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts
-        equal the stock valuation. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.
+        equal the stock valuation, a credit transfer on its way pays only confirmed accounts. Returns one row per violation
+        (none: all is well), limited to the rows you may see. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

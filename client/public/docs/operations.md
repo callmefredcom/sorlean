@@ -57,7 +57,8 @@ on conflict (key) do update set value = excluded.value;
 - every posted entry balances;
 - no line is reconciled beyond its amount, and matched groups are settled;
 - stock on hand equals the stock movements done, and reservations equal what open movements hold;
-- a done transfer has nothing left to move, and a cancelled order ships nothing.
+- a done transfer has nothing left to move, and a cancelled order ships nothing;
+- a credit transfer on its way pays only accounts a second person confirmed.
 
 Run it after a restore, after an upgrade (`tests/upgrade.py` does), and from monitoring (`ops_status` with `with_invariants`). The concurrency tests run it after every scenario. On the demo business grown to 7,000 orders it takes under 100 ms.
 

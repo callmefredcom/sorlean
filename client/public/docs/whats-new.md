@@ -20,6 +20,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 
 ## 23 December 2026 — confirmed payee accounts
 
+- **A corrected account stops the batch.** A SEPA batch freezes each payee's IBAN when it is made. If the account is then corrected, replaced or deleted, the export and `payment_batch_done` now refuse the batch with `bank_account_changed` instead of paying the old account from the frozen line: cancel it, have the corrected account confirmed and generate a new one. `core.check_invariants()` names any credit transfer on its way to an unconfirmed account (`batch_pays_unconfirmed`). See [Collections and payments](/docs/accounting-collections#sepa-payment-files).
 - **Security fix: a second person confirms a vendor's bank account.** A credit transfer now pays only an account confirmed with `core.party_bank_account_trust`, by someone other than whoever entered or changed it, and never by an agent. Changing the account number, bank or party clears the confirmation, and bank accounts are now audited. `trusted` can no longer be written through the API (`PATCH /core/party_bank_accounts/{id}`); this break ships without a deprecation, as a security fix. After upgrading, review the accounts already marked trusted. See [SEPA payment files](/docs/accounting-collections#sepa-payment-files).
 
 ## 22 December 2026 — agents, history and stock journals

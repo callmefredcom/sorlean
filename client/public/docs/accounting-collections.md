@@ -75,7 +75,7 @@ POST /accounting/actions/payment_batch_generate
 {"company_id": 1, "journal_id": 3, "payment_ids": [901, 902, 903]}
 ```
 
-The batch freezes the account, amount, end-to-end id and remittance text of each payment, and computes `payment_count` and `control_sum`. Only the batch actions write its lines. A payment's bank account must belong to its vendor. The export and `payment_batch_done` check that the lines still add up to the control sum and that every payment still has its batched amount (`batch_altered`). Then export it:
+The batch freezes the account, amount, end-to-end id and remittance text of each payment, and computes `payment_count` and `control_sum`. Only the batch actions write its lines. A payment's bank account must belong to its vendor. The export and `payment_batch_done` check that the lines still add up to the control sum and that every payment still has its batched amount (`batch_altered`), and that every line of a credit transfer still pays a confirmed account of its payee (`bank_account_changed`): an account corrected, replaced or deleted after the batch was made is not paid from the frozen line. Cancel the batch, have the corrected account confirmed, and generate a new one. A batch on its way to such an account is also named by `core.check_invariants()` (`batch_pays_unconfirmed`). Then export it:
 
 ```http
 POST /accounting/actions/payment_batch_export

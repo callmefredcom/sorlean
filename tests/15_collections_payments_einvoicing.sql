@@ -176,6 +176,17 @@ select pg_temp.eq((select accounting.payment_batch_export(:frozen_batch) ->> 'fi
 select pg_temp.fails(format('delete from accounting.payment_batch where id = %s', :frozen_batch), 'batch_not_deletable', 'sepa: an exported batch is kept');
 select accounting.payment_batch_cancel(:frozen_batch) \g /dev/null
 select pg_temp.eq((select count(*) from accounting.payment_batch_line where batch_id = :frozen_batch), 0::bigint, 'sepa: cancelling the batch releases its payments');
+
+-- a payee account corrected after batching: the frozen line would still pay the old account, so the export refuses until the
+-- batch is remade, and the invariants name a batch on its way to an account nobody confirmed, whatever path got it there
+select accounting.payment_batch_generate(1, 3, '{914}') as changed_batch \gset
+update core.party_bank_account set account_number = 'NL91ABNA0417164300' where id = :nl_acc;
+select pg_temp.fails(format('select accounting.payment_batch_export(%s)', :changed_batch), 'bank_account_changed', 'sepa: a payee account corrected after batching is not exported');
+select pg_temp.eq((select count(*) from core.check_invariants() where check_name = 'batch_pays_unconfirmed' and entity_id = :changed_batch), 1::bigint, 'sepa: the invariants name a batch on its way to an unconfirmed account');
+update core.party_bank_account set account_number = 'NL40LERP0000000101' where id = :nl_acc;
+select pg_temp.fails(format('select accounting.payment_batch_export(%s)', :changed_batch), 'bank_account_changed', 'sepa: nor once restored, until a second person confirms it again');
+select accounting.payment_batch_cancel(:changed_batch) \g /dev/null
+select pg_temp.eq((select count(*) from core.check_invariants() where check_name = 'batch_pays_unconfirmed'), 0::bigint, 'sepa: a cancelled batch pays nothing');
 select set_config('app.user_id', '1', false) \g /dev/null
 
 -- another company's accountant reaches none of this company's ledger, batches, dunning or rates

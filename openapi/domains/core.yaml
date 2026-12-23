@@ -657,7 +657,8 @@ paths:
       description: 'Check the invariants no business state may break: posted entries balance, no line is reconciled beyond
         its amount, matched groups are settled, stock on hand equals the stock movements done, reservations equal what open
         movements hold, done transfers have nothing left to move, cancelled orders ship nothing, perpetual stock accounts
-        equal the stock valuation. Returns one row per violation (none: all is well), limited to the rows you may see. Read-only.
+        equal the stock valuation, a credit transfer on its way pays only confirmed accounts. Returns one row per violation
+        (none: all is well), limited to the rows you may see. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

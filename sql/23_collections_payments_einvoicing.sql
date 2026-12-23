@@ -702,7 +702,18 @@ begin
 end $$;
 create trigger payment_batch_before before insert or update or delete on accounting.payment_batch for each row execute function accounting.payment_batch_before();
 
--- the frozen lines still add up to the batch totals and match their payments (amount, EUR, not cancelled)
+-- the lines of a credit transfer batch whose IBAN is no longer a confirmed account of the payee: the account was corrected,
+-- replaced, deleted or its confirmation cleared after the batch froze it, so the file would pay an account nobody stands behind
+create function accounting.payment_batch_unconfirmed(p_batch_id bigint) returns setof accounting.payment_batch_line language sql stable as $$
+  select l.* from accounting.payment_batch_line l join accounting.payment_batch b on b.id = l.batch_id
+   where l.batch_id = p_batch_id and b.kind = 'credit_transfer'
+     and not exists (select 1 from core.party_bank_account ba
+                      where core.account_holder(ba.party_id) = l.party_id and ba.trusted
+                        and accounting.iban_normalize(ba.account_number) = l.iban)
+$$;
+comment on function accounting.payment_batch_unconfirmed(bigint) is 'Lines of a credit transfer batch whose IBAN is no longer a confirmed account of the payee.';
+
+-- the frozen lines still add up to the batch totals and match their payments (amount, EUR, not cancelled), and still pay confirmed accounts
 create function accounting.payment_batch_verify(p_batch_id bigint) returns void language plpgsql stable as $$
 declare b accounting.payment_batch; v_sum numeric; v_n int;
 begin
@@ -718,8 +729,12 @@ begin
                      or p.company_id <> b.company_id)) then
     perform core.fail('batch_altered', 'a payment of the batch changed or was cancelled after the batch was made', 'Cancel the batch and generate a new one.');
   end if;
+  if exists (select 1 from accounting.payment_batch_unconfirmed(p_batch_id)) then
+    perform core.fail('bank_account_changed', 'a payee account of the batch was corrected or is no longer confirmed since the batch was made',
+                      'Cancel the batch, have the corrected account confirmed (core.party_bank_account_trust) and generate a new one.');
+  end if;
 end $$;
-comment on function accounting.payment_batch_verify(bigint) is 'Raises batch_altered unless the lines of a SEPA batch add up to its control sum and count and every payment still has the amount on its line, in EUR, not cancelled.';
+comment on function accounting.payment_batch_verify(bigint) is 'Raises batch_altered unless the lines of a SEPA batch add up to its control sum and count and every payment still has the amount on its line, in EUR, not cancelled; bank_account_changed when a credit transfer line pays an IBAN that is no longer a confirmed account of its payee.';
 
 create function accounting.payment_batch_generate(p_company_id bigint, p_journal_id bigint, p_payment_ids bigint[]) returns bigint
 language plpgsql set app.action = 'on' as $$
@@ -918,7 +933,7 @@ begin
                     jsonb_build_object('name', b.name, 'file_name', v_file, 'control_sum', b.control_sum, 'count', b.payment_count), b.company_id);
   return jsonb_build_object('filename', v_file, 'content_type', 'application/xml', 'content', v_xml, 'attachment_id', v_att);
 end $$;
-comment on function accounting.payment_batch_export(bigint) is '@action Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit), store it as an attachment of the batch and mark it exported. Refused (batch_altered) when the lines no longer add up to the control sum or a payment changed since the batch was made. Returns {filename, content_type, content, attachment_id}; upload the content to your bank. [when state in (draft, exported)]';
+comment on function accounting.payment_batch_export(bigint) is '@action Produce the SEPA XML file of a batch (pain.001.001.09 credit transfer or pain.008.001.08 direct debit), store it as an attachment of the batch and mark it exported. Refused (batch_altered) when the lines no longer add up to the control sum or a payment changed since the batch was made, and (bank_account_changed) when a payee account was corrected or is no longer confirmed. Returns {filename, content_type, content, attachment_id}; upload the content to your bank. [when state in (draft, exported)]';
 
 create function accounting.payment_batch_mark_sent(p_batch_id bigint) returns void language plpgsql set app.action = 'on' as $$
 begin
