@@ -207,8 +207,14 @@ select pg_temp.eq((select count(*) from core.role_grant g join core.role r on r.
 select pg_temp.eq((select name from accounting.payment_term where id = :shared_term), 'Shared net 45', 'a payment term every company uses is not changed by one company''s administrator');
 select pg_temp.eq(:own_term_company || '/' || :own_dept_company, '1/1', 'a new payment term or department is the company''s own');
 select pg_temp.eq((select street from core.party where id = 1), 'Main street 1', 'the company''s own card, shared with the group, is kept by its people');
-select set_config('app.user_id', :'omar', false), set_config('app.company_ids', :'other_co', false) \g /dev/null
+insert into core.user_company (user_id, company_id) values (:omar, 1);
+select set_config('app.user_id', :'omar', false), set_config('app.company_ids', '1', false) \g /dev/null
 select core.request_role() as role_omar \gset
+set role :"role_omar";
+select pg_temp.eq((select count(*) from core.party where id = :omar_party), 1::bigint, 'a user sees their own card in every company they work in');
+select pg_temp.eq((select count(*) from core.party where id = :far_party), 0::bigint, 'but not another person of a company the request leaves out');
+reset role;
+select set_config('app.company_ids', :'other_co', false) \g /dev/null
 set role :"role_omar";
 select pg_temp.eq((select count(*) from core.party where id = :acme_vendor), 0::bigint, 'another company''s accountant does not see a company''s vendor');
 select pg_temp.eq((select count(*) from core.party_bank_account where id = :acme_iban), 0::bigint, 'nor its bank account');

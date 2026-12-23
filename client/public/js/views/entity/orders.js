@@ -5,7 +5,7 @@ import { canWrite } from "../../state.js";
 import { h, icon, clear, badge, modal, toast, reportError, fmtMoney, fmtRelative } from "../../ui.js";
 import { openCreateModal } from "../../forms.js";
 import { workspaceTitle } from "../shell.js";
-import { fetchRows, countText, viewPage, boardSkeleton, errorBlock, moneyTotal, kanban, reloadOnCompanyChange } from "./common.js";
+import { fetchRows, countText, viewPage, boardSkeleton, errorBlock, moneyTotal, kanban, companyLine, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
 
 const BUCKETS = [["draft", "Draft"], ["sent", "Sent"], ["confirmed", "Confirmed"], ["cancelled", "Cancelled"]];
@@ -45,6 +45,7 @@ export async function renderOrdersRail(main, res, query) {
           h("p", { class: "text-sm font-medium text-ink truncate flex-1" }, r.name || `#${r.id}`),
           h("time", { class: "text-2xs text-ink-3 shrink-0", datetime: r.ordered_at, title: "Ordered" }, fmtRelative(r.ordered_at))),
         r.party ? h("p", { class: "text-xs text-ink-3 truncate" }, r.party.name) : null,
+        companyLine(res, r),
         h("div", { class: "flex items-center gap-2 pt-0.5" },
           h("span", { class: "text-sm font-semibold tabular-nums" }, fmtMoney(r.gross_total, r.currency?.code)),
           h("span", { class: "flex-1" }),

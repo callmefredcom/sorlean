@@ -4,7 +4,7 @@ import { canWrite, readonlyFields, hiddenFields } from "../../state.js";
 import { h, icon, clear, fill, badge, avatar, fmtMoney } from "../../ui.js";
 import { openCreateModal } from "../../forms.js";
 import { workspaceTitle } from "../shell.js";
-import { fetchRows, countText, viewPage, chipRow, boardSkeleton, errorBlock, moneyTotal, kanban, reloadOnCompanyChange } from "./common.js";
+import { fetchRows, countText, viewPage, chipRow, boardSkeleton, errorBlock, moneyTotal, kanban, companyLine, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
 
 export async function renderLeadsBoard(main, res, query) {
@@ -53,6 +53,7 @@ export async function renderLeadsBoard(main, res, query) {
       card: (r) => [
         h("p", { class: "text-sm font-medium text-ink truncate " + (canMove ? "pr-7" : "") }, r.name),
         r.company_name ? h("p", { class: "text-xs text-ink-3 truncate" }, r.company_name) : null,
+        companyLine(res, r),
         h("div", { class: "flex items-center gap-2 pt-0.5" },
           h("span", { class: "text-xs font-medium text-ink-2 tabular-nums" }, fmtMoney(r.expected_revenue)),
           Number(r.probability) ? h("span", { class: "text-2xs text-ink-3 tabular-nums", title: "Probability" }, `${Math.round(r.probability)} %`) : null,

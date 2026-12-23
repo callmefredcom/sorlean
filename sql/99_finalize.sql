@@ -531,6 +531,8 @@ begin
     -- a company's own card (shared, so the group sees who it trades with) is kept by that company's people
     if v_tbl = 'core.party' then
       v_write := format('(%s) or ((select core.perm_scope(''core'', ''write'')) = ''all'' and company_id is null and id in (select c.party_id from core.company c where c.id = any((select core.company_ids())::bigint[])))', v_write);
+      -- and a person sees their own card in every company they work in
+      v_read  := format('(%s) or id = (select u.party_id from core.app_user u where u.id = (select core.uid()))', v_read);
     end if;
     -- a party's bank accounts are seen and kept by those who see the party
     if v_tbl = 'core.party_bank_account' then

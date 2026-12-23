@@ -21,18 +21,21 @@ export function inSetup(schema) {
 }
 
 export async function loadMe() {
-  state.me = await get("/me");
+  // The per-user rows below (identity, party, companies, home company) go without X-Company-Ids: with a company
+  // selected, /me and /core/companies would answer for that company only and the switcher would lose the others,
+  // and the user's party or home company would be out of scope (404).
+  state.me = await get("/me", null, { allCompanies: true });
   const u = state.me.user || {};
   state.displayName = u.login || "User";
   try {
     if (u.party_id) {
-      const p = await get(`/core/parties/${u.party_id}`, { fields: "id,name" });
+      const p = await get(`/core/parties/${u.party_id}`, { fields: "id,name" }, { allCompanies: true });
       if (p?.name) state.displayName = p.name;
     }
   } catch { /* party not visible: keep the login */ }
   try {
     const ids = state.me.company_ids || [];
-    const res = await get("/core/companies", { fields: "id,name", limit: 100, filter: ids.length ? { id: { in: ids } } : undefined });
+    const res = await get("/core/companies", { fields: "id,name", limit: 100, filter: ids.length ? { id: { in: ids } } : undefined }, { allCompanies: true });
     state.companies = res.data;
   } catch {
     state.companies = (state.me.company_ids || []).map((id) => ({ id, name: `Company ${id}` }));
@@ -44,7 +47,7 @@ export async function loadMe() {
   state.setup = null;
   try {
     if (u.company_id) {
-      const c = await get(`/core/companies/${u.company_id}`, { fields: "id,name,settings" });
+      const c = await get(`/core/companies/${u.company_id}`, { fields: "id,name,settings" }, { allCompanies: true });
       const d = c?.settings?.demo;
       if (d && Array.isArray(d.domains)) {
         state.setup = { company_id: c.id, name: c.name, domains: d.domains.filter((x) => typeof x === "string"), country: String(d.blueprint?.company?.country || ""),

@@ -5,7 +5,7 @@ import { h, icon, clear, fill, badge, emptyState, debounce, fmtMoney, fmtNumber 
 import { setQuery } from "../../router.js";
 import { openCreateModal } from "../../forms.js";
 import { workspaceTitle } from "../shell.js";
-import { fetchRows, countText, viewPage, chipRow, gridSkeleton, errorBlock, recordCard, reloadOnCompanyChange } from "./common.js";
+import { fetchRows, countText, viewPage, chipRow, gridSkeleton, errorBlock, recordCard, companyLine, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
 import { openScanner, cameraAvailable } from "../../scanner.js";
 import { openLabels, labelActionFor } from "../../labels.js";
@@ -59,16 +59,17 @@ export async function renderProductsCatalog(main, res, query) {
   }
   drawToolbar();
 
-  // Stock on hand is a separate inventory view (variant/product + quantity columns); summed per product.
+  // Stock on hand comes from inventory.stock_status (per product, variant and warehouse); summed per product.
+  // Not stock_on_hand: that view values the stock at the variant's cost, which users who may not read costs cannot query.
   // Users without inventory access simply get no stock chips.
   let stock;   // Map(product_id -> qty) | null when unreadable
   async function loadStock() {
     if (stock !== undefined) return;
     if (!canRead("inventory")) { stock = null; return; }
     try {
-      const page = await get("/inventory/stock_on_hands", { fields: "product_id,quantity", limit: 500 });
+      const page = await get("/inventory/stock_status", { fields: "product_id,on_hand", limit: 500 });
       stock = new Map();
-      for (const s of page.data) if (s.product_id != null) stock.set(s.product_id, (stock.get(s.product_id) || 0) + Number(s.quantity || 0));
+      for (const s of page.data) if (s.product_id != null) stock.set(s.product_id, (stock.get(s.product_id) || 0) + Number(s.on_hand || 0));
     } catch { stock = null; }
   }
 
@@ -113,6 +114,7 @@ export async function renderProductsCatalog(main, res, query) {
           h("p", { class: "text-sm font-medium text-ink flex-1 min-w-0" }, r.name),
           badge(r.kind, KIND_TONE[r.kind])),
         h("p", { class: "text-xs text-ink-3 truncate" }, r.category?.name || "Uncategorised"),
+        companyLine(res, r),
         h("div", { class: "flex items-center gap-2 pt-1" },
           h("span", { class: "text-sm font-semibold tabular-nums" }, fmtMoney(r.sales_price)),
           h("span", { class: "flex-1" }),

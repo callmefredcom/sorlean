@@ -4,7 +4,7 @@ import { h, icon, clear, fill, badge, avatar, emptyState, debounce, humanizeValu
 import { setQuery } from "../../router.js";
 import { openCreateModal } from "../../forms.js";
 import { workspaceTitle } from "../shell.js";
-import { fetchRows, countText, viewPage, chipRow, gridSkeleton, errorBlock, recordCard, reloadOnCompanyChange } from "./common.js";
+import { fetchRows, countText, viewPage, chipRow, gridSkeleton, errorBlock, recordCard, companyLine, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
 
 const SECTIONS = [
@@ -74,7 +74,8 @@ export async function renderContactsDirectory(main, res, query) {
           avatar(r.name, "w-8 h-8 text-xs"),
           h("div", { class: "min-w-0 flex-1" },
             h("p", { class: "text-sm font-medium text-ink truncate" }, r.name),
-            h("p", { class: "text-xs text-ink-3 truncate" }, [r.city, r.country?.name].filter(Boolean).join(", ") || "—")),
+            h("p", { class: "text-xs text-ink-3 truncate" }, [r.city, r.country?.name].filter(Boolean).join(", ") || "—"),
+            companyLine(res, r)),
           badge(r.kind, r.kind === "company" ? "badge-blue" : "badge-gray")),
         r.email || r.phone || tier ? h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 min-w-0" },
           r.email ? h("a", { href: "mailto:" + r.email, class: "text-xs text-ink-2 hover:text-accent hover:underline truncate max-w-full", onclick: (e) => e.stopPropagation() }, r.email) : null,

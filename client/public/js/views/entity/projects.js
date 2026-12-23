@@ -7,7 +7,7 @@ import { h, icon, clear, badge, avatar, emptyState, fmtDate, fmtNumber } from ".
 import { navigate } from "../../router.js";
 import { openCreateModal } from "../../forms.js";
 import { workspaceTitle } from "../shell.js";
-import { fetchRows, countText, viewPage, errorBlock, reloadOnCompanyChange } from "./common.js";
+import { fetchRows, countText, viewPage, errorBlock, companyLine, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
 
 const EXP_KEY = "sorlean.outline.projects";   // sessionStorage: survives navigating away and back, not the tab
@@ -123,6 +123,7 @@ export async function renderProjectsOutline(main, res, query) {
         key, depth: 0, expandable: true, open,
         href: recordHref(res, p.id), label: p.name,
         meta: [
+          companyLine(res, p),
           p.status ? badge(p.status) : null,
           d && d.groups ? progressBar(d.project) : null,
           d && d.groups ? hoursText(d.project, d.hasSheets) : null,

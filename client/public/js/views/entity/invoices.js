@@ -7,7 +7,7 @@ import { navigate } from "../../router.js";
 import { canWrite } from "../../state.js";
 import { h, icon, clear, badge, modal, toast, reportError, confirmDialog, fmtMoney, fmtDate, humanizeValue } from "../../ui.js";
 import { VIEWS } from "../shell.js";
-import { fetchRows, countText, viewPage, boardSkeleton, errorBlock, moneyTotal, kanban, reloadOnCompanyChange } from "./common.js";
+import { fetchRows, countText, viewPage, boardSkeleton, errorBlock, moneyTotal, kanban, companyLine, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
 
 const AGING = [["not_due", "Not due"], ["d30", "1–30 days"], ["d60", "31–60 days"], ["d90", "61–90 days"], ["d90p", "90+ days"]];
@@ -88,6 +88,7 @@ export async function renderInvoicesMoney(main, res, query) {
           h("p", { class: "text-sm font-medium text-ink truncate flex-1" }, r.name || `#${r.id}`),
           r.type === "customer_credit_note" ? badge("refund", "badge-violet") : null),
         r.party ? h("p", { class: "text-xs text-ink-3 truncate" }, r.party.name) : null,
+        companyLine(res, r),
         h("div", { class: "flex items-center gap-2 pt-0.5" },
           h("span", { class: "text-sm font-semibold tabular-nums" }, fmtMoney(r.balance_due, r.currency?.code)),
           h("span", { class: "flex-1" }),

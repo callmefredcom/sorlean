@@ -44,21 +44,22 @@ export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().
 export const WRITE_METHODS = ["POST", "PATCH", "DELETE", "PUT"];
 
 /** Accept, Authorization and X-Company-Ids for the signed-in user (no Idempotency-Key, no Content-Type). */
-export function authHeaders() {
+export function authHeaders({ allCompanies = false } = {}) {
   const headers = { Accept: "application/json" };
   const key = session.key;
   if (key) headers.Authorization = "Bearer " + key;
-  const comps = session.companies;
+  const comps = allCompanies ? [] : session.companies;   // no X-Company-Ids: the server answers for every company the user belongs to
   if (comps.length) headers["X-Company-Ids"] = comps.join(",");
   return headers;
 }
 
 /**
  * api("GET", "/core/parties", { query: {limit: 10} })
- * Options: query, body (JSON) or raw (Blob/ArrayBuffer), contentType, blob (return a Blob), auth (default true).
+ * Options: query, body (JSON) or raw (Blob/ArrayBuffer), contentType, blob (return a Blob), auth (default true),
+ * allCompanies (ignore the company selection: the user's whole membership, for listing it).
  */
 export async function api(method, path, opts = {}) {
-  const headers = opts.auth !== false ? authHeaders() : { Accept: "application/json" };
+  const headers = opts.auth !== false ? authHeaders(opts) : { Accept: "application/json" };
   if (WRITE_METHODS.includes(method)) headers["Idempotency-Key"] = uuid();
   let body;
   if (opts.raw !== undefined) { body = opts.raw; headers["Content-Type"] = opts.contentType || "application/octet-stream"; }

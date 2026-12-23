@@ -1,7 +1,7 @@
 // Generic list view for any resource: columns, sort, search, filters, keyset paging, trash, create.
-import { get, post, del } from "../api.js";
+import { get, post, del, session } from "../api.js";
 import { spec, humanize, isBaseField, recordHref, singularTitle } from "../spec.js";
-import { hiddenFields, canRead, canWrite, prefs } from "../state.js";
+import { state, hiddenFields, canRead, canWrite, prefs } from "../state.js";
 import { fieldKind, renderValue, createInput, isStatusField, fieldLabel } from "../fields.js";
 import { openCreateModal } from "../forms.js";
 import { h, icon, clear, popover, closePopovers, toast, reportError, confirmDialog, emptyState, forbiddenState, debounce, humanizeValue } from "../ui.js";
@@ -25,7 +25,10 @@ export function defaultColumns(res) {
     cols.push(p.name);
   }
   if (!cols.length) cols.push("id");
-  return cols.slice(0, 7);
+  const out = cols.slice(0, 7);
+  // A user of several companies looking at all of them sees which company each row belongs to.
+  if (state.companies.length > 1 && !session.companies.length && "company_id" in props && !hidden.has("company_id")) out.push("company_id");
+  return out;
 }
 
 /** Operators a filter chip may use on a property: [[op, label]] (shared with the workflow designer's conditions). */
@@ -292,7 +295,7 @@ export async function renderList(main, res, query) {
     } catch (e) { reportError(e, "Could not delete"); }
   }
 
-  const onCompanies = () => { st.cursors = []; st.cursor = null; load(); };
+  const onCompanies = () => { st.cursors = []; st.cursor = null; if (!prefs.get(colKey, null)) st.columns = defaultColumns(res); load(); };
   window.addEventListener("companies:changed", onCompanies);
   main.addEventListener("view:leave", () => window.removeEventListener("companies:changed", onCompanies), { once: true });
   main.addEventListener("view:leave", () => thumbs.dispose(), { once: true });

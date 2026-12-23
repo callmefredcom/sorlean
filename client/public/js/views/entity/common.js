@@ -1,7 +1,7 @@
 // Shared plumbing for the bespoke entity views: trimmed fetches, page scaffold, chip rows, kanban board.
-import { get, patch } from "../../api.js";
-import { spec, recordHref, labelOf } from "../../spec.js";
-import { hiddenFields } from "../../state.js";
+import { get, patch, session } from "../../api.js";
+import { spec, recordHref, labelOf, expandKey } from "../../spec.js";
+import { state, hiddenFields } from "../../state.js";
 import { h, icon, clear, fill, popover, menuItem, toast, reportError, emptyState, forbiddenState, fmtMoney } from "../../ui.js";
 import { navigate } from "../../router.js";
 
@@ -11,8 +11,18 @@ export function visibleCols(res, names) {
   return [...new Set(names)].filter((n) => n in res.props && !hidden.has(n));
 }
 
+/** A user of several companies looking at all of them sees which company each row belongs to (same rule as the table's default columns). */
+export const showsCompany = (res) => state.companies.length > 1 && !session.companies.length && "company_id" in res.props;
+
+/** The row's company as a muted card line, when showsCompany(res) had fetchRows expand it. */
+export function companyLine(res, row) {
+  const name = row[expandKey(res, "company_id")]?.name;
+  return name ? h("p", { class: "text-xs text-ink-3 truncate" }, name) : null;
+}
+
 /** One `fields=`-trimmed page of up to 500 rows (demo scale); `more` means a next cursor exists. */
 export async function fetchRows(res, { fields = [], expand = [], filter, order, q, limit = 500, signal } = {}) {
+  if (showsCompany(res)) { fields = [...fields, "company_id"]; expand = [...expand, "company_id"]; }
   const cols = visibleCols(res, ["id", ...fields]);
   const exp = visibleCols(res, expand).filter((n) => res.props[n].ref && spec.byEntity.get(res.props[n].ref)?.props.id);
   const page = await get(res.path, {
