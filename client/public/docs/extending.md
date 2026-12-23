@@ -172,11 +172,13 @@ It writes `openapi/sorlean.yaml`, one spec per domain in `openapi/domains/`, and
 
 ## Add tests
 
-- **SQL tests** go in `tests/NN_*.sql`. Each file sets `app.user_id` and `app.company_ids`, defines a small `pg_temp.eq(actual, expected, message)` assertion, and drives the feature through its actions. Copy the header of an existing file. `./test.sh <db>` reloads the schema and runs them all.
+- **SQL tests** go in `tests/NN_*.sql`. Each file sets `app.user_id` and `app.company_ids`, defines a small `pg_temp.eq(actual, expected, message)` assertion, and drives the feature through its actions. Copy the header of an existing file. `./test.sh <db> sql` reloads the schema and runs them all; `./test.sh <db>` goes on with every other suite below and fails when any of them does.
 - **API tests** go in `tests/e2e_api.py`, which starts the server on a fresh database and checks every response against the generated contract. A new route or status that is not in the contract fails the test.
 - **Upgrade tests:** `tests/upgrade.py` migrates the previous release, populated, to this one and compares it with a fresh install ([Upgrade safely](/docs/upgrades)).
 - **Contention and failure:** `tests/concurrency.py` runs the demo business under simultaneous requests, retries, failing actions and hostile callers, and checks the invariants after each scenario. Its company-isolation sweep calls every action with another company's ids, so a new action that forgets its row check fails it.
 - **Integrations:** `tests/integration.py` runs the example client and webhook receiver against a gateway and the worker.
+- **Screens:** `tests/browser.py` loads the demo and clicks through the web client in Playwright's Chromium as the demo users (`pip install playwright && python -m playwright install chromium` once). A changed screen gets a step there: the SQL and API suites cannot see a label that went missing or a switcher that vanished. Set `SORLEAN_SHOTS=<dir>` to keep a screenshot of every step.
+- **Continuous integration:** `.github/workflows/test.yml` runs `./test.sh` on every push against a PostgreSQL service, then fails if the figures or the contract the repository quotes differ from what the run measured, so a commit cannot leave them stale.
 
 Run them before you call a change done.
 

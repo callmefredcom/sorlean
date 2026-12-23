@@ -1,0 +1,37 @@
+# Every suite, on every push and pull request: ./test.sh on a PostgreSQL service, then the check that the figures and
+# the contract the repository quotes are the ones the run measured (tools/gen_stats.py rewrites them; a diff means a
+# commit forgot them).
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tests/upgrade.py loads the previous release from git
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PostgreSQL client tools (pg_dump for the upgrade test)
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client-16
+      - name: Python dependencies and the browser
+        run: |
+          pip install -q -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Every suite
+        run: ./test.sh sorlean_ci
+      - name: The quoted figures and the contract are the measured ones
+        run: git diff --exit-code --stat

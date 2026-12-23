@@ -51,6 +51,9 @@ def main():
     sizes = []
     for gen in (1, 2, 3):
         cid = a.state["company_id"]
+        with psycopg.connect(owner) as c:
+            ok(c.execute("select count(*) from comms.template where company_id = %s and code = 'sales.quotation'", (cid,)).fetchone()[0] == 1,
+               f"generation {gen}: the company has a quotation e-mail template of its own")
         done, refused = collections.Counter(), collections.Counter()
         for kind in [s["kind"] for s in a.steps]:   # every kind once, then at random
             r = a.step(kind)

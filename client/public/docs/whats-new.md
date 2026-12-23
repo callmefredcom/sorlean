@@ -2,6 +2,15 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 23 December 2026 — one test run, the client in a browser, supply routes
+
+- **Deliveries attributed to their own order.** Confirming an order attributes its lines only to stock movements of that order; a line whose first supply rule buys or manufactures has none to attribute. Migration `0022`.
+- **Each company has its own payment terms.** Provisioning (the setup wizard, the living company) finds or creates a payment term within the company it sets up, so a company's orders and party terms point at its own terms and a retired company is purged on its own. Migration `0023`.
+- **Template codes per company.** A template's code names one template per company; a shared template, with no company, has it once for everyone. Sending by code takes the request's company's template before a shared one, and provisioning creates the company's own quotation and thank-you templates. Migration `0024`. See [Website and marketing](/docs/website-marketing).
+- **Supply routes tested.** `tests/40_routes.sql` covers two-step deliveries (pick, then ship) and their cancellation, routes forced on an order line, stock-then-order, dropship purchases, make-to-order, the refusals (`no_rule`, `route_loop`) and who may see and write routes. Push rules and `dropship_party_id` remain on the roadmap (README).
+- **The web client is tested in a browser.** `tests/browser.py` loads the demo and clicks through it in Playwright's Chromium as the demo users: company labels, the company switcher, edits that survive a reload, read-only screens. Any console error or failed response fails it. See [Extending](/docs/extending#add-tests).
+- **One command runs every suite.** `./test.sh <db>` now runs the SQL suites, the unit tests, the API end to end, the upgrade, contention, the integration examples, the living company and the browser, and exits non-zero when any of them fails; `./test.sh <db> sql` is the quick loop. The same run happens on every push (`.github/workflows/test.yml`), followed by a check that the figures and the contract the repository quotes are the ones the run measured. See [Architecture](/docs/architecture#tests).
+
 ## 23 December 2026 — shared catalog and calendars
 
 - **A company's own catalog and calendars.** New products, price lists, vendor prices, combo choice groups, work calendars, holidays and resources belong to the company that creates them. Those without a company are shared by every company and kept by platform administrators, with their variants, rules and working hours; on a single-company installation, the existing ones become the company's. Translations are written by whoever may change the row they translate. See [Security](/docs/security).

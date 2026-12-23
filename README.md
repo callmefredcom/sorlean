@@ -139,8 +139,8 @@ leads, and the admin dashboard links to it. Sam sees only their own orders, the 
 customer sees no product costs, and the read-only agent can look but not act.
 
 ```bash
-./test.sh mydb                 # load the schema into mydb and run the SQL test suites
-.venv/bin/python tests/e2e_api.py   # start the server on a fresh database and drive it over HTTP
+./test.sh mydb                 # load the schema into mydb and run every suite: SQL, units, API, upgrade, contention, integrations, browser
+./test.sh mydb sql             # the quick loop: the SQL suites only
 ```
 
 Requirements: PostgreSQL 15 or newer (tested on 15 and 18) with the contrib extensions `citext`, `pg_trgm`,
@@ -290,15 +290,19 @@ client/public/vendor/quill/        Quill 2.0.3 (BSD-3-Clause), the Website edito
 client/public/vendor/zxing/        ZXing 0.23.0 (Apache-2.0), the camera's barcode reader where the browser has none
                                    (iPhone, iPad): vendored, npm integrity hash verified, loaded only when needed
 client/public/docs/                the Help Docs, served at /docs and inside the app at /app/help
-tests/01 … 31_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
+tests/01 … 40_*.sql                SQL suites: accounting, supply chain, manufacturing, people, retail, security,
                                    multi-currency, multi-country, platform, workflows, closing, VAT, assets,
                                    collections, taxes, bank import, matching and feeds, sign-in, website, storefront,
                                    users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
-                                   and the Inventory to GL acceptance test
+                                   the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes
+tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
 tests/e2e_api.py                   178 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker
+tests/browser.py                   the web client over the demo in Playwright's Chromium, as the demo users
+tests/alive.py                     the living company born, worked for 200 steps and reborn without a trace
+.github/workflows/test.yml         every suite on every push, then a check that the quoted figures are the measured ones
 examples/                          an integration client and webhook receiver; an add-on with its own migrations
 tools/gen_openapi.py               regenerates the contract from a loaded database
 tools/contract_check.py            lists what would break an existing client between two versions of the contract
@@ -503,15 +507,16 @@ RULES THAT NEVER CHANGE
    density. Do not add files, dependencies or tooling the task does not need.
 
 DEFINITION OF DONE
-1. ./test.sh <scratch_db> passes: every assertion ok, no ERROR. Every new rule has assertions in a
-   tests/NN_*.sql file, including the refusal paths and a check with a user who lacks the permission.
+1. ./test.sh <scratch_db> passes: every suite, every assertion ok, no ERROR (./test.sh <db> sql is the
+   quick loop while you work). Every new rule has assertions in a tests/NN_*.sql file, including the
+   refusal paths and a check with a user who lacks the permission.
 2. A schema change comes with a migration, migrations/NNNN_<what>.sql, that brings an existing
-   database to the same schema, and python3 tests/upgrade.py passes. Never edit a released migration.
+   database to the same schema; tests/upgrade.py (run by test.sh) passes. Never edit a released migration.
 3. The contract is regenerated (a clean ./test.sh does it; by hand: python3 tools/gen_openapi.py <db>
    openapi/), and the generated files are committed with the SQL that produced them. python3 tools/contract_check.py lists no breaking
    change, or the break follows the deprecation rules in client/public/docs/api-compatibility.md.
-4. HTTP-visible changes have checks in tests/e2e_api.py, and python3 tests/e2e_api.py <scratch_db>
-   passes. A new action that takes a record id passes python3 tests/concurrency.py (company isolation).
+4. HTTP-visible changes have checks in tests/e2e_api.py. A new action that takes a record id passes
+   tests/concurrency.py (company isolation). A changed screen has a step in tests/browser.py.
 5. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page
    registered in manifest.json), plus an entry in whats-new.md.
 6. Your report says what you changed, what you ran and the results, and plainly what you did not
@@ -576,7 +581,9 @@ Every area has its main flow; not every corner is covered yet. The known gaps, m
 
 **Inventory and manufacturing**
 - **Costing.** FIFO is valued as average cost.
-- **Routes.** Multi-step routes and dropshipping are modelled but untested.
+- **Routes.** Push rules and a purchase order's `dropship_party_id` are declared, but nothing applies or sets them, and
+  a dropshipped sale has no delivery of its own, so its delivery status stays at `nothing`. Pull chains, stock-then-order,
+  buy-to-order, dropship purchases and make-to-order are tested (`tests/40_routes.sql`).
 - **Kits** are not expanded when sold.
 - **Planning.** No capacity planning.
 

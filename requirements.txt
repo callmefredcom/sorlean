@@ -5,3 +5,4 @@ jsonschema==4.26.0
 gunicorn==27.0.1
 cryptography==51.0.1    # RS256-signed tokens for the bank feed provider (server/bank_feeds.py)
 redis==8.1.0            # rate limits, caches and browser sessions shared between workers (server/kv.py); optional
+# tests/browser.py (run by ./test.sh) also needs: pip install playwright==1.66.1 && python -m playwright install chromium

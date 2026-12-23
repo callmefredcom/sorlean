@@ -72,15 +72,16 @@ RULES THAT NEVER CHANGE
    density. Do not add files, dependencies or tooling the task does not need.
 
 DEFINITION OF DONE
-1. ./test.sh <scratch_db> passes: every assertion ok, no ERROR. Every new rule has assertions in a
-   tests/NN_*.sql file, including the refusal paths and a check with a user who lacks the permission.
+1. ./test.sh <scratch_db> passes: every suite, every assertion ok, no ERROR (./test.sh <db> sql is the
+   quick loop while you work). Every new rule has assertions in a tests/NN_*.sql file, including the
+   refusal paths and a check with a user who lacks the permission.
 2. A schema change comes with a migration, migrations/NNNN_<what>.sql, that brings an existing
-   database to the same schema, and python3 tests/upgrade.py passes. Never edit a released migration.
+   database to the same schema; tests/upgrade.py (run by test.sh) passes. Never edit a released migration.
 3. The contract is regenerated: python3 tools/gen_openapi.py <db> openapi/ , and the generated files
    are committed with the SQL that produced them. python3 tools/contract_check.py lists no breaking
    change, or the break follows the deprecation rules in client/public/docs/api-compatibility.md.
-4. HTTP-visible changes have checks in tests/e2e_api.py, and python3 tests/e2e_api.py <scratch_db>
-   passes. A new action that takes a record id passes python3 tests/concurrency.py (company isolation).
+4. HTTP-visible changes have checks in tests/e2e_api.py. A new action that takes a record id passes
+   tests/concurrency.py (company isolation). A changed screen has a step in tests/browser.py.
 5. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page
    registered in manifest.json), plus an entry in whats-new.md.
 6. Your report says what you changed, what you ran and the results, and plainly what you did not

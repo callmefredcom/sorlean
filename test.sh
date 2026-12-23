@@ -1,21 +1,45 @@
 #!/bin/sh
-# Usage: ./test.sh [dbname] — reloads the schema and runs every smoke test.
-DB=${1:-sorlean}; export PGHOST=${PGHOST:-/tmp} PGUSER=${PGUSER:-postgres}
+# Usage: ./test.sh [dbname] [sql] — reloads the schema and runs every suite, exiting non-zero when any of them fails:
+# the SQL suites first, then (unless the second argument is "sql", the quick loop) the unit tests of the transports,
+# the API end to end, the upgrade from the previous release, contention and failure, the integration examples, the
+# living company and the web client in a browser. Each Python suite takes a scratch database of its own, named after
+# the first argument. Needs the venv (requirements.txt) plus, for the browser: pip install playwright && python -m playwright install chromium
+DB=${1:-sorlean}; SCOPE=${2:-all}; export PGHOST=${PGHOST:-/tmp} PGUSER=${PGUSER:-postgres}
 cd "$(dirname "$0")" || exit 1   # tests/10_platform.sql reads packs/be.json
 ./load.sh "$DB" || exit 1
 PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
+FAILED=""
 # what a fresh load gives, before the suites add to it: an upgrade must arrive at exactly this (server/bootstrap.py migrate)
 DATABASE_URL="host=$PGHOST dbname=$DB user=$PGUSER" "$PY" server/bootstrap.py manifest migrations/schema.json || exit 1
 git diff --quiet -- migrations/schema.json 2>/dev/null || echo "== migrations/schema.json changed: add a migration (migrations/NNNN_<what>.sql) and run tests/upgrade.py"
-LOG=$(mktemp); trap 'rm -f "$LOG"' EXIT
-for f in "$(dirname "$0")"/tests/[0-9]*.sql; do
+LOG=$(mktemp); trap 'rm -f "$LOG" "$LOG.run"' EXIT
+for f in tests/[0-9]*.sql; do
   echo "== $f"; psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" 2>&1 | tee -a "$LOG" | grep -vE '^$|^ *\([0-9]+ rows?\)|^[-+]+$|^ *(eq|denied|code|set_config|apply_conventions)? *$|^ *[0-9]+ +\| +[0-9]+ *$|tables secured' || true
 done
 # a clean pass refreshes the figures the landing page, README and Help Docs quote, and openapi/ (on a scratch database: ${DB}_stats)
 if grep -q "ERROR:" "$LOG"; then
-  echo "== a suite failed: the quoted figures were not refreshed"
+  FAILED="$FAILED sql"; echo "== a SQL suite failed: the quoted figures were not refreshed"
 else
-  echo "== quoted figures"; "$PY" tools/gen_stats.py "${DB}_stats" "$(grep -c 'NOTICE:  ok' "$LOG")" && dropdb --if-exists "${DB}_stats"
+  echo "== quoted figures"
+  if "$PY" tools/gen_stats.py "${DB}_stats" "$(grep -c 'NOTICE:  ok' "$LOG")"; then
+    dropdb --if-exists "${DB}_stats"
+    # the figures the repository quotes must be the measured ones: CI fails on this diff (.github/workflows/test.yml)
+    git diff --quiet -- README.md client/public/landing.html client/public/docs client/public/js/stats.js openapi 2>/dev/null \
+      || echo "== quoted figures or the contract changed: commit them with the change that moved them (python3 tools/contract_check.py first)"
+  else FAILED="$FAILED stats"; fi
 fi
-echo "== API end-to-end (needs: pip install 'psycopg[binary]' pyyaml jsonschema): python3 tests/e2e_api.py"
-echo "== upgrades, concurrency and failure: python3 tests/upgrade.py; python3 tests/concurrency.py"
+if [ "$SCOPE" = sql ]; then
+  [ -z "$FAILED" ] || { echo "== FAILED:$FAILED"; exit 1; }
+  echo "== SQL suites passed (./test.sh $DB runs every suite)"; exit 0
+fi
+# the other suites: each one's last line on success, all of its output on failure
+run() { name=$1; shift; echo "== $name"; if "$@" >"$LOG.run" 2>&1; then tail -n 1 "$LOG.run"; else cat "$LOG.run"; FAILED="$FAILED |$name"; fi; }
+for u in assistant bank_feeds client_ip mailer storage storefront vies webhook; do run "unit $u" "$PY" "tests/${u}_unit.py"; done
+run "API end to end" "$PY" tests/e2e_api.py "${DB}_e2e"
+run "upgrade from the previous release" "$PY" tests/upgrade.py
+run "contention and failure" "$PY" tests/concurrency.py "${DB}_conc"
+run "integration examples" "$PY" tests/integration.py "${DB}_integ"
+run "living company" "$PY" tests/alive.py "${DB}_alive"
+run "web client in a browser" "$PY" tests/browser.py "${DB}_browser"
+[ -z "$FAILED" ] || { echo "== FAILED:$FAILED"; exit 1; }
+echo "== every suite passed"

@@ -136,7 +136,7 @@ comment on table comms.blocklist is 'Addresses that must never receive mass comm
 
 create table comms.template (
   like core._base including all,
-  code     text unique,
+  code     text,
   name     text not null,
   entity   text not null,
   channel  text not null default 'email' check (channel in ('email','sms','push','post')),
@@ -150,6 +150,8 @@ create table comms.template (
   company_id bigint references core.company default core.company_id()
 );
 comment on table comms.template is 'Message template with {{placeholders}} rendered against a row of entity. Translations in core.translation.';
+-- a code names one template per company; a shared template (no company) has the code once for everyone
+create unique index template_company_code_key on comms.template (company_id, code) nulls not distinct where code is not null;
 comment on column comms.template.company_id is 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table comms.activity_type (
@@ -353,7 +355,8 @@ create function comms.send_template(p_template_code text, p_entity_id bigint, p_
 returns bigint language plpgsql as $$
 declare t comms.template; v_row jsonb; v_id bigint;
 begin
-  select * into t from comms.template where code = p_template_code;
+  -- the request's company's template before a shared one of the same code
+  select * into t from comms.template where code = p_template_code order by company_id = any(core.company_ids()) desc nulls last, company_id nulls last, id limit 1;
   if not found then perform core.fail('unknown_template', format('no template %s', p_template_code)); end if;
   perform core.require_row(t.entity, p_entity_id, 'write');
   execute format('select to_jsonb(r) from %s r where id = $1', t.entity::regclass) into v_row using p_entity_id;

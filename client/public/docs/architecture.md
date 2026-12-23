@@ -131,5 +131,9 @@ Invoices and bills, quotations and orders, purchase orders and delivery slips do
 
 ## Tests
 
-- **SQL assertions.** `./test.sh mydb` reloads the schema and runs `tests/01…11_*.sql`: accounting, supply chain, manufacturing, HR and projects, retail and web, security, multi-currency, multi-country, platform conventions and workflows.
+`./test.sh mydb` runs every suite and fails when any of them does; `./test.sh mydb sql` is the quick loop. The same run happens on every push (`.github/workflows/test.yml`), followed by a check that the figures and the contract the repository quotes are the ones the run measured.
+
+- **SQL assertions.** `tests/01…40_*.sql`, on a freshly loaded schema: accounting, supply chain, manufacturing, HR and projects, retail and web, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT, assets, collections, taxes, banking, sign-in, website, storefront, users, plant floor, barcodes, media, key scopes, delivery, blockers, activity, the Inventory to GL acceptance test, ledgers, hash chains, agents, stock journals and supply routes.
 - **End-to-end.** `tests/e2e_api.py` loads a fresh database, starts the gateway as `erp_gateway` and drives quote-to-cash over HTTP as AI agents with API keys. Every response is validated against `openapi/sorlean.yaml` with a JSON Schema validator, so the contract and the server cannot disagree unnoticed.
+- **The client in a browser.** `tests/browser.py` loads the demo, starts the gateway with the demo's seats and clicks through it in Playwright's Chromium as the demo users: company labels and the company switcher, edits that survive a reload, read-only screens with their locks. Any console error or response of 400 or above fails it.
+- **Upgrades, contention, integrations, the living company.** `tests/upgrade.py`, `tests/concurrency.py`, `tests/integration.py` and `tests/alive.py`, described in [Extending](/docs/extending#add-tests); `tests/*_unit.py` test the transports without a network.

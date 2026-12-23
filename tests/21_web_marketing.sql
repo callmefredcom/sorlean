@@ -170,3 +170,18 @@ select pg_temp.eq((web.survey_submit(:'invite'::jsonb ->> 'token', '{}') ->> 'pa
 reset role;
 rollback;
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
+
+-- ── a template's code is the company's own: another company may use it, the same company may not, and sending by code
+--    takes the company's template before a shared one of the same code
+insert into core.party (name, kind) values ('Template Other Co', 'company') returning id as tco_party \gset
+insert into core.company (name, party_id, currency_id, country_id) values ('Template Other Co', :tco_party, 1, 1) returning id as tco \gset
+insert into comms.template (code, name, entity, subject, body, company_id) values ('web.cart_reminder', 'Cart reminder', 'sales.sales_order', 'Still there?', 'Your cart {{name}}', :tco);
+select pg_temp.eq((select count(*) from comms.template where code = 'web.cart_reminder'), 2::bigint, 'another company has a cart reminder template of its own under the same code');
+do $$ begin
+  insert into comms.template (code, name, entity, subject, body, company_id) values ('web.cart_reminder', 'Cart reminder again', 'sales.sales_order', 's', 'b', 1);
+  raise exception 'ASSERT a second template with the same code in the same company was accepted';
+exception when unique_violation then raise notice 'ok  the same company cannot have two templates under one code'; end $$;
+insert into comms.template (code, name, entity, subject, body, company_id) values ('t.shared', 'Shared note', 'sales.sales_order', 'From the platform', 'Hello {{name}}', null);
+insert into comms.template (code, name, entity, subject, body, company_id) values ('t.shared', 'Own note', 'sales.sales_order', 'From Acme', 'Hello {{name}}', 1);
+select comms.send_template('t.shared', (select min(id) from sales.sales_order where company_id = 1)) as tmsg \gset
+select pg_temp.eq((select subject from comms.message where id = :tmsg), 'From Acme', 'sending by code takes the company''s own template before the shared one');

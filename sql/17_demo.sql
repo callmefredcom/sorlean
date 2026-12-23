@@ -127,7 +127,7 @@ $$;
 create function demo.payment_term(p_name text, p_note text, p_lines jsonb) returns bigint language plpgsql as $$
 declare v bigint;
 begin
-  select id into v from accounting.payment_term where name = p_name;
+  select id into v from accounting.payment_term where name = p_name and company_id is not distinct from core.company_id();   -- the company's own
   if v is null then
     insert into accounting.payment_term (name, note) values (p_name, p_note) returning id into v;
     insert into accounting.payment_term_line (term_id, sequence, amount, days, end_of_month)
@@ -1131,7 +1131,7 @@ begin
   insert into comms.template (code, name, entity, channel, subject, body, recipients)
   select 'sales.quotation', 'Quotation e-mail', 'sales.sales_order', 'email', 'Your quotation {{name}}',
          '<p>Dear customer,</p><p>Please find attached our quotation {{name}} for a total of {{gross_total}}. It is valid until {{valid_until}}.</p><p>Kind regards,</p>', 'party_id'
-   where not exists (select 1 from comms.template where code = 'sales.quotation');
+   where not exists (select 1 from comms.template where code = 'sales.quotation' and company_id is not distinct from core.company_id());
   if cardinality(goods) = 0 or not exists (select 1 from demo.customers(p_company)) then return jsonb_build_object('orders', 0); end if;
   insert into sales.quote_template (name, company_id, validity_days, note, lines)
   select demo.st(p_blueprint, 'quote_template.name', 'Workstation starter pack'), p_company, 30, demo.st(p_blueprint, 'quote_template.note', 'Standard offer for a new workstation; installation optional.'),
@@ -2710,7 +2710,7 @@ begin
   insert into comms.template (code, name, entity, channel, subject, body, recipients)
   select 'sales.thank_you', 'Thank-you note', 'sales.sales_order', 'email', 'Thank you for your order {{name}}',
          '<p>Dear customer,</p><p>Your order {{name}} has been delivered and settled. Thank you for your trust; we look forward to working with you again.</p><p>Kind regards,</p>', 'party_id'
-   where not exists (select 1 from comms.template where code = 'sales.thank_you');
+   where not exists (select 1 from comms.template where code = 'sales.thank_you' and company_id is not distinct from core.company_id());
 
   -- 1. large orders: confirmed above 10,000 -> stock reserved -> sales manager -> invoice created, posted, followed until paid
   if exists (select 1 from sales.sales_order where company_id = p_company) then

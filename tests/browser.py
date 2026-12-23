@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""The web client in a browser, over the demo: what the SQL and API suites cannot see. Loads the demo business into a
+scratch database, starts the gateway as erp_gateway with the demo's seats, and clicks through it with Playwright's
+Chromium as the demo users: the sales manager of three companies sees which company each row belongs to, edits a
+product and a price list (saved, still there after a reload), narrows the scope to one company and edits there, meets a
+read-only screen with locks and no New button; the salesperson's products are read-only; the accountant edits a payment
+term; and the company switcher is still there after navigating with one company selected. Every console error, every
+response of 400 or above and every failed check fails the run.
+
+    PGHOST=/tmp PGUSER=postgres .venv/bin/python tests/browser.py [dbname]      (default sorlean_browser; port 8779)
+    needs: pip install playwright && python -m playwright install chromium
+    SORLEAN_SHOTS=<dir> keeps a screenshot of every step there.
+"""
+import json, os, subprocess, sys, tempfile, time, urllib.request
+
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB = sys.argv[1] if len(sys.argv) > 1 else "sorlean_browser"
+PORT = 8779
+BASE = f"http://127.0.0.1:{PORT}"
+SHOTS = os.environ.get("SORLEAN_SHOTS")
+passed = 0
+problems = []   # console errors and failed responses, with the step they happened in
+step_name = "setup"
+
+
+def ok(cond, msg):
+    global passed
+    if not cond:
+        sys.exit(f"FAIL {msg}")
+    passed += 1
+    print(f"ok  {msg}")
+
+
+def psql(sql):
+    out = subprocess.run(["psql", "-d", DB, "-AtX", "-q", "-v", "ON_ERROR_STOP=1"], input=sql, capture_output=True, text=True)
+    if out.returncode:
+        sys.exit(f"psql: {out.stderr.strip()}")
+    return out.stdout.strip()
+
+
+def setup():
+    """The demo business, exactly as demo.sh loads it, with a key for each seat the test takes."""
+    subprocess.run([os.path.join(ROOT, "load.sh"), DB], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["psql", "-q", "-d", DB, "-v", "ON_ERROR_STOP=1", "-f", os.path.join(ROOT, "demo", "seed.sql")], check=True, stdout=subprocess.DEVNULL)
+    owner = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}"
+    subprocess.run([sys.executable, os.path.join(ROOT, "server", "bootstrap.py"), "demo-media"], check=True, env={**os.environ, "DATABASE_URL": owner}, stdout=subprocess.DEVNULL)
+    psql("alter role erp_gateway password 'browser'")
+    seats = psql("""
+      select json_agg(json_build_object('login', u.login, 'name', p.name, 'kind', u.kind, 'description', '', 'key', core.api_key_create(u.id, 'browser test'),
+               'roles', (select json_agg(r.code order by r.code) from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id)))
+        from core.app_user u join core.party p on p.id = u.party_id where u.login in ('admin', 'maria', 'sam', 'alex', 'will', 'hana')""")
+    fd, path = tempfile.mkstemp(prefix="sorlean_browser_", suffix=".json")
+    with os.fdopen(fd, "w") as f:   # mode 600: these keys sign in as the demo users
+        f.write(seats)
+    return owner, path
+
+
+def start_server(owner, keys):
+    env = {**os.environ, "SORLEAN_PROVISION_DSN": owner}
+    srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "sorlean_api.py"), "--port", str(PORT),
+                            "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=browser", "--demo", keys],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(BASE + "/health"); return srv
+        except Exception:
+            if srv.poll() is not None:
+                break
+            time.sleep(0.2)
+    sys.exit("server did not start: " + (srv.stdout.read() if srv.poll() is not None else ""))
+
+
+# --------------------------------------------------------------------------------------------------- the browser side
+ROWS = ".kcard[role=link], table tbody tr"
+COMPANIES = ("Northwind Trading", "Northwind France SAS", "Northwind Trading UK Ltd")
+SWITCHER = 'button[aria-label="Switch company"]'
+
+
+def step(page, name):
+    """Name the step for the problem log and keep a screenshot of the screen as it is."""
+    global step_name
+    step_name = name
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True)
+        page.screenshot(path=os.path.join(SHOTS, f"{len(os.listdir(SHOTS)) + 1:02d}-{name.replace(' ', '-')}.png"))
+
+
+def expected(url, status):
+    """The client asks whether a living company runs (GET /demo/alive); this server runs none, and says so with a 404."""
+    return status == 404 and url.endswith("/demo/alive")
+
+
+def watch(page):
+    page.on("console", lambda m: problems.append(f"[{step_name}] console {m.type}: {m.text}")
+            if m.type == "error" and not expected(m.location.get("url", ""), 404) else None)
+    page.on("pageerror", lambda e: problems.append(f"[{step_name}] page error: {e}"))
+    page.on("response", lambda r: problems.append(f"[{step_name}] {r.status} {r.request.method} {r.url}")
+            if r.status >= 400 and not expected(r.url, r.status) else None)
+
+
+def sign_in(page, login, path):
+    """The landing page's links: /app/signin?as=<login>&next=<path> signs in as that seat and opens the path."""
+    page.goto(f"{BASE}/app/signin?as={login}&next={path}")
+    page.wait_for_url(f"{BASE}{path}**")
+    page.wait_for_selector(SWITCHER + ", main h1")
+
+
+def rows(page):
+    page.wait_for_selector(ROWS)
+    return page.locator(ROWS)
+
+
+def company_labelled(page):
+    """How many rows name one of the demo's companies."""
+    texts = page.locator(ROWS).all_inner_texts()
+    return sum(1 for t in texts if any(c in t for c in COMPANIES))
+
+
+def scope_to(page, company):
+    """The company switcher: keep only the named company in scope."""
+    page.click(SWITCHER)
+    dialog = page.locator("[role=dialog]").last
+    for box in dialog.locator("label.menu-item").all():
+        want = box.inner_text().strip() == company
+        if box.locator("input").is_checked() != want:
+            box.locator("input").click()
+    dialog.get_by_role("button", name="Apply").click()
+    page.wait_for_selector(ROWS)
+
+
+def edit_first(page, field, value):
+    """Open the first row, change one field, save, reload: the value must be what was saved. Returns the record URL."""
+    rows(page).first.click()
+    page.wait_for_selector(f'input[id^="f-{field}-"]')
+    box = page.locator(f'input[id^="f-{field}-"]').first
+    ok(box.is_enabled(), f"{field} is editable here")
+    box.fill(value)
+    box.dispatch_event("input")
+    with page.expect_response(lambda r: r.request.method == "PATCH" and r.status == 200, timeout=10000):
+        page.get_by_role("region", name="Unsaved changes").get_by_role("button", name="Save").click()
+    page.wait_for_timeout(300)
+    url = page.url
+    page.reload()
+    page.wait_for_selector(f'input[id^="f-{field}-"]')
+    ok(page.locator(f'input[id^="f-{field}-"]').first.input_value() == value, f"the saved {field} is there after a reload")
+    return url
+
+
+def read_only_record(page):
+    """A record the user may read but not change: no editable field, a lock on at least one."""
+    rows(page).first.click()
+    page.wait_for_selector("main h1")
+    page.wait_for_timeout(500)
+    enabled = page.locator('main input[id^="f-"]:enabled, main textarea[id^="f-"]:enabled, main select[id^="f-"]:enabled').count()
+    locks = page.locator("main span.cursor-help").count()
+    ok(enabled == 0 and locks > 0, f"the record shows locks ({locks}) and no editable field")
+
+
+def run(page):
+    # --- maria: sales manager of three companies
+    sign_in(page, "maria", "/app/r/catalog/products")
+    step(page, "maria products all companies")
+    ok(page.locator(SWITCHER).inner_text().strip().startswith("All companies"), "maria starts with all her companies in scope")
+    n = rows(page).count()
+    ok(n > 0 and company_labelled(page) == n, f"every one of the {n} rows says which company it belongs to")
+    scope_to(page, "Northwind Trading")
+    step(page, "maria products one company")
+    ok(page.locator(SWITCHER).inner_text().strip().startswith("Northwind Trading"), "the switcher names the one company in scope")
+    ok(company_labelled(page) == 0, "with one company in scope the rows drop the company line")
+    one = rows(page).count()
+    ok(0 < one <= n, f"and the list is the company's own ({one} of {n})")
+    edit_first(page, "name", "Browser test product")
+    step(page, "maria product edited")
+    page.goto(f"{BASE}/app/r/catalog/price_lists")
+    edit_first(page, "name", "Browser test price list")
+    step(page, "maria price list edited")
+    page.goto(f"{BASE}/app/r/catalog/products")
+    scope_to(page, "Northwind France SAS")
+    step(page, "maria products france")
+    ok(page.locator(SWITCHER).inner_text().strip().startswith("Northwind France"), "the scope moves to the second company")
+    edit_first(page, "name", "Produit test navigateur")
+    step(page, "maria french product edited")
+    page.goto(f"{BASE}/app/r/accounting/payment_terms")
+    scope_to(page, "Northwind Trading")   # the subsidiaries have none of their own
+    step(page, "maria payment terms")
+    ok(page.get_by_role("button", name="New payment term").count() == 0, "a sales manager gets no New button on payment terms")
+    read_only_record(page)
+    step(page, "maria payment term read-only")
+    # the switcher is still there, and still works, after navigating with one company selected
+    page.goto(f"{BASE}/app/r/sales/sales_orders")
+    page.wait_for_selector(ROWS)
+    ok(page.locator(SWITCHER).count() == 1 and page.locator(SWITCHER).inner_text().strip().startswith("Northwind Trading"),
+       "after navigating, the switcher is still there and still shows the chosen company")
+    page.click(SWITCHER)
+    ok(page.locator("[role=dialog] label.menu-item").count() == 3, "and it still opens on the three companies")
+    page.keyboard.press("Escape")
+    step(page, "maria orders switcher")
+
+    # --- sam: a salesperson reads products
+    sign_in(page, "sam", "/app/r/catalog/products")
+    page.wait_for_selector(ROWS)
+    step(page, "sam products")
+    ok(page.get_by_role("button", name="New product").count() == 0, "a salesperson gets no New button on products")
+    read_only_record(page)
+    step(page, "sam product read-only")
+
+    # --- alex: the accountant keeps payment terms
+    sign_in(page, "alex", "/app/r/accounting/payment_terms")
+    page.wait_for_selector(ROWS)
+    step(page, "alex payment terms")
+    ok(page.get_by_role("button", name="New payment term").count() == 1, "the accountant may add a payment term")
+    edit_first(page, "name", "Browser test term")
+    step(page, "alex payment term edited")
+
+
+def main():
+    owner, keys = setup()
+    srv = start_server(owner, keys)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            watch(page)
+            try:
+                run(page)
+            except Exception:
+                step(page, "failed")   # the screen as it was, when screenshots are kept
+                raise
+            finally:
+                browser.close()
+    finally:
+        srv.terminate()
+        os.unlink(keys)
+    if problems:
+        print("\n".join(problems))
+        sys.exit(f"FAIL {len(problems)} console errors or failed responses")
+    print(f"browser: {passed} checks passed, no console error, no response of 400 or above")
+
+
+if __name__ == "__main__":
+    main()

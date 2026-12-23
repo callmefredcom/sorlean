@@ -429,7 +429,8 @@ begin
                                   o.shipping_party_id, coalesce(o.promised_at, now() + make_interval(days => l.lead_days::int)),
                                   o.warehouse_id, l.route_ids,
                                   jsonb_build_object('carrier_id', o.carrier_id, 'ship_policy', o.ship_policy, 'description', l.name));
-      update inventory.movement set sales_order_line_id = l.id where id = v_movement;
+      -- a buy or manufacture rule answers with a purchase line or a production order: only a movement of the order's own group is attributed
+      update inventory.movement set sales_order_line_id = l.id where id = v_movement and group_key = 'sales.sales_order:' || o.id;
     end if;
   end loop;
   perform core.trust_begin(); perform inventory.transfer_confirm(t.id) from inventory.transfer t where t.group_key = 'sales.sales_order:' || o.id and t.state = 'draft'; perform core.trust_end();
