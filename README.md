@@ -307,7 +307,7 @@ tests/01 … 42_*.sql                SQL suites: accounting, supply chain, manuf
                                    the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes,
                                    the build's health
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
-tests/e2e_api.py                   227 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   228 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker

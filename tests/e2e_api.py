@@ -758,6 +758,11 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 200 and all(f"# {p['title']}" in b for p in man["pages"]) and hd.get("ETag"), "llms-full.txt holds every docs page as Markdown, revalidated by ETag")
         st, b, hd = raw(base, "GET", "/openapi/domains/sales.yaml")
         ok(st == 200 and "yaml" in hd.get("Content-Type", "") and hd.get("ETag") and "/sales/actions/order_confirm:" in b, "one domain's spec is served as YAML")
+        st, b, hd = raw(base, "GET", "/openapi/domains/accounting.json")
+        acc = json.loads(b)
+        ok(st == 200 and acc["paths"]["/accounting/actions/einvoice_cii"]["post"].get("x-label") == "E-invoice (Factur-X)"
+           and "[label:" not in acc["paths"]["/accounting/actions/einvoice_cii"]["post"]["description"],
+           "an action's [label: …] is published as x-label and left out of its description")
         st, b, hd = raw(base, "GET", "/openapi/domains/sales.json")
         dom = json.loads(b)
         ok(st == 200 and dom["info"]["version"] == SPEC["info"]["version"] and "/sales/actions/order_confirm" in dom["paths"]

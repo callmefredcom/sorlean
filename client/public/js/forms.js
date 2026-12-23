@@ -111,6 +111,7 @@ export function openCreateModal(res, { presets = {}, presetLabels = {}, onCreate
 
 /** Dialog / button label for an action: its name without the entity prefix, humanized (order_confirm -> Confirm). */
 export function shortActionLabel(a) {
+  if (a.label) return a.label;
   // drop the entity the action belongs to: vat_filing_mark_submitted -> Mark submitted (longest table name of its schema first)
   const tables = [...spec.resources.values()].filter((r) => r.schema === a.domain).map((r) => r.table).sort((x, y) => y.length - x.length);
   const own = tables.find((t) => a.name.startsWith(t + "_") && a.name.length > t.length + 1);

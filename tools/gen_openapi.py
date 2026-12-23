@@ -611,6 +611,9 @@ def build_action(fn, paths):
     # [labels]: the action returns label data for the records of its *_ids argument; clients offer "Print labels"
     labels = "[labels]" in comment
     comment = comment.replace(" [labels]", "").replace("[labels]", "").strip()
+    # [label: …]: the name screens show when the action's name would read badly (as for columns); x-label
+    label = LABEL_MARK.search(comment)
+    comment = LABEL_MARK.sub("", comment).strip()
     read_only = "Read-only." in comment or fn["volatility"] != "v"
     emits = sorted(set(EMIT_RE.findall(fn["src"])))   # the event topics this action's body emits, for subscribers and workflow triggers
     props, required = {}, []
@@ -664,6 +667,7 @@ def build_action(fn, paths):
           "description": comment + ("\n\nSafe to call repeatedly: it changes nothing." if read_only
                                     else "\n\nChanges data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat it."),
           "x-read-only": read_only, "x-sql-function": fn["name"], **({"x-when": when} if when else {}), **({"x-labels": True} if labels else {}),
+          **({"x-label": label.group(1).strip()} if label else {}),
           **({"x-emits": emits} if emits else {}),
           **({"deprecated": True, "x-deprecation": (dep.group(1) or "").strip()} if dep else {}),
           "parameters": [P("Companies")] + ([] if read_only else [P("IdempotencyKey")]),
@@ -693,7 +697,7 @@ REST API over the SORlean PostgreSQL schema, generated from the database catalog
 6. **Ids link everything.** `*_id` fields reference the resource named in `x-references`, and so do arrays of ids
    (`tax_ids`: each item is an `accounting.tax` id). Generic links use the pair `entity` (`"schema.table"`, e.g.
    `"sales.sales_order"`) + `entity_id` — used by messages, activities, attachments, tags and ratings so they can attach
-   to any row. `x-label` is the name a screen shows for a field when its column name would read badly.
+   to any row. `x-label` is the name a screen shows for a field or an action when its own name would read badly.
 7. **Custom and country-specific fields** live in each row's `extra` object; `GET /core/custom_fields` lists the keys
    defined per entity, and only those keys are accepted, with values of the declared type. PATCH merges `extra` key by
    key (send a key with null to remove it).

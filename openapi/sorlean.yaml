@@ -17,10 +17,10 @@ info:
     \ `*_id` fields reference the resource named in `x-references`, and so do arrays of ids\n   (`tax_ids`: each item is an\
     \ `accounting.tax` id). Generic links use the pair `entity` (`\"schema.table\"`, e.g.\n   `\"sales.sales_order\"`) + `entity_id`\
     \ — used by messages, activities, attachments, tags and ratings so they can attach\n   to any row. `x-label` is the name\
-    \ a screen shows for a field when its column name would read badly.\n7. **Custom and country-specific fields** live in\
-    \ each row's `extra` object; `GET /core/custom_fields` lists the keys\n   defined per entity, and only those keys are\
-    \ accepted, with values of the declared type. PATCH merges `extra` key by\n   key (send a key with null to remove it).\n\
-    8. **Find things** with `core_search` (every searchable entity at once) or `q` on a list (full-text, prefix, accent-blind).\n\
+    \ a screen shows for a field or an action when its own name would read badly.\n7. **Custom and country-specific fields**\
+    \ live in each row's `extra` object; `GET /core/custom_fields` lists the keys\n   defined per entity, and only those keys\
+    \ are accepted, with values of the declared type. PATCH merges `extra` key by\n   key (send a key with null to remove\
+    \ it).\n8. **Find things** with `core_search` (every searchable entity at once) or `q` on a list (full-text, prefix, accent-blind).\n\
     \   `expand=party_id` embeds referenced rows. Deleting parties, products, leads, projects and tasks moves them to the\n\
     \   trash (`trash=only` lists it, `POST .../{id}/restore` brings one back).\n9. **Some fields may be hidden from you**\
     \ by your roles (core.field_permission): they are left out of responses and\n   cannot be filtered, sorted or written.\
@@ -4467,6 +4467,7 @@ paths:
         Safe to call repeatedly: it changes nothing.'
       x-read-only: true
       x-sql-function: accounting.einvoice_cii
+      x-label: E-invoice (Factur-X)
       parameters:
       - $ref: '#/components/parameters/Companies'
       requestBody:
@@ -4528,6 +4529,7 @@ paths:
         type:
         - customer_invoice
         - customer_credit_note
+      x-label: Queue the e-invoice
       x-emits:
       - accounting.edi_document.queued
       parameters:
@@ -4596,6 +4598,7 @@ paths:
         Safe to call repeatedly: it changes nothing.'
       x-read-only: true
       x-sql-function: accounting.einvoice_ubl
+      x-label: E-invoice (Peppol)
       parameters:
       - $ref: '#/components/parameters/Companies'
       requestBody:

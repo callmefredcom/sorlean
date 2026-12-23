@@ -1308,7 +1308,7 @@ begin
   return jsonb_build_object('filename', accounting.einvoice_filename(d ->> 'number', '.ubl.xml'), 'content_type', 'application/xml', 'content', v_doc,
                             'format', 'peppol_bis3', 'endpoint', d #> '{buyer,endpoint}');
 end $$;
-comment on function accounting.einvoice_ubl(bigint) is '@action Peppol BIS Billing 3.0 e-invoice (UBL 2.1 Invoice, or CreditNote for a credit note) of a posted customer invoice: seller and buyer with VAT and Peppol endpoint ids, payment means with IBAN, VAT breakdown per category (S, Z, E, AE, K, G, O) with exemption reasons, lines and totals. Returns {filename, content_type, content, format, endpoint}. Read-only.';
+comment on function accounting.einvoice_ubl(bigint) is '@action Peppol BIS Billing 3.0 e-invoice (UBL 2.1 Invoice, or CreditNote for a credit note) of a posted customer invoice: seller and buyer with VAT and Peppol endpoint ids, payment means with IBAN, VAT breakdown per category (S, Z, E, AE, K, G, O) with exemption reasons, lines and totals. Returns {filename, content_type, content, format, endpoint}. Read-only. [label: E-invoice (Peppol)]';
 
 create function accounting.cii_party(p jsonb) returns text language sql immutable as $$
   -- ram:TradeParty in CII D16B order: Name, SpecifiedLegalOrganization, PostalTradeAddress, URIUniversalCommunication, SpecifiedTaxRegistration
@@ -1406,7 +1406,7 @@ begin
   return jsonb_build_object('filename', accounting.einvoice_filename(d ->> 'number', '.cii.xml'), 'content_type', 'application/xml', 'content', v_doc,
                             'format', 'factur_x', 'endpoint', d #> '{buyer,endpoint}');
 end $$;
-comment on function accounting.einvoice_cii(bigint) is '@action UN/CEFACT Cross Industry Invoice XML (the Factur-X / ZUGFeRD EN 16931 profile) of a posted customer invoice or credit note, with the same content as the Peppol UBL. Returns {filename, content_type, content, format, endpoint}. Read-only.';
+comment on function accounting.einvoice_cii(bigint) is '@action UN/CEFACT Cross Industry Invoice XML (the Factur-X / ZUGFeRD EN 16931 profile) of a posted customer invoice or credit note, with the same content as the Peppol UBL. Returns {filename, content_type, content, format, endpoint}. Read-only. [label: E-invoice (Factur-X)]';
 
 create domain accounting.einvoice_format as text check (value in ('peppol_bis3', 'factur_x'));
 comment on domain accounting.einvoice_format is 'E-invoice format: Peppol BIS Billing 3.0 (UBL) or Factur-X (CII XML).';
@@ -1446,7 +1446,7 @@ begin
                     jsonb_build_object('edi_document_id', e.id, 'format', p_format, 'attachment_id', v_att, 'receiver', v_doc -> 'endpoint'), m.company_id);
   return e.id;
 end $$;
-comment on function accounting.einvoice_queue(bigint, accounting.einvoice_format) is '@action Queue a posted customer invoice or credit note for electronic delivery: builds the Peppol BIS 3.0 UBL (p_format peppol_bis3) or CII / Factur-X XML (factur_x), stores it as an attachment of the invoice and puts an accounting.edi_document in state to_send (regenerated if it is still waiting or failed; refused once sent). The connector to a Peppol access point that sends it is not part of SORlean. Returns the edi_document id. [when state in (posted); type in (customer_invoice, customer_credit_note)]';
+comment on function accounting.einvoice_queue(bigint, accounting.einvoice_format) is '@action Queue a posted customer invoice or credit note for electronic delivery: builds the Peppol BIS 3.0 UBL (p_format peppol_bis3) or CII / Factur-X XML (factur_x), stores it as an attachment of the invoice and puts an accounting.edi_document in state to_send (regenerated if it is still waiting or failed; refused once sent). The connector to a Peppol access point that sends it is not part of SORlean. Returns the edi_document id. [label: Queue the e-invoice] [when state in (posted); type in (customer_invoice, customer_credit_note)]';
 
 -- =====================================================================
 -- Search, demo data

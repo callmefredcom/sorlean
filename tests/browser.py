@@ -223,6 +223,17 @@ def run(page):
       while (w.nextNode()) if (["null", "undefined", "NaN"].includes(w.currentNode.textContent.trim())) found.push(w.currentNode.textContent.trim());
       return found; }""")
     ok(not stray, f"nothing on the board reads null, undefined or NaN ({stray})")
+    # a posted invoice's actions menu: an action with a [label: …] shows it, not its humanised function name
+    inv = psql("select id from accounting.journal_entry where type = 'customer_invoice' and state = 'posted' order by id limit 1")
+    page.goto(f"{BASE}/app/r/accounting/journal_entries/{inv}")
+    page.wait_for_selector('button[aria-label="More actions"]')
+    page.locator('button[aria-label="More actions"]').click()
+    page.wait_for_selector("[role=menu] [role=menuitem]")
+    items = [t.strip().split("\n")[0] for t in page.locator("[role=menu] [role=menuitem]").all_inner_texts()]
+    step(page, "alex invoice actions menu")
+    ok("E-invoice (Peppol)" in items and "E-invoice (Factur-X)" in items and not any(i.startswith("Einvoice") for i in items),
+       f"the e-invoice actions are named by their label in the menu ({items})")
+    page.keyboard.press("Escape")
 
 
 def main():

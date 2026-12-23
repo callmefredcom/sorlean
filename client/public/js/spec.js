@@ -118,6 +118,7 @@ export async function loadSpec() {
       spec.actions.push({
         domain: parts[0], name: parts[2], path,
         summary: (op.summary || humanize(parts[2])).replace(/…$/, ""),
+        label: op["x-label"] || null,   // [label: …] in the function comment: the name menus and dialogs show
         description: op.description || "",
         readOnly: !!op["x-read-only"],
         when: op["x-when"] || null,
