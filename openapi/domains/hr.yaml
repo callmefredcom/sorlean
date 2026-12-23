@@ -300,6 +300,8 @@ paths:
       x-when:
         status:
         - open
+      x-emits:
+      - hr.applicant.hired
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -624,6 +626,8 @@ paths:
       x-when:
         state:
         - submitted
+      x-emits:
+      - hr.expense.approved
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -682,6 +686,8 @@ paths:
       x-when:
         state:
         - approved
+      x-emits:
+      - hr.expense.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -743,6 +749,8 @@ paths:
         state:
         - submitted
         - approved
+      x-emits:
+      - hr.expense.refused
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -805,6 +813,8 @@ paths:
         state:
         - draft
         - refused
+      x-emits:
+      - hr.expense.submitted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6284,6 +6294,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrAccrualPlanInput:
       type: object
       description: Writable fields of hr.accrual_plan.
@@ -6500,6 +6514,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrApplicantInput:
       type: object
       description: Writable fields of hr.applicant.
@@ -6740,6 +6760,12 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrAttendanceInput:
       type: object
       description: Writable fields of hr.attendance.
@@ -6911,6 +6937,12 @@ components:
           - cancelled
           description: Life-cycle state.
           default: draft
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrContractInput:
       type: object
       description: Writable fields of hr.contract.
@@ -7068,6 +7100,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrDepartmentInput:
       type: object
       description: Writable fields of hr.department.
@@ -7303,6 +7339,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrEmployeeInput:
       type: object
       description: Writable fields of hr.employee.
@@ -7567,6 +7609,10 @@ components:
           description: Km home work.
         extra:
           description: Extra.
+      x-access:
+        domain: hr
+        read: admin
+        write: admin
     HrEmployeePrivateInput:
       type: object
       description: Writable fields of hr.employee_private.
@@ -7811,6 +7857,13 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrExpenseInput:
       type: object
       description: Writable fields of hr.expense.
@@ -7995,6 +8048,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrJobInput:
       type: object
       description: Writable fields of hr.job.
@@ -8184,6 +8241,12 @@ components:
           format: int64
           x-references: core.time_off
           description: Id of a core.time_off row.
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLeaveAllocation:
       type: object
       description: 'Entitlement: days of a leave type granted to an employee for a period. An HR officer''s allocation for
@@ -8284,6 +8347,12 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLeaveAllocationInput:
       type: object
       description: Writable fields of hr.leave_allocation.
@@ -8530,6 +8599,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrLeaveTypeInput:
       type: object
       description: Writable fields of hr.leave_type.
@@ -8696,6 +8769,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLunchOrderInput:
       type: object
       description: Writable fields of hr.lunch_order.
@@ -8809,6 +8888,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrLunchProductInput:
       type: object
       description: Writable fields of hr.lunch_product.
@@ -8925,6 +9008,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrLunchSupplierInput:
       type: object
       description: Writable fields of hr.lunch_supplier.
@@ -9032,6 +9119,12 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLunchTopupInput:
       type: object
       description: Writable fields of hr.lunch_topup.
@@ -9188,6 +9281,12 @@ components:
           x-references: core.company
           description: Company of the employee or applicant (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrPersonSkillInput:
       type: object
       description: Writable fields of hr.person_skill.
@@ -9319,6 +9418,12 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrResumeLineInput:
       type: object
       description: Writable fields of hr.resume_line.
@@ -9416,6 +9521,10 @@ components:
         name:
           type: string
           description: Display name / title.
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrSkillInput:
       type: object
       description: Writable fields of hr.skill.
@@ -9476,6 +9585,10 @@ components:
           type: boolean
           description: True when certification.
           default: false
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrSkillTypeInput:
       type: object
       description: Writable fields of hr.skill_type.
@@ -9644,6 +9757,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrVehicleInput:
       type: object
       description: Writable fields of hr.vehicle.
@@ -9902,6 +10019,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrVehicleLogInput:
       type: object
       description: Writable fields of hr.vehicle_log.

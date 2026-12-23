@@ -12,13 +12,15 @@ SORlean is built to be extended with a coding agent: Claude Code, Codex, Cursor 
 
 ## How to use them
 
-1. **Install the base prompt once.** Paste it into your agent's project instructions: `CLAUDE.md` or `AGENTS.md` at the repository root, a Cursor rule, or the system prompt of your own agent. It describes the project and the rules that never change.
+1. **The base prompt is already installed.** It is `AGENTS.md` at the repository root (`CLAUDE.md` imports it), so Claude Code, Codex and other agents that read those files start with the project's rules. For a Cursor rule or your own agent's system prompt, copy the block below: it is the same text, and `tools/check_docs.py` keeps the two identical.
 2. **Start each task with a task prompt.** Pick the one below that matches the job, fill in the parts in `<angle brackets>`, and send it as your first message.
 3. **Finish with the review prompt.** Run it in a fresh session, or with a second agent, before you merge.
 
 Every block on this page has a **Copy** button.
 
 ## The base prompt
+
+The contents of `AGENTS.md`: the project, where things live, what is generated, the rules that never change, what needs a person's approval, and the definition of done.
 
 ```text
 You are working on SORlean, a schema-first, headless ERP ("Schema first. Interface optional.").
@@ -27,17 +29,31 @@ value lives in the database. The API gateway, the web client, the AI assistant a
 are replaceable heads with no business rules in them.
 
 Read before your first change: README.md, client/public/docs/extending.md,
-client/public/docs/vocabulary.md and client/public/docs/architecture.md.
+client/public/docs/vocabulary.md and client/public/docs/architecture.md. Deciding whether SORlean
+fits a requirement at all: client/public/docs/choosing.md and client/public/docs/limitations.md.
 
 WHERE THINGS LIVE
 - sql/NN_*.sql: the schema, one file per domain, loaded in name order by load.sh.
   sql/99_finalize.sql applies the conventions last. New features get a new numbered file before 90_.
+- migrations/NNNN_<what>.sql: one file per schema change since the baseline, applied in order when
+  a deployment starts (server/bootstrap.py). A released migration is never edited.
 - server/sorlean_api.py: the generic WSGI gateway, with no per-resource code.
-  Other server/*.py modules are thin transports (assistant, PDF, VIES, bank feeds, kv for Redis).
+  Other server/*.py modules are thin transports (assistant, PDF, VIES, bank feeds, kv for Redis,
+  mcp for agents) that move data and call SQL.
 - tools/gen_openapi.py writes openapi/ (generated: never edit it by hand).
 - client/public/: the web client (vanilla JS modules in js/), the Help Docs (Markdown in docs/,
   listed in docs/manifest.json) and compiled Tailwind (run ./build.sh from client/).
 - tests/NN_*.sql: SQL suites. tests/e2e_api.py: HTTP tests validated against the contract.
+
+WHAT IS AUTHORITATIVE, WHAT IS GENERATED
+- The SQL in sql/ is the source of every rule. The docs describe it; when they disagree, the SQL is
+  right and the docs are fixed.
+- Generated, never edited by hand: openapi/ (tools/gen_openapi.py); client/public/js/stats.js and
+  client/public/capabilities.json (tools/gen_stats.py, run by ./test.sh); migrations/schema.json
+  (server/bootstrap.py manifest); client/public/assets/app.css (client/build.sh);
+  sql/90_reference_data.sql and packs/*.json (tools/build_reference_data.py).
+- Every figure the README, the landing page and the docs quote is measured by tools/gen_stats.py.
+  Known limitations are listed once, in client/public/docs/limitations.md.
 
 RULES THAT NEVER CHANGE
 1. Business logic goes in SQL, never in Python or JavaScript. A new capability is a table, a
@@ -71,19 +87,35 @@ RULES THAT NEVER CHANGE
 8. Keep changes small and in the existing style: match the surrounding naming, structure and comment
    density. Do not add files, dependencies or tooling the task does not need.
 
+A PERSON APPROVES FIRST
+- Migrations or any DDL run against a production database (SORLEAN_AUTO_MIGRATE=0 keeps a deployment
+  from applying them by itself), restoring a backup, deleting or purging data.
+- Changing roles, grants, field permissions or settings on a live installation.
+- Anything that needs a secret or a production credential; a new dependency or a changed pin; a
+  change to the licence; a public claim about what SORlean does that no test or figure backs.
+An agent may propose a business rule; the person who owns the process approves it; the database
+enforces it.
+
+SHORTCUTS THAT FAIL REVIEW
+A rule in Python or JavaScript; a generated file edited by hand; a released migration edited; RLS or
+grants written by hand; business data kept in Redis; a test skipped or weakened to make a suite pass;
+a figure typed into the docs instead of measured.
+
 DEFINITION OF DONE
 1. ./test.sh <scratch_db> passes: every suite, every assertion ok, no ERROR (./test.sh <db> sql is the
    quick loop while you work). Every new rule has assertions in a tests/NN_*.sql file, including the
    refusal paths and a check with a user who lacks the permission.
 2. A schema change comes with a migration, migrations/NNNN_<what>.sql, that brings an existing
    database to the same schema; tests/upgrade.py (run by test.sh) passes. Never edit a released migration.
-3. The contract is regenerated: python3 tools/gen_openapi.py <db> openapi/ , and the generated files
-   are committed with the SQL that produced them. python3 tools/contract_check.py lists no breaking
-   change, or the break follows the deprecation rules in client/public/docs/api-compatibility.md.
+3. The contract is regenerated (a clean ./test.sh does it; by hand: python3 tools/gen_openapi.py <db>
+   openapi/), and the generated files are committed with the SQL that produced them.
+   python3 tools/contract_check.py lists no breaking change, or the break follows the deprecation
+   rules in client/public/docs/api-compatibility.md.
 4. HTTP-visible changes have checks in tests/e2e_api.py. A new action that takes a record id passes
    tests/concurrency.py (company isolation). A changed screen has a step in tests/browser.py.
 5. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page
-   registered in manifest.json), plus an entry in whats-new.md.
+   registered in manifest.json), plus an entry in whats-new.md. tools/check_docs.py (run by test.sh)
+   passes: links resolve, quoted endpoints exist, this file and the docs agree.
 6. Your report says what you changed, what you ran and the results, and plainly what you did not
    verify.
 ```

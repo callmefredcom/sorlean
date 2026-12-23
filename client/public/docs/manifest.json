@@ -113,6 +113,47 @@
       ]
     },
     {
+      "slug": "choosing",
+      "section": "The product",
+      "title": "Is SORlean the right foundation?",
+      "summary": "A decision guide: what SORlean is and is not, when it fits, when to choose something else, how it compares with other ways of getting an enterprise backend, and the criteria that decide.",
+      "keywords": [
+        "decision",
+        "evaluate",
+        "fit",
+        "comparison",
+        "alternatives",
+        "when to use",
+        "when not to use",
+        "bespoke backend",
+        "monolithic ERP",
+        "backend as a service",
+        "low-code",
+        "composable",
+        "criteria",
+        "architecture decision"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "limitations",
+      "section": "The product",
+      "title": "Known limitations",
+      "summary": "The one list of what is simplified, exported rather than transmitted, planned or out of scope, most important first, so the boundary is visible before choosing.",
+      "keywords": [
+        "limitations",
+        "not implemented",
+        "simplified",
+        "roadmap",
+        "gaps",
+        "out of scope",
+        "boundary",
+        "known issues",
+        "planned"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
       "slug": "modules",
       "section": "Using SORlean",
       "title": "The business domains",
@@ -642,6 +683,48 @@
         "integration",
         "scope"
       ]
+    },
+    {
+      "slug": "agents",
+      "section": "Developers",
+      "title": "AI agents on SORlean",
+      "summary": "How a runtime agent connects with a scoped key, discovers one domain at a time, acts with idempotency and dry runs, observes events, and what the database enforces versus what governance decides. Includes the MCP server.",
+      "keywords": [
+        "agents",
+        "ai agent",
+        "mcp",
+        "model context protocol",
+        "dry run",
+        "scoped key",
+        "principal",
+        "trust boundary",
+        "prompt injection",
+        "governance",
+        "llms.txt",
+        "capabilities"
+      ],
+      "updated": "2026-12-23"
+    },
+    {
+      "slug": "recipes",
+      "section": "Developers",
+      "title": "Implementation recipes",
+      "summary": "Business requirements turned into steps on SORlean: an onboarding workflow, a supplier approval, order authorisation, customer pricing, new attributes, a new business object, a role-specific app, an external integration, a rule changed safely.",
+      "keywords": [
+        "recipes",
+        "how to",
+        "requirement",
+        "onboarding",
+        "approval",
+        "authorisation",
+        "pricing",
+        "custom field",
+        "new entity",
+        "integration",
+        "blueprint",
+        "implementation"
+      ],
+      "updated": "2026-12-23"
     },
     {
       "slug": "extending",

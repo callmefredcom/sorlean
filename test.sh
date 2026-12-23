@@ -16,6 +16,8 @@ LOG=$(mktemp); trap 'rm -f "$LOG" "$LOG.run"' EXIT
 for f in tests/[0-9]*.sql; do
   echo "== $f"; psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" 2>&1 | tee -a "$LOG" | grep -vE '^$|^ *\([0-9]+ rows?\)|^[-+]+$|^ *(eq|denied|code|set_config|apply_conventions)? *$|^ *[0-9]+ +\| +[0-9]+ *$|tables secured' || true
 done
+# the docs are part of the product: links, anchors, quoted endpoints, the base prompt (tools/check_docs.py)
+echo "== docs"; if "$PY" tools/check_docs.py "$DB" >"$LOG.run" 2>&1; then tail -n 1 "$LOG.run"; else cat "$LOG.run"; FAILED="$FAILED docs"; fi
 # a clean pass refreshes the figures the landing page, README and Help Docs quote, and openapi/ (on a scratch database: ${DB}_stats)
 if grep -q "ERROR:" "$LOG"; then
   FAILED="$FAILED sql"; echo "== a SQL suite failed: the quoted figures were not refreshed"
@@ -34,7 +36,7 @@ if [ "$SCOPE" = sql ]; then
 fi
 # the other suites: each one's last line on success, all of its output on failure
 run() { name=$1; shift; echo "== $name"; if "$@" >"$LOG.run" 2>&1; then tail -n 1 "$LOG.run"; else cat "$LOG.run"; FAILED="$FAILED |$name"; fi; }
-for u in assistant bank_feeds client_ip mailer storage storefront vies webhook; do run "unit $u" "$PY" "tests/${u}_unit.py"; done
+for u in assistant bank_feeds client_ip mailer mcp storage storefront vies webhook; do run "unit $u" "$PY" "tests/${u}_unit.py"; done
 run "API end to end" "$PY" tests/e2e_api.py "${DB}_e2e"
 run "upgrade from the previous release" "$PY" tests/upgrade.py
 run "contention and failure" "$PY" tests/concurrency.py "${DB}_conc"

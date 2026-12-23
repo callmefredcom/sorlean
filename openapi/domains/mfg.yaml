@@ -129,6 +129,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: mfg.downtime_end
+      x-emits:
+      - mfg.downtime.ended
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -190,6 +192,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: mfg.downtime_start
+      x-emits:
+      - mfg.downtime.started
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -585,6 +589,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - mfg.production_order.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -647,6 +653,8 @@ paths:
         state:
         - confirmed
         - in_progress
+      x-emits:
+      - mfg.production_order.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -918,6 +926,8 @@ paths:
         state:
         - ready
         - in_progress
+      x-emits:
+      - mfg.work_order.output
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5314,6 +5324,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomByproduct:
       type: object
       description: Secondary output of a BoM and the share of production cost it absorbs.
@@ -5374,6 +5388,10 @@ components:
           type: number
           description: Cost share percent.
           default: 0
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomByproductInput:
       type: object
       description: Writable fields of mfg.bom_byproduct.
@@ -5565,6 +5583,10 @@ components:
           - number
           - 'null'
           description: Cost share.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomLineInput:
       type: object
       description: Writable fields of mfg.bom_line.
@@ -5691,6 +5713,10 @@ components:
             format: int64
           x-references: mfg.bom_operation
           description: Operations that must finish before this one starts.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomOperationInput:
       type: object
       description: Writable fields of mfg.bom_operation.
@@ -5807,6 +5833,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgDowntimeReasonInput:
       type: object
       description: Writable fields of mfg.downtime_reason.
@@ -5988,6 +6018,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgEquipmentInput:
       type: object
       description: Writable fields of mfg.equipment.
@@ -6417,6 +6451,10 @@ components:
           x-references: mfg.time_log
           description: The downtime this request was raised from (mfg.maintenance_request_from_downtime), when a breakdown
             started it. Id of a mfg.time_log row.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgMaintenanceRequestInput:
       type: object
       description: Writable fields of mfg.maintenance_request.
@@ -6717,6 +6755,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgOutputLogInput:
       type: object
       description: Writable fields of mfg.output_log.
@@ -6850,6 +6892,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgPlantInput:
       type: object
       description: Writable fields of mfg.plant.
@@ -6967,6 +7015,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgProductionLineInput:
       type: object
       description: Writable fields of mfg.production_line.
@@ -7215,6 +7267,12 @@ components:
           format: date
           description: 'Date the stock value of the consumption and the output is booked at (perpetual valuation). Empty:
             the day the order is completed. A date in a locked period is booked on the first open day.'
+      x-flags:
+      - audited
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgProductionOrderInput:
       type: object
       description: Writable fields of mfg.production_order.
@@ -7500,6 +7558,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgRepairOrderInput:
       type: object
       description: Writable fields of mfg.repair_order.
@@ -7653,6 +7715,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgShiftInput:
       type: object
       description: Writable fields of mfg.shift.
@@ -7801,6 +7867,10 @@ components:
           format: int64
           x-references: mfg.equipment
           description: 'For a breakdown: the piece of equipment that failed. Id of a mfg.equipment row.'
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgTimeLogInput:
       type: object
       description: Writable fields of mfg.time_log.
@@ -7986,6 +8056,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgWorkCenterInput:
       type: object
       description: Writable fields of mfg.work_center.
@@ -8234,6 +8308,10 @@ components:
           type: number
           description: Units rejected at this operation, reported through mfg.work_order_output (server computed).
           readOnly: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgWorkOrderInput:
       type: object
       description: Writable fields of mfg.work_order.

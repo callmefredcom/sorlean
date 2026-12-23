@@ -464,12 +464,13 @@ class App:
         self.spec_lock = threading.Lock()
         self.reload_lock = threading.Lock()
         self._static = {}   # (path, etag) -> (bytes, gzipped bytes or None)
+        self._spec_files = {}   # /openapi/domains/*.json and .yaml, /openapi/actions.md, by file version
         # HSTS only where TLS is certain: a public https address (Railway, any TLS proxy); never on a plain dev server
         self.hsts = os.environ.get("SORLEAN_BASE_URL", "").startswith("https://") or os.environ.get("SORLEAN_HSTS") == "1"
         if self.spec_path:   # build /openapi.json now, so the first sign-in after a start does not wait for it
             threading.Thread(target=self.openapi_json, name="sorlean-spec", daemon=True).start()
         self.client_dir = client_dir if client_dir and os.path.isdir(client_dir) else None
-        self.seo = seo_mod.Seo(self.client_dir) if self.client_dir else None   # per-page head, structured data, sitemap
+        self.seo = seo_mod.Seo(self.client_dir, spec_path=self.spec_path) if self.client_dir else None   # per-page head, structured data, sitemap, llms
         self.demo_keys = demo_keys
         # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
         self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
@@ -720,6 +721,12 @@ class App:
         parts = [p for p in req.path.split("/") if p]
         if parts[:2] == ["api", "v1"]:
             parts = parts[2:]
+        # Prefer: dry-run on a write: the request runs in its transaction and is rolled back instead of committed, so a caller
+        # sees the answer it would get (totals, refusals, the action's result) without changing anything
+        req.dry_run = req.method != "GET" and "dry-run" in [t.strip().lower() for t in req.headers.get("prefer", "").split(",")]
+        if req.dry_run and parts[:1] in (["demo"], ["auth"], ["prompt-builder"]):
+            raise Problem(400, "dry_run_unsupported", "this request has effects outside a database transaction, so it cannot be rolled back",
+                          "Send it without Prefer: dry-run.")
         if self.wizard and parts[:1] == ["demo"] and parts != ["demo", "users"] and parts[1:2] not in (["alive"], ["hooks"]):
             req.environ["sorlean.client_ip"] = self.client_ip(req)   # the visitor, not the proxy in front of us
             self.limit(req, "provision" if parts == ["demo", "provision"] and req.method == "POST" else "demo", self.client_ip(req))
@@ -747,6 +754,8 @@ class App:
                 if "gzip" in req.headers.get("accept-encoding", ""):
                     return 200, packed, "application/json", cache + [("Content-Encoding", "gzip")]
                 return 200, raw, "application/json", cache
+            if parts[:1] == ["openapi"] and len(parts) >= 2 and self.spec_path:   # anything else under /openapi/ is a 404 from spec_file
+                return self.spec_file(req, parts[1:])   # one domain's spec, or the actions index: what an agent loads instead of the whole contract
             if parts == ["health"]:
                 return 200, {"status": "ok", "kv": self.kv.health()}, "application/json", [("Cache-Control", "no-store")]
             if parts == ["demo", "users"] and (self.demo_keys is not None or self.alive is not None):
@@ -768,10 +777,14 @@ class App:
                     status, body, ctype, headers = self.html(self.seo.docs_missing(), req)
                     return (404 if status == 200 else status), body, ctype, headers
                 return self.html(page, req)
-            if self.client_dir and parts in (["robots.txt"], ["sitemap.xml"], ["llms.txt"]):
-                body = {"robots.txt": self.seo.robots, "sitemap.xml": self.seo.sitemap, "llms.txt": self.seo.llms}[parts[0]]()
+            if self.client_dir and parts in (["robots.txt"], ["sitemap.xml"], ["llms.txt"], ["llms-full.txt"]):
+                body = {"robots.txt": self.seo.robots, "sitemap.xml": self.seo.sitemap, "llms.txt": self.seo.llms, "llms-full.txt": self.seo.llms_full}[parts[0]]()
                 ctype = "application/xml" if parts[0] == "sitemap.xml" else "text/plain"
                 return self.html(body, req, ctype + "; charset=utf-8")
+            if self.client_dir and parts == ["capabilities.json"]:   # what is implemented, measured by tools/gen_stats.py
+                if not os.path.isfile(os.path.join(self.client_dir, "capabilities.json")):
+                    raise Problem(404, "not_found", "this build has no capability description", "Run ./test.sh: tools/gen_stats.py writes client/public/capabilities.json.")
+                return self.static(["capabilities.json"], req)
             if self.client_dir and (not parts or parts[0] == "app"):
                 return self.static(parts[1:] if parts else [], req)
         if parts == ["prompt-builder", "built"] and req.method == "POST":
@@ -820,7 +833,10 @@ class App:
                     raise Problem(503, "busy", "every database connection is in use", "Retry in a moment.", headers=[("Retry-After", "2")])
                 try:
                     status, body = work(conn, req, parts, key)
-                    conn.commit()
+                    if getattr(req, "dry_run", False):
+                        conn.rollback()
+                    else:
+                        conn.commit()
                 except psycopg.Error as e:
                     conn.rollback()
                     p = problem_from_db(e)
@@ -838,11 +854,13 @@ class App:
                 self.emit("ai", req.session[1].get("login") if req.session else None, ok=not rec["error_code"], feature=rec["feature"],
                                model=rec["model"], input_tokens=rec["input_tokens"] or 0, output_tokens=rec["output_tokens"] or 0,
                                latency_ms=rec["latency_ms"], error_code=rec["error_code"])
-        for fn in req.after_commit:
-            fn()
+        applied = [("Preference-Applied", "dry-run")] if getattr(req, "dry_run", False) else []
+        if not applied:   # mail and other work that must see committed rows: nothing was committed in a dry run
+            for fn in req.after_commit:
+                fn()
         if isinstance(body, tuple):   # file download: (bytes, content type[, extra headers])
-            return status, body[0], body[1], list(body[2]) if len(body) > 2 else []
-        return status, body, "application/json", [("Cache-Control", "no-store")]   # authenticated answers are nobody's to cache
+            return status, body[0], body[1], (list(body[2]) if len(body) > 2 else []) + applied
+        return status, body, "application/json", [("Cache-Control", "no-store")] + applied   # authenticated answers are nobody's to cache
 
     def alive_route(self, req, parts):
         """The living company (server/alive.py), public:
@@ -988,6 +1006,31 @@ class App:
                 self.spec_json = (raw, gzip.compress(raw), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
             return self.spec_json
 
+    def spec_file(self, req, parts):
+        """GET /openapi/domains/<domain>.yaml|.json and /openapi/actions.md: the files tools/gen_openapi.py writes beside the
+        spec, so an agent loads one domain (74 KB to 1.1 MB) instead of the whole contract. JSON is converted once per file version."""
+        base = os.path.dirname(self.spec_path)
+        if parts == ["actions.md"]:
+            path, ctype, as_json = os.path.join(base, "ACTIONS.md"), "text/markdown; charset=utf-8", False
+        elif len(parts) == 2 and parts[0] == "domains" and re.fullmatch(r"[a-z]+\.(yaml|json)", parts[1]):
+            name, ext = parts[1].rsplit(".", 1)
+            path, as_json = os.path.join(base, "domains", name + ".yaml"), ext == "json"
+            ctype = "application/json" if as_json else "application/yaml"
+        else:
+            raise Problem(404, "not_found", "no such spec file", "See /openapi/actions.md, /openapi/domains/<domain>.yaml or .json, and /openapi.json.")
+        if not os.path.isfile(path):
+            raise Problem(404, "not_found", f"no spec file {'/'.join(parts)}", "The domains are listed in /llms.txt.")
+        st = os.stat(path)
+        cached = self._spec_files.get((path, as_json))
+        if cached is None or cached[0] != (st.st_mtime_ns, st.st_size):
+            with open(path, "rb") as f:
+                raw = f.read()
+            if as_json:
+                import yaml
+                raw = json.dumps(yaml.load(raw, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))).encode()
+            cached = self._spec_files[(path, as_json)] = ((st.st_mtime_ns, st.st_size), raw)
+        return self.html(cached[1], req, ctype)
+
     def html(self, raw, req, ctype="text/html; charset=utf-8"):
         """A page built at serve time (server/seo.py): revalidated by a hash of its bytes, gzipped, add-on scripts in."""
         if raw is None:
@@ -1080,6 +1123,10 @@ class App:
                                "guest": self.alive is not None and self.alive.is_guest(ident.get("login"))})
             return 200, Raw('{"user": ' + user + ", " + rest[1:])
 
+        if getattr(req, "dry_run", False) and (parts[:1] in (["auth"], ["assistant"]) or parts[:2] in (["accounting", "vat_check"], ["accounting", "bank_feeds"], ["core", "attachments"])
+                                                or parts == ["core", "actions", "custom_field_promote"]):
+            raise Problem(400, "dry_run_unsupported", "this request has effects outside the database transaction (an outside service, a file, a schema change), so it cannot be rolled back",
+                          "Send it without Prefer: dry-run.")
         read_only_action = len(parts) == 3 and parts[1] == "actions" and bool((cat.actions.get((parts[0], parts[2])) or {}).get("read_only"))
         idem = req.headers.get("idempotency-key") if req.method in ("POST", "PATCH", "DELETE") and not showroom and not read_only_action else None
         op_name = req.method + " /" + "/".join(parts)

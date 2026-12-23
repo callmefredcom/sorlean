@@ -77,6 +77,8 @@ paths:
       x-when:
         state:
         - planned
+      x-emits:
+      - comms.activity.cancelled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -138,6 +140,8 @@ paths:
       x-when:
         state:
         - planned
+      x-emits:
+      - comms.activity.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -259,6 +263,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: comms.post_message
+      x-emits:
+      - comms.message.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4038,6 +4044,12 @@ components:
           x-references: core.company
           description: 'Company whose activity it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-flags:
+      - private
+      x-access:
+        domain: comms
+        read: write
+        write: write
     CommsActivityInput:
       type: object
       description: Writable fields of comms.activity.
@@ -4181,6 +4193,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsActivityTypeInput:
       type: object
       description: Writable fields of comms.activity_type.
@@ -4297,6 +4313,10 @@ components:
           - followers
           description: Accept from.
           default: everyone
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsAliasInput:
       type: object
       description: Writable fields of comms.alias.
@@ -4384,6 +4404,10 @@ components:
           - string
           - 'null'
           description: Reason.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsBlocklistInput:
       type: object
       description: Writable fields of comms.blocklist.
@@ -4465,6 +4489,10 @@ components:
           - string
           - 'null'
           description: Secret token giving link-based access to this row.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsCalendarAttendeeInput:
       type: object
       description: Writable fields of comms.calendar_attendee.
@@ -4634,6 +4662,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsCalendarEventInput:
       type: object
       description: Writable fields of comms.calendar_event.
@@ -4863,6 +4895,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsChannelInput:
       type: object
       description: Writable fields of comms.channel.
@@ -5027,6 +5063,10 @@ components:
           type: boolean
           description: Pinned.
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsChannelMemberInput:
       type: object
       description: Writable fields of comms.channel_member.
@@ -5134,6 +5174,10 @@ components:
           description: Answers.
         only_if_answers:
           description: Only if answers.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsChatbotStepInput:
       type: object
       description: Writable fields of comms.chatbot_step.
@@ -5284,6 +5328,12 @@ components:
           - number
           - 'null'
           description: Cost.
+      x-flags:
+      - private
+      x-access:
+        domain: comms
+        read: write
+        write: write
     CommsDeliveryInput:
       type: object
       description: Writable fields of comms.delivery.
@@ -5391,6 +5441,10 @@ components:
           items:
             type: string
           description: Topics.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsFollowerInput:
       type: object
       description: Writable fields of comms.follower.
@@ -5517,6 +5571,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsMailServerInput:
       type: object
       description: Writable fields of comms.mail_server.
@@ -5723,6 +5781,10 @@ components:
           description: When it is planned to happen.
         poll:
           description: Poll.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsMessageInput:
       type: object
       description: Writable fields of comms.message.
@@ -5906,6 +5968,10 @@ components:
           type: boolean
           description: Visible on the website.
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsRatingInput:
       type: object
       description: Writable fields of comms.rating.
@@ -6058,6 +6124,10 @@ components:
           x-references: core.company
           description: 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsTemplateInput:
       type: object
       description: Writable fields of comms.template.

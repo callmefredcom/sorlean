@@ -9,8 +9,9 @@ it generates replaces openapi/ when it differs, so /openapi.json, /api-spec and 
 
 Usage:  PGHOST=/tmp PGUSER=postgres python3 tools/gen_stats.py <scratch_db> <sql_assertions>
         (the scratch database is recreated; <sql_assertions> is the number of passing assertions test.sh counted)
-Output: the phrases in PLACES rewritten in place, client/public/js/stats.js for the landing page's schema scene, and
-        openapi/ regenerated when the schema changed it (check it with python3 tools/contract_check.py before committing).
+Output: the phrases in PLACES rewritten in place, client/public/js/stats.js for the landing page's schema scene,
+        client/public/capabilities.json (what is implemented, for agents: served at /capabilities.json) and openapi/
+        regenerated when the schema changed it (check it with python3 tools/contract_check.py before committing).
 A phrase that is no longer in its file stops the run: when the copy is reworded, reword its entry in PLACES too.
 """
 import filecmp, json, os, re, shutil, subprocess, sys, tempfile
@@ -163,6 +164,7 @@ PLACES = [
     ("client/public/landing.html", "returns {maria_leads} leads to the sales manager and {sam_leads} to the salesperson"),
     ("client/public/landing.html", "returns {maria_leads} rows to a manager and {sam_leads} to a salesperson"),
     ("client/public/landing.html", "same question: {maria_leads} rows vs {sam_leads}"),
+    ("client/public/landing.html", "~{gateway_lines} generic lines, zero per-resource code — and every one of the {sql_assertions} database assertions"),
     ("README.md", "{tables} tables · {views} views · {columns} columns · {actions} business actions · "
                   "{policies} row-level security policies · {operations} API operations"),
     ("README.md", "{countries} countries, {currencies} currencies, {languages} languages"),
@@ -172,10 +174,89 @@ PLACES = [
     ("client/public/docs/api.md", "The contract covers {paths} paths and {operations} operations across {domains} domains"),
     ("client/public/docs/api.md", "The full list of {actions} actions"),
     ("client/public/docs/demo.md", "`test.sh` runs {sql_assertions} SQL assertions"),
+    ("client/public/docs/demo.md", "over HTTP as AI agents ({api_checks} checks)"),
     ("client/public/docs/localisation.md", "That gives {countries} countries, {currencies} currencies and {languages} languages."),
+    ("client/public/docs/choosing.md", "a PostgreSQL schema of {tables} tables across {domains} domains"),
     ("client/public/docs/manifesto.md", "about {gateway_lines} lines of generic Python"),
     ("client/public/docs/manifesto.md", "The result is {operations} operations over {tables} tables, {views} views and {actions} actions"),
 ]
+
+
+def capabilities(stats, domains):
+    """client/public/capabilities.json: what SORlean is and what is implemented, measured from the scratch database, the
+    generated contract, the packs and the pinned requirements, plus the limitations page's headings. SORlean's own format,
+    for an agent deciding whether and how to use it; no timestamp, so a run that changes nothing changes no file."""
+    sys.path.insert(0, os.path.join(ROOT, "server"))
+    from seo import IDENTITY, REPO
+    with open(os.path.join(ROOT, "openapi", "sorlean.yaml"), encoding="utf-8") as f:
+        version = re.search(r"^  version: (\S+)", f.read(2000), re.M).group(1).strip("'\"")
+    actions = {d: {"actions": 0, "read_only_actions": 0} for d in domains}
+    with open(os.path.join(ROOT, "openapi", "ACTIONS.md"), encoding="utf-8") as f:
+        cur = None
+        for line in f:
+            if line.startswith("## "):
+                cur = line[3:].strip()
+            elif line.startswith("- `") and cur in actions:
+                actions[cur]["actions"] += 1
+                actions[cur]["read_only_actions"] += "*(read)*" in line
+    with open(os.path.join(ROOT, "client", "public", "docs", "limitations.md"), encoding="utf-8") as f:
+        limits, section = {}, None
+        for line in f:
+            if line.startswith("## "):
+                section = line[3:].strip()
+                limits[section] = []
+            elif section and line.startswith("- **"):
+                limits[section].append(re.match(r"- \*\*(.*?)\*\*", line).group(1).rstrip(".:"))
+    with open(os.path.join(ROOT, "requirements.txt"), encoding="utf-8") as f:
+        pins = dict(re.match(r"([\w\[\],-]+)==([\w.]+)", l).groups() for l in f if re.match(r"[\w\[\],-]+==", l))
+    packs = sorted(f[:-5].upper() for f in os.listdir(os.path.join(ROOT, "packs")) if f.endswith(".json"))
+    db = json.loads(psql("""
+      select json_build_object(
+        'roles', (select json_agg(code order by code) from core.role),
+        'event_topics', (select count(*) from core.event_topics()),
+        'audited_tables', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                            where c.relkind = 'r' and obj_description(c.oid) ~ '\\| flags:.*\\maudited\\M'),
+        'field_permissions', (select count(*) from core.field_permission),
+        'workflow_step_modes', (select json_agg(m[1] order by m[1]) from pg_constraint k,
+                                 regexp_matches(pg_get_constraintdef(k.oid), $q$'([a-z_]+)'$q$, 'g') m
+                                where k.conrelid = 'core.workflow_step'::regclass and k.contype = 'c'
+                                  and k.conname = 'workflow_step_mode_check'))"""))
+    out = {
+        "name": "SORlean", "version": version, "license": "MIT", "repository": REPO, "homepage": "https://sorlean.com",
+        "description": IDENTITY,
+        "architecture": ["schema-first", "headless", "API-first (generated OpenAPI 3.1)", "database-centred system of record", "rules enforced in PostgreSQL",
+                         "multi-company", "multi-currency", "multi-country", "event outbox and webhooks", "workflows as data"],
+        "not": ["a hosted service", "a finished suite to adapt to", "an AI wrapper", "a low-code studio"],
+        "docs": {"index": "/llms.txt", "full": "/llms-full.txt", "decision_guide": "/docs/choosing", "limitations": "/docs/limitations",
+                 "agents": "/docs/agents", "api": "/docs/api", "agent_instructions": REPO + "/blob/main/AGENTS.md"},
+        "interfaces": {"rest": "/api/v1 (and the root)", "openapi": "/openapi.json", "openapi_by_domain": "/openapi/domains/{domain}.json",
+                       "actions_index": "/openapi/actions.md", "events": "/core/events", "webhooks": "/core/webhooks",
+                       "dry_run": "Prefer: dry-run", "mcp": "server/mcp.py (stdio)", "assistant": "optional: an OpenAI-compatible model",
+                       "pdf": "/{domain}/{resources}/{id}/pdf"},
+        "schema": {"tables": stats["tables"], "views": stats["views"], "columns": stats["columns"], "actions": stats["actions"],
+                   "api_operations": stats["operations"], "rls_policies": stats["policies"], "audited_tables": db["audited_tables"],
+                   "event_topics": db["event_topics"], "domains": {d: {"tables": stats["domain_tables"].get(d, 0), **actions[d]} for d in domains}},
+        "security": {"roles": db["roles"], "row_level_security": "every table, deny by default, generated from role grants",
+                     "column_privileges": f"{db['field_permissions']} field permission rows, enforced by profile roles",
+                     "key_scopes": True, "agent_principals": True, "audit_log": "append-only", "authentication": ["API key", "magic link to a browser session"],
+                     "people_only": ["approving a vendor bill", "confirming a vendor bank account", "approving a workflow step one requested"]},
+        "localisation": {"packs": packs, "countries": stats["countries"], "currencies": stats["currencies"], "languages": stats["languages"]},
+        "workflows": {"step_modes": db["workflow_step_modes"]},
+        "requirements": {"postgresql": ">=15", "extensions": ["citext", "pg_trgm", "btree_gist", "pgcrypto", "unaccent"], "python": ">=3.10",
+                         "optional": {"redis": "shared rate limits, sessions and caches", "typst": "PDF documents", "tailwind standalone": "rebuilding the client's CSS"},
+                         "python_packages": pins},
+        "deployment": ["./demo.sh on a laptop", "docker compose (compose.yaml)", "Dockerfile on any container platform", "Railway template (.railway/railway.ts)"],
+        "tests": {"sql_assertions": stats["sql_assertions"], "api_checks": stats["api_checks"],
+                  "suites": ["sql", "docs", "units", "api end to end (validated against the contract)", "upgrade", "contention", "integrations", "living company", "browser"]},
+        "limitations": limits,
+    }
+    text = json.dumps(out, indent=1, ensure_ascii=False) + "\n"
+    path = os.path.join(ROOT, "client", "public", "capabilities.json")
+    if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return ["client/public/capabilities.json"]
+    return []
 
 
 def fmt(v):
@@ -220,7 +301,7 @@ if __name__ == "__main__":
     stats.update(schema(domains))
     stats.update(demo())
     stats.update(repo())
-    changed = contract + rewrite(stats)
+    changed = contract + rewrite(stats) + capabilities(stats, domains)
     print(f"stats: {stats['tables']} tables, {stats['actions']} actions, {stats['operations']} operations, {SQL_ASSERTIONS} assertions"
           + (f"; updated {', '.join(changed)}" if changed else "; every quoted figure and the contract are current"))
     if contract:

@@ -1,0 +1,48 @@
+# A complete SORlean on one machine: PostgreSQL, Redis and the gateway with the Northwind demo, for evaluation and
+# development. Nothing secret is written here: generate the two secrets in the shell that starts it,
+#
+#   SORLEAN_GATEWAY_PASSWORD=$(openssl rand -hex 20) SORLEAN_SECRET_KEY=$(openssl rand -hex 32) docker compose up --build
+#
+# then open http://127.0.0.1:8080/ and pick a demo user. The first start loads the schema and the demo in a minute or two;
+# /health answers once it is up. For an empty company of your own instead of the demo, set SORLEAN_SEED_DEMO=0 with
+# SORLEAN_ADMIN_KEY=$(openssl rand -hex 24), SORLEAN_COMPANY_NAME and SORLEAN_COUNTRY (BE, FR, GB, LU or NL): the first
+# sign-in at /app/ is that key. Production settings (mail, files, TLS, backups) are in client/public/docs/deploy.md.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sorlean}   # the owner connection inside this network only
+    volumes:
+      - sorlean-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  sorlean:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "${SORLEAN_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-sorlean}@postgres:5432/sorlean
+      REDIS_URL: redis://redis:6379
+      SORLEAN_GATEWAY_PASSWORD: "${SORLEAN_GATEWAY_PASSWORD:?set it in the shell, e.g. from openssl rand -hex 20}"
+      SORLEAN_SECRET_KEY: "${SORLEAN_SECRET_KEY:?set it in the shell, e.g. from openssl rand -hex 32}"
+      SORLEAN_SEED_DEMO: ${SORLEAN_SEED_DEMO:-1}
+      SORLEAN_PUBLIC_DEMO: ${SORLEAN_PUBLIC_DEMO:-1}   # the demo's sign-in cards and setup wizard; only reachable on this machine
+      SORLEAN_ADMIN_KEY: ${SORLEAN_ADMIN_KEY:-}
+      SORLEAN_COMPANY_NAME: ${SORLEAN_COMPANY_NAME:-My Company}
+      SORLEAN_COUNTRY: ${SORLEAN_COUNTRY:-BE}
+      SORLEAN_EMAIL_PROVIDER: console   # sign-in links go to the log; set a provider for real mail (docs/deploy)
+
+volumes:
+  sorlean-postgres:

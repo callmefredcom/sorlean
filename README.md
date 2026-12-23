@@ -279,6 +279,7 @@ server/kv.py                       rate limits, browser sessions and caches: Red
 server/storage.py                  attachment bytes in Cloudflare R2 or another S3-compatible store (rules: sql/32_media.sql)
 server/bootstrap.py                start on a hosted platform: schema or migrations, gateway password, company, gunicorn
 server/worker.py                   sends what the database queued: webhooks (signed, retried) and e-mail
+server/mcp.py                      a Model Context Protocol server: an agent's tool calls become API requests with its key
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
 openapi/sorlean.yaml               the whole API (835 paths, 1,603 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
@@ -296,7 +297,7 @@ tests/01 … 40_*.sql                SQL suites: accounting, supply chain, manuf
                                    users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
                                    the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
-tests/e2e_api.py                   178 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   190 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker
@@ -311,6 +312,10 @@ tools/gen_stats.py                 measures the figures this README, the landing
 tools/gen_demo_media.py            draws the demo's product photos and staff portraits (demo/media) with an image model
 tools/build_reference_data.py      rebuilds the packs and reference data from official sources
 .railway/railway.ts                one-apply deployment on Railway: gateway, PostgreSQL, Redis
+Dockerfile, compose.yaml           the same service for any container platform; one machine with PostgreSQL, Redis and the demo
+AGENTS.md, CLAUDE.md               the rules for coding agents (CLAUDE.md imports AGENTS.md); the docs' base prompt is the same text
+tools/check_docs.py                links, anchors, quoted endpoints and the base prompt checked on every run (test.sh, CI)
+client/public/capabilities.json    what is implemented, measured by tools/gen_stats.py; served at /capabilities.json with /llms.txt
 ```
 
 ---
@@ -448,82 +453,12 @@ Development: `python3 server/sorlean_api.py`. Production: `gunicorn 'server.sorl
 
 ## Build on it with a coding agent
 
-SORlean is meant to be extended with a coding agent (Claude Code, Codex, Cursor ...). Paste the base prompt below into
-`CLAUDE.md`, `AGENTS.md`, a Cursor rule or your agent's system prompt: it gives the agent the project's rules, so its
-first change keeps the logic in SQL, regenerates the contract, and comes with tests and docs.
-
-<details>
-<summary><strong>Base prompt</strong> (copy into your agent's project instructions)</summary>
-
-```text
-You are working on SORlean, a schema-first, headless ERP ("Schema first. Interface optional.").
-The PostgreSQL schema is the product: every business rule, permission, state machine and derived
-value lives in the database. The API gateway, the web client, the AI assistant and any other program
-are replaceable heads with no business rules in them.
-
-Read before your first change: README.md, client/public/docs/extending.md,
-client/public/docs/vocabulary.md and client/public/docs/architecture.md.
-
-WHERE THINGS LIVE
-- sql/NN_*.sql: the schema, one file per domain, loaded in name order by load.sh.
-  sql/99_finalize.sql applies the conventions last. New features get a new numbered file before 90_.
-- server/sorlean_api.py: the generic WSGI gateway, with no per-resource code.
-  Other server/*.py modules are thin transports (assistant, PDF, VIES, bank feeds, kv for Redis).
-- tools/gen_openapi.py writes openapi/ (generated: never edit it by hand).
-- client/public/: the web client (vanilla JS modules in js/), the Help Docs (Markdown in docs/,
-  listed in docs/manifest.json) and compiled Tailwind (run ./build.sh from client/).
-- tests/NN_*.sql: SQL suites. tests/e2e_api.py: HTTP tests validated against the contract.
-
-RULES THAT NEVER CHANGE
-1. Business logic goes in SQL, never in Python or JavaScript. A new capability is a table, a
-   constraint, a trigger, or a function whose comment starts with "@action". Server code only moves
-   data (HTTP to outside services, files) and calls SQL.
-2. Tables: `like core._base including all`, in the schema of their domain, with a table comment
-   (required) and column comments. Enumerations are text with CHECK lists; action parameters with a
-   fixed set of values use a DOMAIN. Add `company_id bigint default core.company_id()` for
-   company-owned rows, `owner_id` for rows someone is responsible for, `deleted_at` for a trash.
-   Then run `select core.apply_conventions();`. Never write RLS policies, grants, audit triggers or
-   foreign-key indexes by hand.
-3. Actions: plpgsql with `set app.action = 'on'`. Check first with core.require_row(entity, id, level)
-   or core.require(domain, level). Refuse with core.fail(code, message, hint, field), using a stable
-   snake_case code and a hint that says how to recover. Call other actions inside
-   core.trust_begin() / core.trust_end(). Emit events with core.emit('domain.entity.verb', ...) and
-   a literal topic. End the comment with [when column in (values)] when the action only applies in
-   some states. Document states are [action-only] columns. Read-only actions are declared stable.
-4. Vocabulary is SORlean's own: party (not partner), journal entry / journal line, stock movement,
-   transfer, tax regime, price list. Dates end in _on, timestamps in _at, booleans start with is_,
-   references end in _id or _ids, quantities are <qualifier>_qty. Actions are <entity>_<verb>.
-   Never reuse another ERP's model or field names, code or data.
-5. Python talks to PostgreSQL with psycopg and parameters (%s). Never build SQL with f-strings or
-   string concatenation. No ORM, no query builder.
-6. Client: vanilla JS with the h() helper from js/ui.js. No framework, no bundler, no Node dependency.
-   Never use alert(), confirm() or prompt(): use toast() for feedback, modal() or confirmDialog() for
-   decisions, and inline field errors for validation. Screens render from the generated contract,
-   gate on canRead/canWrite from js/state.js, and work in dark mode and at 390 px wide. Tailwind is
-   compiled, never loaded from a CDN.
-7. Secrets live only in environment variables (SORLEAN_* for the product's own settings). Never
-   print, log or commit a secret value.
-8. Keep changes small and in the existing style: match the surrounding naming, structure and comment
-   density. Do not add files, dependencies or tooling the task does not need.
-
-DEFINITION OF DONE
-1. ./test.sh <scratch_db> passes: every suite, every assertion ok, no ERROR (./test.sh <db> sql is the
-   quick loop while you work). Every new rule has assertions in a tests/NN_*.sql file, including the
-   refusal paths and a check with a user who lacks the permission.
-2. A schema change comes with a migration, migrations/NNNN_<what>.sql, that brings an existing
-   database to the same schema; tests/upgrade.py (run by test.sh) passes. Never edit a released migration.
-3. The contract is regenerated (a clean ./test.sh does it; by hand: python3 tools/gen_openapi.py <db>
-   openapi/), and the generated files are committed with the SQL that produced them. python3 tools/contract_check.py lists no breaking
-   change, or the break follows the deprecation rules in client/public/docs/api-compatibility.md.
-4. HTTP-visible changes have checks in tests/e2e_api.py. A new action that takes a record id passes
-   tests/concurrency.py (company isolation). A changed screen has a step in tests/browser.py.
-5. The Help Docs are updated: the page the feature belongs to in client/public/docs/ (or a new page
-   registered in manifest.json), plus an entry in whats-new.md.
-6. Your report says what you changed, what you ran and the results, and plainly what you did not
-   verify.
-```
-
-</details>
+SORlean is meant to be extended with a coding agent (Claude Code, Codex, Cursor ...). The project's rules are in
+[AGENTS.md](AGENTS.md) at the repository root, which `CLAUDE.md` imports, so an agent that opens the repository starts
+with them: where things live, which files are generated, the rules that never change (logic in SQL, conventions
+applied, the contract regenerated), what a person approves first, and the definition of done (every suite green, a
+migration, tests for the refusal paths, docs updated). For a Cursor rule or your own agent's system prompt, copy the
+same text from [Prompts for coding agents](client/public/docs/agent-prompts.md#the-base-prompt).
 
 Then start each task with a task prompt from
 [Prompts for coding agents](client/public/docs/agent-prompts.md) (also at `/docs/agent-prompts` on any running instance):
@@ -560,46 +495,11 @@ and `tools/gen_openapi.py`: the table is secured, audited and in the API. Write 
 
 ## Simplified or not implemented
 
-Every area has its main flow; not every corner is covered yet. The known gaps, most important first:
-
-**Platform**
-- **Migrations** start at the baseline (commit 685159a): databases loaded earlier than that are rebuilt, or adopted
-  by hand. Demo databases are rebuilt rather than migrated.
-- **Background workers** deliver webhooks and send e-mail. SMS, push and post deliveries stay queued, and exchange
-  rates are entered by hand or by your own feed (`core.set_rates`).
-- **Translations** are stored but not substituted in lists.
-- **Load** has been measured on one laptop with the demo grown to a few thousand orders
-  ([Run it in production](client/public/docs/operations.md#capacity)), not on production hardware.
-
-**Accounting**
-- **Review before use.** Have an accountant review a localisation pack before keeping statutory books.
-- **Exports only.** VAT returns, e-invoices and SEPA files are generated, not transmitted. No EC sales list,
-  Belgian annual client listing or Intrastat.
-- **Statements.** Each account sits on one fixed statement line, whatever its balance.
-- **Depreciation** follows calendar years.
-- **Bank feeds** use one PSD2 provider and sync on demand. CODA information records are not parsed.
-
-**Inventory and manufacturing**
-- **Costing.** FIFO is valued as average cost.
-- **Routes.** Push rules and a purchase order's `dropship_party_id` are declared, but nothing applies or sets them, and
-  a dropshipped sale has no delivery of its own, so its delivery status stays at `nothing`. Pull chains, stock-then-order,
-  buy-to-order, dropship purchases and make-to-order are tested (`tests/40_routes.sql`).
-- **Kits** are not expanded when sold.
-- **Planning.** No capacity planning.
-
-**Sales, POS, web**
-- **Loyalty** has no buy-X-get-Y.
-- **Combo products** have no pricing.
-- **POS** has no cash in and out.
-- **Website.** Content is stored, but rendering and the page builder are front-end work.
-- **Online payments.** Payment provider protocols live outside the database.
-
-**HR**
-- **Overtime rules** are simplified.
-- **Carry-over** of accruals is not executed.
-- **Out of scope:** payroll, helpdesk, subscriptions, shift planning, e-signature and a low-code studio.
-
----
+Every area has its main flow; not every corner is covered yet. [Known limitations](client/public/docs/limitations.md)
+(also `/docs/limitations` on any running instance) is the one list of what is simplified, exported rather than
+transmitted, planned or out of scope, most important first; [Is SORlean the right foundation?](client/public/docs/choosing.md)
+turns it into a decision. In short: migrations start at the baseline, statutory files are exported rather than
+transmitted, FIFO is valued as average cost, push routes and kits are planned, and payroll is out of scope.
 
 Nothing is copied: the schema, its conventions, its vocabulary and its security model are SORlean's own.
 

@@ -1,0 +1,20 @@
+# what the image never needs: local environments, secrets, media and the worktrees of coding agents
+.git
+.github
+.venv
+.bin
+client/.bin
+node_modules
+.env
+.env.*
+*.pem
+*.key
+demo/.keys.json
+__pycache__
+*.pyc
+.DS_Store
+*.log
+*.mp3
+*.mp4
+addons/
+.claude/

@@ -907,6 +907,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.allocation_rule_run
+      x-emits:
+      - accounting.allocation_run.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1036,6 +1038,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.asset.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1171,6 +1175,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.asset_from_bill_line
+      x-emits:
+      - accounting.asset.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1237,6 +1243,8 @@ paths:
       x-when:
         state:
         - running
+      x-emits:
+      - accounting.asset.paused
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1297,6 +1305,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.asset_post_depreciation
+      x-emits:
+      - accounting.asset.depreciation_posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1441,6 +1451,8 @@ paths:
       x-when:
         state:
         - paused
+      x-emits:
+      - accounting.asset.resumed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1508,6 +1520,8 @@ paths:
         state:
         - running
         - paused
+      x-emits:
+      - accounting.asset.revalued
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1667,6 +1681,8 @@ paths:
         state:
         - running
         - paused
+      x-emits:
+      - accounting.asset.split
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1824,6 +1840,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bad_debt_provision
+      x-emits:
+      - accounting.bad_debt.provisioned
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1884,6 +1902,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bad_debt_write_off
+      x-emits:
+      - accounting.bad_debt.written_off
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1951,6 +1971,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_auto_reconcile
+      x-emits:
+      - accounting.bank_statement_line.reconciled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2021,6 +2043,8 @@ paths:
         - active
         - expired
         - error
+      x-emits:
+      - accounting.bank_feed.connected
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2160,6 +2184,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_feed_create
+      x-emits:
+      - accounting.bank_feed.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2228,6 +2254,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_feed_record_error
+      x-emits:
+      - accounting.bank_feed.failed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2298,6 +2326,9 @@ paths:
         state:
         - active
         - error
+      x-emits:
+      - accounting.bank_feed.failed
+      - accounting.bank_feed.synced
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2362,6 +2393,8 @@ paths:
         - active
         - expired
         - error
+      x-emits:
+      - accounting.bank_feed.revoked
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2536,6 +2569,8 @@ paths:
       x-when:
         is_reconciled:
         - 'true'
+      x-emits:
+      - accounting.bank_statement_line.unreconciled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2689,6 +2724,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.bank_statement.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2748,6 +2785,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_statement_import
+      x-emits:
+      - accounting.bank_statement.imported
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2943,6 +2982,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.budget.approved
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3081,6 +3122,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.budget_copy
+      x-emits:
+      - accounting.budget.copied
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3612,6 +3655,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.deferral_from_line
+      x-emits:
+      - accounting.deferral.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3690,6 +3735,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.deferral_post
+      x-emits:
+      - accounting.deferral.recognised
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3884,6 +3931,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.dunning_run
+      x-emits:
+      - accounting.dunning.level_reached
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4003,6 +4052,8 @@ paths:
         type:
         - customer_invoice
         - customer_credit_note
+      x-emits:
+      - accounting.edi_document.queued
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4454,6 +4505,8 @@ paths:
         state:
         - open
         - closing
+      x-emits:
+      - accounting.fiscal_year.closed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4637,6 +4690,8 @@ paths:
         state:
         - closing
         - closed
+      x-emits:
+      - accounting.fiscal_year.reopened
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5013,6 +5068,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.journal_entry.approved
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5201,6 +5258,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.journal_entry.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5396,6 +5455,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.lease.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5517,6 +5578,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.load_pack
+      x-emits:
+      - accounting.pack.loaded
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5579,6 +5642,8 @@ paths:
       x-when:
         is_reconciled:
         - 'false'
+      x-emits:
+      - accounting.bank_statement_line.reconciled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5699,6 +5764,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.oss_enable
+      x-emits:
+      - accounting.tax_regime.oss_enabled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6071,6 +6138,8 @@ paths:
         state:
         - exported
         - sent
+      x-emits:
+      - accounting.payment_batch.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6135,6 +6204,8 @@ paths:
         state:
         - draft
         - exported
+      x-emits:
+      - accounting.payment_batch.exported
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6191,6 +6262,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.payment_batch_generate
+      x-emits:
+      - accounting.payment_batch.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6323,6 +6396,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.payment.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6525,6 +6600,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.payroll_run.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6975,6 +7052,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.recurring_entry_generate
+      x-emits:
+      - accounting.recurring_entry.generated
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7611,6 +7690,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.transaction_done
+      x-emits:
+      - accounting.payment_transaction.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7819,6 +7900,8 @@ paths:
       x-when:
         state:
         - submitted
+      x-emits:
+      - accounting.vat_filing.accepted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7883,6 +7966,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.vat_filing.submitted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7945,6 +8030,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.vat_filing_prepare
+      x-emits:
+      - accounting.vat_filing.prepared
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -23166,6 +23253,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAccountInput:
       type: object
       description: Writable fields of accounting.account.
@@ -23293,6 +23386,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAllocationRuleInput:
       type: object
       description: Writable fields of accounting.allocation_rule.
@@ -23390,6 +23489,10 @@ components:
           description: done -> cancelled (accounting.allocation_run_cancel).
           readOnly: true
           x-changed-by: action
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAllocationRunInput:
       type: object
       description: Writable fields of accounting.allocation_run.
@@ -23487,6 +23590,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticAccountInput:
       type: object
       description: Writable fields of accounting.analytic_account.
@@ -23579,6 +23686,10 @@ components:
           type: integer
           description: Colour index (0-11) for kanban cards and tags.
           default: 0
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticDimensionInput:
       type: object
       description: Writable fields of accounting.analytic_dimension.
@@ -23751,6 +23862,10 @@ components:
           format: int64
           x-references: accounting.allocation_run
           description: The allocation run that made this entry (category allocation). Id of a accounting.allocation_run row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticEntryInput:
       type: object
       description: Writable fields of accounting.analytic_entry.
@@ -23942,6 +24057,10 @@ components:
           description: Account code prefix.
         distribution:
           description: Distribution.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticRuleInput:
       type: object
       description: Writable fields of accounting.analytic_rule.
@@ -24150,6 +24269,12 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Customer invoice the asset was sold on (accounting.asset_sell). Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAssetCategory:
       type: object
       description: 'A class of fixed assets (IT equipment, vehicles, buildings ...): the accounts, the depreciation method
@@ -24270,6 +24395,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAssetCategoryInput:
       type: object
       description: Writable fields of accounting.asset_category.
@@ -24434,6 +24565,10 @@ components:
           - impairment
           description: 'depreciation: a scheduled charge; impairment: a write-down to a lower value (accounting.asset_revalue).'
           default: depreciation
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAssetDepreciationInput:
       type: object
       description: Writable fields of accounting.asset_depreciation.
@@ -24596,6 +24731,12 @@ components:
         percent:
           type: number
           description: Percent.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBadDebtRuleInput:
       type: object
       description: Writable fields of accounting.bad_debt_rule.
@@ -24745,6 +24886,12 @@ components:
             never returned by the API.
           writeOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankFeedInput:
       type: object
       description: Writable fields of accounting.bank_feed.
@@ -24894,6 +25041,12 @@ components:
           format: date-time
           description: When the statement was confirmed (server set).
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankStatementInput:
       type: object
       description: Writable fields of accounting.bank_statement.
@@ -25098,6 +25251,10 @@ components:
           description: 'Structured payment reference found on the transaction: a Belgian structured communication (OGM/VCS)
             as its 12 digits, or an ISO 11649 creditor reference (RF...) compact and upper-case. Both are checked (mod 97)
             before they are stored.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankStatementLineInput:
       type: object
       description: Writable fields of accounting.bank_statement_line.
@@ -25242,6 +25399,10 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankStatementLinkInput:
       type: object
       description: Writable fields of accounting.bank_statement_link.
@@ -25317,6 +25478,12 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBookClosing:
       type: object
       description: 'The closing of a fiscal year in an adjustment book (accounting.book_close_year): the entry moving the
@@ -25370,6 +25537,10 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBookClosingInput:
       type: object
       description: Writable fields of accounting.book_closing.
@@ -25515,6 +25686,12 @@ components:
           format: int64
           x-references: accounting.budget
           description: The budget this version was copied from. Id of a accounting.budget row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBudgetInput:
       type: object
       description: Writable fields of accounting.budget.
@@ -25639,6 +25816,10 @@ components:
           type: number
           description: Amount.
           default: 0
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBudgetLineInput:
       type: object
       description: Writable fields of accounting.budget_line.
@@ -25777,6 +25958,10 @@ components:
           description: 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit
             it, at the order price. Empty: the company setting, else receipts are booked against the stock variation account.
             Id of a accounting.account row.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingCategoryAccountInput:
       type: object
       description: Writable fields of accounting.category_account.
@@ -25964,6 +26149,12 @@ components:
           description: 'How the amount is spread over the months: days (each month in proportion to its days inside the period)
             or months (an equal amount for every month the period touches).'
           default: days
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDeferralInput:
       type: object
       description: Writable fields of accounting.deferral.
@@ -26099,6 +26290,10 @@ components:
           x-references: accounting.journal_entry
           description: Posted recognition entry; NULL = not posted yet (server set). Id of a accounting.journal_entry row.
           readOnly: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDeferralLineInput:
       type: object
       description: Writable fields of accounting.deferral_line.
@@ -26223,6 +26418,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDunningEntry:
       type: object
       description: 'History: one customer invoice reaching one dunning level, with the letter (message) and fee it produced.
@@ -26311,6 +26512,10 @@ components:
           format: int64
           x-references: comms.message
           description: The letter posted on the party (comms.message). Id of a comms.message row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDunningEntryInput:
       type: object
       description: Writable fields of accounting.dunning_entry.
@@ -26477,6 +26682,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDunningLevelInput:
       type: object
       description: Writable fields of accounting.dunning_level.
@@ -26644,6 +26855,10 @@ components:
           - 'null'
           format: date-time
           description: When it was sent.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingEdiDocumentInput:
       type: object
       description: Writable fields of accounting.edi_document.
@@ -26791,6 +27006,10 @@ components:
           - string
           - 'null'
           description: 'Exemption reason text printed on the invoice (BT-120); default: the tax''s legal notes.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingEinvoiceTaxCategoryInput:
       type: object
       description: Writable fields of accounting.einvoice_tax_category.
@@ -26942,6 +27161,12 @@ components:
           description: Who closed the year (server set). Id of a core.app_user row.
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingFiscalYearInput:
       type: object
       description: Writable fields of accounting.fiscal_year.
@@ -27238,6 +27463,10 @@ components:
           description: How many entries the journal's hash chain holds (the integrity_seq of the last one).
           readOnly: true
           x-changed-by: action
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingJournalEntry:
       type: object
       description: 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt
@@ -27579,6 +27808,12 @@ components:
             a bill changed afterwards needs approving again.'
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingJournalEntryInput:
       type: object
       description: Writable fields of accounting.journal_entry.
@@ -28065,6 +28300,10 @@ components:
           format: int64
           x-references: purchasing.purchase_order_line
           description: Purchase order line billed by this bill line. Id of a purchasing.purchase_order_line row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingJournalLineInput:
       type: object
       description: Writable fields of accounting.journal_line.
@@ -28349,6 +28588,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingLeaseInput:
       type: object
       description: Writable fields of accounting.lease.
@@ -28500,6 +28745,10 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingLeaseLineInput:
       type: object
       description: Writable fields of accounting.lease_line.
@@ -28608,6 +28857,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingMatchingRuleInput:
       type: object
       description: Writable fields of accounting.matching_rule.
@@ -28707,6 +28960,10 @@ components:
           - string
           - 'null'
           description: Attribution source (core.lookup code, scope marketing.source).
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingOssRateInput:
       type: object
       description: Writable fields of accounting.oss_rate.
@@ -28894,6 +29151,10 @@ components:
           description: 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld
             by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of a
             accounting.tax row.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPartyTermsInput:
       type: object
       description: Writable fields of accounting.party_terms.
@@ -29130,6 +29391,12 @@ components:
           format: int64
           x-references: accounting.payment_transaction
           description: Id of a accounting.payment_transaction row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentBatch:
       type: object
       description: 'A SEPA payment file: outgoing vendor payments (credit_transfer, pain.001) or collections under mandates
@@ -29243,6 +29510,12 @@ components:
           format: date-time
           description: When the file was last exported (server set).
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentBatchInput:
       type: object
       description: Writable fields of accounting.payment_batch.
@@ -29367,6 +29640,10 @@ components:
           - string
           - 'null'
           description: Unstructured remittance information, at most 140 characters (RmtInf/Ustrd).
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentBatchLineInput:
       type: object
       description: Writable fields of accounting.payment_batch_line.
@@ -29596,6 +29873,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentMethodInput:
       type: object
       description: Writable fields of accounting.payment_method.
@@ -29738,6 +30019,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentProviderInput:
       type: object
       description: Writable fields of accounting.payment_provider.
@@ -29882,6 +30167,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTermInput:
       type: object
       description: Writable fields of accounting.payment_term.
@@ -29985,6 +30274,10 @@ components:
           type: boolean
           description: End of month.
           default: false
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTermLineInput:
       type: object
       description: Writable fields of accounting.payment_term_line.
@@ -30083,6 +30376,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTokenInput:
       type: object
       description: Writable fields of accounting.payment_token.
@@ -30249,6 +30546,10 @@ components:
           description: Id of a accounting.payment_transaction row.
         provider_data:
           description: Provider data.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTransactionInput:
       type: object
       description: Writable fields of accounting.payment_transaction.
@@ -30416,6 +30717,12 @@ components:
           description: Net pay.
         analytic_distribution:
           description: Analytic distribution.
+      x-flags:
+      - private
+      x-access:
+        domain: accounting
+        read: write
+        write: write
     AccountingPayrollLineInput:
       type: object
       description: Writable fields of accounting.payroll_line.
@@ -30543,6 +30850,13 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      - private
+      x-access:
+        domain: accounting
+        read: write
+        write: write
     AccountingPayrollRunInput:
       type: object
       description: Writable fields of accounting.payroll_run.
@@ -30597,6 +30911,10 @@ components:
           format: int64
           x-references: accounting.tax
           description: Id of a accounting.tax row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingProductTaxInput:
       type: object
       description: Writable fields of accounting.product_tax.
@@ -30712,6 +31030,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingProvisionInput:
       type: object
       description: Writable fields of accounting.provision.
@@ -30837,6 +31161,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingProvisionMovementInput:
       type: object
       description: Writable fields of accounting.provision_movement.
@@ -30965,6 +31293,10 @@ components:
           - 'null'
           format: date
           description: Max date.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingRecurringEntry:
       type: object
       description: A schedule that copies a model journal entry, customer invoice or vendor bill (template_entry_id) every
@@ -31068,6 +31400,12 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: The latest copy. Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingRecurringEntryInput:
       type: object
       description: Writable fields of accounting.recurring_entry.
@@ -31216,6 +31554,10 @@ components:
           format: int64
           x-references: core.country
           description: Id of a core.country row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingReportLineInput:
       type: object
       description: Writable fields of accounting.report_line.
@@ -31372,6 +31714,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingSepaMandateInput:
       type: object
       description: Writable fields of accounting.sepa_mandate.
@@ -31582,6 +31930,10 @@ components:
           description: 'A withholding tax: a negative rate kept back from the amount paid and owed to the tax authority (accounting.withholding_report),
             not VAT.'
           default: false
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxDistribution:
       type: object
       description: 'Where the tax amount is booked: share (factor_percent), account and tax-report tags, separately for invoices
@@ -31647,6 +31999,10 @@ components:
           items:
             type: string
           description: Tags.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxDistributionInput:
       type: object
       description: Writable fields of accounting.tax_distribution.
@@ -31906,6 +32262,10 @@ components:
           - string
           - 'null'
           description: Stable key of the tax regime within its localisation pack.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxRegimeInput:
       type: object
       description: Writable fields of accounting.tax_regime.
@@ -32032,6 +32392,10 @@ components:
           - 'null'
           format: int64
           description: Target id.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxRegimeRuleInput:
       type: object
       description: Writable fields of accounting.tax_regime_rule.
@@ -32211,6 +32575,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatFilingInput:
       type: object
       description: Writable fields of accounting.vat_filing.
@@ -32305,6 +32675,12 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatProrataInput:
       type: object
       description: Writable fields of accounting.vat_prorata.
@@ -32461,6 +32837,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatReturnBoxInput:
       type: object
       description: Writable fields of accounting.vat_return_box.
@@ -32612,6 +32992,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatReturnCheckInput:
       type: object
       description: Writable fields of accounting.vat_return_check.

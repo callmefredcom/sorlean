@@ -138,6 +138,8 @@ paths:
         state:
         - draft
         - sent
+      x-emits:
+      - purchasing.purchase_order.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1391,6 +1393,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: purchasing
+        read: read
+        write: write
     PurchasingAgreementInput:
       type: object
       description: Writable fields of purchasing.agreement.
@@ -1798,6 +1804,12 @@ components:
           description: When the order was confirmed (purchasing.order_confirm).
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: purchasing
+        read: read
+        write: write
     PurchasingPurchaseOrderInput:
       type: object
       description: Writable fields of purchasing.purchase_order.
@@ -2040,6 +2052,10 @@ components:
           - string
           - 'null'
           description: Replenishment group that triggered this line (to-order supply), if any.
+      x-access:
+        domain: purchasing
+        read: read
+        write: write
     PurchasingPurchaseOrderLineInput:
       type: object
       description: Writable fields of purchasing.purchase_order_line.

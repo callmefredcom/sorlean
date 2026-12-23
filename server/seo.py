@@ -1,5 +1,5 @@
 """What search engines, link previews and AI crawlers see of the public pages (/, /docs, /docs/<slug>,
-/prompt-builder, /api-spec, /3d-immersive), plus /robots.txt, /sitemap.xml and /llms.txt.
+/prompt-builder, /api-spec, /3d-immersive), plus /robots.txt, /sitemap.xml, /llms.txt and /llms-full.txt.
 
 The pages are drawn in the browser, so without this a crawler sees one title, one description and an empty
 skeleton everywhere. Here each page gets, at serve time:
@@ -15,6 +15,13 @@ deployment's public address); without it, canonical tags are left out and URLs s
 import html, json, os, re
 
 SITE = "SORlean"
+REPO = "https://github.com/callmefredcom/sorlean"
+IDENTITY = ("SORlean is an open-source (MIT), schema-first, headless ERP: a system of record for business operations whose "
+            "PostgreSQL schema holds every table, business rule, permission, state machine and derived value. The REST API is "
+            "generated from that schema (OpenAPI 3.1), and every client (the web client, the storefront, AI agents, your own "
+            "apps) is a replaceable head over it with no rules of its own. It is not a hosted service, not a finished suite "
+            "to adapt to, and not an AI wrapper: you run it (PostgreSQL 15+, a Python gateway, optional Redis), and you "
+            "extend it in SQL.")
 EXT_SECTION = "Extension prompts"
 LEGISLATION = ("Regulation", "Directive", "Act")   # frameworks that are law; the others (ISO, IFRS) are standards
 PUBLIC = {   # the other public pages: their title, description and structured data
@@ -30,9 +37,10 @@ def esc(s):
 
 
 class Seo:
-    def __init__(self, client_dir, base_url=None):
+    def __init__(self, client_dir, base_url=None, spec_path=None):
         self.client_dir = client_dir
         self.base = (base_url if base_url is not None else os.environ.get("SORLEAN_BASE_URL", "")).strip().rstrip("/")
+        self.spec_path = spec_path   # openapi/sorlean.yaml: its version, and the per-domain specs beside it
         self._cache = {}
 
     # ------------------------------------------------------------------ files, cached on their modification times
@@ -75,6 +83,41 @@ class Seo:
     @staticmethod
     def docs_path(slug):
         return "/docs" if slug == "start" else f"/docs/{slug}"
+
+    def version(self):
+        """The contract's version (openapi/sorlean.yaml info.version), or None without a spec."""
+        if not self.spec_path:
+            return None
+
+        def read():
+            try:
+                with open(self.spec_path, encoding="utf-8") as f:
+                    m = re.search(r"^  version: (\S+)", f.read(2000), re.M)
+                return m.group(1).strip("'\"") if m else None
+            except OSError:
+                return None
+        stamp = self._stamp_abs(self.spec_path)
+        hit = self._cache.get("version")
+        if not hit or hit[0] != stamp:
+            self._cache["version"] = hit = (stamp, read())
+        return hit[1]
+
+    def domains(self):
+        """The domains that have a spec of their own in openapi/domains/, in name order."""
+        if not self.spec_path:
+            return []
+        try:
+            return sorted(f[:-5] for f in os.listdir(os.path.join(os.path.dirname(self.spec_path), "domains")) if f.endswith(".yaml"))
+        except OSError:
+            return []
+
+    @staticmethod
+    def _stamp_abs(path):
+        try:
+            st = os.stat(path)
+            return (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
 
     # ------------------------------------------------------------------ pages
     def page(self, name):
@@ -195,12 +238,14 @@ class Seo:
     def site_graph(self, desc):
         return [
             {"@type": "Organization", "@id": self.url("/#organization"), "name": SITE, "url": self.url("/"),
-             "logo": self.url("/app/assets/logo.svg"), "sameAs": ["https://github.com/callmefredcom/sorlean"]},
+             "logo": self.url("/app/assets/logo.svg"), "sameAs": [REPO]},
             {"@type": "WebSite", "@id": self.url("/#website"), "name": SITE, "url": self.url("/"), "inLanguage": "en",
              "publisher": {"@id": self.url("/#organization")}},
             {"@type": "SoftwareApplication", "name": SITE, "url": self.url("/"), "description": desc,
              "applicationCategory": "BusinessApplication", "applicationSubCategory": "ERP",
              "operatingSystem": "Linux, macOS, Windows (PostgreSQL 15+)", "license": "https://opensource.org/licenses/MIT",
+             "isAccessibleForFree": True, "codeRepository": REPO, "programmingLanguage": ["SQL", "Python", "JavaScript"],
+             **({"softwareVersion": self.version()} if self.version() else {}),
              "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "publisher": {"@id": self.url("/#organization")}},
         ]
 
@@ -244,20 +289,52 @@ class Seo:
                 + urls + "</urlset>\n").encode()
 
     def llms(self):
-        """/llms.txt: a plain index of the docs for language-model crawlers (llmstxt.org)."""
+        """/llms.txt: what SORlean is, then every page of the docs with its HTML and Markdown address, then the machine-readable
+        files (llmstxt.org). Everything comes from the manifest and the files beside the spec."""
         man = self.manifest()
-        out = [f"# {SITE}", "", "> Schema first. Interface optional. SORlean is an open-source, headless ERP whose PostgreSQL schema holds "
-               "every business rule, permission and state machine; the API, the web client and AI agents are replaceable heads over it.", ""]
+        v = self.version()
+        out = [f"# {SITE}", "", f"> Schema first. Interface optional. {IDENTITY}", "",
+               f"Version {v}. " if v else "", f"Source: {REPO} (MIT). Agent instructions: {REPO}/blob/main/AGENTS.md. "
+               f"Local start: clone, `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `./demo.sh` "
+               f"(PostgreSQL 15+ with citext, pg_trgm, btree_gist, pgcrypto and unaccent). Hosted start: {self.url('/docs/deploy')}.", "",
+               f"Start with: the decision guide ({self.url('/docs/choosing')}), the limitations ({self.url('/docs/limitations')}), how it is built "
+               f"({self.url('/docs/architecture')}), the API ({self.url('/docs/api')}) and how agents connect ({self.url('/docs/agents')}). Each page below "
+               f"is also plain Markdown at its .md address; {self.url('/llms-full.txt')} is every page in one file.", ""]
+        out[4:6] = ["".join(out[4:6])]
         for sec in man.get("sections", []):
             pages = [p for p in man.get("pages", []) if p.get("section") == sec]
             if pages:
                 out.append(f"## {sec}")
-                out += [f"- [{p['title']}]({self.url(self.docs_path(p['slug']))}): {p.get('summary', '')}" for p in pages]
+                out += [f"- [{p['title']}]({self.url(self.docs_path(p['slug']))}): {p.get('summary', '')} "
+                        f"(Markdown: {self.url('/app/docs/' + p['slug'] + '.md')})" for p in pages]
                 out.append("")
-        out += ["## Optional", f"- [API specification]({self.url('/api-spec')}): the OpenAPI 3.1 contract, readable",
+        out += ["## Machine-readable",
+                f"- [Capability description]({self.url('/capabilities.json')}): what is implemented, measured from the running schema (SORlean's own format)",
+                f"- [OpenAPI 3.1, whole API]({self.url('/openapi.json')}): large; prefer one domain at a time",
+                f"- [Actions index]({self.url('/openapi/actions.md')}): one line per business action, by domain"]
+        out += [f"- [OpenAPI, {d} domain]({self.url('/openapi/domains/' + d + '.json')}) (also .yaml)" for d in self.domains()]
+        out += ["", "## Optional", f"- [API specification]({self.url('/api-spec')}): the OpenAPI 3.1 contract, readable",
                 f"- [Prompt builder]({self.url('/prompt-builder')}): a build prompt for Claude Code or Codex",
                 f"- [Schema world]({self.url('/3d-immersive')}): every table and relation of the schema in 3D, with its main flows", ""]
         return "\n".join(out).encode()
+
+    def llms_full(self):
+        """/llms-full.txt: every Help Docs page as Markdown, in the manifest's order, each under its title with its address."""
+        man = self.manifest()
+        rels = ["docs/manifest.json"] + [f"docs/{p['slug']}.md" for p in man.get("pages", [])]
+
+        def build():
+            out = [f"# {SITE} documentation", "", f"> {IDENTITY}", "", f"Source: {REPO}. Index: {self.url('/llms.txt')}.", ""]
+            for p in man.get("pages", []):
+                try:
+                    with open(self._path("docs", p["slug"] + ".md"), encoding="utf-8") as f:
+                        md = f.read().strip()
+                except OSError:
+                    continue
+                md = re.sub(r"^# .*\n", "", md, count=1)   # the title is the section heading below
+                out += ["", "---", "", f"# {p['title']}", "", f"Source: {self.url(self.docs_path(p['slug']))} · Section: {p.get('section', '')}", "", md, ""]
+            return "\n".join(out).encode()
+        return self._cached("llms-full", rels, build)
 
 
 def _meta(doc, name):
@@ -274,6 +351,21 @@ def _clip(text, n):
 
 
 # ------------------------------------------------------------------ Markdown -> HTML (the docs subset, for crawlers)
+def slugify(s):
+    """The id a heading gets in the browser (client/public/js/docs.js slugify), so links to anchors work before any script runs."""
+    s = re.sub(r"[`*_\[\]()]", "", str(s).lower())
+    return re.sub(r"^-+|-+$", "", re.sub(r"[^a-z0-9]+", "-", s))
+
+
+def _anchor(text, used):
+    base = slugify(text) or "section"
+    a, n = base, 2
+    while a in used:
+        a, n = f"{base}-{n}", n + 1
+    used.add(a)
+    return a
+
+
 def _inline(text):
     out, last = [], 0
     for m in re.finditer(r"(`+)(.+?)\1|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\(([^)\s]+)\)", text):
@@ -296,7 +388,7 @@ def _inline(text):
 def markdown(md):
     """The docs Markdown as simple semantic HTML. Returns (html, title of the "# " heading)."""
     lines = md.replace("\r\n", "\n").split("\n")
-    out, title, i = [], None, 0
+    out, title, i, used = [], None, 0, set()
     while i < len(lines):
         line = lines[i]
         if not line.strip():
@@ -336,7 +428,7 @@ def markdown(md):
             if level == 1:
                 title = title or text
                 continue
-            out.append(f"<h{level}>{_inline(text)}</h{level}>")
+            out.append(f'<h{level} id="{_anchor(text, used)}">{_inline(text)}</h{level}>')
             continue
         if re.match(r"^---+\s*$", line):
             out.append("<hr>")

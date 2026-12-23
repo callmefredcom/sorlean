@@ -727,6 +727,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.company_open
+      x-emits:
+      - core.company.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -799,6 +801,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.custom_field_promote
+      x-emits:
+      - core.custom_field.promoted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1238,6 +1242,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.party_vat_verify
+      x-emits:
+      - core.party.vat_verified
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1507,6 +1513,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.user_invite
+      x-emits:
+      - core.user.invited
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1645,6 +1653,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.user_set_principal
+      x-emits:
+      - core.user.principal_changed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1709,6 +1719,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.user_set_roles
+      x-emits:
+      - core.user.roles_changed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2252,6 +2264,9 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.workflow_step_complete
+      x-emits:
+      - core.workflow.run.rejected
+      - core.workflow.step.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -12439,6 +12454,12 @@ components:
             records them in core.audit_log.principal_id. Id of a core.app_user row.'
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAppUserInput:
       type: object
       description: Writable fields of core.app_user.
@@ -12629,6 +12650,10 @@ components:
           x-references: core.company
           description: 'Company whose file it is (default: the request''s company); NULL = shared by every company, kept by
             platform administrators. Id of a core.company row.'
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreAttachmentInput:
       type: object
       description: Writable fields of core.attachment.
@@ -12751,6 +12776,10 @@ components:
           type: integer
           description: Order of the slots on a record's page.
           default: 10
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAttachmentSlotInput:
       type: object
       description: Writable fields of core.attachment_slot.
@@ -12860,6 +12889,12 @@ components:
           format: int64
           description: 'When user_id is an agent, the person who answered for it at the time (core.app_user.principal_id):
             the agent drafted, this person is accountable.'
+      x-flags:
+      - append-only
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAutomation:
       type: object
       description: 'Rule "when an event matching topic_pattern occurs (and condition holds on the payload), run action". Superseded:
@@ -12921,6 +12956,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAutomationInput:
       type: object
       description: Writable fields of core.automation.
@@ -13002,6 +13041,10 @@ components:
           format: int64
           x-references: core.country
           description: Id of a core.country row.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreBankInput:
       type: object
       description: Writable fields of core.bank.
@@ -13104,6 +13147,10 @@ components:
           - string
           - 'null'
           description: Serial number.
+      x-access:
+        domain: core
+        read: admin
+        write: admin
     CoreCertificateInput:
       type: object
       description: Writable fields of core.certificate.
@@ -13285,6 +13332,12 @@ components:
           - 'null'
           description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
             against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCompanyInput:
       type: object
       description: Writable fields of core.company.
@@ -13454,6 +13507,10 @@ components:
           items:
             type: string
           description: Country group codes (EU, SEPA, ...), used by tax regimes and price lists.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCountryInput:
       type: object
       description: Writable fields of core.country.
@@ -13574,6 +13631,12 @@ components:
           - 'null'
           format: date-time
           description: Last used timestamp.
+      x-flags:
+      - private
+      x-access:
+        domain: core
+        read: write
+        write: admin
     CoreCredentialInput:
       type: object
       description: Writable fields of core.credential.
@@ -13685,6 +13748,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCurrencyInput:
       type: object
       description: Writable fields of core.currency.
@@ -13771,6 +13838,10 @@ components:
         rate:
           type: number
           description: Rate.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreCurrencyRateInput:
       type: object
       description: Writable fields of core.currency_rate.
@@ -13875,6 +13946,10 @@ components:
           - string
           - 'null'
           description: Help.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCustomFieldInput:
       type: object
       description: Writable fields of core.custom_field.
@@ -13991,6 +14066,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreDeviceInput:
       type: object
       description: Writable fields of core.device.
@@ -14080,6 +14159,10 @@ components:
           - string
           - 'null'
           description: 'Why it happened: the API action, direct write, job or virtual team step of the request (see core.audit_log.cause).'
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreFieldPermission:
       type: object
       description: Restricts one column of one entity for a role (can_read / can_update false). A user is restricted only
@@ -14105,6 +14188,10 @@ components:
           type: boolean
           description: Can update.
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreFieldPermissionInput:
       type: object
       description: Writable fields of core.field_permission.
@@ -14207,6 +14294,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreJobInput:
       type: object
       description: Writable fields of core.job.
@@ -14319,6 +14410,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreLanguageInput:
       type: object
       description: Writable fields of core.language.
@@ -14431,6 +14526,12 @@ components:
           description: Server computed at insert from core.llm_price (tokens x price per million), in that price's currency.
             NULL when the price or the token counts are unknown; later price changes do not rewrite it.
           readOnly: true
+      x-flags:
+      - append-only
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreLlmPrice:
       type: object
       description: Published price of a language model, per million input and output tokens, as charged by the provider the
@@ -14507,6 +14608,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreLlmPriceInput:
       type: object
       description: Writable fields of core.llm_price.
@@ -14606,6 +14713,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreLookupInput:
       type: object
       description: Writable fields of core.lookup.
@@ -14681,6 +14792,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreNotificationRuleInput:
       type: object
       description: Writable fields of core.notification_rule.
@@ -14954,6 +15069,12 @@ components:
           description: 'Server set by core.party_vat_verify: address registered for the VAT number, as returned by VIES (when
             the member state discloses it).'
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CorePartyBankAccount:
       type: object
       description: Bank account (IBAN or local number) of a party or of the company itself.
@@ -15035,6 +15156,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CorePartyBankAccountInput:
       type: object
       description: Writable fields of core.party_bank_account.
@@ -15305,6 +15432,10 @@ components:
         name:
           type: string
           description: Display name / title.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRegionInput:
       type: object
       description: Writable fields of core.region.
@@ -15389,6 +15520,10 @@ components:
           format: int64
           x-references: core.company
           description: Id of a core.company row.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreReportTemplateInput:
       type: object
       description: Writable fields of core.report_template.
@@ -15502,6 +15637,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreResourceInput:
       type: object
       description: Writable fields of core.resource.
@@ -15586,6 +15725,10 @@ components:
           - string
           - 'null'
           description: Parent col.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRole:
       type: object
       description: Named bundle of permissions, e.g. sales_user, accountant, inventory_manager.
@@ -15634,6 +15777,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRoleGrant:
       type: object
       description: 'What a role may do in one domain (= schema name, or * for all) at one level (read < write < admin) and
@@ -15663,6 +15810,10 @@ components:
           - party
           description: Scope.
           default: all
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRoleGrantInput:
       type: object
       description: Writable fields of core.role_grant.
@@ -15764,6 +15915,12 @@ components:
           type: boolean
           description: True when default.
           default: false
+      x-flags:
+      - private
+      x-access:
+        domain: core
+        read: write
+        write: write
     CoreSavedFilterInput:
       type: object
       description: Writable fields of core.saved_filter.
@@ -15814,6 +15971,10 @@ components:
           type: integer
           description: Position.
           default: 10
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreSearchFieldInput:
       type: object
       description: Writable fields of core.search_field.
@@ -15909,6 +16070,10 @@ components:
           format: int64
           description: Next number.
           default: 1
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreSequenceInput:
       type: object
       description: Writable fields of core.sequence.
@@ -15992,6 +16157,10 @@ components:
           description: Key.
         value:
           description: Value.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreSettingDefinition:
       type: object
       description: Catalogue of the keys understood in core.company.settings (level company) and core.setting (level global),
@@ -16013,6 +16182,10 @@ components:
         description:
           type: string
           description: Free-text description.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreSettingInput:
       type: object
       description: Writable fields of core.setting.
@@ -16100,6 +16273,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreStageInput:
       type: object
       description: Writable fields of core.stage.
@@ -16206,6 +16383,10 @@ components:
           x-references: core.company
           description: 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTagInput:
       type: object
       description: Writable fields of core.tag.
@@ -16253,6 +16434,10 @@ components:
           type: integer
           format: int64
           description: Id of the row this is attached to.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTaggingInput:
       type: object
       description: Writable fields of core.tagging.
@@ -16355,6 +16540,10 @@ components:
               - string
               - 'null'
               format: date-time
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTimeOffInput:
       type: object
       description: Writable fields of core.time_off.
@@ -16430,6 +16619,10 @@ components:
         value:
           type: string
           description: Value.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTranslationInput:
       type: object
       description: Writable fields of core.translation.
@@ -16510,6 +16703,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreUnitInput:
       type: object
       description: Writable fields of core.unit.
@@ -16552,6 +16749,10 @@ components:
           format: int64
           x-references: core.company
           description: Id of a core.company row.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreUserCompanyInput:
       type: object
       description: Writable fields of core.user_company.
@@ -16580,6 +16781,10 @@ components:
           format: int64
           x-references: core.role
           description: Id of a core.role row.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreUserRoleInput:
       type: object
       description: Writable fields of core.user_role.
@@ -16672,6 +16877,10 @@ components:
           x-references: core.company
           description: 'The company whose events it receives. Set to the request''s company when left empty: only the schema
             owner registers a webhook for every company. Id of a core.company row.'
+      x-access:
+        domain: core
+        read: admin
+        write: admin
     CoreWebhookDelivery:
       type: object
       description: One event to send to one webhook, with its attempts. pending (waiting for its next attempt) -> delivering
@@ -16766,6 +16975,10 @@ components:
         history:
           description: 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).'
           readOnly: true
+      x-access:
+        domain: core
+        read: admin
+        write: admin
     CoreWebhookInput:
       type: object
       description: Writable fields of core.webhook.
@@ -16875,6 +17088,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkCalendarInput:
       type: object
       description: Writable fields of core.work_calendar.
@@ -16970,6 +17187,10 @@ components:
           - 1
           - null
           description: Week parity.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkCalendarSlotInput:
       type: object
       description: Writable fields of core.work_calendar_slot.
@@ -17105,6 +17326,12 @@ components:
           format: date-time
           description: When the definition was archived (server set). NULL = live.
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkflowInput:
       type: object
       description: Writable fields of core.workflow.
@@ -17266,6 +17493,12 @@ components:
           - string
           - 'null'
           description: Reason given when the run was cancelled or rejected.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreWorkflowStep:
       type: object
       description: One step of a workflow, in `sequence` order. manual = a person does something and marks it done; action
@@ -17434,6 +17667,12 @@ components:
             type: string
           description: Record columns whose values are copied into the task when it is created, so an assignee without access
             to the record still sees them.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkflowStepInput:
       type: object
       description: Writable fields of core.workflow_step.
@@ -17692,6 +17931,12 @@ components:
           - string
           - 'null'
           description: Error message and hint of the failure.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreWorkflowTask:
       type: object
       description: 'Workflow tasks: each step run joined to its current activity, step, run and workflow — what "My work"

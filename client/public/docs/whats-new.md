@@ -2,6 +2,20 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 23 December 2026 — built for agents to find, judge, install and use
+
+- **Agent instructions at the root.** `AGENTS.md` holds the project's rules, what is generated, what a person approves first and the definition of done; `CLAUDE.md` imports it; the docs' base prompt is the same text, and `tools/check_docs.py` keeps them identical. See [Prompts for coding agents](/docs/agent-prompts).
+- **A decision guide and one list of limitations.** [Is SORlean the right foundation?](/docs/choosing) says when it fits, when to choose something else and how the approaches compare; [Known limitations](/docs/limitations) is now the one place the boundary is written, and the README points there.
+- **A page for runtime agents.** [AI agents on SORlean](/docs/agents): connecting with a scoped key, discovering one domain at a time, acting with idempotency and dry runs, trust boundaries, what the database enforces and what governance decides, the threats specific to agents, and the MCP server.
+- **Dry runs.** `Prefer: dry-run` on a create, an update or an action runs it and rolls it back, answering as it would have; `Preference-Applied: dry-run` says so. See [Using the API](/docs/api#companies-idempotency-and-events).
+- **An MCP server.** `server/mcp.py`, standard library only, turns Model Context Protocol tool calls (whoami, domains, describe, list, get, search, events, docs, create, update, action) into ordinary API requests with the agent's key. Unit-tested against a fake gateway.
+- **Smaller, richer specs over HTTP.** `/openapi/domains/<domain>.json` (or `.yaml`) and `/openapi/actions.md` are served; each action now carries the events it emits (`x-emits`), each resource the grant level it needs (`x-access`) and its flags (`x-flags`), all generated from the database.
+- **What is implemented, as a file.** `/capabilities.json` is written by `tools/gen_stats.py` from the measured schema, the contract, the packs, the requirements and the limitations page. `/llms.txt` says what SORlean is and is not and links every page's Markdown, the specs and the agent instructions; `/llms-full.txt` is every docs page in one file; prerendered pages give their headings the ids the browser does.
+- **An install that explains itself.** `load.sh` checks the connection, the role's right to create roles, the server version and the five extensions, and names the fix. `Dockerfile` and `compose.yaml` run SORlean on any container platform or on one machine with the demo. See [Run and configure the demo](/docs/demo#with-docker) and [Deploy](/docs/deploy#any-container-platform).
+- **Docs tested like code.** `tools/check_docs.py` (run by `./test.sh` and CI) fails on a broken link or anchor, a page missing from the manifest, an endpoint that is not in the contract, or a base prompt that drifted. Figures the landing page and the docs quoted by hand are now measured.
+- **Implementation recipes.** [Nine requirements](/docs/recipes) turned into steps: onboarding workflow, supplier approval, order authorisation, customer pricing, attributes, a new business object, a role-specific app, an integration, a rule changed safely.
+- `SECURITY.md` (private disclosure) and `CONTRIBUTING.md` at the repository root.
+
 ## 23 December 2026 — one test run, the client in a browser, supply routes
 
 - **Deliveries attributed to their own order.** Confirming an order attributes its lines only to stock movements of that order; a line whose first supply rule buys or manufactures has none to attribute. Migration `0022`.

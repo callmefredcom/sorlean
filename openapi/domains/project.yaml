@@ -151,6 +151,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: project.milestone_reach
+      x-emits:
+      - project.milestone.reached
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1973,6 +1975,10 @@ components:
           - number
           - 'null'
           description: Billing percent.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectMilestoneInput:
       type: object
       description: Writable fields of project.milestone.
@@ -2241,6 +2247,12 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectProjectInput:
       type: object
       description: Writable fields of project.project.
@@ -2453,6 +2465,10 @@ components:
           type: string
           format: date
           description: Date of the record.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectStatusUpdateInput:
       type: object
       description: Writable fields of project.status_update.
@@ -2685,6 +2701,12 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectTaskAnalysis:
       type: object
       description: Tasks with progress, lead times, overdue flag and customer rating.
@@ -2852,6 +2874,10 @@ components:
           format: int64
           x-references: core.app_user
           description: Id of a core.app_user row.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectTaskAssigneeInput:
       type: object
       description: Writable fields of project.task_assignee.
@@ -2880,6 +2906,10 @@ components:
           format: int64
           x-references: project.task
           description: Id of a project.task row.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectTaskDependencyInput:
       type: object
       description: Writable fields of project.task_dependency.

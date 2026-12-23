@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SORlean — Schema first. Interface optional.</title>
-  <meta name="description" content="SORlean, the headless foundation for your business operations: a brand-new PostgreSQL schema, built from the ground up without an ORM, with the structure every business system needs. Security, business rules and the API contract live in the database. Try it as nine different users.">
+  <meta name="description" content="SORlean is an open-source (MIT), schema-first headless ERP: a lean system of record whose PostgreSQL schema holds every business rule, permission and state machine, with an API generated from it. Apps and AI agents dock to it. Try it as nine different users.">
   <meta name="theme-color" content="#4F46E5">
   <meta property="og:title" content="SORlean — Schema first. Interface optional.">
-  <meta property="og:description" content="The headless foundation for your business operations. A brand-new PostgreSQL schema built from the ground up, no ORM. Security, business rules and the API contract live in the database; apps and AI agents dock to it.">
+  <meta property="og:description" content="An open-source, schema-first headless ERP. One PostgreSQL schema holds every business rule, permission and state machine; the API is generated from it, and apps and AI agents dock to it.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="/app/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -62,7 +62,7 @@
         <img src="/app/assets/logo.svg" alt="" width="56" height="56" class="w-11 h-11 sm:w-14 sm:h-14">
         <div>
           <p class="text-3xl sm:text-4xl tracking-tight leading-none" aria-label="SORlean"><span class="font-extrabold">SOR</span><span class="font-light">lean</span></p>
-          <p class="mt-1.5 text-xs font-semibold uppercase tracking-wider text-accent">A lean system of record · one PostgreSQL schema</p>
+          <p class="mt-1.5 text-xs font-semibold uppercase tracking-wider text-accent">An open-source, schema-first headless ERP · one PostgreSQL schema</p>
         </div>
       </div>
       <h1 class="mt-10 sm:mt-12 text-4xl sm:text-6xl lg:text-[3.4rem] xl:text-[3.75rem] font-semibold tracking-tight leading-[1.05] max-w-4xl">Schema first. Interface&nbsp;optional.</h1>
@@ -96,7 +96,7 @@
         <div><dt class="text-xs text-ink-3">Business actions</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">257</span><span class="block text-xs text-ink-3">SQL functions</span></dd></div>
         <div><dt class="text-xs text-ink-3">ORM</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">0</span><span class="block text-xs text-ink-3">lines; conventions instead</span></dd></div>
         <div><dt class="text-xs text-ink-3">API operations</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">1,603</span><span class="block text-xs text-ink-3">generated, never written</span></dd></div>
-        <div><dt class="text-xs text-ink-3">API server</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">~1,450</span><span class="block text-xs text-ink-3">generic lines of Python</span></dd></div>
+        <div><dt class="text-xs text-ink-3">API server</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">~1,500</span><span class="block text-xs text-ink-3">generic lines of Python</span></dd></div>
       </dl>
     </section>
 
@@ -172,7 +172,7 @@
             <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">5</span>
             <div>
               <h3 class="text-lg font-medium">An agent can read every rule.</h3>
-              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,824 database assertions and 178 API checks to tell it when it got something wrong.</p>
+              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,824 database assertions and 190 API checks to tell it when it got something wrong.</p>
             </div>
           </li>
         </ol>
@@ -513,7 +513,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
           <div>
             <h3 class="text-lg font-medium">The execution layers are demonstrably disposable.</h3>
             <ul class="mt-2 space-y-2 text-ink-2 leading-7 list-disc pl-5">
-              <li>We rewrote the API server wholesale — threaded prototype to pooled WSGI, ~800 generic lines, zero per-resource code — and all 234 schema assertions passed untouched.</li>
+              <li>We rewrote the API server wholesale — threaded prototype to pooled WSGI, ~1,500 generic lines, zero per-resource code — and every one of the 1,824 database assertions passed untouched.</li>
               <li>The browser client reads <a href="/openapi.json" class="text-accent hover:underline font-mono text-sm">/openapi.json</a> at sign-in and knows nothing about invoices.</li>
               <li>When trash, search and field permissions were added, clients gained them by regenerating the spec, not by feature code.</li>
               <li>Bespoke views read their affordances off the catalog: leads get drag-and-drop because <code class="font-mono text-sm">stage_id</code> is writable; orders get action buttons because <code class="font-mono text-sm">state</code> is action-only.</li>
@@ -598,8 +598,8 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
           <p class="mt-4 text-ink-2 leading-7">ERP suites keep the ground they are genuinely good at: regulated, standardised, brownfield operations at enterprise scale. This prototype argues for greenfield and the mid-market, and it is a first pass.</p>
         </div>
         <ul class="grid gap-3">
-          <li class="card p-4"><p class="font-medium">Not a finished product.</p><p class="mt-1 text-sm text-ink-2 leading-6">Every functional area has its tables and its main flow works; many details are simplified, and the project's README lists them, most important first.</p></li>
-          <li class="card p-4"><p class="font-medium">Tested at smoke-test level.</p><p class="mt-1 text-sm text-ink-2 leading-6">1,824 database assertions and 178 API checks on small datasets. No load test at production scale, and no migration of real company data yet.</p></li>
+          <li class="card p-4"><p class="font-medium">Not a finished product.</p><p class="mt-1 text-sm text-ink-2 leading-6">Every functional area has its tables and its main flow works; many details are simplified. <a href="/docs/limitations" class="text-accent hover:underline">Known limitations</a> lists them, most important first, and <a href="/docs/choosing" class="text-accent hover:underline">Is SORlean the right foundation?</a> says when to choose something else.</p></li>
+          <li class="card p-4"><p class="font-medium">Tested at smoke-test level.</p><p class="mt-1 text-sm text-ink-2 leading-6">1,824 database assertions and 190 API checks on small datasets. No load test at production scale, and no migration of real company data yet.</p></li>
           <li class="card p-4"><p class="font-medium">Localisation is starter data.</p><p class="mt-1 text-sm text-ink-2 leading-6">Charts of accounts and taxes for Belgium, France, the UK, Luxembourg and the Netherlands are a starting point and need an accountant's review. Nothing is filed electronically.</p></li>
           <li class="card p-4"><p class="font-medium">No payroll, no workers.</p><p class="mt-1 text-sm text-ink-2 leading-6">Payroll is out of scope. Sending e-mail, rendering PDFs and delivering webhooks are left to worker processes that read the database's queues.</p></li>
         </ul>

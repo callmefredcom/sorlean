@@ -1,0 +1,273 @@
+{
+ "name": "SORlean",
+ "version": "0.3.0",
+ "license": "MIT",
+ "repository": "https://github.com/callmefredcom/sorlean",
+ "homepage": "https://sorlean.com",
+ "description": "SORlean is an open-source (MIT), schema-first, headless ERP: a system of record for business operations whose PostgreSQL schema holds every table, business rule, permission, state machine and derived value. The REST API is generated from that schema (OpenAPI 3.1), and every client (the web client, the storefront, AI agents, your own apps) is a replaceable head over it with no rules of its own. It is not a hosted service, not a finished suite to adapt to, and not an AI wrapper: you run it (PostgreSQL 15+, a Python gateway, optional Redis), and you extend it in SQL.",
+ "architecture": [
+  "schema-first",
+  "headless",
+  "API-first (generated OpenAPI 3.1)",
+  "database-centred system of record",
+  "rules enforced in PostgreSQL",
+  "multi-company",
+  "multi-currency",
+  "multi-country",
+  "event outbox and webhooks",
+  "workflows as data"
+ ],
+ "not": [
+  "a hosted service",
+  "a finished suite to adapt to",
+  "an AI wrapper",
+  "a low-code studio"
+ ],
+ "docs": {
+  "index": "/llms.txt",
+  "full": "/llms-full.txt",
+  "decision_guide": "/docs/choosing",
+  "limitations": "/docs/limitations",
+  "agents": "/docs/agents",
+  "api": "/docs/api",
+  "agent_instructions": "https://github.com/callmefredcom/sorlean/blob/main/AGENTS.md"
+ },
+ "interfaces": {
+  "rest": "/api/v1 (and the root)",
+  "openapi": "/openapi.json",
+  "openapi_by_domain": "/openapi/domains/{domain}.json",
+  "actions_index": "/openapi/actions.md",
+  "events": "/core/events",
+  "webhooks": "/core/webhooks",
+  "dry_run": "Prefer: dry-run",
+  "mcp": "server/mcp.py (stdio)",
+  "assistant": "optional: an OpenAI-compatible model",
+  "pdf": "/{domain}/{resources}/{id}/pdf"
+ },
+ "schema": {
+  "tables": 285,
+  "views": 28,
+  "columns": 4324,
+  "actions": 257,
+  "api_operations": 1603,
+  "rls_policies": 1112,
+  "audited_tables": 43,
+  "event_topics": 108,
+  "domains": {
+   "accounting": {
+    "tables": 62,
+    "actions": 108,
+    "read_only_actions": 36
+   },
+   "catalog": {
+    "tables": 14,
+    "actions": 5,
+    "read_only_actions": 3
+   },
+   "comms": {
+    "tables": 15,
+    "actions": 6,
+    "read_only_actions": 0
+   },
+   "core": {
+    "tables": 60,
+    "actions": 29,
+    "read_only_actions": 7
+   },
+   "crm": {
+    "tables": 3,
+    "actions": 5,
+    "read_only_actions": 0
+   },
+   "hr": {
+    "tables": 22,
+    "actions": 12,
+    "read_only_actions": 0
+   },
+   "inventory": {
+    "tables": 25,
+    "actions": 14,
+    "read_only_actions": 2
+   },
+   "marketing": {
+    "tables": 15,
+    "actions": 10,
+    "read_only_actions": 1
+   },
+   "mfg": {
+    "tables": 16,
+    "actions": 16,
+    "read_only_actions": 5
+   },
+   "pos": {
+    "tables": 9,
+    "actions": 9,
+    "read_only_actions": 2
+   },
+   "project": {
+    "tables": 6,
+    "actions": 3,
+    "read_only_actions": 0
+   },
+   "purchasing": {
+    "tables": 3,
+    "actions": 4,
+    "read_only_actions": 0
+   },
+   "sales": {
+    "tables": 8,
+    "actions": 8,
+    "read_only_actions": 0
+   },
+   "web": {
+    "tables": 27,
+    "actions": 28,
+    "read_only_actions": 10
+   }
+  }
+ },
+ "security": {
+  "roles": [
+   "accountant",
+   "admin",
+   "agent_readonly",
+   "billing",
+   "employee",
+   "hr_officer",
+   "inventory_user",
+   "marketing_user",
+   "mfg_user",
+   "portal",
+   "pos_user",
+   "project_user",
+   "public",
+   "purchase_user",
+   "sales_manager",
+   "sales_user"
+  ],
+  "row_level_security": "every table, deny by default, generated from role grants",
+  "column_privileges": "538 field permission rows, enforced by profile roles",
+  "key_scopes": true,
+  "agent_principals": true,
+  "audit_log": "append-only",
+  "authentication": [
+   "API key",
+   "magic link to a browser session"
+  ],
+  "people_only": [
+   "approving a vendor bill",
+   "confirming a vendor bank account",
+   "approving a workflow step one requested"
+  ]
+ },
+ "localisation": {
+  "packs": [
+   "BE",
+   "FR",
+   "GB",
+   "LU",
+   "NL"
+  ],
+  "countries": 251,
+  "currencies": 152,
+  "languages": 126
+ },
+ "workflows": {
+  "step_modes": [
+   "action",
+   "approval",
+   "automated",
+   "manual",
+   "wait"
+  ]
+ },
+ "requirements": {
+  "postgresql": ">=15",
+  "extensions": [
+   "citext",
+   "pg_trgm",
+   "btree_gist",
+   "pgcrypto",
+   "unaccent"
+  ],
+  "python": ">=3.10",
+  "optional": {
+   "redis": "shared rate limits, sessions and caches",
+   "typst": "PDF documents",
+   "tailwind standalone": "rebuilding the client's CSS"
+  },
+  "python_packages": {
+   "psycopg[binary,pool]": "3.3.10",
+   "pyyaml": "6.0.4",
+   "jsonschema": "4.26.0",
+   "gunicorn": "27.0.1",
+   "cryptography": "51.0.1",
+   "redis": "8.1.0"
+  }
+ },
+ "deployment": [
+  "./demo.sh on a laptop",
+  "docker compose (compose.yaml)",
+  "Dockerfile on any container platform",
+  "Railway template (.railway/railway.ts)"
+ ],
+ "tests": {
+  "sql_assertions": 1824,
+  "api_checks": 190,
+  "suites": [
+   "sql",
+   "docs",
+   "units",
+   "api end to end (validated against the contract)",
+   "upgrade",
+   "contention",
+   "integrations",
+   "living company",
+   "browser"
+  ]
+ },
+ "limitations": {
+  "Platform": [
+   "Migrations start at the baseline",
+   "Background work covers webhooks and e-mail",
+   "Translations",
+   "Load",
+   "Deterministic demo data"
+  ],
+  "Schema documentation": [
+   "Column comments are incomplete",
+   "State machines are read from comments"
+  ],
+  "Accounting": [
+   "Review before use",
+   "Exports only",
+   "Statements",
+   "Depreciation",
+   "Bank feeds"
+  ],
+  "Inventory and manufacturing": [
+   "Costing",
+   "Routes",
+   "Kits",
+   "Planning"
+  ],
+  "Sales, point of sale and web": [
+   "Loyalty",
+   "Combo products",
+   "POS",
+   "Website",
+   "Online payments"
+  ],
+  "HR": [
+   "Overtime rules",
+   "Carry-over",
+   "Out of scope"
+  ],
+  "Agents and tooling": [
+   "The AI assistant and the setup wizard need a model",
+   "The MCP server is new",
+   "Dry-run covers the database",
+   "No SDK"
+  ]
+ }
+}

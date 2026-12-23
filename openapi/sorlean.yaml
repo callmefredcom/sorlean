@@ -1383,6 +1383,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.allocation_rule_run
+      x-emits:
+      - accounting.allocation_run.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1512,6 +1514,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.asset.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1647,6 +1651,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.asset_from_bill_line
+      x-emits:
+      - accounting.asset.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1713,6 +1719,8 @@ paths:
       x-when:
         state:
         - running
+      x-emits:
+      - accounting.asset.paused
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1773,6 +1781,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.asset_post_depreciation
+      x-emits:
+      - accounting.asset.depreciation_posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1917,6 +1927,8 @@ paths:
       x-when:
         state:
         - paused
+      x-emits:
+      - accounting.asset.resumed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1984,6 +1996,8 @@ paths:
         state:
         - running
         - paused
+      x-emits:
+      - accounting.asset.revalued
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2143,6 +2157,8 @@ paths:
         state:
         - running
         - paused
+      x-emits:
+      - accounting.asset.split
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2300,6 +2316,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bad_debt_provision
+      x-emits:
+      - accounting.bad_debt.provisioned
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2360,6 +2378,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bad_debt_write_off
+      x-emits:
+      - accounting.bad_debt.written_off
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2427,6 +2447,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_auto_reconcile
+      x-emits:
+      - accounting.bank_statement_line.reconciled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2497,6 +2519,8 @@ paths:
         - active
         - expired
         - error
+      x-emits:
+      - accounting.bank_feed.connected
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2636,6 +2660,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_feed_create
+      x-emits:
+      - accounting.bank_feed.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2704,6 +2730,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_feed_record_error
+      x-emits:
+      - accounting.bank_feed.failed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2774,6 +2802,9 @@ paths:
         state:
         - active
         - error
+      x-emits:
+      - accounting.bank_feed.failed
+      - accounting.bank_feed.synced
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2838,6 +2869,8 @@ paths:
         - active
         - expired
         - error
+      x-emits:
+      - accounting.bank_feed.revoked
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3012,6 +3045,8 @@ paths:
       x-when:
         is_reconciled:
         - 'true'
+      x-emits:
+      - accounting.bank_statement_line.unreconciled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3165,6 +3200,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.bank_statement.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3224,6 +3261,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.bank_statement_import
+      x-emits:
+      - accounting.bank_statement.imported
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3419,6 +3458,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.budget.approved
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3557,6 +3598,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.budget_copy
+      x-emits:
+      - accounting.budget.copied
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4088,6 +4131,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.deferral_from_line
+      x-emits:
+      - accounting.deferral.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4166,6 +4211,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.deferral_post
+      x-emits:
+      - accounting.deferral.recognised
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4360,6 +4407,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.dunning_run
+      x-emits:
+      - accounting.dunning.level_reached
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4479,6 +4528,8 @@ paths:
         type:
         - customer_invoice
         - customer_credit_note
+      x-emits:
+      - accounting.edi_document.queued
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4930,6 +4981,8 @@ paths:
         state:
         - open
         - closing
+      x-emits:
+      - accounting.fiscal_year.closed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5113,6 +5166,8 @@ paths:
         state:
         - closing
         - closed
+      x-emits:
+      - accounting.fiscal_year.reopened
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5489,6 +5544,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.journal_entry.approved
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5677,6 +5734,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.journal_entry.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5872,6 +5931,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.lease.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5993,6 +6054,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.load_pack
+      x-emits:
+      - accounting.pack.loaded
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6055,6 +6118,8 @@ paths:
       x-when:
         is_reconciled:
         - 'false'
+      x-emits:
+      - accounting.bank_statement_line.reconciled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6175,6 +6240,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.oss_enable
+      x-emits:
+      - accounting.tax_regime.oss_enabled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6547,6 +6614,8 @@ paths:
         state:
         - exported
         - sent
+      x-emits:
+      - accounting.payment_batch.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6611,6 +6680,8 @@ paths:
         state:
         - draft
         - exported
+      x-emits:
+      - accounting.payment_batch.exported
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6667,6 +6738,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.payment_batch_generate
+      x-emits:
+      - accounting.payment_batch.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6799,6 +6872,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.payment.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7001,6 +7076,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.payroll_run.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7451,6 +7528,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.recurring_entry_generate
+      x-emits:
+      - accounting.recurring_entry.generated
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -8087,6 +8166,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.transaction_done
+      x-emits:
+      - accounting.payment_transaction.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -8295,6 +8376,8 @@ paths:
       x-when:
         state:
         - submitted
+      x-emits:
+      - accounting.vat_filing.accepted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -8359,6 +8442,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - accounting.vat_filing.submitted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -8421,6 +8506,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: accounting.vat_filing_prepare
+      x-emits:
+      - accounting.vat_filing.prepared
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -26980,6 +27067,8 @@ paths:
       x-when:
         state:
         - planned
+      x-emits:
+      - comms.activity.cancelled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -27041,6 +27130,8 @@ paths:
       x-when:
         state:
         - planned
+      x-emits:
+      - comms.activity.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -27162,6 +27253,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: comms.post_message
+      x-emits:
+      - comms.message.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -30987,6 +31080,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.company_open
+      x-emits:
+      - core.company.created
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -31059,6 +31154,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.custom_field_promote
+      x-emits:
+      - core.custom_field.promoted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -31498,6 +31595,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.party_vat_verify
+      x-emits:
+      - core.party.vat_verified
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -31767,6 +31866,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.user_invite
+      x-emits:
+      - core.user.invited
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -31905,6 +32006,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.user_set_principal
+      x-emits:
+      - core.user.principal_changed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -31969,6 +32072,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.user_set_roles
+      x-emits:
+      - core.user.roles_changed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -32512,6 +32617,9 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: core.workflow_step_complete
+      x-emits:
+      - core.workflow.run.rejected
+      - core.workflow.step.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -42594,6 +42702,8 @@ paths:
       x-when:
         status:
         - open
+      x-emits:
+      - crm.lead.converted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -42670,6 +42780,8 @@ paths:
       x-when:
         status:
         - open
+      x-emits:
+      - crm.lead.lost
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -42791,6 +42903,8 @@ paths:
       x-when:
         status:
         - open
+      x-emits:
+      - crm.lead.won
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -43917,6 +44031,8 @@ paths:
       x-when:
         status:
         - open
+      x-emits:
+      - hr.applicant.hired
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -44241,6 +44357,8 @@ paths:
       x-when:
         state:
         - submitted
+      x-emits:
+      - hr.expense.approved
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -44299,6 +44417,8 @@ paths:
       x-when:
         state:
         - approved
+      x-emits:
+      - hr.expense.posted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -44360,6 +44480,8 @@ paths:
         state:
         - submitted
         - approved
+      x-emits:
+      - hr.expense.refused
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -44422,6 +44544,8 @@ paths:
         state:
         - draft
         - refused
+      x-emits:
+      - hr.expense.submitted
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -50637,6 +50761,8 @@ paths:
         - draft
         - waiting
         - ready
+      x-emits:
+      - inventory.transfer.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -56850,6 +56976,8 @@ paths:
       x-when:
         state:
         - ab_testing
+      x-emits:
+      - marketing.mailing.winner_sent
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -60861,6 +60989,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: mfg.downtime_end
+      x-emits:
+      - mfg.downtime.ended
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -60922,6 +61052,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: mfg.downtime_start
+      x-emits:
+      - mfg.downtime.started
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -61317,6 +61449,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - mfg.production_order.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -61379,6 +61513,8 @@ paths:
         state:
         - confirmed
         - in_progress
+      x-emits:
+      - mfg.production_order.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -61650,6 +61786,8 @@ paths:
         state:
         - ready
         - in_progress
+      x-emits:
+      - mfg.work_order.output
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -66009,6 +66147,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - pos.sale.cancelled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -66073,6 +66213,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - pos.sale.paid
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -66261,6 +66403,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: pos.session_close
+      x-emits:
+      - pos.session.closed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -68729,6 +68873,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: project.milestone_reach
+      x-emits:
+      - project.milestone.reached
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -70492,6 +70638,8 @@ paths:
         state:
         - draft
         - sent
+      x-emits:
+      - purchasing.purchase_order.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -71656,6 +71804,8 @@ paths:
         - draft
         - sent
         - confirmed
+      x-emits:
+      - sales.sales_order.cancelled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -71715,6 +71865,8 @@ paths:
         state:
         - draft
         - sent
+      x-emits:
+      - sales.sales_order.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -74402,6 +74554,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - web.cart.checked_out
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -74726,6 +74880,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.contact_submit
+      x-emits:
+      - crm.lead.captured
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -74812,6 +74968,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.content_complete
+      x-emits:
+      - web.course.completed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -75226,6 +75384,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.page_publish
+      x-emits:
+      - web.page.published
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -75406,6 +75566,8 @@ paths:
       x-when:
         is_published:
         - 'true'
+      x-emits:
+      - web.page.unpublished
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -75828,6 +75990,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.survey_submit
+      x-emits:
+      - web.survey_response.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -82015,6 +82179,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAccountInput:
       type: object
       description: Writable fields of accounting.account.
@@ -82142,6 +82312,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAllocationRuleInput:
       type: object
       description: Writable fields of accounting.allocation_rule.
@@ -82239,6 +82415,10 @@ components:
           description: done -> cancelled (accounting.allocation_run_cancel).
           readOnly: true
           x-changed-by: action
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAllocationRunInput:
       type: object
       description: Writable fields of accounting.allocation_run.
@@ -82336,6 +82516,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticAccountInput:
       type: object
       description: Writable fields of accounting.analytic_account.
@@ -82428,6 +82612,10 @@ components:
           type: integer
           description: Colour index (0-11) for kanban cards and tags.
           default: 0
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticDimensionInput:
       type: object
       description: Writable fields of accounting.analytic_dimension.
@@ -82600,6 +82788,10 @@ components:
           format: int64
           x-references: accounting.allocation_run
           description: The allocation run that made this entry (category allocation). Id of a accounting.allocation_run row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticEntryInput:
       type: object
       description: Writable fields of accounting.analytic_entry.
@@ -82791,6 +82983,10 @@ components:
           description: Account code prefix.
         distribution:
           description: Distribution.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAnalyticRuleInput:
       type: object
       description: Writable fields of accounting.analytic_rule.
@@ -82999,6 +83195,12 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Customer invoice the asset was sold on (accounting.asset_sell). Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAssetCategory:
       type: object
       description: 'A class of fixed assets (IT equipment, vehicles, buildings ...): the accounts, the depreciation method
@@ -83119,6 +83321,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAssetCategoryInput:
       type: object
       description: Writable fields of accounting.asset_category.
@@ -83283,6 +83491,10 @@ components:
           - impairment
           description: 'depreciation: a scheduled charge; impairment: a write-down to a lower value (accounting.asset_revalue).'
           default: depreciation
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingAssetDepreciationInput:
       type: object
       description: Writable fields of accounting.asset_depreciation.
@@ -83445,6 +83657,12 @@ components:
         percent:
           type: number
           description: Percent.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBadDebtRuleInput:
       type: object
       description: Writable fields of accounting.bad_debt_rule.
@@ -83594,6 +83812,12 @@ components:
             never returned by the API.
           writeOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankFeedInput:
       type: object
       description: Writable fields of accounting.bank_feed.
@@ -83743,6 +83967,12 @@ components:
           format: date-time
           description: When the statement was confirmed (server set).
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankStatementInput:
       type: object
       description: Writable fields of accounting.bank_statement.
@@ -83947,6 +84177,10 @@ components:
           description: 'Structured payment reference found on the transaction: a Belgian structured communication (OGM/VCS)
             as its 12 digits, or an ISO 11649 creditor reference (RF...) compact and upper-case. Both are checked (mod 97)
             before they are stored.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankStatementLineInput:
       type: object
       description: Writable fields of accounting.bank_statement_line.
@@ -84091,6 +84325,10 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBankStatementLinkInput:
       type: object
       description: Writable fields of accounting.bank_statement_link.
@@ -84166,6 +84404,12 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBookClosing:
       type: object
       description: 'The closing of a fiscal year in an adjustment book (accounting.book_close_year): the entry moving the
@@ -84219,6 +84463,10 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBookClosingInput:
       type: object
       description: Writable fields of accounting.book_closing.
@@ -84364,6 +84612,12 @@ components:
           format: int64
           x-references: accounting.budget
           description: The budget this version was copied from. Id of a accounting.budget row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBudgetInput:
       type: object
       description: Writable fields of accounting.budget.
@@ -84488,6 +84742,10 @@ components:
           type: number
           description: Amount.
           default: 0
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingBudgetLineInput:
       type: object
       description: Writable fields of accounting.budget_line.
@@ -84626,6 +84884,10 @@ components:
           description: 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit
             it, at the order price. Empty: the company setting, else receipts are booked against the stock variation account.
             Id of a accounting.account row.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingCategoryAccountInput:
       type: object
       description: Writable fields of accounting.category_account.
@@ -84813,6 +85075,12 @@ components:
           description: 'How the amount is spread over the months: days (each month in proportion to its days inside the period)
             or months (an equal amount for every month the period touches).'
           default: days
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDeferralInput:
       type: object
       description: Writable fields of accounting.deferral.
@@ -84948,6 +85216,10 @@ components:
           x-references: accounting.journal_entry
           description: Posted recognition entry; NULL = not posted yet (server set). Id of a accounting.journal_entry row.
           readOnly: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDeferralLineInput:
       type: object
       description: Writable fields of accounting.deferral_line.
@@ -85072,6 +85344,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDunningEntry:
       type: object
       description: 'History: one customer invoice reaching one dunning level, with the letter (message) and fee it produced.
@@ -85160,6 +85438,10 @@ components:
           format: int64
           x-references: comms.message
           description: The letter posted on the party (comms.message). Id of a comms.message row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDunningEntryInput:
       type: object
       description: Writable fields of accounting.dunning_entry.
@@ -85326,6 +85608,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingDunningLevelInput:
       type: object
       description: Writable fields of accounting.dunning_level.
@@ -85493,6 +85781,10 @@ components:
           - 'null'
           format: date-time
           description: When it was sent.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingEdiDocumentInput:
       type: object
       description: Writable fields of accounting.edi_document.
@@ -85640,6 +85932,10 @@ components:
           - string
           - 'null'
           description: 'Exemption reason text printed on the invoice (BT-120); default: the tax''s legal notes.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingEinvoiceTaxCategoryInput:
       type: object
       description: Writable fields of accounting.einvoice_tax_category.
@@ -85791,6 +86087,12 @@ components:
           description: Who closed the year (server set). Id of a core.app_user row.
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingFiscalYearInput:
       type: object
       description: Writable fields of accounting.fiscal_year.
@@ -86087,6 +86389,10 @@ components:
           description: How many entries the journal's hash chain holds (the integrity_seq of the last one).
           readOnly: true
           x-changed-by: action
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingJournalEntry:
       type: object
       description: 'Journal entry. type entry = free accounting entry; customer_invoice, customer_credit_note, customer_receipt
@@ -86428,6 +86734,12 @@ components:
             a bill changed afterwards needs approving again.'
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingJournalEntryInput:
       type: object
       description: Writable fields of accounting.journal_entry.
@@ -86914,6 +87226,10 @@ components:
           format: int64
           x-references: purchasing.purchase_order_line
           description: Purchase order line billed by this bill line. Id of a purchasing.purchase_order_line row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingJournalLineInput:
       type: object
       description: Writable fields of accounting.journal_line.
@@ -87198,6 +87514,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingLeaseInput:
       type: object
       description: Writable fields of accounting.lease.
@@ -87349,6 +87671,10 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingLeaseLineInput:
       type: object
       description: Writable fields of accounting.lease_line.
@@ -87457,6 +87783,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingMatchingRuleInput:
       type: object
       description: Writable fields of accounting.matching_rule.
@@ -87556,6 +87886,10 @@ components:
           - string
           - 'null'
           description: Attribution source (core.lookup code, scope marketing.source).
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingOssRateInput:
       type: object
       description: Writable fields of accounting.oss_rate.
@@ -87743,6 +88077,10 @@ components:
           description: 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld
             by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of a
             accounting.tax row.'
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPartyTermsInput:
       type: object
       description: Writable fields of accounting.party_terms.
@@ -87979,6 +88317,12 @@ components:
           format: int64
           x-references: accounting.payment_transaction
           description: Id of a accounting.payment_transaction row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentBatch:
       type: object
       description: 'A SEPA payment file: outgoing vendor payments (credit_transfer, pain.001) or collections under mandates
@@ -88092,6 +88436,12 @@ components:
           format: date-time
           description: When the file was last exported (server set).
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentBatchInput:
       type: object
       description: Writable fields of accounting.payment_batch.
@@ -88216,6 +88566,10 @@ components:
           - string
           - 'null'
           description: Unstructured remittance information, at most 140 characters (RmtInf/Ustrd).
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentBatchLineInput:
       type: object
       description: Writable fields of accounting.payment_batch_line.
@@ -88445,6 +88799,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentMethodInput:
       type: object
       description: Writable fields of accounting.payment_method.
@@ -88587,6 +88945,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentProviderInput:
       type: object
       description: Writable fields of accounting.payment_provider.
@@ -88731,6 +89093,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTermInput:
       type: object
       description: Writable fields of accounting.payment_term.
@@ -88834,6 +89200,10 @@ components:
           type: boolean
           description: End of month.
           default: false
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTermLineInput:
       type: object
       description: Writable fields of accounting.payment_term_line.
@@ -88932,6 +89302,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTokenInput:
       type: object
       description: Writable fields of accounting.payment_token.
@@ -89098,6 +89472,10 @@ components:
           description: Id of a accounting.payment_transaction row.
         provider_data:
           description: Provider data.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingPaymentTransactionInput:
       type: object
       description: Writable fields of accounting.payment_transaction.
@@ -89265,6 +89643,12 @@ components:
           description: Net pay.
         analytic_distribution:
           description: Analytic distribution.
+      x-flags:
+      - private
+      x-access:
+        domain: accounting
+        read: write
+        write: write
     AccountingPayrollLineInput:
       type: object
       description: Writable fields of accounting.payroll_line.
@@ -89392,6 +89776,13 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      - private
+      x-access:
+        domain: accounting
+        read: write
+        write: write
     AccountingPayrollRunInput:
       type: object
       description: Writable fields of accounting.payroll_run.
@@ -89446,6 +89837,10 @@ components:
           format: int64
           x-references: accounting.tax
           description: Id of a accounting.tax row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingProductTaxInput:
       type: object
       description: Writable fields of accounting.product_tax.
@@ -89561,6 +89956,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingProvisionInput:
       type: object
       description: Writable fields of accounting.provision.
@@ -89686,6 +90087,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingProvisionMovementInput:
       type: object
       description: Writable fields of accounting.provision_movement.
@@ -89814,6 +90219,10 @@ components:
           - 'null'
           format: date
           description: Max date.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingRecurringEntry:
       type: object
       description: A schedule that copies a model journal entry, customer invoice or vendor bill (template_entry_id) every
@@ -89917,6 +90326,12 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: The latest copy. Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingRecurringEntryInput:
       type: object
       description: Writable fields of accounting.recurring_entry.
@@ -90065,6 +90480,10 @@ components:
           format: int64
           x-references: core.country
           description: Id of a core.country row.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingReportLineInput:
       type: object
       description: Writable fields of accounting.report_line.
@@ -90221,6 +90640,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingSepaMandateInput:
       type: object
       description: Writable fields of accounting.sepa_mandate.
@@ -90431,6 +90856,10 @@ components:
           description: 'A withholding tax: a negative rate kept back from the amount paid and owed to the tax authority (accounting.withholding_report),
             not VAT.'
           default: false
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxDistribution:
       type: object
       description: 'Where the tax amount is booked: share (factor_percent), account and tax-report tags, separately for invoices
@@ -90496,6 +90925,10 @@ components:
           items:
             type: string
           description: Tags.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxDistributionInput:
       type: object
       description: Writable fields of accounting.tax_distribution.
@@ -90755,6 +91188,10 @@ components:
           - string
           - 'null'
           description: Stable key of the tax regime within its localisation pack.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxRegimeInput:
       type: object
       description: Writable fields of accounting.tax_regime.
@@ -90881,6 +91318,10 @@ components:
           - 'null'
           format: int64
           description: Target id.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingTaxRegimeRuleInput:
       type: object
       description: Writable fields of accounting.tax_regime_rule.
@@ -91060,6 +91501,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatFilingInput:
       type: object
       description: Writable fields of accounting.vat_filing.
@@ -91154,6 +91601,12 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Id of a accounting.journal_entry row.
+      x-flags:
+      - audited
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatProrataInput:
       type: object
       description: Writable fields of accounting.vat_prorata.
@@ -91310,6 +91763,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatReturnBoxInput:
       type: object
       description: Writable fields of accounting.vat_return_box.
@@ -91461,6 +91918,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: accounting
+        read: read
+        write: write
     AccountingVatReturnCheckInput:
       type: object
       description: Writable fields of accounting.vat_return_check.
@@ -91562,6 +92023,10 @@ components:
           x-references: core.company
           description: 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogAttributeInput:
       type: object
       description: Writable fields of catalog.attribute.
@@ -91665,6 +92130,10 @@ components:
           type: number
           description: Default price extra.
           default: 0
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogAttributeValueInput:
       type: object
       description: Writable fields of catalog.attribute_value.
@@ -91784,6 +92253,10 @@ components:
           x-references: core.company
           description: 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogCategoryInput:
       type: object
       description: Writable fields of catalog.category.
@@ -91888,6 +92361,10 @@ components:
           x-references: core.company
           description: 'Company whose choice group it is (default: the request''s company); NULL = shared by every company,
             kept by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogComboInput:
       type: object
       description: Writable fields of catalog.combo.
@@ -91956,6 +92433,10 @@ components:
           type: number
           description: Extra price.
           default: 0
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogComboItemInput:
       type: object
       description: Writable fields of catalog.combo_item.
@@ -92051,6 +92532,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogPriceListInput:
       type: object
       description: Writable fields of catalog.price_list.
@@ -92228,6 +92713,10 @@ components:
           - number
           - 'null'
           description: Max margin.
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogPriceRuleInput:
       type: object
       description: Writable fields of catalog.price_rule.
@@ -92565,6 +93054,12 @@ components:
           description: Barcodes and SKUs of the product's active variants, so that searching a code finds the product (server
             maintained).
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogProductCombo:
       type: object
       description: Choice groups that make up a combo product.
@@ -92583,6 +93078,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogProductComboInput:
       type: object
       description: Writable fields of catalog.product_combo.
@@ -92933,6 +93432,10 @@ components:
             type: integer
             format: int64
           description: Excluded with.
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogProductOptionInput:
       type: object
       description: Writable fields of catalog.product_option.
@@ -93026,6 +93529,10 @@ components:
           type: boolean
           description: Can purchase.
           default: true
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogProductUnitInput:
       type: object
       description: Writable fields of catalog.product_unit.
@@ -93174,6 +93681,10 @@ components:
           x-references: core.company
           description: 'Company whose vendor price it is (default: the request''s company); NULL = shared by every company,
             kept by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogSupplierPriceInput:
       type: object
       description: Writable fields of catalog.supplier_price.
@@ -93334,6 +93845,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogVariantAttributeValue:
       type: object
       description: Attribute values that define a variant.
@@ -93348,6 +93863,10 @@ components:
           format: int64
           x-references: catalog.attribute_value
           description: Id of a catalog.attribute_value row.
+      x-access:
+        domain: catalog
+        read: read
+        write: write
     CatalogVariantAttributeValueInput:
       type: object
       description: Writable fields of catalog.variant_attribute_value.
@@ -93513,6 +94032,12 @@ components:
           x-references: core.company
           description: 'Company whose activity it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-flags:
+      - private
+      x-access:
+        domain: comms
+        read: write
+        write: write
     CommsActivityInput:
       type: object
       description: Writable fields of comms.activity.
@@ -93656,6 +94181,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsActivityTypeInput:
       type: object
       description: Writable fields of comms.activity_type.
@@ -93772,6 +94301,10 @@ components:
           - followers
           description: Accept from.
           default: everyone
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsAliasInput:
       type: object
       description: Writable fields of comms.alias.
@@ -93859,6 +94392,10 @@ components:
           - string
           - 'null'
           description: Reason.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsBlocklistInput:
       type: object
       description: Writable fields of comms.blocklist.
@@ -93940,6 +94477,10 @@ components:
           - string
           - 'null'
           description: Secret token giving link-based access to this row.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsCalendarAttendeeInput:
       type: object
       description: Writable fields of comms.calendar_attendee.
@@ -94109,6 +94650,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsCalendarEventInput:
       type: object
       description: Writable fields of comms.calendar_event.
@@ -94338,6 +94883,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsChannelInput:
       type: object
       description: Writable fields of comms.channel.
@@ -94502,6 +95051,10 @@ components:
           type: boolean
           description: Pinned.
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsChannelMemberInput:
       type: object
       description: Writable fields of comms.channel_member.
@@ -94609,6 +95162,10 @@ components:
           description: Answers.
         only_if_answers:
           description: Only if answers.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsChatbotStepInput:
       type: object
       description: Writable fields of comms.chatbot_step.
@@ -94759,6 +95316,12 @@ components:
           - number
           - 'null'
           description: Cost.
+      x-flags:
+      - private
+      x-access:
+        domain: comms
+        read: write
+        write: write
     CommsDeliveryInput:
       type: object
       description: Writable fields of comms.delivery.
@@ -94866,6 +95429,10 @@ components:
           items:
             type: string
           description: Topics.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsFollowerInput:
       type: object
       description: Writable fields of comms.follower.
@@ -94992,6 +95559,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsMailServerInput:
       type: object
       description: Writable fields of comms.mail_server.
@@ -95198,6 +95769,10 @@ components:
           description: When it is planned to happen.
         poll:
           description: Poll.
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsMessageInput:
       type: object
       description: Writable fields of comms.message.
@@ -95381,6 +95956,10 @@ components:
           type: boolean
           description: Visible on the website.
           default: true
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsRatingInput:
       type: object
       description: Writable fields of comms.rating.
@@ -95533,6 +96112,10 @@ components:
           x-references: core.company
           description: 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: comms
+        read: read
+        write: write
     CommsTemplateInput:
       type: object
       description: Writable fields of comms.template.
@@ -95713,6 +96296,12 @@ components:
             records them in core.audit_log.principal_id. Id of a core.app_user row.'
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAppUserInput:
       type: object
       description: Writable fields of core.app_user.
@@ -95903,6 +96492,10 @@ components:
           x-references: core.company
           description: 'Company whose file it is (default: the request''s company); NULL = shared by every company, kept by
             platform administrators. Id of a core.company row.'
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreAttachmentInput:
       type: object
       description: Writable fields of core.attachment.
@@ -96025,6 +96618,10 @@ components:
           type: integer
           description: Order of the slots on a record's page.
           default: 10
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAttachmentSlotInput:
       type: object
       description: Writable fields of core.attachment_slot.
@@ -96134,6 +96731,12 @@ components:
           format: int64
           description: 'When user_id is an agent, the person who answered for it at the time (core.app_user.principal_id):
             the agent drafted, this person is accountable.'
+      x-flags:
+      - append-only
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAutomation:
       type: object
       description: 'Rule "when an event matching topic_pattern occurs (and condition holds on the payload), run action". Superseded:
@@ -96195,6 +96798,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreAutomationInput:
       type: object
       description: Writable fields of core.automation.
@@ -96276,6 +96883,10 @@ components:
           format: int64
           x-references: core.country
           description: Id of a core.country row.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreBankInput:
       type: object
       description: Writable fields of core.bank.
@@ -96378,6 +96989,10 @@ components:
           - string
           - 'null'
           description: Serial number.
+      x-access:
+        domain: core
+        read: admin
+        write: admin
     CoreCertificateInput:
       type: object
       description: Writable fields of core.certificate.
@@ -96559,6 +97174,12 @@ components:
           - 'null'
           description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
             against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCompanyInput:
       type: object
       description: Writable fields of core.company.
@@ -96728,6 +97349,10 @@ components:
           items:
             type: string
           description: Country group codes (EU, SEPA, ...), used by tax regimes and price lists.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCountryInput:
       type: object
       description: Writable fields of core.country.
@@ -96848,6 +97473,12 @@ components:
           - 'null'
           format: date-time
           description: Last used timestamp.
+      x-flags:
+      - private
+      x-access:
+        domain: core
+        read: write
+        write: admin
     CoreCredentialInput:
       type: object
       description: Writable fields of core.credential.
@@ -96959,6 +97590,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCurrencyInput:
       type: object
       description: Writable fields of core.currency.
@@ -97045,6 +97680,10 @@ components:
         rate:
           type: number
           description: Rate.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreCurrencyRateInput:
       type: object
       description: Writable fields of core.currency_rate.
@@ -97149,6 +97788,10 @@ components:
           - string
           - 'null'
           description: Help.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreCustomFieldInput:
       type: object
       description: Writable fields of core.custom_field.
@@ -97265,6 +97908,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreDeviceInput:
       type: object
       description: Writable fields of core.device.
@@ -97354,6 +98001,10 @@ components:
           - string
           - 'null'
           description: 'Why it happened: the API action, direct write, job or virtual team step of the request (see core.audit_log.cause).'
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreFieldPermission:
       type: object
       description: Restricts one column of one entity for a role (can_read / can_update false). A user is restricted only
@@ -97379,6 +98030,10 @@ components:
           type: boolean
           description: Can update.
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreFieldPermissionInput:
       type: object
       description: Writable fields of core.field_permission.
@@ -97481,6 +98136,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreJobInput:
       type: object
       description: Writable fields of core.job.
@@ -97593,6 +98252,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreLanguageInput:
       type: object
       description: Writable fields of core.language.
@@ -97705,6 +98368,12 @@ components:
           description: Server computed at insert from core.llm_price (tokens x price per million), in that price's currency.
             NULL when the price or the token counts are unknown; later price changes do not rewrite it.
           readOnly: true
+      x-flags:
+      - append-only
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreLlmPrice:
       type: object
       description: Published price of a language model, per million input and output tokens, as charged by the provider the
@@ -97781,6 +98450,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreLlmPriceInput:
       type: object
       description: Writable fields of core.llm_price.
@@ -97880,6 +98555,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreLookupInput:
       type: object
       description: Writable fields of core.lookup.
@@ -97955,6 +98634,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreNotificationRuleInput:
       type: object
       description: Writable fields of core.notification_rule.
@@ -98228,6 +98911,12 @@ components:
           description: 'Server set by core.party_vat_verify: address registered for the VAT number, as returned by VIES (when
             the member state discloses it).'
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CorePartyBankAccount:
       type: object
       description: Bank account (IBAN or local number) of a party or of the company itself.
@@ -98309,6 +98998,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CorePartyBankAccountInput:
       type: object
       description: Writable fields of core.party_bank_account.
@@ -98579,6 +99274,10 @@ components:
         name:
           type: string
           description: Display name / title.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRegionInput:
       type: object
       description: Writable fields of core.region.
@@ -98663,6 +99362,10 @@ components:
           format: int64
           x-references: core.company
           description: Id of a core.company row.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreReportTemplateInput:
       type: object
       description: Writable fields of core.report_template.
@@ -98776,6 +99479,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreResourceInput:
       type: object
       description: Writable fields of core.resource.
@@ -98860,6 +99567,10 @@ components:
           - string
           - 'null'
           description: Parent col.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRole:
       type: object
       description: Named bundle of permissions, e.g. sales_user, accountant, inventory_manager.
@@ -98908,6 +99619,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRoleGrant:
       type: object
       description: 'What a role may do in one domain (= schema name, or * for all) at one level (read < write < admin) and
@@ -98937,6 +99652,10 @@ components:
           - party
           description: Scope.
           default: all
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreRoleGrantInput:
       type: object
       description: Writable fields of core.role_grant.
@@ -99038,6 +99757,12 @@ components:
           type: boolean
           description: True when default.
           default: false
+      x-flags:
+      - private
+      x-access:
+        domain: core
+        read: write
+        write: write
     CoreSavedFilterInput:
       type: object
       description: Writable fields of core.saved_filter.
@@ -99088,6 +99813,10 @@ components:
           type: integer
           description: Position.
           default: 10
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreSearchFieldInput:
       type: object
       description: Writable fields of core.search_field.
@@ -99183,6 +99912,10 @@ components:
           format: int64
           description: Next number.
           default: 1
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreSequenceInput:
       type: object
       description: Writable fields of core.sequence.
@@ -99266,6 +99999,10 @@ components:
           description: Key.
         value:
           description: Value.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreSettingDefinition:
       type: object
       description: Catalogue of the keys understood in core.company.settings (level company) and core.setting (level global),
@@ -99287,6 +100024,10 @@ components:
         description:
           type: string
           description: Free-text description.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreSettingInput:
       type: object
       description: Writable fields of core.setting.
@@ -99374,6 +100115,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreStageInput:
       type: object
       description: Writable fields of core.stage.
@@ -99480,6 +100225,10 @@ components:
           x-references: core.company
           description: 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTagInput:
       type: object
       description: Writable fields of core.tag.
@@ -99527,6 +100276,10 @@ components:
           type: integer
           format: int64
           description: Id of the row this is attached to.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTaggingInput:
       type: object
       description: Writable fields of core.tagging.
@@ -99629,6 +100382,10 @@ components:
               - string
               - 'null'
               format: date-time
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTimeOffInput:
       type: object
       description: Writable fields of core.time_off.
@@ -99704,6 +100461,10 @@ components:
         value:
           type: string
           description: Value.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreTranslationInput:
       type: object
       description: Writable fields of core.translation.
@@ -99784,6 +100545,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreUnitInput:
       type: object
       description: Writable fields of core.unit.
@@ -99826,6 +100591,10 @@ components:
           format: int64
           x-references: core.company
           description: Id of a core.company row.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreUserCompanyInput:
       type: object
       description: Writable fields of core.user_company.
@@ -99854,6 +100623,10 @@ components:
           format: int64
           x-references: core.role
           description: Id of a core.role row.
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreUserRoleInput:
       type: object
       description: Writable fields of core.user_role.
@@ -99946,6 +100719,10 @@ components:
           x-references: core.company
           description: 'The company whose events it receives. Set to the request''s company when left empty: only the schema
             owner registers a webhook for every company. Id of a core.company row.'
+      x-access:
+        domain: core
+        read: admin
+        write: admin
     CoreWebhookDelivery:
       type: object
       description: One event to send to one webhook, with its attempts. pending (waiting for its next attempt) -> delivering
@@ -100040,6 +100817,10 @@ components:
         history:
           description: 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).'
           readOnly: true
+      x-access:
+        domain: core
+        read: admin
+        write: admin
     CoreWebhookInput:
       type: object
       description: Writable fields of core.webhook.
@@ -100149,6 +100930,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkCalendarInput:
       type: object
       description: Writable fields of core.work_calendar.
@@ -100244,6 +101029,10 @@ components:
           - 1
           - null
           description: Week parity.
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkCalendarSlotInput:
       type: object
       description: Writable fields of core.work_calendar_slot.
@@ -100379,6 +101168,12 @@ components:
           format: date-time
           description: When the definition was archived (server set). NULL = live.
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkflowInput:
       type: object
       description: Writable fields of core.workflow.
@@ -100540,6 +101335,12 @@ components:
           - string
           - 'null'
           description: Reason given when the run was cancelled or rejected.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreWorkflowStep:
       type: object
       description: One step of a workflow, in `sequence` order. manual = a person does something and marks it done; action
@@ -100708,6 +101509,12 @@ components:
             type: string
           description: Record columns whose values are copied into the task when it is created, so an assignee without access
             to the record still sees them.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
     CoreWorkflowStepInput:
       type: object
       description: Writable fields of core.workflow_step.
@@ -100966,6 +101773,12 @@ components:
           - string
           - 'null'
           description: Error message and hint of the failure.
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: admin
     CoreWorkflowTask:
       type: object
       description: 'Workflow tasks: each step run joined to its current activity, step, run and workflow — what "My work"
@@ -101424,6 +102237,12 @@ components:
           format: int64
           x-references: web.visitor
           description: The website visitor who wrote it; their page views show what they read first. Id of a web.visitor row.
+      x-flags:
+      - audited
+      x-access:
+        domain: crm
+        read: read
+        write: write
     CrmLeadInput:
       type: object
       description: Writable fields of crm.lead.
@@ -101876,6 +102695,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: crm
+        read: read
+        write: write
     CrmTeamInput:
       type: object
       description: Writable fields of crm.team.
@@ -101984,6 +102807,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: crm
+        read: read
+        write: write
     CrmTeamMemberInput:
       type: object
       description: Writable fields of crm.team_member.
@@ -102077,6 +102904,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrAccrualPlanInput:
       type: object
       description: Writable fields of hr.accrual_plan.
@@ -102293,6 +103124,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrApplicantInput:
       type: object
       description: Writable fields of hr.applicant.
@@ -102533,6 +103370,12 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrAttendanceInput:
       type: object
       description: Writable fields of hr.attendance.
@@ -102704,6 +103547,12 @@ components:
           - cancelled
           description: Life-cycle state.
           default: draft
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrContractInput:
       type: object
       description: Writable fields of hr.contract.
@@ -102861,6 +103710,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrDepartmentInput:
       type: object
       description: Writable fields of hr.department.
@@ -103096,6 +103949,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrEmployeeInput:
       type: object
       description: Writable fields of hr.employee.
@@ -103360,6 +104219,10 @@ components:
           description: Km home work.
         extra:
           description: Extra.
+      x-access:
+        domain: hr
+        read: admin
+        write: admin
     HrEmployeePrivateInput:
       type: object
       description: Writable fields of hr.employee_private.
@@ -103604,6 +104467,13 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - audited
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrExpenseInput:
       type: object
       description: Writable fields of hr.expense.
@@ -103788,6 +104658,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrJobInput:
       type: object
       description: Writable fields of hr.job.
@@ -103977,6 +104851,12 @@ components:
           format: int64
           x-references: core.time_off
           description: Id of a core.time_off row.
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLeaveAllocation:
       type: object
       description: 'Entitlement: days of a leave type granted to an employee for a period. An HR officer''s allocation for
@@ -104077,6 +104957,12 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLeaveAllocationInput:
       type: object
       description: Writable fields of hr.leave_allocation.
@@ -104323,6 +105209,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrLeaveTypeInput:
       type: object
       description: Writable fields of hr.leave_type.
@@ -104489,6 +105379,12 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLunchOrderInput:
       type: object
       description: Writable fields of hr.lunch_order.
@@ -104602,6 +105498,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrLunchProductInput:
       type: object
       description: Writable fields of hr.lunch_product.
@@ -104718,6 +105618,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrLunchSupplierInput:
       type: object
       description: Writable fields of hr.lunch_supplier.
@@ -104825,6 +105729,12 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrLunchTopupInput:
       type: object
       description: Writable fields of hr.lunch_topup.
@@ -104981,6 +105891,12 @@ components:
           x-references: core.company
           description: Company of the employee or applicant (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrPersonSkillInput:
       type: object
       description: Writable fields of hr.person_skill.
@@ -105112,6 +106028,12 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-flags:
+      - private
+      x-access:
+        domain: hr
+        read: write
+        write: write
     HrResumeLineInput:
       type: object
       description: Writable fields of hr.resume_line.
@@ -105209,6 +106131,10 @@ components:
         name:
           type: string
           description: Display name / title.
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrSkillInput:
       type: object
       description: Writable fields of hr.skill.
@@ -105269,6 +106195,10 @@ components:
           type: boolean
           description: True when certification.
           default: false
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrSkillTypeInput:
       type: object
       description: Writable fields of hr.skill_type.
@@ -105437,6 +106367,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrVehicleInput:
       type: object
       description: Writable fields of hr.vehicle.
@@ -105695,6 +106629,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: hr
+        read: read
+        write: write
     HrVehicleLogInput:
       type: object
       description: Writable fields of hr.vehicle_log.
@@ -105872,6 +106810,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryBarcodeRuleInput:
       type: object
       description: Writable fields of inventory.barcode_rule.
@@ -106006,6 +106948,10 @@ components:
           - string
           - 'null'
           description: Dock.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryBatchInput:
       type: object
       description: Writable fields of inventory.batch.
@@ -106191,6 +107137,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryCarrierInput:
       type: object
       description: Writable fields of inventory.carrier.
@@ -106358,6 +107308,10 @@ components:
           - quantity
           description: Factor variable.
           default: weight
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryCarrierRateInput:
       type: object
       description: Writable fields of inventory.carrier_rate.
@@ -106484,6 +107438,10 @@ components:
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
             of a accounting.journal_entry row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLandedCostInput:
       type: object
       description: Writable fields of inventory.landed_cost.
@@ -106599,6 +107557,10 @@ components:
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
             moves into stock (perpetual valuation). Id of a accounting.account row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLandedCostLineInput:
       type: object
       description: Writable fields of inventory.landed_cost_line.
@@ -106764,6 +107726,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLocationInput:
       type: object
       description: Writable fields of inventory.location.
@@ -106926,6 +107892,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLotInput:
       type: object
       description: Writable fields of inventory.lot.
@@ -107202,6 +108172,10 @@ components:
           - recycle
           - null
           description: Repair part action.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryMovementHistory:
       type: object
       description: Completed stock movements, one row per lot/package detail — traceability upstream and downstream.
@@ -107616,6 +108590,10 @@ components:
           - 'null'
           format: date-time
           description: When it was completed.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryMovementLineInput:
       type: object
       description: Writable fields of inventory.movement_line.
@@ -107707,6 +108685,10 @@ components:
           format: int64
           x-references: inventory.movement
           description: Id of a inventory.movement row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryMovementLinkInput:
       type: object
       description: Writable fields of inventory.movement_link.
@@ -107800,6 +108782,10 @@ components:
           - string
           - 'null'
           description: Tracking ref.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryPackageInput:
       type: object
       description: Writable fields of inventory.package.
@@ -107923,6 +108909,10 @@ components:
           - string
           - 'null'
           description: Carrier code.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryPackageTypeInput:
       type: object
       description: Writable fields of inventory.package_type.
@@ -107981,6 +108971,10 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Id of a inventory.supply_route row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryProductSupplyRouteInput:
       type: object
       description: Writable fields of inventory.product_supply_route.
@@ -108079,6 +109073,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryPutawayRuleInput:
       type: object
       description: Writable fields of inventory.putaway_rule.
@@ -108233,6 +109231,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryReorderRuleInput:
       type: object
       description: Writable fields of inventory.reorder_rule.
@@ -108408,6 +109410,10 @@ components:
           format: int64
           x-references: core.app_user
           description: Id of a core.app_user row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryStockOnHand:
       type: object
       description: On-hand stock per variant, location, lot and package with its value at current cost.
@@ -108672,6 +109678,10 @@ components:
           default: mixed
         capacities:
           description: Capacities.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryStorageCategoryInput:
       type: object
       description: Writable fields of inventory.storage_category.
@@ -108758,6 +109768,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventorySupplyRouteInput:
       type: object
       description: Writable fields of inventory.supply_route.
@@ -108900,6 +109914,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventorySupplyRuleInput:
       type: object
       description: Writable fields of inventory.supply_rule.
@@ -109168,6 +110186,12 @@ components:
           format: date
           description: 'Date the stock value of this transfer is booked at (perpetual valuation). Empty: the day it is validated.
             A date in a locked period is booked on the first open day.'
+      x-flags:
+      - audited
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryTransferInput:
       type: object
       description: Writable fields of inventory.transfer.
@@ -109428,6 +110452,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryTransferTypeInput:
       type: object
       description: Writable fields of inventory.transfer_type.
@@ -109627,6 +110655,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryValuationLayerInput:
       type: object
       description: Writable fields of inventory.valuation_layer.
@@ -109822,6 +110854,10 @@ components:
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
             else misc_journal_id. Id of a accounting.journal row.'
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryWarehouseInput:
       type: object
       description: Writable fields of inventory.warehouse.
@@ -109921,6 +110957,10 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Id of a inventory.supply_route row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryWarehouseSupplyRouteInput:
       type: object
       description: Writable fields of inventory.warehouse_supply_route.
@@ -110019,6 +111059,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingCampaignInput:
       type: object
       description: Writable fields of marketing.campaign.
@@ -110205,6 +111249,10 @@ components:
           x-references: core.company
           description: 'Company whose audience the contact is (marketing.subscribe: the list''s company). Id of a core.company
             row.'
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingContactInput:
       type: object
       description: Writable fields of marketing.contact.
@@ -110405,6 +111453,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingEventBooth:
       type: object
       description: Exhibition booth of an event that can be rented.
@@ -110488,6 +111540,10 @@ components:
           - rented
           description: Life-cycle state.
           default: available
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingEventBoothInput:
       type: object
       description: Writable fields of marketing.event_booth.
@@ -110783,6 +111839,10 @@ components:
           format: int64
           x-references: web.visitor
           description: Id of a web.visitor row.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingEventRegistrationInput:
       type: object
       description: Writable fields of marketing.event_registration.
@@ -110886,6 +111946,10 @@ components:
           type: string
           format: date-time
           description: When it was sent.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingEventReminderSentInput:
       type: object
       description: Writable fields of marketing.event_reminder_sent.
@@ -110969,6 +112033,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingEventSponsorInput:
       type: object
       description: Writable fields of marketing.event_sponsor.
@@ -111167,6 +112235,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingEventTicketInput:
       type: object
       description: Writable fields of marketing.event_ticket.
@@ -111326,6 +112398,10 @@ components:
           description: Video url.
         quiz:
           description: Quiz.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingEventTrackInput:
       type: object
       description: Writable fields of marketing.event_track.
@@ -111478,6 +112554,10 @@ components:
           - string
           - 'null'
           description: Label.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingLinkClick:
       type: object
       description: One click on a tracked link.
@@ -111515,6 +112595,10 @@ components:
           format: int64
           x-references: core.country
           description: Id of a core.country row.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingLinkInput:
       type: object
       description: Writable fields of marketing.link.
@@ -111712,6 +112796,10 @@ components:
           format: int64
           x-references: comms.mail_server
           description: Id of a comms.mail_server row.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingMailingDelivery:
       type: object
       description: 'Per-recipient outcome of a mailing: sent, opened, clicked, replied, bounced. variant marks which subject
@@ -111830,6 +112918,10 @@ components:
           - b
           - null
           description: Variant.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingMailingDeliveryInput:
       type: object
       description: Writable fields of marketing.mailing_delivery.
@@ -112079,6 +113171,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingMailingListInput:
       type: object
       description: Writable fields of marketing.mailing_list.
@@ -112294,6 +113390,10 @@ components:
           - string
           - 'null'
           description: Opt out reason.
+      x-access:
+        domain: marketing
+        read: read
+        write: write
     MarketingSubscriptionInput:
       type: object
       description: Writable fields of marketing.subscription.
@@ -112434,6 +113534,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomByproduct:
       type: object
       description: Secondary output of a BoM and the share of production cost it absorbs.
@@ -112494,6 +113598,10 @@ components:
           type: number
           description: Cost share percent.
           default: 0
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomByproductInput:
       type: object
       description: Writable fields of mfg.bom_byproduct.
@@ -112685,6 +113793,10 @@ components:
           - number
           - 'null'
           description: Cost share.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomLineInput:
       type: object
       description: Writable fields of mfg.bom_line.
@@ -112811,6 +113923,10 @@ components:
             format: int64
           x-references: mfg.bom_operation
           description: Operations that must finish before this one starts.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgBomOperationInput:
       type: object
       description: Writable fields of mfg.bom_operation.
@@ -112927,6 +114043,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgDowntimeReasonInput:
       type: object
       description: Writable fields of mfg.downtime_reason.
@@ -113108,6 +114228,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgEquipmentInput:
       type: object
       description: Writable fields of mfg.equipment.
@@ -113537,6 +114661,10 @@ components:
           x-references: mfg.time_log
           description: The downtime this request was raised from (mfg.maintenance_request_from_downtime), when a breakdown
             started it. Id of a mfg.time_log row.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgMaintenanceRequestInput:
       type: object
       description: Writable fields of mfg.maintenance_request.
@@ -113837,6 +114965,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgOutputLogInput:
       type: object
       description: Writable fields of mfg.output_log.
@@ -113970,6 +115102,12 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-flags:
+      - audited
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgPlantInput:
       type: object
       description: Writable fields of mfg.plant.
@@ -114087,6 +115225,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgProductionLineInput:
       type: object
       description: Writable fields of mfg.production_line.
@@ -114335,6 +115477,12 @@ components:
           format: date
           description: 'Date the stock value of the consumption and the output is booked at (perpetual valuation). Empty:
             the day the order is completed. A date in a locked period is booked on the first open day.'
+      x-flags:
+      - audited
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgProductionOrderInput:
       type: object
       description: Writable fields of mfg.production_order.
@@ -114620,6 +115768,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgRepairOrderInput:
       type: object
       description: Writable fields of mfg.repair_order.
@@ -114773,6 +115925,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgShiftInput:
       type: object
       description: Writable fields of mfg.shift.
@@ -114921,6 +116077,10 @@ components:
           format: int64
           x-references: mfg.equipment
           description: 'For a breakdown: the piece of equipment that failed. Id of a mfg.equipment row.'
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgTimeLogInput:
       type: object
       description: Writable fields of mfg.time_log.
@@ -115106,6 +116266,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgWorkCenterInput:
       type: object
       description: Writable fields of mfg.work_center.
@@ -115354,6 +116518,10 @@ components:
           type: number
           description: Units rejected at this operation, reported through mfg.work_order_output (server computed).
           readOnly: true
+      x-access:
+        domain: mfg
+        read: read
+        write: write
     MfgWorkOrderInput:
       type: object
       description: Writable fields of mfg.work_order.
@@ -115485,6 +116653,10 @@ components:
               type:
               - number
               - 'null'
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosCategoryInput:
       type: object
       description: Writable fields of pos.category.
@@ -115585,6 +116757,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosDiningTableInput:
       type: object
       description: Writable fields of pos.dining_table.
@@ -115670,6 +116846,10 @@ components:
           - string
           - 'null'
           description: Background.
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosFloorInput:
       type: object
       description: Writable fields of pos.floor.
@@ -115760,6 +116940,10 @@ components:
           description: Transaction ref.
         card_info:
           description: Card info.
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosPaymentInput:
       type: object
       description: Writable fields of pos.payment.
@@ -115876,6 +117060,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosPaymentMethodInput:
       type: object
       description: Writable fields of pos.payment_method.
@@ -116050,6 +117238,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosRegisterInput:
       type: object
       description: Writable fields of pos.register.
@@ -116338,6 +117530,10 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Id of a inventory.transfer row.
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosSaleAnalysis:
       type: object
       description: POS ticket lines flattened for sales analysis.
@@ -116740,6 +117936,10 @@ components:
           x-label: Reward line
           description: The line was added by a loyalty or promotion reward.
           default: false
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosSaleLineInput:
       type: object
       description: Writable fields of pos.sale_line.
@@ -116941,6 +118141,10 @@ components:
           description: The entry that posted the session (pos.session_close). Id of a accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosSessionInput:
       type: object
       description: Writable fields of pos.session.
@@ -117056,6 +118260,10 @@ components:
           - number
           - 'null'
           description: Billing percent.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectMilestoneInput:
       type: object
       description: Writable fields of project.milestone.
@@ -117324,6 +118532,12 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectProjectInput:
       type: object
       description: Writable fields of project.project.
@@ -117536,6 +118750,10 @@ components:
           type: string
           format: date
           description: Date of the record.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectStatusUpdateInput:
       type: object
       description: Writable fields of project.status_update.
@@ -117768,6 +118986,12 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-flags:
+      - audited
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectTaskAnalysis:
       type: object
       description: Tasks with progress, lead times, overdue flag and customer rating.
@@ -117935,6 +119159,10 @@ components:
           format: int64
           x-references: core.app_user
           description: Id of a core.app_user row.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectTaskAssigneeInput:
       type: object
       description: Writable fields of project.task_assignee.
@@ -117963,6 +119191,10 @@ components:
           format: int64
           x-references: project.task
           description: Id of a project.task row.
+      x-access:
+        domain: project
+        read: read
+        write: write
     ProjectTaskDependencyInput:
       type: object
       description: Writable fields of project.task_dependency.
@@ -118310,6 +119542,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: purchasing
+        read: read
+        write: write
     PurchasingAgreementInput:
       type: object
       description: Writable fields of purchasing.agreement.
@@ -118717,6 +119953,12 @@ components:
           description: When the order was confirmed (purchasing.order_confirm).
           readOnly: true
           x-changed-by: action
+      x-flags:
+      - audited
+      x-access:
+        domain: purchasing
+        read: read
+        write: write
     PurchasingPurchaseOrderInput:
       type: object
       description: Writable fields of purchasing.purchase_order.
@@ -118959,6 +120201,10 @@ components:
           - string
           - 'null'
           description: Replenishment group that triggered this line (to-order supply), if any.
+      x-access:
+        domain: purchasing
+        read: read
+        write: write
     PurchasingPurchaseOrderLineInput:
       type: object
       description: Writable fields of purchasing.purchase_order_line.
@@ -119111,6 +120357,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyCardInput:
       type: object
       description: Writable fields of sales.loyalty_card.
@@ -119212,6 +120462,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyHistoryInput:
       type: object
       description: Writable fields of sales.loyalty_history.
@@ -119365,6 +120619,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyProgramInput:
       type: object
       description: Writable fields of sales.loyalty_program.
@@ -119561,6 +120819,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyRewardInput:
       type: object
       description: Writable fields of sales.loyalty_reward.
@@ -119721,6 +120983,10 @@ components:
           type: number
           description: Points.
           default: 1
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyRuleInput:
       type: object
       description: Writable fields of sales.loyalty_rule.
@@ -120012,6 +121278,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesQuoteTemplateInput:
       type: object
       description: Writable fields of sales.quote_template.
@@ -120346,6 +121616,12 @@ components:
           - 'null'
           format: date-time
           description: Cart reminder sent timestamp.
+      x-flags:
+      - audited
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesSalesOrderInput:
       type: object
       description: Writable fields of sales.sales_order.
@@ -120741,6 +122017,10 @@ components:
           format: int64
           x-references: marketing.event_booth
           description: Id of a marketing.event_booth row.
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesSalesOrderLineInput:
       type: object
       description: Writable fields of sales.sales_order_line.
@@ -120946,6 +122226,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBadgeAward:
       type: object
       description: A badge given to a user.
@@ -121005,6 +122289,10 @@ components:
           - string
           - 'null'
           description: Comment.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBadgeAwardInput:
       type: object
       description: Writable fields of web.badge_award.
@@ -121130,6 +122418,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBlogInput:
       type: object
       description: Writable fields of web.blog.
@@ -121239,6 +122531,10 @@ components:
           type: integer
           description: Views.
           default: 0
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBlogPostInput:
       type: object
       description: Writable fields of web.blog_post.
@@ -121387,6 +122683,10 @@ components:
           format: int64
           x-references: core.app_user
           description: Id of a core.app_user row.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebChallengeInput:
       type: object
       description: Writable fields of web.challenge.
@@ -121484,6 +122784,10 @@ components:
           - 1
           - null
           description: Vote.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebContentProgressInput:
       type: object
       description: Writable fields of web.content_progress.
@@ -121618,6 +122922,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebCourseContent:
       type: object
       description: A lesson of a course. quiz = [{question, answers:[{text, correct, comment}]}]; quiz_karma = karma for passing
@@ -121723,6 +123031,10 @@ components:
           type: boolean
           description: Visible on the website.
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebCourseContentInput:
       type: object
       description: Writable fields of web.course_content.
@@ -121939,6 +123251,10 @@ components:
           format: int64
           x-references: sales.sales_order_line
           description: Id of a sales.sales_order_line row.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebEnrollmentInput:
       type: object
       description: Writable fields of web.enrollment.
@@ -122051,6 +123367,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebForumInput:
       type: object
       description: Writable fields of web.forum.
@@ -122184,6 +123504,10 @@ components:
           - string
           - 'null'
           description: Closed reason.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebForumPostInput:
       type: object
       description: Writable fields of web.forum_post.
@@ -122248,6 +123572,10 @@ components:
           - -1
           - 1
           description: Vote.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebForumVoteInput:
       type: object
       description: Writable fields of web.forum_vote.
@@ -122348,6 +123676,10 @@ components:
           - cancelled
           description: Life-cycle state.
           default: in_progress
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebGoalInput:
       type: object
       description: Writable fields of web.goal.
@@ -122435,6 +123767,10 @@ components:
           - 'null'
           format: int64
           description: Id of the row this is attached to.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebLivePage:
       type: object
       description: 'What the public site renders: only published pages, only their frozen content, only once their scheduled
@@ -122596,6 +123932,10 @@ components:
           - string
           - 'null'
           description: Mega content.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebMenuInput:
       type: object
       description: Writable fields of web.menu.
@@ -122778,6 +124118,10 @@ components:
           description: 'Company of the page''s site (server set): the page is seen within that company only. Id of a core.company
             row.'
           readOnly: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebPageInput:
       type: object
       description: Writable fields of web.page.
@@ -122918,6 +124262,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebPageVersionInput:
       type: object
       description: Writable fields of web.page_version.
@@ -122985,6 +124333,10 @@ components:
           - string
           - 'null'
           description: Referrer.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebRedirect:
       type: object
       description: URL rewrite / redirect rule.
@@ -123050,6 +124402,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebRedirectInput:
       type: object
       description: Writable fields of web.redirect.
@@ -123147,6 +124503,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebShopCategoryInput:
       type: object
       description: Writable fields of web.shop_category.
@@ -123193,6 +124553,10 @@ components:
           format: int64
           x-references: catalog.product
           description: Id of a catalog.product row.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebShopCategoryProductInput:
       type: object
       description: Writable fields of web.shop_category_product.
@@ -123378,6 +124742,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSiteInput:
       type: object
       description: Writable fields of web.site.
@@ -123561,6 +124929,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSurveyAnswer:
       type: object
       description: Completed survey answers unpivoted to one row per response and question, for analysis.
@@ -123789,6 +125161,10 @@ components:
           default: 0
         show_if:
           description: Show if.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSurveyQuestionInput:
       type: object
       description: Writable fields of web.survey_question.
@@ -123954,6 +125330,10 @@ components:
           - 'null'
           format: int64
           description: Id of the row this is attached to.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSurveyResponseInput:
       type: object
       description: Writable fields of web.survey_response.
@@ -124128,6 +125508,10 @@ components:
           description: 'Company of the visitor''s site (server set): the visitor is seen within that company only. Id of a
             core.company row.'
           readOnly: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebVisitorInput:
       type: object
       description: Writable fields of web.visitor.
@@ -124249,6 +125633,10 @@ components:
           type: boolean
           description: Notify back in stock.
           default: false
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebWishlistInput:
       type: object
       description: Writable fields of web.wishlist.

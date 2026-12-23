@@ -1,0 +1,284 @@
+"""A Model Context Protocol server for SORlean: a thin head over the HTTP API for agents that speak MCP (Claude Code, Codex,
+Cursor ...). Standard library only, JSON-RPC over stdio. Every tool call is an ordinary request to the gateway with the
+caller's API key, so roles, key scopes, row-level security, the showroom rule and the audit log apply exactly as they do
+to curl; nothing here decides anything.
+
+    SORLEAN_API_URL=https://erp.example.com SORLEAN_API_KEY=sor_... python3 server/mcp.py
+
+Discovery and reads (whoami, domains, describe, list, get, search, events_since, docs) change nothing. create, update and
+action change data unless dry_run is true, which sends Prefer: dry-run (the gateway rolls the request back) or the action
+is read-only. Every write carries an Idempotency-Key. Resources: sorlean://docs/<slug> and sorlean://openapi/<domain>.
+SORLEAN_COMPANY_IDS pins the companies (X-Company-Ids). Docs: client/public/docs/agents.md; test: tests/mcp_unit.py.
+"""
+import json, os, re, sys, urllib.error, urllib.parse, urllib.request, uuid
+
+PROTOCOL = "2025-06-18"
+DOMAINS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing", "mfg", "hr", "project", "pos", "web", "marketing"]
+
+
+class Gateway:
+    """The HTTP side: one method per verb, answers as (status, parsed body); specs and docs cached per process."""
+
+    def __init__(self, base, key, companies=None, opener=None, timeout=60):
+        self.base, self.key, self.companies = base.rstrip("/"), key, companies
+        self.open, self.timeout = opener or urllib.request.urlopen, timeout
+        self._specs = {}
+
+    def request(self, method, path, body=None, query=None, headers=None):
+        url = self.base + path + ("?" + urllib.parse.urlencode({k: v for k, v in query.items() if v is not None}) if query else "")
+        h = {"Authorization": f"Bearer {self.key}", "Accept": "application/json", **(headers or {})}
+        if self.companies:
+            h["X-Company-Ids"] = self.companies
+        data = None
+        if body is not None:
+            h["Content-Type"] = "application/json"
+            data = json.dumps(body).encode()
+        req = urllib.request.Request(url, data=data, method=method, headers=h)
+        try:
+            with self.open(req, timeout=self.timeout) as r:
+                status, raw, ctype = r.status, r.read(), r.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as e:
+            status, raw, ctype = e.code, e.read(), e.headers.get("Content-Type", "")
+        text = raw.decode("utf-8", "replace")
+        out = json.loads(text) if raw and "json" in ctype else text
+        return status, out
+
+    def spec(self, domain):
+        if domain not in DOMAINS:
+            raise ToolError(f"unknown domain {domain}: one of {', '.join(DOMAINS)}")
+        if domain not in self._specs:
+            status, out = self.request("GET", f"/openapi/domains/{domain}.json")
+            if status != 200 or not isinstance(out, dict):
+                raise ToolError(f"the gateway did not serve /openapi/domains/{domain}.json ({status})")
+            self._specs[domain] = out
+        return self._specs[domain]
+
+
+class ToolError(Exception):
+    pass
+
+
+# ------------------------------------------------------------------ tools
+def J(s):
+    return {"type": "string", "description": s}
+
+
+def I(s):
+    return {"type": "integer", "description": s}
+
+
+RESOURCE = J("A resource as domain/plural, e.g. sales/sales_orders (domain.plural is accepted too).")
+TOOLS = [
+    {"name": "whoami", "description": "Who the key is: user, roles, permissions per domain (level and scope), companies, key scope and hidden fields. Call it first.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "domains", "description": "The business domains with their table and action counts, and where to read each one's spec.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "describe", "description": "One resource (its fields, enums, references, read-only fields, who may read and write) or one action (arguments, the states it applies to, whether it is read-only, the events it emits), from the domain's OpenAPI spec.",
+     "inputSchema": {"type": "object", "properties": {"name": J("sales/sales_orders, sales.sales_order, sales/actions/order_confirm or sales.order_confirm")}, "required": ["name"]}},
+    {"name": "list", "description": "Rows of a resource, paginated. filter is the API's JSON filter ({\"state\": {\"in\": [...]}, \"gross_total\": {\"gte\": 1000}}); q is full-text search.",
+     "inputSchema": {"type": "object", "properties": {"resource": RESOURCE, "filter": {"type": "object"}, "fields": J("Comma-separated columns to return"),
+                                                      "order": J("e.g. -gross_total,id"), "limit": I("1-500, default 50"), "cursor": J("next_cursor of the previous page"),
+                                                      "expand": J("Comma-separated *_id columns to embed"), "q": J("Search text"), "count": {"type": "boolean"}},
+                     "required": ["resource"]}},
+    {"name": "get", "description": "One row by id.", "inputSchema": {"type": "object", "properties": {"resource": RESOURCE, "id": I("Row id"), "expand": J("Comma-separated *_id columns to embed")}, "required": ["resource", "id"]}},
+    {"name": "search", "description": "Find records by name or reference across every searchable entity (parties, products, orders, invoices, tasks, employees ...).",
+     "inputSchema": {"type": "object", "properties": {"query": J("Words to search")}, "required": ["query"]}},
+    {"name": "events_since", "description": "Business events after an id (sales.sales_order.confirmed, accounting.journal_entry.paid ...), oldest first.",
+     "inputSchema": {"type": "object", "properties": {"after_id": I("Last event id seen (0 for all)"), "topic": J("One topic, optional"), "limit": I("Default 100")}}},
+    {"name": "docs", "description": "A Help Docs page as Markdown (slug such as api, agents, choosing, limitations, extending), or the index when no slug is given.",
+     "inputSchema": {"type": "object", "properties": {"slug": J("Page slug")}}},
+    {"name": "create", "description": "Create a row. Enter facts; totals, numbers and statuses are derived by the database. dry_run answers as if created and rolls back.",
+     "inputSchema": {"type": "object", "properties": {"resource": RESOURCE, "data": {"type": "object"}, "dry_run": {"type": "boolean"}}, "required": ["resource", "data"]}},
+    {"name": "update", "description": "Change some fields of a row (PATCH: extra is merged key by key). States are refused: use an action. dry_run rolls back.",
+     "inputSchema": {"type": "object", "properties": {"resource": RESOURCE, "id": I("Row id"), "data": {"type": "object"}, "dry_run": {"type": "boolean"}}, "required": ["resource", "id", "data"]}},
+    {"name": "action", "description": "Run a business action (confirm an order, post an invoice, validate a transfer ...) in one transaction. Read-only actions change nothing; dry_run rolls a write back.",
+     "inputSchema": {"type": "object", "properties": {"domain": J("e.g. sales"), "name": J("e.g. order_confirm"), "arguments": {"type": "object"}, "dry_run": {"type": "boolean"}}, "required": ["domain", "name"]}},
+]
+
+
+def resource_path(name):
+    m = re.fullmatch(r"([a-z]+)[/.]([a-z_]+)", name or "")
+    if not m or m.group(1) not in DOMAINS:
+        raise ToolError(f"resource must be domain/plural, e.g. sales/sales_orders (got {name!r})")
+    return f"/{m.group(1)}/{m.group(2)}", m.group(1), m.group(2)
+
+
+def compact(schema):
+    """A field or argument schema in few tokens: type, enum, references, read-only, description."""
+    t = schema.get("type")
+    out = {"type": ("|".join(t) if isinstance(t, list) else t) or "any"}
+    for k, v in (("enum", "enum"), ("x-references", "references"), ("readOnly", "read_only"), ("writeOnly", "write_only"), ("default", "default"), ("format", "format")):
+        if k in schema:
+            out[v] = schema[k]
+    if schema.get("description"):
+        out["description"] = schema["description"]
+    return out
+
+
+def describe(gw, name):
+    m = re.fullmatch(r"([a-z]+)(?:/actions/|\.)([a-z_]+)", name or "")
+    if m and m.group(1) in DOMAINS:
+        spec = gw.spec(m.group(1))
+        op = (spec["paths"].get(f"/{m.group(1)}/actions/{m.group(2)}") or {}).get("post")
+        if op:
+            body = ((op.get("requestBody") or {}).get("content") or {}).get("application/json", {}).get("schema", {})
+            return {"action": f"{m.group(1)}/actions/{m.group(2)}", "summary": op.get("summary"), "description": op.get("description"),
+                    "read_only": op.get("x-read-only", False), "applies_when": op.get("x-when"), "emits": op.get("x-emits"),
+                    "arguments": {k: compact(v) for k, v in (body.get("properties") or {}).items()}, "required": body.get("required", [])}
+    path, domain, plural = resource_path(name.replace(".", "/") if m else name)
+    spec = gw.spec(domain)
+    item = spec["paths"].get(path, {}).get("get")
+    if item is None:   # a table name (sales.sales_order): the resource whose rows are that component
+        want = "".join(p.capitalize() for p in (domain + "_" + plural).split("_"))
+        for p, ops in spec["paths"].items():
+            ref = (((ops.get("get") or {}).get("responses") or {}).get("200") or {}).get("content", {}).get("application/json", {}).get("schema", {}).get("properties", {}).get("data", {}).get("items", {}).get("$ref", "")
+            if ref.endswith("/" + want):
+                path, item = p, ops["get"]
+                break
+    if item is None:
+        raise ToolError(f"no resource {name} in the {domain} domain: see the domains tool or /openapi/domains/{domain}.json")
+    ref = item["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["data"]["items"]["$ref"]
+    comp = spec["components"]["schemas"][ref.rsplit("/", 1)[1]]
+    fields = {k: compact(v) for k, v in comp.get("properties", {}).items()}
+    actions = sorted(p.rsplit("/", 1)[1] for p, ops in spec["paths"].items() if p.startswith(f"/{domain}/actions/")
+                     and any(v.get("x-references") == f"{domain}.{plural[:-1] if plural.endswith('s') else plural}" or v.get("x-references", "").startswith(f"{domain}.{plural[:-1]}")
+                             for v in (((ops.get("post") or {}).get("requestBody") or {}).get("content", {}).get("application/json", {}).get("schema", {}).get("properties") or {}).values()))
+    return {"resource": path.strip("/"), "description": comp.get("description"), "flags": comp.get("x-flags"), "access": comp.get("x-access"),
+            "methods": sorted(mth.upper() for mth in spec["paths"].get(path, {}) if mth in ("get", "post", "patch", "delete")),
+            "fields": fields, "writable": [k for k, v in fields.items() if not v.get("read_only")], "actions_taking_its_id": actions}
+
+
+def call_tool(gw, name, a):
+    a = a or {}
+    if name == "whoami":
+        return gw.request("GET", "/me")
+    if name == "domains":
+        status, caps = gw.request("GET", "/capabilities.json")
+        if status == 200 and isinstance(caps, dict):
+            return 200, {"version": caps.get("version"), "domains": caps["schema"]["domains"], "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md"}
+        status, md = gw.request("GET", "/openapi/actions.md")
+        counts = {}
+        for line in (md if isinstance(md, str) else "").splitlines():
+            if line.startswith("## "):
+                cur = line[3:].strip()
+                counts[cur] = {"actions": 0}
+            elif line.startswith("- `"):
+                counts[cur]["actions"] += 1
+        return 200, {"domains": counts, "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md"}
+    if name == "describe":
+        return 200, describe(gw, a.get("name"))
+    if name == "list":
+        path, _, _ = resource_path(a.get("resource"))
+        q = {k: a.get(k) for k in ("fields", "order", "limit", "cursor", "expand", "q")}
+        if a.get("filter") is not None:
+            q["filter"] = json.dumps(a["filter"])
+        if a.get("count"):
+            q["count"] = "true"
+        return gw.request("GET", path, query=q)
+    if name == "get":
+        path, _, _ = resource_path(a.get("resource"))
+        return gw.request("GET", f"{path}/{int(a['id'])}", query={"expand": a.get("expand")} if a.get("expand") else None)
+    if name == "search":
+        return gw.request("POST", "/core/actions/search", {"query": a.get("query", "")})
+    if name == "events_since":
+        q = {"filter": json.dumps({"id": {"gt": int(a.get("after_id") or 0)}, **({"topic": a["topic"]} if a.get("topic") else {})}), "order": "id", "limit": int(a.get("limit") or 100)}
+        return gw.request("GET", "/core/events", query=q)
+    if name == "docs":
+        slug = a.get("slug")
+        if slug and not re.fullmatch(r"[a-z0-9-]+", slug):
+            raise ToolError("slug: lower-case letters, digits and dashes")
+        return gw.request("GET", f"/app/docs/{slug}.md" if slug else "/llms.txt", headers={"Accept": "text/markdown, text/plain"})
+    write = {"Idempotency-Key": str(uuid.uuid4()), **({"Prefer": "dry-run"} if a.get("dry_run") else {})}
+    if name == "create":
+        path, _, _ = resource_path(a.get("resource"))
+        return gw.request("POST", path, a.get("data") or {}, headers=write)
+    if name == "update":
+        path, _, _ = resource_path(a.get("resource"))
+        return gw.request("PATCH", f"{path}/{int(a['id'])}", a.get("data") or {}, headers=write)
+    if name == "action":
+        if a.get("domain") not in DOMAINS or not re.fullmatch(r"[a-z_]+", a.get("name") or ""):
+            raise ToolError("action needs a domain and a name, e.g. sales and order_confirm")
+        return gw.request("POST", f"/{a['domain']}/actions/{a['name']}", a.get("arguments") or {}, headers=write)
+    raise ToolError(f"unknown tool {name}")
+
+
+# ------------------------------------------------------------------ the protocol
+class Server:
+    def __init__(self, gw):
+        self.gw = gw
+
+    def handle(self, msg):
+        """One JSON-RPC message in, one response out (None for a notification)."""
+        mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+        if method is None or (mid is None and method.startswith("notifications/")):
+            return None
+        try:
+            return {"jsonrpc": "2.0", "id": mid, "result": self.dispatch(method, params)}
+        except ToolError as e:
+            return {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": str(e)}], "isError": True}}
+        except KeyError as e:
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"missing parameter {e}"}}
+        except NotImplementedError:
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
+
+    def dispatch(self, method, params):
+        if method == "initialize":
+            v = params.get("protocolVersion") or PROTOCOL
+            return {"protocolVersion": v if v in ("2024-11-05", "2025-03-26", PROTOCOL) else PROTOCOL,
+                    "capabilities": {"tools": {}, "resources": {}},
+                    "serverInfo": {"name": "sorlean", "version": "1"},
+                    "instructions": ("SORlean is a schema-first, headless ERP: every rule is enforced by its PostgreSQL schema, and this server is one "
+                                     "more client of its API under your key. Start with whoami, then domains and describe; read with list, get and "
+                                     "search; prefer business actions over editing rows; use dry_run before a write you are unsure of; read the "
+                                     "problem's code and hint when refused.")}
+        if method == "ping":
+            return {}
+        if method == "tools/list":
+            return {"tools": TOOLS}
+        if method == "tools/call":
+            status, out = call_tool(self.gw, params["name"], params.get("arguments"))
+            text = out if isinstance(out, str) else json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+            return {"content": [{"type": "text", "text": text}], **({"isError": True} if status >= 400 else {})}
+        if method == "resources/list":
+            status, man = self.gw.request("GET", "/app/docs/manifest.json")
+            pages = man.get("pages", []) if isinstance(man, dict) else []
+            return {"resources": [{"uri": f"sorlean://docs/{p['slug']}", "name": p["title"], "description": p.get("summary", ""), "mimeType": "text/markdown"} for p in pages]
+                    + [{"uri": f"sorlean://openapi/{d}", "name": f"OpenAPI: {d}", "description": f"The {d} domain's resources and actions", "mimeType": "application/json"} for d in DOMAINS]}
+        if method == "resources/templates/list":
+            return {"resourceTemplates": []}
+        if method == "resources/read":
+            uri = params["uri"]
+            m = re.fullmatch(r"sorlean://(docs|openapi)/([a-z0-9-]+)", uri)
+            if not m:
+                raise ToolError(f"unknown resource {uri}: sorlean://docs/<slug> or sorlean://openapi/<domain>")
+            if m.group(1) == "docs":
+                status, out = self.gw.request("GET", f"/app/docs/{m.group(2)}.md", headers={"Accept": "text/markdown"})
+                if status != 200:
+                    raise ToolError(f"no docs page {m.group(2)}")
+                return {"contents": [{"uri": uri, "mimeType": "text/markdown", "text": out if isinstance(out, str) else json.dumps(out)}]}
+            return {"contents": [{"uri": uri, "mimeType": "application/json", "text": json.dumps(self.gw.spec(m.group(2)), separators=(",", ":"))}]}
+        raise NotImplementedError
+
+
+def serve(server, inp=sys.stdin, out=sys.stdout):
+    for line in inp:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            out.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}) + "\n")
+            out.flush()
+            continue
+        resp = server.handle(msg)
+        if resp is not None:
+            out.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            out.flush()
+
+
+if __name__ == "__main__":
+    key = os.environ.get("SORLEAN_API_KEY", "")
+    if not key:
+        sys.exit("SORLEAN_API_KEY is not set: an API key of the agent's own user (core.api_key_create), never a person's")
+    serve(Server(Gateway(os.environ.get("SORLEAN_API_URL", "http://127.0.0.1:8080"), key, os.environ.get("SORLEAN_COMPANY_IDS") or None)))

@@ -22,7 +22,7 @@ python3 -m venv .venv
 ./demo.sh sorlean_demo 8090        # choose the database and the port
 ```
 
-`demo.sh` connects through `PGHOST` (default `/tmp`) as `PGUSER` (default `postgres`); set both if your installation differs, for example `PGHOST=/tmp PGUSER=$(whoami) ./demo.sh`. It then:
+`demo.sh` connects through `PGHOST` (default `/tmp`) as `PGUSER` (default `postgres`); set both if your installation differs, for example `PGHOST=/tmp PGUSER=$(whoami) ./demo.sh` on a Homebrew PostgreSQL, where the role is your own user. Before it loads anything, `load.sh` checks the connection, the role's right to create roles, the server version and the five extensions, and names what is missing and how to fix it. It then:
 
 1. Drops and recreates the database and loads the schema (`load.sh`: every `sql/NN_*.sql` file in order, stopping at the first error).
 2. Loads `demo/seed.sql`, the Northwind Trading group, then attaches its product photos and staff photos (`demo/media`, see [Files and images](/docs/files#in-the-demo)).
@@ -33,6 +33,16 @@ Open `http://127.0.0.1:8080/` for the landing page: the context, what the projec
 
 > [!WARNING]
 > `--demo` hands out API keys to anyone who can reach the server, through `GET /demo/users`. The server refuses to start with it on anything but a loopback address. Never use it on a server other people can reach.
+
+## With Docker
+
+Without a local PostgreSQL, `compose.yaml` starts PostgreSQL, Redis and SORlean with the demo in one command. The two secrets are generated in the shell that starts it and never written down:
+
+```bash
+SORLEAN_GATEWAY_PASSWORD=$(openssl rand -hex 20) SORLEAN_SECRET_KEY=$(openssl rand -hex 32) docker compose up --build
+```
+
+The first start builds the image, loads the schema and the demo, and answers at `http://127.0.0.1:8080/` once `/health` says ok (a minute or two). It runs as a public demo on your machine only: the sign-in page offers the demo users and the setup wizard. For an empty company of your own, start it with `SORLEAN_SEED_DEMO=0`, `SORLEAN_ADMIN_KEY=$(openssl rand -hex 24)`, `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY`, and sign in with that key. The data lives in the `sorlean-postgres` volume; `docker compose down -v` removes it.
 
 ## What the demo contains
 
@@ -140,7 +150,7 @@ The living company of [It Is Alive](/docs/alive) is reborn every day the same wa
 ./test.sh sorlean_test sql                 # the SQL suites only
 ```
 
-`test.sh` runs 1,824 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. After a clean pass it runs `tools/gen_stats.py`, which measures every figure the landing page, the README and these docs quote (tables, columns, actions, API operations, assertions, the demo's orders and leads) on a scratch database with the demo loaded, and writes the measured values in. A sentence that was reworded so its figure can no longer be found stops the run and names the file. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (92 checks). Every response is validated against `openapi/sorlean.yaml`. `tests/browser.py` loads the demo and clicks through the web client in a headless Chromium as Maria, Sam and Alex. Every suite reads `PGHOST` and `PGUSER`, and `./test.sh` runs them all, failing when any of them fails.
+`test.sh` runs 1,824 SQL assertions: accounting, supply chain, manufacturing, HR and projects, POS and website, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT returns, assets, collections, advanced taxes and bank reconciliation. They pass on PostgreSQL 15 and 18. After a clean pass it runs `tools/gen_stats.py`, which measures every figure the landing page, the README and these docs quote (tables, columns, actions, API operations, assertions, the demo's orders and leads) on a scratch database with the demo loaded, and writes the measured values in. A sentence that was reworded so its figure can no longer be found stops the run and names the file. `tests/e2e_api.py` loads a fresh database (`sorlean_e2e` by default, or the name you pass), starts the server on port 8765 as `erp_gateway` over TCP on 127.0.0.1, and drives quote to cash, permissions, filters, idempotency, custom fields, the setup wizard, workflows, browser sessions and rate limits over HTTP as AI agents (190 checks). Every response is validated against `openapi/sorlean.yaml`. `tests/browser.py` loads the demo and clicks through the web client in a headless Chromium as Maria, Sam and Alex. Every suite reads `PGHOST` and `PGUSER`, and `./test.sh` runs them all, failing when any of them fails.
 
 ## In production
 

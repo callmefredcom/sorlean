@@ -61,7 +61,6 @@ export function buildPrompt(a, info) {
   const roles = [...ROLES.filter(([k]) => a.roles.includes(k)).map(([, l]) => l), ...(a.rolesOther ? [a.rolesOther] : [])];
   const on = (k) => a.options.includes(k);
   const optLabels = OPTIONS.filter(([k]) => on(k)).map(([, l]) => l);
-  const instr = a.agent === "codex" ? "AGENTS.md" : "CLAUDE.md";
   const slug = a.folder || "my-sorlean";
   const app = `apps/${slug}-app`;
   const L = [];
@@ -83,7 +82,7 @@ export function buildPrompt(a, info) {
     `2. Run \`git clone ${REPO}.git ${slug}\` and work in that folder from now on.`,
     `3. Make it my own repository: \`git remote rename origin upstream\`, then \`gh repo create ${slug} --private --source . --remote origin --push\`.`,
     "4. Run `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`.",
-    `5. Copy the text block under "## The base prompt" in client/public/docs/agent-prompts.md into ${instr} at the repository root and commit it. It holds the project's rules and its definition of done: follow it for everything below.`,
+    `5. Read AGENTS.md at the repository root${a.agent === "codex" ? "" : " (CLAUDE.md imports it)"}: it holds the project's rules and its definition of done. Follow it for everything below and keep it as it is.`,
     "6. Baseline: `./test.sh <scratch_db>` (every assertion ok, no ERROR) and `python3 tests/e2e_api.py <scratch_db>`. Report the counts. If something fails before you changed anything, stop and tell me.", "",
     "## Phase 1: the plan, then STOP", "",
     "Read README.md, client/public/docs/architecture.md, extending.md, vocabulary.md, modules.md and files.md, and openapi/ACTIONS.md. Then write the plan in your reply:", "",

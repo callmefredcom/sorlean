@@ -146,6 +146,8 @@ paths:
         - draft
         - sent
         - confirmed
+      x-emits:
+      - sales.sales_order.cancelled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -205,6 +207,8 @@ paths:
         state:
         - draft
         - sent
+      x-emits:
+      - sales.sales_order.confirmed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2819,6 +2823,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyCardInput:
       type: object
       description: Writable fields of sales.loyalty_card.
@@ -2920,6 +2928,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyHistoryInput:
       type: object
       description: Writable fields of sales.loyalty_history.
@@ -3073,6 +3085,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyProgramInput:
       type: object
       description: Writable fields of sales.loyalty_program.
@@ -3269,6 +3285,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyRewardInput:
       type: object
       description: Writable fields of sales.loyalty_reward.
@@ -3429,6 +3449,10 @@ components:
           type: number
           description: Points.
           default: 1
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesLoyaltyRuleInput:
       type: object
       description: Writable fields of sales.loyalty_rule.
@@ -3720,6 +3744,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesQuoteTemplateInput:
       type: object
       description: Writable fields of sales.quote_template.
@@ -4054,6 +4082,12 @@ components:
           - 'null'
           format: date-time
           description: Cart reminder sent timestamp.
+      x-flags:
+      - audited
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesSalesOrderInput:
       type: object
       description: Writable fields of sales.sales_order.
@@ -4449,6 +4483,10 @@ components:
           format: int64
           x-references: marketing.event_booth
           description: Id of a marketing.event_booth row.
+      x-access:
+        domain: sales
+        read: read
+        write: write
     SalesSalesOrderLineInput:
       type: object
       description: Writable fields of sales.sales_order_line.

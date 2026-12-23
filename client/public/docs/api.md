@@ -13,8 +13,10 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 | [/api-spec](/api-spec) | The contract, readable: its guide and every operation by domain, searchable, with a button to copy the JSON. |
 | `GET /openapi.json` | The contract as JSON (gzip and ETag supported). No key needed. |
 | `GET /openapi.yaml` | The same as YAML. |
-| `openapi/domains/<domain>.yaml` | One self-contained spec per domain, in the repository, for agents that only need one area. |
-| `openapi/ACTIONS.md` | A one-line index of every action. |
+| `GET /openapi/domains/<domain>.json` (or `.yaml`) | One self-contained spec per domain (74 KB to 1.1 MB instead of 3 MB), for agents that only need one area; the same files are in `openapi/domains/` in the repository. |
+| `GET /openapi/actions.md` | A one-line index of every action, by domain (`openapi/ACTIONS.md`). |
+| `GET /capabilities.json` | What is implemented, measured from the schema: domains, actions, roles, packs, security mechanisms, limitations. |
+| `GET /llms.txt`, `GET /llms-full.txt` | The docs for language models: an index with every page's Markdown address, and every page in one file. |
 | [/app/api](/app/api) | The API playground: run any request as the signed-in user. |
 | [/app/schema](/app/schema) | The schema explorer: every table, column, relation and row-security policy, rendered from `/openapi.json`. |
 
@@ -202,6 +204,8 @@ Actions marked `x-read-only: true` in the contract change nothing and are safe t
 ## Companies, idempotency and events
 
 **X-Company-Ids.** A user may belong to several companies. Send `X-Company-Ids: 1` (or `1,3`) to work in those companies only; the first is the active company used for new records. Rows of other companies are invisible. Without the header you work in all of your companies, with your own company first, so new records land there. Naming a company you are not a member of returns 403 `permission_denied`.
+
+**Prefer: dry-run.** Send `Prefer: dry-run` on a create, an update, a delete or an action to see what would happen without it happening: the request runs in its transaction, you get the answer it would give (the row with its derived totals, the action's result, or the refusal), and the gateway rolls everything back instead of committing. The response carries `Preference-Applied: dry-run`. Routes whose effects leave the database (sign-in, the assistant, VIES checks, bank feeds, file contents, the setup wizard, promoting a custom field) answer 400 `dry_run_unsupported`.
 
 **Idempotency-Key.** Send any unique string (up to 200 characters) on creates, deletes and actions. A retry with the same key returns the first response instead of repeating the change, even when the retries arrive at the same time. Reusing a key for a different request returns 422 `idempotency_key_reused`.
 

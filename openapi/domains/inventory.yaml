@@ -931,6 +931,8 @@ paths:
         - draft
         - waiting
         - ready
+      x-emits:
+      - inventory.transfer.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7154,6 +7156,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryBarcodeRuleInput:
       type: object
       description: Writable fields of inventory.barcode_rule.
@@ -7288,6 +7294,10 @@ components:
           - string
           - 'null'
           description: Dock.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryBatchInput:
       type: object
       description: Writable fields of inventory.batch.
@@ -7473,6 +7483,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryCarrierInput:
       type: object
       description: Writable fields of inventory.carrier.
@@ -7640,6 +7654,10 @@ components:
           - quantity
           description: Factor variable.
           default: weight
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryCarrierRateInput:
       type: object
       description: Writable fields of inventory.carrier_rate.
@@ -7766,6 +7784,10 @@ components:
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
             of a accounting.journal_entry row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLandedCostInput:
       type: object
       description: Writable fields of inventory.landed_cost.
@@ -7881,6 +7903,10 @@ components:
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
             moves into stock (perpetual valuation). Id of a accounting.account row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLandedCostLineInput:
       type: object
       description: Writable fields of inventory.landed_cost_line.
@@ -8046,6 +8072,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLocationInput:
       type: object
       description: Writable fields of inventory.location.
@@ -8208,6 +8238,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryLotInput:
       type: object
       description: Writable fields of inventory.lot.
@@ -8484,6 +8518,10 @@ components:
           - recycle
           - null
           description: Repair part action.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryMovementHistory:
       type: object
       description: Completed stock movements, one row per lot/package detail — traceability upstream and downstream.
@@ -8898,6 +8936,10 @@ components:
           - 'null'
           format: date-time
           description: When it was completed.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryMovementLineInput:
       type: object
       description: Writable fields of inventory.movement_line.
@@ -8989,6 +9031,10 @@ components:
           format: int64
           x-references: inventory.movement
           description: Id of a inventory.movement row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryMovementLinkInput:
       type: object
       description: Writable fields of inventory.movement_link.
@@ -9082,6 +9128,10 @@ components:
           - string
           - 'null'
           description: Tracking ref.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryPackageInput:
       type: object
       description: Writable fields of inventory.package.
@@ -9205,6 +9255,10 @@ components:
           - string
           - 'null'
           description: Carrier code.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryPackageTypeInput:
       type: object
       description: Writable fields of inventory.package_type.
@@ -9263,6 +9317,10 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Id of a inventory.supply_route row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryProductSupplyRouteInput:
       type: object
       description: Writable fields of inventory.product_supply_route.
@@ -9361,6 +9419,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryPutawayRuleInput:
       type: object
       description: Writable fields of inventory.putaway_rule.
@@ -9515,6 +9577,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryReorderRuleInput:
       type: object
       description: Writable fields of inventory.reorder_rule.
@@ -9690,6 +9756,10 @@ components:
           format: int64
           x-references: core.app_user
           description: Id of a core.app_user row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryStockOnHand:
       type: object
       description: On-hand stock per variant, location, lot and package with its value at current cost.
@@ -9954,6 +10024,10 @@ components:
           default: mixed
         capacities:
           description: Capacities.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryStorageCategoryInput:
       type: object
       description: Writable fields of inventory.storage_category.
@@ -10040,6 +10114,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventorySupplyRouteInput:
       type: object
       description: Writable fields of inventory.supply_route.
@@ -10182,6 +10260,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventorySupplyRuleInput:
       type: object
       description: Writable fields of inventory.supply_rule.
@@ -10450,6 +10532,12 @@ components:
           format: date
           description: 'Date the stock value of this transfer is booked at (perpetual valuation). Empty: the day it is validated.
             A date in a locked period is booked on the first open day.'
+      x-flags:
+      - audited
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryTransferInput:
       type: object
       description: Writable fields of inventory.transfer.
@@ -10710,6 +10798,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryTransferTypeInput:
       type: object
       description: Writable fields of inventory.transfer_type.
@@ -10909,6 +11001,10 @@ components:
           - string
           - 'null'
           description: Free-text description.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryValuationLayerInput:
       type: object
       description: Writable fields of inventory.valuation_layer.
@@ -11104,6 +11200,10 @@ components:
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
             else misc_journal_id. Id of a accounting.journal row.'
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryWarehouseInput:
       type: object
       description: Writable fields of inventory.warehouse.
@@ -11203,6 +11303,10 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Id of a inventory.supply_route row.
+      x-access:
+        domain: inventory
+        read: read
+        write: write
     InventoryWarehouseSupplyRouteInput:
       type: object
       description: Writable fields of inventory.warehouse_supply_route.

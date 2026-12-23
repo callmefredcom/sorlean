@@ -204,6 +204,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - pos.sale.cancelled
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -268,6 +270,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - pos.sale.paid
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -456,6 +460,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: pos.session_close
+      x-emits:
+      - pos.session.closed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2970,6 +2976,10 @@ components:
               type:
               - number
               - 'null'
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosCategoryInput:
       type: object
       description: Writable fields of pos.category.
@@ -3070,6 +3080,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosDiningTableInput:
       type: object
       description: Writable fields of pos.dining_table.
@@ -3155,6 +3169,10 @@ components:
           - string
           - 'null'
           description: Background.
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosFloorInput:
       type: object
       description: Writable fields of pos.floor.
@@ -3245,6 +3263,10 @@ components:
           description: Transaction ref.
         card_info:
           description: Card info.
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosPaymentInput:
       type: object
       description: Writable fields of pos.payment.
@@ -3361,6 +3383,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosPaymentMethodInput:
       type: object
       description: Writable fields of pos.payment_method.
@@ -3535,6 +3561,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosRegisterInput:
       type: object
       description: Writable fields of pos.register.
@@ -3823,6 +3853,10 @@ components:
           format: int64
           x-references: inventory.transfer
           description: Id of a inventory.transfer row.
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosSaleAnalysis:
       type: object
       description: POS ticket lines flattened for sales analysis.
@@ -4225,6 +4259,10 @@ components:
           x-label: Reward line
           description: The line was added by a loyalty or promotion reward.
           default: false
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosSaleLineInput:
       type: object
       description: Writable fields of pos.sale_line.
@@ -4426,6 +4464,10 @@ components:
           description: The entry that posted the session (pos.session_close). Id of a accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
+      x-access:
+        domain: pos
+        read: read
+        write: write
     PosSessionInput:
       type: object
       description: Writable fields of pos.session.

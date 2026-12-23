@@ -108,6 +108,12 @@ select json_agg(f order by f.name) from (
 
 REL_BY_NAME = {r["name"]: r for r in RELS}
 
+# who may read and write each table, as core.apply_conventions() compiled it from the grants (core.rls_rule): published as
+# x-access so a caller knows the level a domain grant needs before trying
+RLS = {r["entity"]: r for r in (sql("select json_agg(json_build_object('entity', entity, 'domain', domain, 'read', read_level, 'write', write_level)) from core.rls_rule") or [])}
+FLAGS_RE = re.compile(r"\|\s*flags:\s*([a-z, -]+)")
+EMIT_RE = re.compile(r"core\.emit\('([a-z_]+(?:\.[a-z_]+)+)'")   # the literal topics an action emits, as core.event_topics() finds them
+
 # domains with a fixed value list ("create domain x as text check (value in (...))") become enums wherever they type
 # an action parameter, so clients offer a picker instead of a free text box
 DOMAINS = {d["name"]: d for d in (sql(f"""
@@ -439,6 +445,11 @@ def build_resource(rel, paths, schemas):
     desc = clean_comment(rel["comment"])
     props = {c["name"]: column_schema(rel, c) for c in cols}
     read_schema = {"type": "object", "description": desc, "properties": props}
+    flags = FLAGS_RE.search(rel["comment"] or "")
+    if flags:   # audited: changes go to core.audit_log; private: read with the write scope; append-only: rows never change
+        read_schema["x-flags"] = [f.strip() for f in flags.group(1).split(",") if f.strip()]
+    if full in RLS:   # the grant level (read, write, admin) a caller's role needs in this domain to see and to change rows
+        read_schema["x-access"] = {"domain": RLS[full]["domain"], "read": RLS[full]["read"], "write": RLS[full]["write"]}
     schemas[title] = read_schema
     writable = {k: v for k, v in props.items() if not v.get("readOnly")}
     required = [c["name"] for c in cols if c["notnull"] and c["default"] is None and c["name"] in writable and not c["generated"]]
@@ -601,6 +612,7 @@ def build_action(fn, paths):
     labels = "[labels]" in comment
     comment = comment.replace(" [labels]", "").replace("[labels]", "").strip()
     read_only = "Read-only." in comment or fn["volatility"] != "v"
+    emits = sorted(set(EMIT_RE.findall(fn["src"])))   # the event topics this action's body emits, for subscribers and workflow triggers
     props, required = {}, []
     for part in split_args(fn["args"]):
         if not part or part.startswith("OUT "):
@@ -652,6 +664,7 @@ def build_action(fn, paths):
           "description": comment + ("\n\nSafe to call repeatedly: it changes nothing." if read_only
                                     else "\n\nChanges data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat it."),
           "x-read-only": read_only, "x-sql-function": fn["name"], **({"x-when": when} if when else {}), **({"x-labels": True} if labels else {}),
+          **({"x-emits": emits} if emits else {}),
           **({"deprecated": True, "x-deprecation": (dep.group(1) or "").strip()} if dep else {}),
           "parameters": [P("Companies")] + ([] if read_only else [P("IdempotencyKey")]),
           "requestBody": {"required": bool(required), "content": {"application/json": {"schema": body}}},

@@ -176,6 +176,12 @@ A public demo runs one gunicorn worker, because the wizard keeps its provisionin
 
 A public demo also runs the living company of [It Is Alive](/docs/alive) (`SORLEAN_ALIVE`, default on; `SORLEAN_ALIVE_EVERY` for the pace). Consider `activity_retention_days` (see [Run it in production](/docs/operations)) so the showroom's history stays small.
 
+## Any container platform
+
+`Dockerfile` builds the same service for Fly, Render, Kubernetes or a plain Docker host: Python 3.12, the pinned requirements, the PDF engine, and `python server/bootstrap.py serve` as the command, with `/health` as the health check. Give the container the variables of the block above: `DATABASE_URL` (owner connection), `REDIS_URL`, `SORLEAN_GATEWAY_PASSWORD`, `SORLEAN_SECRET_KEY`, and `SORLEAN_ADMIN_KEY` with `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY` for the first start. The first start does what it does on Railway: schema, gateway password, company, administrator. Set `SORLEAN_TRUST_PROXY=1` behind a proxy that writes `X-Forwarded-For`.
+
+`compose.yaml` runs the whole thing on one machine for evaluation and development, PostgreSQL and Redis included, with the demo loaded; see [Run and configure the demo](/docs/demo#with-docker).
+
 ## Updating
 
 Push to the branch and Railway redeploys. On an existing database, the bootstrap compares the SQL files with the ones the database was loaded from. When they differ, it logs a warning and starts anyway. SORlean has no automatic migrations yet, so apply schema changes to a production database yourself, after a backup. The [Extending SORlean](/docs/extending) page shows how changes are written.

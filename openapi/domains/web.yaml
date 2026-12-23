@@ -268,6 +268,8 @@ paths:
       x-when:
         state:
         - draft
+      x-emits:
+      - web.cart.checked_out
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -592,6 +594,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.contact_submit
+      x-emits:
+      - crm.lead.captured
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -678,6 +682,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.content_complete
+      x-emits:
+      - web.course.completed
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1092,6 +1098,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.page_publish
+      x-emits:
+      - web.page.published
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1272,6 +1280,8 @@ paths:
       x-when:
         is_published:
         - 'true'
+      x-emits:
+      - web.page.unpublished
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1694,6 +1704,8 @@ paths:
         it.'
       x-read-only: false
       x-sql-function: web.survey_submit
+      x-emits:
+      - web.survey_response.done
       parameters:
       - $ref: '#/components/parameters/Companies'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -7857,6 +7869,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBadgeAward:
       type: object
       description: A badge given to a user.
@@ -7916,6 +7932,10 @@ components:
           - string
           - 'null'
           description: Comment.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBadgeAwardInput:
       type: object
       description: Writable fields of web.badge_award.
@@ -8041,6 +8061,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBlogInput:
       type: object
       description: Writable fields of web.blog.
@@ -8150,6 +8174,10 @@ components:
           type: integer
           description: Views.
           default: 0
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebBlogPostInput:
       type: object
       description: Writable fields of web.blog_post.
@@ -8298,6 +8326,10 @@ components:
           format: int64
           x-references: core.app_user
           description: Id of a core.app_user row.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebChallengeInput:
       type: object
       description: Writable fields of web.challenge.
@@ -8395,6 +8427,10 @@ components:
           - 1
           - null
           description: Vote.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebContentProgressInput:
       type: object
       description: Writable fields of web.content_progress.
@@ -8529,6 +8565,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebCourseContent:
       type: object
       description: A lesson of a course. quiz = [{question, answers:[{text, correct, comment}]}]; quiz_karma = karma for passing
@@ -8634,6 +8674,10 @@ components:
           type: boolean
           description: Visible on the website.
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebCourseContentInput:
       type: object
       description: Writable fields of web.course_content.
@@ -8850,6 +8894,10 @@ components:
           format: int64
           x-references: sales.sales_order_line
           description: Id of a sales.sales_order_line row.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebEnrollmentInput:
       type: object
       description: Writable fields of web.enrollment.
@@ -8962,6 +9010,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebForumInput:
       type: object
       description: Writable fields of web.forum.
@@ -9095,6 +9147,10 @@ components:
           - string
           - 'null'
           description: Closed reason.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebForumPostInput:
       type: object
       description: Writable fields of web.forum_post.
@@ -9159,6 +9215,10 @@ components:
           - -1
           - 1
           description: Vote.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebForumVoteInput:
       type: object
       description: Writable fields of web.forum_vote.
@@ -9259,6 +9319,10 @@ components:
           - cancelled
           description: Life-cycle state.
           default: in_progress
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebGoalInput:
       type: object
       description: Writable fields of web.goal.
@@ -9346,6 +9410,10 @@ components:
           - 'null'
           format: int64
           description: Id of the row this is attached to.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebLivePage:
       type: object
       description: 'What the public site renders: only published pages, only their frozen content, only once their scheduled
@@ -9507,6 +9575,10 @@ components:
           - string
           - 'null'
           description: Mega content.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebMenuInput:
       type: object
       description: Writable fields of web.menu.
@@ -9689,6 +9761,10 @@ components:
           description: 'Company of the page''s site (server set): the page is seen within that company only. Id of a core.company
             row.'
           readOnly: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebPageInput:
       type: object
       description: Writable fields of web.page.
@@ -9829,6 +9905,10 @@ components:
           - string
           - 'null'
           description: Internal note.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebPageVersionInput:
       type: object
       description: Writable fields of web.page_version.
@@ -9896,6 +9976,10 @@ components:
           - string
           - 'null'
           description: Referrer.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebRedirect:
       type: object
       description: URL rewrite / redirect rule.
@@ -9961,6 +10045,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebRedirectInput:
       type: object
       description: Writable fields of web.redirect.
@@ -10058,6 +10146,10 @@ components:
           type: integer
           description: Display order (lower first).
           default: 10
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebShopCategoryInput:
       type: object
       description: Writable fields of web.shop_category.
@@ -10104,6 +10196,10 @@ components:
           format: int64
           x-references: catalog.product
           description: Id of a catalog.product row.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebShopCategoryProductInput:
       type: object
       description: Writable fields of web.shop_category_product.
@@ -10289,6 +10385,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSiteInput:
       type: object
       description: Writable fields of web.site.
@@ -10472,6 +10572,10 @@ components:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
           default: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSurveyAnswer:
       type: object
       description: Completed survey answers unpivoted to one row per response and question, for analysis.
@@ -10700,6 +10804,10 @@ components:
           default: 0
         show_if:
           description: Show if.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSurveyQuestionInput:
       type: object
       description: Writable fields of web.survey_question.
@@ -10865,6 +10973,10 @@ components:
           - 'null'
           format: int64
           description: Id of the row this is attached to.
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebSurveyResponseInput:
       type: object
       description: Writable fields of web.survey_response.
@@ -11039,6 +11151,10 @@ components:
           description: 'Company of the visitor''s site (server set): the visitor is seen within that company only. Id of a
             core.company row.'
           readOnly: true
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebVisitorInput:
       type: object
       description: Writable fields of web.visitor.
@@ -11160,6 +11276,10 @@ components:
           type: boolean
           description: Notify back in stock.
           default: false
+      x-access:
+        domain: web
+        read: read
+        write: write
     WebWishlistInput:
       type: object
       description: Writable fields of web.wishlist.

@@ -33,7 +33,7 @@ SORlean is a starting point, not a fixed product. You adapt it to your regulator
 
 ## How to run one
 
-1. **Install the base prompt.** Put [the base prompt](/docs/agent-prompts#the-base-prompt) in `CLAUDE.md` or `AGENTS.md` at the root of your SORlean repository, so the agent knows the project's rules.
+1. **Check the base prompt is in place.** `AGENTS.md` at the root of your SORlean repository (imported by `CLAUDE.md`) holds [the base prompt](/docs/agent-prompts#the-base-prompt), so the agent knows the project's rules; a fork keeps it.
 2. **Copy the extension prompt.** Open the extension's page, then copy its prompt or download it as a file.
 3. **Run it with your agent.** In your repository, run `claude "$(cat ~/Downloads/<extension>.md)"` for Claude Code or `codex "$(cat ~/Downloads/<extension>.md)"` for Codex. You can also paste the prompt into a session.
 4. **Review the result.** Read the traceability matrix at the top of the add-on's migration, run the tests, and try the refusals yourself. Then run the [review prompt](/docs/agent-prompts) in a fresh session before you merge.

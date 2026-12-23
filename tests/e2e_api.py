@@ -159,6 +159,19 @@ def main():
         st, order = call(K, "PATCH", f"/sales/sales_orders/{order['id']}", {"client_ref": "PO-7781", "valid_until": "2027-01-31"}, expect=200)
         ok(order["client_ref"] == "PO-7781", "partial update")
 
+        # a dry run: the answer the write would give, then everything rolled back
+        st, dry = call(K, "POST", "/sales/sales_orders", {"party_id": cust["id"], "client_ref": "DRY"}, headers={"Prefer": "dry-run"}, expect=201)
+        ok(dry["id"] > order["id"] and psql(f"select count(*) from sales.sales_order where id = {dry['id']}") == "0",
+           "Prefer: dry-run on a create answers 201 with the row the database would have made, and keeps nothing")
+        st, b, hd = http(BASE, "POST", "/sales/actions/order_confirm", {"order_id": order["id"]}, key=K, headers={"Prefer": "dry-run"})
+        ok(st == 200 and json.loads(b)["result"] == order["name"] and hd.get("Preference-Applied") == "dry-run"
+           and psql(f"select state from sales.sales_order where id = {order['id']}") == "draft",
+           "Prefer: dry-run on an action returns its result with Preference-Applied, and the order is still a quotation")
+        st, b, _ = http(BASE, "POST", "/assistant/query", {"question": "x"}, key=K, headers={"Prefer": "dry-run"})
+        ok(st == 400 and json.loads(b)["code"] == "dry_run_unsupported", "a route with effects outside the database refuses a dry run (400 dry_run_unsupported)")
+        st, b, _ = http(BASE, "POST", "/auth/sessions", {"key": K}, headers={"Prefer": "dry-run"})
+        ok(st == 400 and json.loads(b)["code"] == "dry_run_unsupported", "so does a public write route")
+
         # confirm -> deliver -> invoice -> pay
         st, res = call(K, "POST", "/sales/actions/order_confirm", {"order_id": order["id"]}, headers={"Idempotency-Key": "confirm-1"}, expect=200)
         ok(res["result"] == order["name"], "action: confirm the order")
@@ -594,15 +607,18 @@ def get_bytes(key, path):
         return e.code, e.read(), e.headers
 
 
-def raw(base, method, path, body=None, key=None, host=None):
+def raw(base, method, path, body=None, key=None, host=None, headers=None):
     """A request outside the contract check (storefront pages, public-demo refusals): (status, body text, headers)."""
-    h = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {}), **({"Host": host} if host else {})}
+    h = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {}), **({"Host": host} if host else {}), **(headers or {})}
     req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), method=method, headers=h)
     try:
         with urllib.request.urlopen(req) as r:
             return r.status, r.read().decode(), r.headers
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode(), e.headers
+
+
+http = raw   # main() has a local named raw; the dry-run checks reach the helper through this name
 
 
 def public_demo(env, showroom_key, other_key):
@@ -686,7 +702,31 @@ def public_demo(env, showroom_key, other_key):
         st, b, _ = raw(base, "GET", "/robots.txt")
         ok(st == 200 and "Sitemap: https://e2e.test/sitemap.xml" in b and "Disallow: /app/" in b, "robots.txt points to the sitemap and keeps the app out")
         st, b, _ = raw(base, "GET", "/llms.txt")
-        ok(st == 200 and "## Extension prompts" in b, "llms.txt indexes the docs, extensions included")
+        ok(st == 200 and "## Extension prompts" in b and "https://e2e.test/app/docs/api.md" in b and "/openapi/domains/sales.json" in b
+           and "AGENTS.md" in b and "open-source" in b, "llms.txt says what SORlean is and indexes the docs, their Markdown, the specs and the agent instructions")
+        st, b, hd = raw(base, "GET", "/llms-full.txt")
+        ok(st == 200 and all(f"# {p['title']}" in b for p in man["pages"]) and hd.get("ETag"), "llms-full.txt holds every docs page as Markdown, revalidated by ETag")
+        st, b, hd = raw(base, "GET", "/openapi/domains/sales.yaml")
+        ok(st == 200 and "yaml" in hd.get("Content-Type", "") and hd.get("ETag") and "/sales/actions/order_confirm:" in b, "one domain's spec is served as YAML")
+        st, b, hd = raw(base, "GET", "/openapi/domains/sales.json")
+        dom = json.loads(b)
+        ok(st == 200 and dom["info"]["version"] == SPEC["info"]["version"] and "/sales/actions/order_confirm" in dom["paths"]
+           and dom["paths"]["/sales/actions/order_confirm"]["post"].get("x-emits") == ["sales.sales_order.confirmed"]
+           and dom["components"]["schemas"]["SalesSalesOrder"].get("x-access", {}).get("domain") == "sales"
+           and "audited" in dom["components"]["schemas"]["SalesSalesOrder"].get("x-flags", []),
+           "and as JSON, with the events an action emits, the access level a resource needs and its flags")
+        st, b, hd = raw(base, "GET", "/openapi/actions.md")
+        ok(st == 200 and "markdown" in hd.get("Content-Type", "") and "`sales_order_confirm`" in b, "the actions index is served")
+        st, b, _ = raw(base, "GET", "/openapi/domains/../sorlean.yaml")
+        ok(st == 404, "only the generated domain files are served")
+        st, b, hd = raw(base, "GET", "/capabilities.json")
+        caps = json.loads(b)
+        ok(st == 200 and caps["version"] == SPEC["info"]["version"] and caps["schema"]["domains"]["sales"]["actions"] > 0 and "MIT" == caps["license"]
+           and caps["limitations"] and "Prefer: dry-run" == caps["interfaces"]["dry_run"], "capabilities.json is served, at the contract's version, with domains and limitations")
+        st, b, _ = raw(base, "GET", "/docs/architecture")
+        ok('<h2 id="the-gateway">' in b, "a prerendered docs page gives its headings the ids the browser gives them, so anchors work for crawlers")
+        st, b, _ = raw(base, "GET", "/")
+        ok("open-source" in b and 'codeRepository' in b, "the landing page says open-source and names the repository in its structured data")
         st, b, hd = raw(base, "GET", "/", host="shop.e2e.test")
         ok("script-src 'none'" in hd.get("Content-Security-Policy", "") and "E2E Shop" in b, "public demo: the storefront host gets the storefront, from the same service")
         st, b, _ = raw(base, "GET", "/sales/sales_orders", key=showroom_key, host="shop.e2e.test")
