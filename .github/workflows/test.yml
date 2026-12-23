@@ -1,12 +1,18 @@
-# Every suite, on every push and pull request: ./test.sh on a PostgreSQL service, then the check that the figures and
-# the contract the repository quotes are the ones the run measured (tools/gen_stats.py rewrites them; a diff means a
-# commit forgot them).
+# Every suite on every push and pull request, in four jobs that run at once so a push is judged in the time of the
+# longest one instead of the sum: ./test.sh <db> <suites> on a PostgreSQL service, then, in the job that measured them,
+# the check that the figures and the contract the repository quotes are the ones the run measured (tools/gen_stats.py
+# rewrites them; a diff means a commit forgot them).
 name: tests
 on: [push, pull_request]
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: ["sql,units,e2e", "upgrade", "concurrency", "integration,alive,browser"]
+    name: ${{ matrix.suites }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -30,12 +36,16 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
           pg_dump --version
-      - name: Python dependencies and the browser
+      - name: Python dependencies
+        run: pip install -q -r requirements.txt
+      - name: The browser
+        if: contains(matrix.suites, 'browser')
         run: |
-          pip install -q -r requirements.txt playwright
+          pip install -q playwright
           python -m playwright install --with-deps chromium
-      - name: Every suite
-        run: ./test.sh sorlean_ci
+      - name: The suites
+        run: ./test.sh sorlean_ci ${{ matrix.suites }}
       - name: The quoted figures and the contract are the measured ones
+        if: contains(matrix.suites, 'sql')
         # migrations/schema.json records the PostgreSQL major it was made on (the upgrade check allows for that): a local run keeps it
         run: git diff --exit-code --stat -- . ':!migrations/schema.json'

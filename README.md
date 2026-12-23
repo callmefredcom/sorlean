@@ -313,7 +313,7 @@ tests/concurrency.py               contention, retries, failing actions, company
 tests/integration.py               the example client and webhook receiver against a gateway and the worker
 tests/browser.py                   the web client over the demo in Playwright's Chromium, as the demo users
 tests/alive.py                     the living company born, worked for 200 steps and reborn without a trace
-.github/workflows/test.yml         every suite on every push, then a check that the quoted figures are the measured ones
+.github/workflows/test.yml         every suite on every push, in four jobs at once, then a check that the quoted figures are the measured ones
 examples/                          an integration client and webhook receiver; an add-on with its own migrations
 tools/gen_openapi.py               regenerates the contract from a loaded database
 tools/contract_check.py            lists what would break an existing client between two versions of the contract

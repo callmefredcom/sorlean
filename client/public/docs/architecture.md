@@ -136,7 +136,7 @@ Invoices and bills, quotations and orders, purchase orders, delivery slips and p
 
 ## Tests
 
-`./test.sh mydb` runs every suite and fails when any of them does; `./test.sh mydb sql` is the quick loop. The same run happens on every push (`.github/workflows/test.yml`), followed by a check that the figures and the contract the repository quotes are the ones the run measured.
+`./test.sh mydb` runs every suite and fails when any of them does; `./test.sh mydb sql` is the quick loop, and `./test.sh mydb upgrade,browser` runs the suites named (sql, units, e2e, upgrade, concurrency, integration, alive, browser). On every push the same suites run in four jobs at once (`.github/workflows/test.yml`), so a push is judged in the time of the longest, followed by a check that the figures and the contract the repository quotes are the ones the run measured.
 
 - **SQL assertions.** `tests/01…41_*.sql`, on a freshly loaded schema: accounting, supply chain, manufacturing, HR and projects, retail and web, security, multi-currency, multi-country, platform conventions, workflows, closing, VAT, assets, collections, taxes, banking, sign-in, website, storefront, users, plant floor, barcodes, media, key scopes, delivery, blockers, activity, the Inventory to GL acceptance test, ledgers, hash chains, agents, stock journals and supply routes.
 - **End-to-end.** `tests/e2e_api.py` loads a fresh database, starts the gateway as `erp_gateway` and drives quote-to-cash over HTTP as AI agents with API keys. Every response is validated against `openapi/sorlean.yaml` with a JSON Schema validator, so the contract and the server cannot disagree unnoticed.
