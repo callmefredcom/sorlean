@@ -38,6 +38,21 @@ def esc(s):
 
 
 
+MENU_ICONS = {  # the same drawings as icon() in client/public/js/ui.js
+    "home": "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+    "file": "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
+    "columns": "M4 5h16v14H4zM10 5v14M15 5v14",
+    "store": "M3 9l1.5-5h15L21 9M3 9h18M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 12v8h14v-8M10 20v-5h4v5",
+    "sparkles": "M12 3l1.9 4.9L18.8 9.8l-4.9 1.9L12 16.6l-1.9-4.9L5.2 9.8l4.9-1.9zM19 14.5l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8zM5.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z",
+}
+MENU_ICON = {"guides": "file", "compare": "columns", "for": "store", "deploy": "sparkles"}
+
+
+def _svg(name, cls="w-3.5 h-3.5"):
+    return (f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" '
+            f'aria-hidden="true" class="shrink-0 {cls}"><path d="{MENU_ICONS[name]}"/></svg>')
+
+
 def _fam_text(fam, key, lang):
     """A family's label or intro in the page's language (manifest "labels"/"intros"), the English one otherwise."""
     return (fam.get(key + "s") or {}).get(lang) or fam.get(key, "")
@@ -542,19 +557,37 @@ class Seo:
         return doc.replace("<!-- companies-menu -->", self.companies_menu(lang), 1).replace("<!-- hub-footer -->", self.hub_footer_links(lang), 1)
 
     def companies_menu(self, lang="en"):
-        """One column per family of the hub, like the Extensions menu: the family's pages with their summaries."""
-        man = self.hub_manifest()
-        cols = []
+        """The For companies menu: the single pages as one "Start here" column, then one column of short titles per family of pages."""
+        man, s = self.hub_manifest(), self.hub_strings(lang)
+        agents = {a["slug"]: a["name"] for a in self.agents().get("agents", [])}
+
+        def pages_of(fam):
+            return [p for p in man.get("pages", []) if p["section"] == fam["code"] and p["lang"] == lang] or \
+                   [p for p in man.get("pages", []) if p["section"] == fam["code"] and p["lang"] == "en"]
+
+        def short(p):
+            """A menu label: the page's own `menu`, the agent's name, or the title without the "SORlean and/for" prefix."""
+            if p.get("menu"):
+                return p["menu"]
+            if p["section"] == "deploy" and p["slug"] in agents:
+                return agents[p["slug"]]
+            label = re.sub(r"^SORlean (and|for|et|pour|en|voor) ", "", p["title"])
+            return label[:1].upper() + label[1:]
+
+        def item(p, label=None):
+            return (f'<li><a href="{self.hub_url(p)}" class="block rounded-md px-2 py-1 text-sm text-ink-2 hover:text-ink hover:bg-subtle focus-visible:bg-subtle">'
+                    f'{esc(label or short(p))}</a></li>')
+
+        def column(icon, label, items):
+            return (f'<div><p class="flex items-center gap-1.5 px-2 mb-1 text-2xs uppercase tracking-wide font-semibold text-ink-3">{_svg(icon)}{esc(label)}</p>'
+                    f'<ul class="space-y-0.5">{items}</ul></div>')
+
+        singles = [fam for fam in man.get("families", []) if fam.get("single") and pages_of(fam)]
+        cols = [column("home", s.get("menu_start", "Start here"), "".join(item(pages_of(fam)[0], _fam_text(fam, "label", lang)) for fam in singles))]
         for fam in man.get("families", []):
-            pages = [p for p in man.get("pages", []) if p["section"] == fam["code"] and p["lang"] == lang] or \
-                    [p for p in man.get("pages", []) if p["section"] == fam["code"] and p["lang"] == "en"]
-            if not pages:
-                continue
-            items = "".join(
-                f'<li><a href="{self.hub_url(p)}" class="block rounded-md px-2 py-1.5 hover:bg-subtle focus-visible:bg-subtle">'
-                f'<span class="block text-sm font-medium text-ink">{esc(p["title"])}</span>'
-                f'<span class="block text-xs text-ink-3 leading-5 line-clamp-2">{esc(p.get("summary", ""))}</span></a></li>' for p in pages[:6])
-            cols.append(f'<div><p class="px-2 mb-1 text-2xs uppercase tracking-wide font-semibold text-ink-3">{esc(_fam_text(fam, "label", lang))}</p><ul class="space-y-0.5">{items}</ul></div>')
+            pages = [] if fam.get("single") else pages_of(fam)
+            if pages:
+                cols.append(column(MENU_ICON.get(fam["code"], "file"), _fam_text(fam, "label", lang), "".join(item(p) for p in pages[:8])))
         return "".join(cols)
 
     def hub_footer_links(self, lang="en"):

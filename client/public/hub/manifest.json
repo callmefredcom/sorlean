@@ -133,7 +133,8 @@
       "deploy_alt_before": "Pas d'agent sous la main ?",
       "deploy_alt_button": "Déployez sur Railway en un clic",
       "deploy_alt_or": ", ou lisez le ",
-      "deploy_alt_docs": "guide de déploiement (en anglais)"
+      "deploy_alt_docs": "guide de déploiement (en anglais)",
+      "menu_start": "Pour commencer"
     },
     "nl": {
       "menu": "Voor bedrijven",
@@ -156,7 +157,8 @@
       "deploy_alt_before": "Geen agent bij de hand?",
       "deploy_alt_button": "Rol uit op Railway met één klik",
       "deploy_alt_or": ", of lees de ",
-      "deploy_alt_docs": "uitrolgids (in het Engels)"
+      "deploy_alt_docs": "uitrolgids (in het Engels)",
+      "menu_start": "Om te beginnen"
     }
   },
   "pages": [
@@ -394,7 +396,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "full"
-      }
+      },
+      "menu": "Run the company in one system"
     },
     {
       "slug": "leaving-spreadsheets",
@@ -415,7 +418,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "wholesaler"
-      }
+      },
+      "menu": "Leaving spreadsheets"
     },
     {
       "slug": "what-an-erp-costs-for-20-to-50-people",
@@ -433,7 +437,8 @@
         "ERP cost UK",
         "two-year TCO"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "What a system costs"
     },
     {
       "slug": "build-or-buy",
@@ -453,7 +458,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "full"
-      }
+      },
+      "menu": "Build or buy"
     },
     {
       "slug": "who-owns-your-data",
@@ -472,7 +478,8 @@
         "leaving a SaaS",
         "own your business data"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "Who owns your data"
     },
     {
       "slug": "peppol-e-invoicing-belgium",
@@ -493,7 +500,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "wholesaler"
-      }
+      },
+      "menu": "Peppol e-invoicing in Belgium"
     },
     {
       "slug": "ai-in-the-back-office",
@@ -511,7 +519,8 @@
         "AI invoice extraction",
         "AI permissions"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "AI in the back office"
     },
     {
       "slug": "choosing-an-implementer",
@@ -529,7 +538,8 @@
         "ERP handover",
         "ADSYME"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "Choosing an implementer"
     },
     {
       "slug": "wholesale-distribution",
@@ -776,7 +786,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "full"
-      }
+      },
+      "menu": "Gérer l'entreprise dans un seul système"
     },
     {
       "slug": "leaving-spreadsheets",
@@ -798,7 +809,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "wholesaler"
-      }
+      },
+      "menu": "Quitter les tableurs"
     },
     {
       "slug": "what-an-erp-costs-for-20-to-50-people",
@@ -817,7 +829,8 @@
         "prix ERP PME",
         "TCO deux ans"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "Ce que coûte un système"
     },
     {
       "slug": "build-or-buy",
@@ -838,7 +851,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "full"
-      }
+      },
+      "menu": "Faire ou acheter"
     },
     {
       "slug": "who-owns-your-data",
@@ -858,7 +872,8 @@
         "quitter un SaaS",
         "posséder ses données d'entreprise"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "À qui appartiennent vos données"
     },
     {
       "slug": "peppol-e-invoicing-belgium",
@@ -880,7 +895,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "wholesaler"
-      }
+      },
+      "menu": "Peppol et facturation électronique en Belgique"
     },
     {
       "slug": "how-to-run-a-company-in-one-system",
@@ -902,7 +918,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "full"
-      }
+      },
+      "menu": "Het bedrijf in één systeem runnen"
     },
     {
       "slug": "leaving-spreadsheets",
@@ -924,7 +941,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "wholesaler"
-      }
+      },
+      "menu": "Rekenbladen achterlaten"
     },
     {
       "slug": "what-an-erp-costs-for-20-to-50-people",
@@ -943,7 +961,8 @@
         "erp kosten kmo en mkb",
         "erp kost over twee jaar"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "Wat een systeem kost"
     },
     {
       "slug": "build-or-buy",
@@ -964,7 +983,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "full"
-      }
+      },
+      "menu": "Bouwen of kopen"
     },
     {
       "slug": "who-owns-your-data",
@@ -984,7 +1004,8 @@
         "saas opzeggen gegevens",
         "eigen bedrijfsdata"
       ],
-      "updated": "2026-12-23"
+      "updated": "2026-12-23",
+      "menu": "Wie uw gegevens bezit"
     },
     {
       "slug": "peppol-e-invoicing-belgium",
@@ -1006,7 +1027,8 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "wholesaler"
-      }
+      },
+      "menu": "Peppol en e-facturatie in België"
     },
     {
       "slug": "wholesale-distribution",
