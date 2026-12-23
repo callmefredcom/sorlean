@@ -1,19 +1,17 @@
 # SORlean and ERPNext
 
-This page is for the owner or operations manager of a company of 20 to 50 people who wants open-source software and has found ERPNext, or has been shown it by a technical colleague. Both products are open source and both can be run on your own servers, so the differences are finer than with a per-seat suite. By the end you will know how the two licences differ, how each one is hosted and paid for, where the rules of the business live in each, and when ERPNext is the better pick. Every fact about ERPNext comes from Frappe's own pages and is dated.
+This page is for the owner or operations manager of a company of 20 to 50 people who wants open-source software and has found ERPNext, or has been shown it by a technical colleague. Both products are open source and both can be run on your own servers, so the differences are finer than with a per-seat suite. By the end you will know how the two licences differ, how each one is hosted and paid for, where the rules of the business live in each, and in which narrow cases ERPNext is still the reasonable pick. Every fact about ERPNext comes from Frappe's own pages and is dated.
 
 ## In short
 
-ERPNext is a complete open-source suite built on the Frappe framework, published under the GPL v3, with its own screens, a low-code builder and a hosting service, Frappe Cloud, priced by server size rather than by user. SORlean is an open-source system of record under the MIT licence whose rules live in a PostgreSQL database and whose screens are generated from it, meant to be shaped to a company by an implementer. ERPNext is the finished application you install; SORlean is the foundation you build on.
+ERPNext is a complete open-source suite built on the Frappe framework, published under the GPL v3, with its own screens, a low-code builder and a hosting service, Frappe Cloud, priced by server size rather than by user. SORlean is an open-source system of record under the MIT licence whose rules live in a PostgreSQL database and whose screens are generated from it, meant to be shaped to a company by an implementer. The choice is between installing a finished suite your company adapts to and owning a foundation your implementer shapes to your company. For a company of 20 to 50 people we think the second is the better choice, and this page says why: everything ERPNext ships that SORlean does not is work on the same schema, scoped into the plan, while what SORlean gives you, rules the database enforces for every program, extensions you own outright under the MIT licence and an implementer's ceiling on yearly cost, cannot be added to ERPNext.
 
-## Choose ERPNext if
+## When ERPNext is still the reasonable choice
 
-- You want a finished application with screens for every module, installed and used as delivered.
-- You need payroll, which ERPNext lists among its modules and SORlean does not do.
-- You want a hosting service from the vendor, with a bug-fixing warranty, priced by compute rather than per person.
-- Your technical colleague already knows Python and the Frappe framework.
-- You want to customise forms and workflows through the product's own low-code builder.
-- You operate outside the five countries SORlean localises and want the vendor's broad country coverage.
+- You want a complete suite installed this week, on Frappe Cloud from US$ 10 a month, used exactly as delivered, with no implementer and nobody who will shape it to your company.
+- You already run ERPNext with custom Frappe apps that work and a person in-house who maintains them; in that case the question is when, not whether, and the third FAQ below covers that person.
+
+That is the whole list. The other reasons usually given for ERPNext, a finished application, payroll, vendor hosting, a low-code builder, more countries, are listed below with what each one takes on SORlean, because none of them is a reason to keep the rules of your business in one application's code.
 
 ## Choose SORlean if
 
@@ -41,13 +39,15 @@ Countries and e-invoicing | The vendor's page says it works "for almost any indu
 
 Two notes on the cells. The Frappe Cloud pricing page says its US$ 5 a month plan closed to new customers on 1 December 2026, and that "Product Warranty" means support from Frappe engineers for fixing bugs in the apps and the platform, not functional support. ERPNext's open-source page lists among the advantages that you can host it anywhere, including your own server, to keep ownership and privacy of the data; it adds that running, implementing and supporting it is work you should plan for.
 
-## Where ERPNext is the better choice
+## What ERPNext ships that SORlean does not, and what it takes to add it
 
-- **A finished application.** ERPNext ships screens for accounts, invoicing, sales, procurement, stock, manufacturing, projects, point of sale, HR and payroll, ready to use after installation. SORlean's screens exist and are tested, but the product is the system of record and the expectation is that screens are shaped for you.
-- **Payroll.** ERPNext lists payroll among its modules. SORlean does not do payroll and does not plan to.
-- **Hosting from the vendor without a per-user fee.** Frappe Cloud hosts ERPNext from US$ 10 a month for a site, with upgrades, backups and monitoring handled from a dashboard. SORlean has no hosted offer; you or your implementer run it.
-- **A low-code builder inside the product.** ERPNext lets a trained user add fields and forms through its own builder. SORlean's custom fields need no schema change, but a new rule or a new entity is SQL work.
-- **Country coverage.** Frappe's page describes ERPNext as working for almost any country. SORlean localises five, and says so.
+Every ERPNext module is a set of document definitions, rules and screens. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that: tables that follow the conventions, rules the database enforces, screens generated from the contract, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern, and [Extending SORlean](/docs/extending) the rules.
+
+- **Screens for every module, used as delivered.** ERPNext's screens are the product. SORlean's screens exist and are tested, and most companies get screens shaped for them: that is the kickoff, with a first version in two weeks, and the further iterations sit inside the monthly plan. You get screens made for the way your people work rather than screens your people adapt to.
+- **Payroll.** ERPNext lists it among its modules. SORlean leaves payroll to your payroll provider on purpose: pay rules change every year and differ in every country, and a provider carries that for a company of this size. Employees, contracts, time off, attendance and expenses are in SORlean, and the provider's figures are booked in the books like any other journal entry.
+- **Hosting from the vendor.** Frappe Cloud hosts ERPNext from US$ 10 a month for a site, with upgrades, backups and monitoring from a dashboard. Your implementer runs SORlean on an account you own, for about £20 a month of hosting, with backups and upgrades in the plan. You get the same service without a vendor between you and your data.
+- **A low-code builder inside the product.** ERPNext lets a trained user add fields and forms through its builder. On SORlean a new field is a custom field with no schema change; a new rule or a new entity is a request to the implementer or an extension prompt to a coding agent, delivered as a migration with a test, and enforced for every program afterwards. A builder changes a form; it cannot make a rule hold for a script that writes to the database.
+- **Country coverage.** Frappe's page describes ERPNext as working for almost any country. A [localisation pack](/docs/localisation) is a chart of accounts, tax regimes, VAT return grids and statement layouts built from the official sources; adding a jurisdiction is a bounded piece of work the documentation describes, reviewed by an accountant in that country. Five ship today; the next one is work in the scope, not a reason to choose a different product.
 
 ## Where SORlean is the better choice
 
@@ -59,20 +59,20 @@ Two notes on the cells. The Frappe Cloud pricing page says its US$ 5 a month pla
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service. It does no payroll. VAT returns, SEPA files and e-invoices are exported, not transmitted. Localisation covers five countries, and an accountant should review a pack before you keep statutory books with it. FIFO stock is valued as average cost, kits are not expanded when sold, there is no capacity planning and the storefront ships a test-card flow rather than a payment provider. Translations are stored but not shown in lists. The AI assistant and the setup wizard need a language model configured on the server. The complete list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service. It does no payroll, which it leaves to your payroll provider on purpose. VAT returns, SEPA files and e-invoices are exported, not transmitted. Localisation covers five countries, and an accountant should review a pack before you keep statutory books with it. FIFO stock is valued as average cost, kits are not expanded when sold, there is no capacity planning and the storefront ships a test-card flow rather than a payment provider. Translations are stored but not shown in lists. The AI assistant and the setup wizard need a language model configured on the server. The complete list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Both are open source. What is the practical difference between GPL v3 and MIT for us?
-If you only use the software internally, little. If your implementer writes extensions you later want to share, sell or carry to another company, the GPL v3 requires derived works that are distributed to be licensed the same way; the MIT licence does not. Ask your implementer which of your customisations might ever leave the company.
+If you only use the software internally and never change it, little. The moment your implementer writes an extension, the difference is real: under the GPL v3 a derived work that is distributed must be licensed the same way, so an extension you later sell, share with a sister company or carry to a new owner comes with that obligation. Under the MIT licence the extensions written for you are yours to do with as you like. For a company that intends to shape the system to itself, which is the whole point of SORlean, that is the licence to be on.
 
 ### Can ERPNext's rules be enforced in the database too?
-Not as a design principle. ERPNext, like most suites, checks its rules in the application and uses the database as storage. SORlean is built the other way round: the database holds every rule and every application, including SORlean's own screens, goes through it. That is the single difference most of this page follows from.
+No, not without rebuilding it. ERPNext, like most suites, checks its rules in the application and uses the database as storage, and that design cannot be bolted on afterwards. SORlean is built the other way round: the database holds every rule and every application, including SORlean's own screens, goes through it. That is the single difference most of this page follows from, and it is the one thing on this page that cannot be bought for ERPNext at any price.
 
 ### We have a developer who knows Python. Is ERPNext the natural choice?
-It is a reasonable one: ERPNext and its framework are Python, and your developer can extend them in a language they know. SORlean's server is also Python, but its rules are SQL, and your developer would write tables, constraints and functions. The documentation is written for people and for AI coding agents, which shortens the learning curve, but it is a different habit.
+It is the argument we hear most, and it is not a reason to pick a suite. On ERPNext your developer writes rules in Python that hold only inside the application; on SORlean they write tables, constraints and actions in SQL that hold for every program, with documentation written for people and for coding agents. The habit is different for a few weeks. What they build afterwards is owned outright, tested, and enforced for the screens, the integrations and the agents alike.
 
 ### Can we self-host ERPNext for the same hosting cost as SORlean?
-Yes. Both run on a server you rent; a managed database and a small server cost tens of euros a month for either. Frappe Cloud is an option for ERPNext that SORlean does not have; for SORlean, your implementer runs the deployment on an account you own.
+Yes, and hosting is not where the cost is. Both run on a small server and a managed database for tens of pounds a month; SORlean's implementer runs the deployment on an account you own for about £20 a month. The difference is everything around it: with ERPNext you assemble implementation and support yourself or buy them from Frappe, while in the worked example on the [cost page](/cost) 25 people over five years cost £90,200 on SORlean on ADSYME's standard terms, a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months, then £1,000 a month, plus about £20 a month of hosting, against £140,000 on a per-seat route with an integrator's implementation. The most expensive year stays under the fully loaded cost of a junior employee.
 :::
 
 ## Sources

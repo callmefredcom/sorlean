@@ -41,20 +41,21 @@ Waarom kan een eenvoudige opzet concurreren met een abonnement, zelfs voor een k
 
 ## Een voorbeeld over vijf jaar voor 25 mensen
 
-De cijfers hieronder zijn die van de vergelijker op de [kostenpagina](/nl/cost). De abonnementsroute neemt een product uit het middensegment aan 60 euro per persoon per maand, binnen de vorken hierboven, een implementatie van 15.000 euro aan de onderkant van de gepubliceerde vork, en een ondersteuningsplan van 3.000 euro per jaar. De SORlean-route neemt een illustratieve afbakening die ADSYME zou offreren voor een bedrijf van die grootte: 18.000 euro implementatie en 15.000 euro per jaar aan iteraties en onderhoud, hosting inbegrepen.
+De cijfers hieronder zijn die van de vergelijker op de [kostenpagina](/nl/cost), in pond sterling, de munt waarin ADSYME factureert. De abonnementsroute neemt een product uit het middensegment aan £ 50 per persoon per maand, binnen de vorken hierboven, een implementatie van £ 50.000, de onderkant van de gepubliceerde vork voor 25 mensen en wat implementatiepartners in het Odoo-ecosysteem doorgaans vragen voor de integratiefase, en een ondersteuningsplan van £ 3.000 per jaar. De SORlean-route neemt de standaardvoorwaarden van ADSYME: een kickoff van £ 5.000 met een eerste versie na twee weken, £ 2.000 per maand gedurende 24 maanden iteraties en onderhoud, daarna £ 1.000 per maand, plus ongeveer £ 20 per maand hosting op de eigen account van het bedrijf.
 
 :::bars Hetzelfde bedrijf, twee manieren, over vijf jaar
-- Abonnementsroute: software | € 90.000 | 25 mensen aan 60 € per maand, 60 maanden
-- Abonnementsroute: implementatie | € 15.000 | onderkant van de gepubliceerde vork
-- Abonnementsroute: ondersteuning | € 15.000 | 3.000 € per jaar
-- Abonnementsroute: totaal | € 120.000
-- SORlean-route: software | € 0 | gratis, MIT-licentie, geen gebruikerslicenties
-- SORlean-route: implementatie | € 18.000 | afgebakend en geprijsd als project
-- SORlean-route: iteraties en onderhoud | € 75.000 | 15.000 € per jaar, hosting inbegrepen
-- SORlean-route: totaal | € 93.000
+- Abonnementsroute: software | £ 75.000 | 25 mensen aan £ 50 per maand, 60 maanden
+- Abonnementsroute: implementatie | £ 50.000 | onderkant van de gepubliceerde vork
+- Abonnementsroute: ondersteuning | £ 15.000 | £ 3.000 per jaar
+- Abonnementsroute: totaal | £ 140.000
+- SORlean-route: software | £ 0 | gratis, MIT-licentie, geen gebruikerslicenties
+- SORlean-route: kickoff | £ 5.000 | eerste versie na twee weken
+- SORlean-route: iteraties en onderhoud | £ 84.000 | £ 2.000 per maand gedurende 24 maanden, daarna £ 1.000 per maand
+- SORlean-route: hosting | £ 1.200 | ongeveer £ 20 per maand op uw eigen account
+- SORlean-route: totaal | £ 90.200
 :::
 
-Drie dingen die de grafiek niet toont. De softwarelijn van de abonnementsroute groeit met elke persoon die aangeworven wordt; die van de SORlean-route blijft op nul. De 75.000 euro van de SORlean-route koopt vijf jaar wijzigingen aan een systeem dat van het bedrijf is, waar het ondersteuningsplan van de abonnementsroute het recht koopt om te vragen. En aan 15.000 euro per jaar zit de SORlean-route ruim onder de 45.000 euro die de vergelijker neemt als volledige loonkost van een junior medewerker. Op de [kostenpagina](/nl/cost) wijzigt u elk van die cijfers en volgen de totalen.
+Drie dingen die de grafiek niet toont. De softwarelijn van de abonnementsroute groeit met elke persoon die aangeworven wordt; die van de SORlean-route blijft op nul. De £ 84.000 van de SORlean-route koopt vijf jaar wijzigingen aan een systeem dat van het bedrijf is, waar het ondersteuningsplan van de abonnementsroute het recht koopt om te vragen. En het duurste jaar van de SORlean-route is het eerste, aan £ 29.240, ruim onder de £ 45.000 die de vergelijker neemt als volledige loonkost van een junior medewerker; vanaf het derde jaar loopt het aan £ 12.240. Op de [kostenpagina](/nl/cost) wijzigt u elk van die cijfers en volgen de totalen.
 
 ## Wat niet in het cijfer zit
 
@@ -69,7 +70,7 @@ Het voorbeeld is voor een eenvoudige opzet. Een bedrijf met zware productie, mee
 Omdat de waarde zit in het systeem waarop uw bedrijf draait en in het werk dat het op maat van een bedrijf maakt, niet in het verhuren van de code. Gratis software betekent geen gebruikerslicenties, dus de kost groeit niet mee met aanwervingen, en het betekent dat elke implementatiepartner het werk kan overnemen, dus het bedrijf zit nooit vast aan één leverancier.
 
 ### Wat kost een junior medewerker, alles inbegrepen?
-Dat hangt af van het land en de functie. De vergelijker neemt 45.000 euro per jaar als rond cijfer, met loon, patronale bijdragen en de gebruikelijke overhead; in Londen ligt het hoger, elders lager. Vul uw eigen cijfer in: de verbintenis geldt tegenover die maatstaf, wat hij voor u ook is.
+Dat hangt af van het land en de functie. De vergelijker neemt £ 45.000 per jaar als rond cijfer voor Londen, met loon, patronale bijdragen en de gebruikelijke overhead; in de meeste andere steden ligt het lager. Vul uw eigen cijfer in: de verbintenis geldt tegenover die maatstaf, wat hij voor u ook is.
 
 ### Kan de jaarkost lager liggen dan in het voorbeeld?
 Ja. De 15.000 euro per jaar is een illustratieve afbakening met een gestage stroom iteraties. Een bedrijf dat hosting, back-ups en upgrades wil met weinig wijzigingen, betaalt minder. Het plafond is een maximum, geen streefcijfer.

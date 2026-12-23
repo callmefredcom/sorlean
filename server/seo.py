@@ -847,6 +847,24 @@ def _faq(block, used, collect):
     return '<section class="hub-faq">' + "".join(out) + "</section>"
 
 
+COST_KEYS = ("seats", "alt_per_seat", "alt_setup", "alt_support", "kickoff", "monthly", "months", "after", "hosting", "years", "ceiling")
+
+
+def _cost_totals(n):
+    """The comparator's arithmetic, mirrored in hub.js. The per-seat route: seats × price × months, its implementation and its yearly
+    support plan. The SORlean route: the kickoff, the monthly plan for its term, the continued plan after it, and hosting on the
+    company's own account. Returns (years, alt_total, sor_total, plan_total, alt_year_one, sor_by_year)."""
+    years = max(1, int(n["years"] or 5)); months = 12 * years
+    alt = n["seats"] * n["alt_per_seat"] * months + n["alt_setup"] + n["alt_support"] * years
+    plan = n["monthly"] * min(months, n["months"]) + n["after"] * max(0, months - n["months"])
+    sor = n["kickoff"] + plan + n["hosting"] * months
+    by_year = []
+    for y in range(years):
+        in_plan = max(0, min(12 * y + 12, n["months"]) - 12 * y)
+        by_year.append((n["kickoff"] if y == 0 else 0) + n["monthly"] * in_plan + n["after"] * (12 - in_plan) + n["hosting"] * 12)
+    return years, alt, sor, plan, n["seats"] * n["alt_per_seat"] * 12 + n["alt_setup"] + n["alt_support"], by_year
+
+
 def _cost(rows):
     """:::cost with `- key | value | label` lines: the comparator's inputs and a worked example computed here, so the page is complete
     without a script (hub.js recomputes the same figures as the reader changes the inputs)."""
@@ -856,30 +874,33 @@ def _cost(rows):
             vals[c[0]] = c[1]
             if len(c) > 2:
                 labels[c[0]] = c[2]
-    n = {k: _num(vals.get(k, 0)) for k in ("seats", "alt_per_seat", "alt_setup", "alt_support", "sor_setup", "sor_care", "years", "ceiling")}
-    years = max(1, int(n["years"] or 5))
-    alt = n["seats"] * n["alt_per_seat"] * 12 * years + n["alt_setup"] + n["alt_support"] * years
-    sor = n["sor_setup"] + n["sor_care"] * years
-    cur = vals.get("currency", "€")
+    n = {k: _num(vals.get(k, 0)) for k in COST_KEYS}
+    years, alt, sor, plan, alt_y1, by_year = _cost_totals(n)
+    cur = vals.get("currency", "£")
     L = lambda k, d: esc(labels.get(k) or vals.get(k) or d)
+    M = lambda v: f"{cur} {_money(v)}"
 
     def field(k, step="1"):
         return (f'<label class="hub-field"><span>{L(k, k)}</span><input class="input" type="number" min="0" step="{step}" name="{k}" id="cost-{k}" '
                 f'value="{int(n[k]) if n[k] == int(n[k]) else n[k]}"></label>')
     form = ('<form class="hub-cost" data-cost novalidate><fieldset><legend>' + L("legend_alt", "The alternative, priced per seat") + "</legend>"
             + field("seats") + field("alt_per_seat") + field("alt_setup", "100") + field("alt_support", "100") + "</fieldset><fieldset><legend>"
-            + L("legend_sor", "SORlean: free software, paid work") + "</legend>" + field("sor_setup", "100") + field("sor_care", "100") + "</fieldset>"
+            + L("legend_sor", "SORlean: free software, paid work") + "</legend>" + field("kickoff", "100") + field("monthly", "100") + field("months")
+            + field("after", "100") + field("hosting") + "</fieldset>"
             + '<fieldset><legend>' + L("legend_horizon", "Horizon") + "</legend>" + field("years") + field("ceiling", "100") + "</fieldset>"
-            f'<div class="hub-cost-out"><p><span>{L("l_alt_total", "Alternative, total")}</span><output name="alt_total" for="cost-seats">{cur} {_money(alt)}</output></p>'
-            f'<p><span>{L("l_sor_total", "SORlean, total")}</span><output name="sor_total">{cur} {_money(sor)}</output></p>'
-            f'<p><span>{L("l_alt_year", "Alternative, per year")}</span><output name="alt_year">{cur} {_money(alt / years)}</output></p>'
-            f'<p><span>{L("l_sor_year", "SORlean, per year")}</span><output name="sor_year">{cur} {_money(sor / years)}</output></p>'
-            f'<p class="hub-cost-ceiling"><span>{L("l_ceiling_check", "Within the junior-employee ceiling")}</span><output name="ceiling_ok">'
-            f'{esc(vals.get("yes", "yes") if n["sor_care"] <= n["ceiling"] or not n["ceiling"] else vals.get("no", "no"))}</output></p></div></form>')
-    rows_html = (f'<tr><th>{L("l_software", "Software")}</th><td>{cur} {_money(n["seats"] * n["alt_per_seat"] * 12 * years)}</td><td>{cur} 0</td></tr>'
-                 f'<tr><th>{L("l_setup", "Implementation")}</th><td>{cur} {_money(n["alt_setup"])}</td><td>{cur} {_money(n["sor_setup"])}</td></tr>'
-                 f'<tr><th>{L("l_care", "Support, iterations and maintenance")}</th><td>{cur} {_money(n["alt_support"] * years)}</td><td>{cur} {_money(n["sor_care"] * years)}</td></tr>'
-                 f'<tr><th>{L("l_total", "Total")}</th><td><strong>{cur} {_money(alt)}</strong></td><td><strong>{cur} {_money(sor)}</strong></td></tr>')
+            f'<div class="hub-cost-out"><p><span>{L("l_alt_total", "Alternative, total")}</span><output name="alt_total" for="cost-seats">{M(alt)}</output></p>'
+            f'<p><span>{L("l_sor_total", "SORlean, total")}</span><output name="sor_total">{M(sor)}</output></p>'
+            f'<p><span>{L("l_alt_year", "Alternative, per year")}</span><output name="alt_year">{M(alt / years)}</output></p>'
+            f'<p><span>{L("l_sor_year", "SORlean, per year")}</span><output name="sor_year">{M(sor / years)}</output></p>'
+            f'<p><span>{L("l_sor_peak", "SORlean, highest year")}</span><output name="sor_peak">{M(max(by_year))}</output></p>'
+            f'<p class="hub-cost-ceiling"><span>{L("l_ceiling_check", "Within the junior-employee ceiling")}</span><output name="ceiling_ok" data-yes="{esc(vals.get("yes", "yes"))}" data-no="{esc(vals.get("no", "no"))}">'
+            f'{esc(vals.get("yes", "yes") if max(by_year) <= n["ceiling"] or not n["ceiling"] else vals.get("no", "no"))}</output></p></div></form>')
+    rows_html = (f'<tr><th>{L("l_software", "Software")}</th><td>{M(n["seats"] * n["alt_per_seat"] * 12 * years)}</td><td>{M(0)}</td></tr>'
+                 f'<tr><th>{L("l_setup", "Implementation")}</th><td>{M(n["alt_setup"])}</td><td>{M(n["kickoff"])}</td></tr>'
+                 f'<tr><th>{L("l_care", "Support, iterations and maintenance")}</th><td>{M(n["alt_support"] * years)}</td><td>{M(plan)}</td></tr>'
+                 f'<tr><th>{L("l_hosting", "Hosting")}</th><td>{L("l_included", "included")}</td><td>{M(n["hosting"] * 12 * years)}</td></tr>'
+                 f'<tr><th>{L("l_total", "Total")}</th><td><strong>{M(alt)}</strong></td><td><strong>{M(sor)}</strong></td></tr>'
+                 f'<tr><th>{L("l_year_one", "The first year")}</th><td>{M(alt_y1)}</td><td>{M(by_year[0])}</td></tr>')
     example = (f'<figure class="hub-figure"><figcaption>{L("caption", f"A worked example over {years} years")}</figcaption><div style="overflow-x:auto"><table>'
                f'<thead><tr><th></th><th>{L("h_alt", "Per-seat software")}</th><th>{L("h_sor", "SORlean")}</th></tr></thead><tbody>{rows_html}</tbody></table></div>'
                + (f'<p class="hub-bar-note">{_inline(vals["note"])}</p>' if vals.get("note") else "") + "</figure>")

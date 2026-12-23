@@ -4,16 +4,14 @@ This page is for the owner or operations manager of a company of 20 to 50 people
 
 ## In short
 
-A custom build gives you exactly your model and nothing else, written by people you choose, in code you own, at the price of designing and building everything a business system needs before the first invoice balances. SORlean gives you the same freedom to add your own tables and rules, on top of a tested system of record that already has parties, orders, stock, books, taxes, permissions and an audit trail, under an open licence. Both leave you owning the result; one starts from an empty page and the other from a complete one.
+A custom build gives you exactly your model and nothing else, written by people you choose, in code you own, at the price of designing and building everything a business system needs before the first invoice balances. SORlean gives you the same freedom to add your own tables and rules, on top of a tested system of record that already has parties, orders, stock, books, taxes, permissions and an audit trail, under an open licence. Both leave you owning the result; one starts from an empty page and the other from a complete one. For a company of 20 to 50 people we think the second is the better choice, and this page says why: a custom build starts from nothing and re-implements the accounting, the stock and the permissions that SORlean already ships and tests, while the right custom software for your company is SORlean plus the extensions that are genuinely yours, prompted into existence on the schema.
 
-## Choose a custom build if
+## When a custom build is still the reasonable choice
 
-- Your business does something no system of record models, and that something is most of the business.
-- You do not need double-entry books, stock or purchasing in the system, or you will keep them elsewhere for good.
-- You have a developer or an agency you trust for the long term, and a budget for them to stay.
-- Your requirement is one function, deep and specific, rather than a company's back office.
-- You want no dependency on any third-party schema, even an open one.
-- You have the time: a first usable release of a back office is months of work, not weeks.
+- Your requirement is one deep function and no back office: a booking engine, a configurator, a laboratory system, with the books staying in an accounting tool for good.
+- Your company's policy forbids any third-party schema, even an open one with no vendor behind it. That is a legitimate choice with a known price.
+
+That is the whole list. The other reasons usually given for building from scratch are listed below with what each one takes on SORlean, because none of them is a reason to pay for accounting, stock and permissions a second time.
 
 ## Choose SORlean if
 
@@ -21,7 +19,7 @@ A custom build gives you exactly your model and nothing else, written by people 
 - You want the first invoice to balance on day one and build your specific rules on top.
 - You want permissions, an audit trail, multi-company and multi-currency without designing them.
 - You want the rules readable in SQL by any implementer, so the system outlives the people who built it.
-- You want AI coding agents to help build it, with the rules of the project given to them from the start.
+- You want AI coding agents to build the special part, with the rules of the project given to them from the start.
 - You accept running a PostgreSQL database, or having your implementer run it, and the limits listed below.
 
 ## The facts side by side
@@ -41,7 +39,7 @@ Countries and e-invoicing | Built per country as needed; statutory formats are y
 
 ## What you get from a custom build
 
-You get your vocabulary, your screens and your flow, with nothing you did not ask for. A good developer will model your business as you describe it, and the result fits like nothing bought can. You own the code, if the contract says so, and you can change anything at any time at the cost of a developer's day. For a company whose business is a process nobody else runs, that fit is the whole point, and no system of record, SORlean included, offers it from the shelf.
+You get your vocabulary, your screens and your flow, with nothing you did not ask for. A good developer will model your business as you describe it, and the result fits like nothing bought can. You own the code, if the contract says so, and you can change anything at any time at the cost of a developer's day. For a company whose business is a process nobody else runs, that fit is the whole point. SORlean does not offer it from the shelf either; it offers the shelf, and the fit is built on it.
 
 ## What you rebuild that every business already needs
 
@@ -62,13 +60,17 @@ This is the question owners ask last and should ask first. With a custom build, 
 
 SORlean changes this in two ways. The rules live in the database as SQL, with a documented convention for every table, action and permission, so any implementer who reads SQL can read your business. And the product is open source with a public repository and documentation written for people and for AI coding agents, so the pool of people who can take it on is not limited to those who built it. Changing implementer is a handover, not a migration: the [cost page](/cost) and the [contact page](/contact) explain how ADSYME works, and nothing prevents another implementer from doing the same.
 
-## Where a custom build is the better choice
+## What a custom build gives that SORlean does not, and what it takes to add it
 
-- **A business that is mostly special.** If the part no system of record models is most of your business, modelling it on top of a general schema adds friction without adding value.
-- **One deep function, no back office.** A booking engine, a configurator, a laboratory system: when the requirement is one function and the books stay in an accounting tool, a focused build is simpler.
-- **No third-party schema at all.** Some companies want no dependency on anyone else's model, even an open one with no vendor. That is a legitimate choice with a known price.
-- **A developer you keep.** With a trusted in-house developer and a budget to keep them, the risk of the developer leaving is managed, and the fit of a custom build is hard to match.
-- **Freedom in the stack.** A custom build can use any database and language; SORlean is PostgreSQL and SQL, with a Python gateway, by design.
+A custom build is a set of tables, rules and screens written for one company. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that on top of what every company needs, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern and [Extending SORlean](/docs/extending) the rules.
+
+- **An exact fit, with nothing you did not ask for.** What it takes: your part is an extension with its own tables and rules on the same schema, written and tested inside the monthly plan, with screens generated from the contract; a new field needs no schema change. The generic part is there whether you asked for it or not.
+- **A business that is mostly special.** Even then the invoice must balance and the VAT return must come out. What it takes: the special part is prompted into existence as an add-on with its own schema, reacting to orders, stock and books through events; the rest is already there.
+- **A developer you keep.** What it takes: nothing. Your developer works on SORlean, inside the plan or in place of it, in open SQL under a documented convention that the next one reads too. A first version is released two weeks after the kickoff, where a bespoke back office takes months.
+- **Freedom in the stack.** What it takes: nothing for the programs around SORlean, which use any language against the generated REST API and the MCP server; the interface is optional. The one fixed point is PostgreSQL, where the rules are enforced.
+- **Hosting wherever you decide.** The same on SORlean: your implementer runs it on an account you own, for about £20 a month of hosting, with backups and upgrades in the plan.
+- **Any country, built as needed.** What it takes: another jurisdiction is a [localisation pack](/docs/localisation), a chart of accounts, taxes, tax regimes and return grids built from the official sources and reviewed by an accountant in that country; five ship today.
+- **Payroll in the same system.** SORlean leaves payroll to your payroll provider on purpose; the monthly totals are posted to the books as a journal entry.
 
 ## Where SORlean is the better choice
 
@@ -83,14 +85,14 @@ SORlean changes this in two ways. The rules live in the database as SQL, with a 
 SORlean is not a hosted service: you or your implementer run it on hosting you control. It is PostgreSQL and SQL by design; a team that will not write SQL or will not operate PostgreSQL should not choose it. It does no payroll. Statutory files are exported, not transmitted. Localisation covers five countries, and an accountant should review the pack before statutory books are kept on it. FIFO is valued as average cost, there is no capacity planning, kits are not expanded when sold, and the storefront ships a test-card flow rather than a payment provider. Extending it is SQL with a migration and tests, not a visual builder. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
-### Our agency says building on a framework is faster than building on an ERP. Are they wrong?
-Not necessarily; it depends on what you are building. A web framework gives them forms and a database quickly, but every business concept, from a locked order to a VAT return, is theirs to design. SORlean gives them those concepts done and lets them build the specific part. Ask the agency to estimate the generic part separately; that number is what SORlean replaces.
+### Our agency says building on a framework is faster and cheaper than building on an ERP. Are they wrong?
+For a back office, yes. A web framework gives them forms and a database quickly, but every business concept, from a locked order to a VAT return, is theirs to design, build and test, while SORlean gives them those concepts done. Ask the agency to estimate the generic part separately; that number is what SORlean removes from the quote. The benchmark is the worked example on the [cost page](/cost): 25 people over five years, £140,000 on a per-seat route with an integrator's implementation against £90,200 on SORlean on ADSYME's standard terms, a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months, then £1,000 a month, about £20 a month of hosting, and the most expensive year under the fully loaded cost of a junior employee.
 
 ### Can our own developer work on SORlean, or do we need ADSYME?
 Your own developer can. SORlean is open source with documentation for people and for AI coding agents, and extending it is SQL plus a migration and tests. ADSYME offers implementation with a yearly cost ceiling, but any implementer or in-house developer can do the same work, which is the point of keeping the rules in open SQL.
 
 ### We already have a custom system. Do we throw it away?
-No. SORlean can sit beside it, taking over one domain at a time through its API, events and webhooks, or not at all. Many companies start by moving the books and the stock, where the generic part is largest, and keep the special part where it is until it is worth moving.
+No. SORlean sits beside it, taking over one domain at a time through its API, events and webhooks. Start with the books and the stock, where the generic part is largest, and move the special part when it is worth moving, as an extension on the schema.
 
 ### Is SORlean itself not just someone else's custom software?
 It is open source under the MIT licence, with a public repository, a documented convention for every rule and a test run that covers SQL, API, upgrade, contention and the browser. That is the difference between a custom build and a product you can build on: anyone can read it, test it and take it over, and no single developer leaving changes that.

@@ -4,16 +4,14 @@ This page is for the finance lead or owner of a company of 20 to 50 people whose
 
 ## In short
 
-Business Central is Microsoft's business management application for small and mid-sized companies, licensed per named user per month in Essentials, Premium and Team Members tiers, run in Microsoft's cloud or on your own servers, and sold and implemented through partners. SORlean is a free system of record whose rules live in a PostgreSQL database you own, with screens generated from it and a cost made of implementation work rather than licences. One is a mature application with a large partner channel; the other is a foundation shaped to your company by an implementer.
+Business Central is Microsoft's business management application for small and mid-sized companies, licensed per named user per month in Essentials, Premium and Team Members tiers, run in Microsoft's cloud or on your own servers, and sold and implemented through partners. SORlean is a free system of record whose rules live in a PostgreSQL database you own, with screens generated from it and a cost made of implementation work rather than licences. The choice is between renting a mature application through a partner and adapting your company to it, and owning a foundation your implementer shapes to your company. For a company of 20 to 50 people we think the second is the better choice, and this page says why: everything Business Central ships that SORlean does not is work on the same schema, scoped into the plan, while what SORlean gives you, rules the database enforces for every program, no seats and a system you own, cannot be added to Business Central at any price.
 
-## Choose Business Central if
+## When Business Central is still the reasonable choice
 
-- You want a product from a large vendor with a published roadmap, a partner channel in every country and a certification programme for consultants.
-- Your company lives in Microsoft 365 and you want the business application from the same vendor.
-- You need service order management or manufacturing from the vendor, which the Premium tier includes.
-- You want a vendor-run cloud with the option to deploy on your own servers if policy requires it.
-- You want e-invoices sent to an access point from inside the product, through its e-documents framework.
-- You are comfortable with a per-user subscription and a partner implementing and supporting it.
+- Your group or your main customer requires Business Central by policy, for consolidation into their own instance or for an audit framework built on it; the decision was then made elsewhere, and this page tells you what it costs.
+- You are already live on Business Central with AL extensions that work and a partner you trust, and the cost of moving outweighs the seats you pay for; in that case the question is when, not whether, and the second FAQ below gives the arithmetic.
+
+That is the whole list. The other reasons usually given for Business Central, a large vendor and its partner channel, the same vendor as Microsoft 365, service orders in the Premium tier, e-invoices sent from the product, a vendor-run cloud, more countries, are listed below with what each one takes on SORlean, because none of them is a reason to rent the rules of your business per named user.
 
 ## Choose SORlean if
 
@@ -21,7 +19,7 @@ Business Central is Microsoft's business management application for small and mi
 - You do not want the software bill to grow with headcount, including for people who only approve or read.
 - You want to own the complete product under an open licence and be able to change implementer without a migration.
 - You want screens shaped to your people rather than a general application configured for you.
-- You want AI agents to work on the system under the same rules as people, with a named human responsible.
+- You want AI agents to work on the system under the same rules as people, with a named human responsible, and without buying credits for them.
 - You accept running a PostgreSQL database, or having your implementer run it, and transmitting statutory files yourself.
 
 ## The facts side by side
@@ -41,13 +39,18 @@ Countries and e-invoicing | Microsoft-delivered localisations for Belgium, Franc
 
 A note on the pricing cells. The prices above are the US list prices Microsoft publishes; the page shown to a European buyer is in euros or pounds and may differ, and purchase is through a partner. Essentials covers finance, sales, purchasing, inventory, projects and warehousing; Premium adds service order management and manufacturing. Team Members is a limited licence to read data, approve workflows and update selected information. The two AI agents on the pricing page require Copilot Credits bought separately, either pre-purchased or pay-as-you-go.
 
-## Where Business Central is the better choice
+## What Business Central ships that SORlean does not, and what it takes to add it
 
-- **A large vendor and a deep partner channel.** Business Central comes from Microsoft with a published roadmap, a marketplace of partner apps and certifications for consultants and developers. SORlean is implemented by ADSYME or another implementer reading open SQL; the ecosystem is smaller.
-- **The same vendor as Microsoft 365.** If your company already runs on Outlook, Excel and Teams, the business application comes from the same vendor. SORlean is independent of any office suite; connecting one is integration work.
-- **Service and manufacturing from the vendor.** The Premium tier includes service order management and manufacturing. SORlean has manufacturing (bills of materials, work orders, plant floor) but no service order management.
-- **E-invoices transmitted from the product.** Business Central's e-documents framework can send a document to a configured access point when you post it. SORlean exports the file and your access point transmits it.
-- **Country coverage.** Microsoft delivers localisations for many countries and partners add more. SORlean ships five.
+Every Business Central capability is a set of tables, rules and pages, delivered by Microsoft or written in AL by a partner. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that: tables that follow the conventions, rules the database enforces, screens generated from the contract, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern, and [Extending SORlean](/docs/extending) the rules.
+
+- **A large vendor and a deep partner channel.** What this buys you is continuity: if your partner leaves, another one can take over. SORlean gives you the same continuity without a vendor. The installation is a standard PostgreSQL database and a set of SQL files under the MIT licence, which any implementer or your own technical person can read and continue, with documentation written for people and for coding agents. There is nothing to add; the continuity is in the licence and the plain SQL.
+- **The same vendor as Microsoft 365.** Connecting Excel, Outlook or Teams to SORlean is integration work against the generated REST contract, scoped by the implementer inside the monthly plan from an extension prompt. Your books then stay in a database you own rather than in the same vendor's cloud as your mail.
+- **Service order management, in the Premium tier.** SORlean ships manufacturing, with bills of materials, work orders and a plant floor. Service orders are an extension prompt on the same schema, built on the contacts, products, stock and invoicing already there, written and tested by the implementer inside the monthly plan and shaped to how your technicians actually work.
+- **E-invoices sent from the product.** The [Peppol extension](/docs/ext-peppol) adds a certified access point; when you invoice on Peppol from day one, it goes into the kickoff scope. Until then SORlean exports the BIS 3 file and your accountant's access point sends it.
+- **A vendor-run cloud.** Business Central online is run by Microsoft. Your implementer runs SORlean on an account you own, for about £20 a month of hosting, with backups and upgrades in the plan. You get the same service without a vendor between you and your data.
+- **Country coverage.** Microsoft delivers localisations for many countries and partners add more. A [localisation pack](/docs/localisation) is a chart of accounts, tax regimes, VAT return grids and statement layouts built from the official sources; adding a jurisdiction is a bounded piece of work the documentation describes, reviewed by an accountant in that country. Five ship today; the next one is work in the scope, not a reason to choose a different product.
+
+Payroll is not on this list: SORlean leaves it to your payroll provider on purpose, and the provider's figures are booked in the books like any other journal entry.
 
 ## Where SORlean is the better choice
 
@@ -59,20 +62,20 @@ A note on the pricing cells. The prices above are the US list prices Microsoft p
 
 ## The limits of SORlean to know
 
-SORlean is not a hosted service: you or your implementer run it on hosting you control. It does no payroll and no service order management. VAT returns, SEPA files and e-invoices are produced for you to transmit, not sent. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. FIFO stock is valued as average cost, there is no capacity planning, kits are not expanded when sold, and the storefront ships a test-card flow rather than a payment provider. The screens exist and are tested, but most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
+SORlean is not a hosted service: you or your implementer run it on hosting you control. It does no payroll, which it leaves to your payroll provider on purpose, and no service order management out of the box. VAT returns, SEPA files and e-invoices are produced for you to transmit, not sent. Localisation covers Belgium, France, the United Kingdom, Luxembourg and the Netherlands, and an accountant should review the pack before statutory books are kept on it. FIFO stock is valued as average cost, there is no capacity planning, kits are not expanded when sold, and the storefront ships a test-card flow rather than a payment provider. The screens exist and are tested, but most companies get screens shaped for them. The full list is on the [limitations page](/docs/limitations).
 
 :::faq
 ### Our accountant works in Business Central. Does that settle it?
-It is a real argument: an accountant who knows the tool closes your books faster. Ask them two questions. Whether they would review SORlean's localisation pack for your country, which is required anyway before statutory books are kept on it; and whether they need to work inside your system or can work from its exports and statements. Many accountants do the latter.
+No. It is the argument we hear most, and it is not a reason to pay per named user for the rules of your business. An accountant who knows a tool closes the books faster inside it, but most accountants work from exports and statements, and SORlean produces the statements and VAT returns in the official layouts for its five countries. Ask them to review the localisation pack for your country, which is required anyway before statutory books are kept on it. If they prefer to work inside the system, they get a seat, and a seat costs nothing.
 
 ### Is SORlean really cheaper than Business Central for 25 people?
-The software is: SORlean has no licence and Business Central charges per user per month. The total depends on your implementation scope on either side, since Business Central is also implemented by a partner. The implementer behind SORlean commits to a yearly ceiling equal to a fully loaded junior employee; put your own numbers in the comparator on the [cost page](/cost).
+Yes. For the software, always: SORlean has no licence and Business Central charges per named user per month, plus Copilot Credits for its agents and a partner's implementation. For the whole, in the worked example on the [cost page](/cost), 25 people over five years cost £140,000 on a per-seat route with an integrator's implementation and £90,200 on SORlean on ADSYME's standard terms: a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months, then £1,000 a month, with about £20 a month of hosting. The most expensive year stays under the fully loaded cost of a junior employee, and the gap widens with every person you hire.
 
 ### Can SORlean connect to Excel, Outlook and Teams?
-SORlean exposes everything through a REST API with a generated contract, and the AI assistant answers questions from the books. Connecting Excel or a Teams bot to that API is integration work your implementer scopes; it is not a built-in product feature as it is on Microsoft's side.
+Yes, as integration work your implementer scopes inside the monthly plan. SORlean exposes everything through a REST API with a generated contract, and the AI assistant answers questions from the books under the asker's own rights. The one thing such a connection cannot do on SORlean is bend a rule: a spreadsheet that tries to change a confirmed order, or a bot that tries to edit a posted invoice, is refused by the database like anyone else, which is not something a vendor's integration gives you.
 
 ### What about on-premises Business Central versus self-hosted SORlean?
-Both can run on your own servers. Business Central on-premises still needs per-user licences bought through a partner and Microsoft's own server and SQL Server requirements. SORlean needs PostgreSQL 15 or later and a small Python process, and is licensed MIT, so the choice of host is yours and the licence cost is zero.
+Both can run on your own servers, and only one of them is yours when it does. Business Central on-premises still needs per-user licences bought through a partner and Microsoft's own server and SQL Server requirements. SORlean needs PostgreSQL 15 or later and a small Python process, is licensed MIT, and is run by your implementer on an account you own for about £20 a month; the choice of host is yours and the licence cost is zero.
 :::
 
 ## Sources

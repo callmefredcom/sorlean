@@ -100,6 +100,12 @@ def hub_blocks(path, md):
                 for b in body[1:]:
                     if len(b.split("|")) != len(header):
                         fail(path, start, f"matrix row has {len(b.split('|'))} cells, the header {len(header)}: {b}")
+        elif kind == "cost":
+            keys = {r[0] for r in rows if len(r) >= 2 and re.search(r"\d", r[1])}
+            need = ("seats", "alt_per_seat", "alt_setup", "alt_support", "kickoff", "monthly", "months", "after", "hosting", "years", "ceiling")
+            for k in need:
+                if k not in keys:
+                    fail(path, start, f"cost block needs a numeric `{k}` line")
         elif kind == "faq":
             if not any(b.startswith("### ") for b in buf):
                 fail(path, start, "faq needs at least one ### question")

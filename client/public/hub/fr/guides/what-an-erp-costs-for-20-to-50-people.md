@@ -41,20 +41,21 @@ Pourquoi une mise en place simple peut-elle rivaliser avec un abonnement, même 
 
 ## Un exemple sur cinq ans pour 25 personnes
 
-Les chiffres ci-dessous sont ceux que la [page des coûts](/fr/cost) utilise dans son comparateur. La voie abonnement prend un produit de milieu de gamme à 60 euros par personne et par mois, dans les fourchettes ci-dessus, une mise en place de 15 000 euros dans le bas de la fourchette publiée, et un contrat de support de 3 000 euros par an. La voie SORlean prend un périmètre indicatif qu'ADSYME proposerait à une entreprise de cette taille : 18 000 euros de mise en place et 15 000 euros par an d'itérations et de maintenance, hébergement compris.
+Les chiffres ci-dessous sont ceux que la [page des coûts](/fr/cost) utilise dans son comparateur, en livres sterling, la devise dans laquelle ADSYME facture. La voie abonnement prend un produit de milieu de gamme à 50 £ par personne et par mois, dans les fourchettes ci-dessus, une mise en place de 50 000 £, bas de la fourchette publiée pour 25 personnes et ce que les intégrateurs de l'écosystème Odoo facturent typiquement pour la phase d'intégration, et un contrat de support de 3 000 £ par an. La voie SORlean prend les conditions standard d'ADSYME : un démarrage à 5 000 £ avec une première version en deux semaines, 2 000 £ par mois pendant 24 mois d'itérations et de maintenance, puis 1 000 £ par mois, plus environ 20 £ par mois d'hébergement sur le compte de l'entreprise.
 
 :::bars La même entreprise, deux voies, sur cinq ans
-- Voie abonnement : logiciel | 90 000 € | 25 personnes à 60 € par mois, 60 mois
-- Voie abonnement : mise en place | 15 000 € | bas de la fourchette publiée
-- Voie abonnement : support | 15 000 € | 3 000 € par an
-- Voie abonnement : total | 120 000 €
-- Voie SORlean : logiciel | 0 € | gratuit, licence MIT, pas de licence par utilisateur
-- Voie SORlean : mise en place | 18 000 € | périmètre défini et chiffré comme un projet
-- Voie SORlean : itérations et maintenance | 75 000 € | 15 000 € par an, hébergement compris
-- Voie SORlean : total | 93 000 €
+- Voie abonnement : logiciel | 75 000 £ | 25 personnes à 50 £ par mois, 60 mois
+- Voie abonnement : mise en place | 50 000 £ | bas de la fourchette publiée
+- Voie abonnement : support | 15 000 £ | 3 000 £ par an
+- Voie abonnement : total | 140 000 £
+- Voie SORlean : logiciel | 0 £ | gratuit, licence MIT, pas de licence par utilisateur
+- Voie SORlean : démarrage | 5 000 £ | première version livrée en deux semaines
+- Voie SORlean : itérations et maintenance | 84 000 £ | 2 000 £ par mois pendant 24 mois, puis 1 000 £ par mois
+- Voie SORlean : hébergement | 1 200 £ | environ 20 £ par mois sur votre propre compte
+- Voie SORlean : total | 90 200 £
 :::
 
-Trois choses que le graphique ne montre pas. La ligne logiciel de la voie abonnement grossit à chaque personne engagée ; celle de la voie SORlean reste à zéro. Les 75 000 euros de la voie SORlean achètent cinq ans de changements à un système qui appartient à l'entreprise, là où le contrat de support de la voie abonnement achète le droit de demander. Et à 15 000 euros par an, la voie SORlean reste largement sous les 45 000 euros que le comparateur retient comme coût annuel, charges comprises, d'un employé junior. La [page des coûts](/fr/cost) vous laisse changer n'importe lequel de ces chiffres et voir les totaux suivre.
+Trois choses que le graphique ne montre pas. La ligne logiciel de la voie abonnement grossit à chaque personne engagée ; celle de la voie SORlean reste à zéro. Les 84 000 £ de la voie SORlean achètent cinq ans de changements à un système qui appartient à l'entreprise, là où le contrat de support de la voie abonnement achète le droit de demander. Et l'année la plus chère de la voie SORlean est la première, à 29 240 £, largement sous les 45 000 £ que le comparateur retient comme coût annuel, charges comprises, d'un employé junior ; à partir de la troisième année, elle tourne à 12 240 £. La [page des coûts](/fr/cost) vous laisse changer n'importe lequel de ces chiffres et voir les totaux suivre.
 
 ## Ce qui n'est pas dans le chiffre
 
@@ -69,7 +70,7 @@ L'exemple vaut pour une mise en place simple. Une entreprise avec une production
 Parce que la valeur est dans le système de référence et dans le travail qui l'adapte à une entreprise, pas dans la location du code. Un logiciel gratuit, c'est aucune licence par utilisateur, donc un coût qui ne grossit pas avec les engagements ; c'est aussi n'importe quel intégrateur qui peut reprendre le travail, donc une entreprise jamais liée à un seul fournisseur.
 
 ### Que coûte un employé junior, charges comprises ?
-Cela dépend du pays et de la fonction. Le comparateur retient 45 000 euros par an comme chiffre rond, salaire, cotisations patronales et frais habituels compris ; c'est plus à Londres et moins ailleurs. Mettez-y votre propre chiffre : l'engagement porte sur ce repère, quel qu'il soit chez vous.
+Cela dépend du pays et de la fonction. Le comparateur retient 45 000 £ par an comme chiffre rond pour Londres, salaire, cotisations patronales et frais habituels compris ; c'est moins dans la plupart des autres villes. Mettez-y votre propre chiffre : l'engagement porte sur ce repère, quel qu'il soit chez vous.
 
 ### Le coût annuel peut-il être plus bas que dans l'exemple ?
 Oui. Les 15 000 euros par an correspondent à un périmètre indicatif avec un flux régulier d'itérations. Une entreprise qui veut l'hébergement, les sauvegardes et les mises à jour avec peu de changements paie moins. Le plafond est un maximum, pas une cible.

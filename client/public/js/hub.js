@@ -14,16 +14,21 @@ if (cost) {
   const money = (v) => Math.round(v).toLocaleString("en-GB");
   const currency = (cost.querySelector("output")?.textContent || "€").trim().split(" ")[0];
   const yesNo = cost.querySelector('output[name="ceiling_ok"]');
-  const words = yesNo ? { yes: yesNo.dataset.yes || yesNo.textContent.trim(), no: yesNo.dataset.no || "no" } : null;
+  const words = yesNo ? { yes: yesNo.dataset.yes || "yes", no: yesNo.dataset.no || "no" } : null;   // the page's own words, in its language
   const update = () => {
-    const years = Math.max(1, Math.round(num("years")) || 5);
-    const alt = num("seats") * num("alt_per_seat") * 12 * years + num("alt_setup") + num("alt_support") * years;
-    const sor = num("sor_setup") + num("sor_care") * years;
+    const years = Math.max(1, Math.round(num("years")) || 5), months = 12 * years, term = num("months");
+    const alt = num("seats") * num("alt_per_seat") * months + num("alt_setup") + num("alt_support") * years;
+    const plan = num("monthly") * Math.min(months, term) + num("after") * Math.max(0, months - term);
+    const sor = num("kickoff") + plan + num("hosting") * months;
+    const byYear = Array.from({ length: years }, (_, y) => {
+      const inPlan = Math.max(0, Math.min(12 * y + 12, term) - 12 * y);
+      return (y === 0 ? num("kickoff") : 0) + num("monthly") * inPlan + num("after") * (12 - inPlan) + num("hosting") * 12;
+    });
+    const peak = Math.max(...byYear);
     const set = (name, v) => { const o = cost.querySelector(`output[name="${name}"]`); if (o) o.textContent = `${currency} ${money(v)}`; };
-    set("alt_total", alt); set("sor_total", sor); set("alt_year", alt / years); set("sor_year", sor / years);
-    if (yesNo && words) yesNo.textContent = !num("ceiling") || num("sor_care") <= num("ceiling") ? words.yes : words.no;
+    set("alt_total", alt); set("sor_total", sor); set("alt_year", alt / years); set("sor_year", sor / years); set("sor_peak", peak);
+    if (yesNo && words) yesNo.textContent = !num("ceiling") || peak <= num("ceiling") ? words.yes : words.no;
   };
-  if (yesNo) { yesNo.dataset.yes = yesNo.textContent.trim() === "no" ? "yes" : yesNo.textContent.trim(); }
   cost.addEventListener("input", update);
   cost.addEventListener("submit", (e) => { e.preventDefault(); update(); });
 }

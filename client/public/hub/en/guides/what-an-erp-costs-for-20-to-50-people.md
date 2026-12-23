@@ -41,20 +41,21 @@ Why can a simple build rival a subscription even for a small team? Because the s
 
 ## A five-year example for 25 people
 
-The figures below are the ones the [cost page](/cost) uses in its comparator. The subscription route takes a mid-market product at 60 euros per person per month, within the ranges above, an implementation of 15,000 euros at the low end of the published range, and a support plan of 3,000 euros a year. The SORlean route takes an illustrative scope ADSYME would quote for a company of that size: 18,000 euros of implementation and 15,000 euros a year of iterations and maintenance, hosting included.
+The figures below are the ones the [cost page](/cost) uses in its comparator, in pounds, which is what ADSYME bills in. The subscription route takes a mid-market product at £50 per person per month, within the ranges above, an implementation of £50,000, the low end of the published range for 25 people and what integrators in the Odoo ecosystem typically quote for the integration phase, and a support plan of £3,000 a year. The SORlean route takes ADSYME's standard terms: a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months of iterations and maintenance, then £1,000 a month, plus about £20 a month of hosting on the company's own account.
 
 :::bars The same company, two ways, over five years
-- Subscription route: software | € 90,000 | 25 people at 60 € a month, 60 months
-- Subscription route: implementation | € 15,000 | low end of the published range
-- Subscription route: support | € 15,000 | 3,000 € a year
-- Subscription route: total | € 120,000
-- SORlean route: software | € 0 | free, MIT licence, no seats
-- SORlean route: implementation | € 18,000 | scoped and priced as a project
-- SORlean route: iterations and maintenance | € 75,000 | 15,000 € a year, hosting included
-- SORlean route: total | € 93,000
+- Subscription route: software | £ 75,000 | 25 people at £50 a month, 60 months
+- Subscription route: implementation | £ 50,000 | low end of the published range
+- Subscription route: support | £ 15,000 | £3,000 a year
+- Subscription route: total | £ 140,000
+- SORlean route: software | £ 0 | free, MIT licence, no seats
+- SORlean route: kickoff | £ 5,000 | first version released in two weeks
+- SORlean route: iterations and maintenance | £ 84,000 | £2,000 a month for 24 months, then £1,000 a month
+- SORlean route: hosting | £ 1,200 | about £20 a month on your own account
+- SORlean route: total | £ 90,200
 :::
 
-Three things the chart does not show. The subscription route's software line grows with every person hired; the SORlean route's stays at zero. The SORlean route's 75,000 euros buys five years of changes to a system the company owns, where the subscription route's support plan buys the right to ask. And at 15,000 euros a year the SORlean route sits well under the 45,000 euros the comparator uses as a junior employee's fully loaded cost. The [cost page](/cost) lets you change any of these numbers and see the totals follow.
+Three things the chart does not show. The subscription route's software line grows with every person hired; the SORlean route's stays at zero. The SORlean route's £84,000 buys five years of changes to a system the company owns, where the subscription route's support plan buys the right to ask. And the SORlean route's most expensive year is the first, at £29,240, well under the £45,000 the comparator uses as a junior employee's fully loaded cost; from the third year it runs at £12,240. The [cost page](/cost) lets you change any of these numbers and see the totals follow.
 
 ## What is not in the number
 
@@ -69,7 +70,7 @@ The example is for a simple build. A company with heavy manufacturing, several w
 Because the value is in the system of record and the work that shapes it to a business, not in renting the code. Free software means no seats, so the cost does not grow with hiring, and it means any implementer can take the work over, so the company is never locked to one vendor.
 
 ### What does a junior employee cost, fully loaded?
-It depends on the country and the role. The comparator uses 45,000 euros a year as a round figure, covering salary, employer contributions and the usual overheads; it is higher in London and lower in other places. Put your own figure in: the commitment is to that benchmark, whatever it is for you.
+It depends on the country and the role. The comparator uses £45,000 a year as a round figure for London, covering salary, employer contributions and the usual overheads; it is lower in most other places. Put your own figure in: the commitment is to that benchmark, whatever it is for you.
 
 ### Can the yearly cost be lower than the example?
 Yes. The 15,000 euros a year is an illustrative scope with a steady flow of iterations. A company that wants hosting, backups and upgrades with few changes pays less. The ceiling is a maximum, not a target.

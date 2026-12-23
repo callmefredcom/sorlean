@@ -1,19 +1,17 @@
 # SORlean and an accounting tool with add-ons
 
-This page is for the owner or finance lead of a company of 20 to 50 people that runs on a cloud accounting tool, such as Xero, QuickBooks, Yuki or Billit, and has added apps around it for stock, customers and projects as the need arose. It is the most common set-up at this size, and often a sensible one. By the end you will know what the approach gives you, what it costs in reconciliation and integrations that never show on an invoice, where the rules of your business end up, and when it remains the right choice. This page compares approaches, not vendors, so it quotes no vendor prices.
+This page is for the owner or finance lead of a company of 20 to 50 people that runs on a cloud accounting tool, such as Xero, QuickBooks, Yuki or Billit, and has added apps around it for stock, customers and projects as the need arose. It is the most common set-up at this size, and often where a company starts. By the end you will know what the approach gives you, what it costs in reconciliation and integrations that never show on an invoice, where the rules of your business end up, and when it remains the right choice. This page compares approaches, not vendors, so it quotes no vendor prices.
 
 ## In short
 
-An accounting tool with add-ons gives you well-kept books in a hosted service your accountant knows, with a separate app for each other need, each priced on its own and connected by integrations you maintain. SORlean gives you one database you own in which books, orders, stock, purchasing, people and projects are domains of the same system, with the rules enforced once for everyone, and costs you implementation work rather than subscriptions. The first approach grows one app at a time; the second starts complete and grows one rule at a time.
+An accounting tool with add-ons gives you well-kept books in a hosted service your accountant knows, with a separate app for each other need, each priced on its own and connected by integrations you maintain. SORlean gives you one database you own in which books, orders, stock, purchasing, people and projects are domains of the same system, with the rules enforced once for everyone, and costs you implementation work rather than subscriptions. The first approach grows one app at a time; the second starts complete and grows one rule at a time. For a company of 20 to 50 people we think the second is the better choice, and this page says why: a stack of tools never shares one set of rules, while everything the stack does is an extension on SORlean's one schema, scoped into the plan.
 
-## Choose an accounting tool with add-ons if
+## When an accounting tool with add-ons is still the reasonable choice
 
-- Your business is simple enough that the books plus one or two apps describe it, and you expect that to hold.
-- Your accountant works in the tool and that relationship matters more than the rest of the stack.
-- You want everything hosted by vendors and nothing implemented.
-- Each department is happy to own its app and the hand-overs between them are rare.
-- You want the vendor's bank links, e-invoicing transmission and tax filings handled inside the tool.
-- Your team is small enough that several per-user subscriptions still add up to less than any implementation.
+- Your business is one simple flow with few products and no stock, and you expect that to hold: the books plus an invoicing or CRM app describe it.
+- You are under ten people with no plan to grow, and two or three subscriptions still add up to less than any implementation.
+
+That is the whole list. The other reasons usually given for the stack are listed below with what each one takes on SORlean, because none of them is a reason to keep the rules of your business in five places.
 
 ## Choose SORlean if
 
@@ -22,6 +20,7 @@ An accounting tool with add-ons gives you well-kept books in a hosted service yo
 - A rule of the business (a credit limit, a discount ceiling, who may approve what) must hold in every app, and today it holds in none.
 - You want to own your data and your rules in one database rather than hold accounts with five vendors.
 - You want AI agents to work across orders, stock and books without being trusted to respect rules they cannot see.
+- You want the next need to be a rule added to the system you have, not a sixth app and a fifth integration.
 - You accept that statutory files are exported for you to transmit and that your implementer runs the database.
 
 ## The facts side by side
@@ -59,13 +58,17 @@ This is the point the rest of the page follows from. A rule of the business, say
 
 SORlean puts the rule in the one place every application has to go through: the database. The credit check runs when the order is confirmed, whichever screen or program confirms it, and confirming the order reserves the stock in the same transaction. The demo shows it: sign in as Sam, confirm a quotation, and the delivery is created and the stock reserved although Sam has no rights on the warehouse, because the rule, not the person, did it.
 
-## Where the add-on approach is the better choice
+## What an accounting tool with add-ons gives that SORlean does not, and what it takes to add it
 
-- **Below the complexity line.** A company with one simple flow, few products and no stock gains nothing from a system of record. The books plus an invoicing or CRM app is enough, and cheaper in total.
-- **The accountant's tool.** If your accountant works in your accounting tool and the relationship is good, keeping the books there has real value that no architecture argument cancels.
-- **Transmission and filings inside the tool.** Cloud accounting tools commonly transmit e-invoices and file returns from inside the product. SORlean exports the files for you or your access point to transmit.
-- **No project, no implementer.** The approach needs nobody to implement anything on day one. SORlean assumes a scoped implementation and someone to run the database.
-- **Best of breed where it matters.** A specialised app can be deeper in its one field than the corresponding domain of any complete system, including SORlean.
+Every app in the stack is a set of tables, rules and screens. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that on the database you already have, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern and [Extending SORlean](/docs/extending) the rules.
+
+- **The accountant's own tool.** SORlean keeps double-entry books with statutory statements and VAT returns in the official layouts for five countries, and your accountant gets a seat at no cost because there are no seats. What it takes: the accountant's review of the localisation pack before statutory books are kept on it, which the [cost page](/cost) counts as an outside cost.
+- **Transmission of e-invoices and returns from inside the product.** SORlean exports the Peppol BIS 3 file, the Intervat XML and the HMRC MTD return; your access point or the tax portal transmits them. What it takes: the [Peppol extension](/docs/ext-peppol) adds a certified access point as implementation work, in the kickoff scope when you invoice on Peppol from day one.
+- **Nothing to implement on day one.** The accounting tool is live in an afternoon. What it takes: a scoped kickoff with a first version released two weeks after it, in place of a stack assembled over years.
+- **Vendor hosting.** What it takes: your implementer runs SORlean on an account you own, for about £20 a month of hosting, with backups and upgrades in the plan and no vendor between you and your data.
+- **A deeper niche app.** A specialised stock, project or field-service app can do more in its field than the matching domain of SORlean today. What it takes: an extension prompt on the same schema, inside the monthly plan, shaped to your niche rather than to the app's idea of it. An app you keep connects through the generated REST API and webhooks.
+- **A marketplace of connectors.** What it takes: nothing, because the generated REST API with its OpenAPI contract and the MCP server are the integration surface. An outside tool connects once, under the same rules as a person, instead of pairwise to five apps.
+- **Payroll.** SORlean leaves payroll to your payroll provider on purpose: the monthly totals are posted to the books as a journal entry, as they are today.
 
 ## Where SORlean is the better choice
 
@@ -81,16 +84,16 @@ SORlean is not a hosted service: you or your implementer run it. It does no payr
 
 :::faq
 ### Can we keep our accounting tool and put SORlean around it?
-You can keep it for a while: SORlean posts its own entries, so you would export them to the accounting tool or keep two ledgers until the accountant has reviewed SORlean's localisation pack. Most companies that start this way move the books across within a year, because two ledgers is the reconciliation cost they wanted to end.
+For a while, yes. SORlean posts its own entries, so you would export them to the accounting tool or keep two ledgers until your accountant has reviewed SORlean's localisation pack. Treat it as a transition: two ledgers is the reconciliation cost this page is about, and most companies that start this way move the books across within a year.
 
 ### Is a system of record not heavier than a few apps?
-To set up, yes: an implementation is a project, and a few apps are not. To run, the opposite is usually true, because the reconciliation, the integrations and the duplicate data entry stop. The question is which side of the complexity line your business is on; the [choosing guide](/docs/choosing) helps you decide.
+To set up, yes: an implementation is a project, and a few apps are not. To run, no: the reconciliation, the integrations and the duplicate data entry stop. In the worked example on the [cost page](/cost), 25 people over five years cost £140,000 on a per-seat route with an integrator's implementation and £90,200 on SORlean on ADSYME's standard terms: a £5,000 kickoff with a first version in two weeks, £2,000 a month for 24 months, then £1,000 a month, and about £20 a month of hosting, with the most expensive year under the fully loaded cost of a junior employee.
 
 ### Our stock app is better at stock than any complete system. Do we lose that?
-Possibly, in depth. SORlean's inventory covers warehouses, locations, transfers, lots, reorder rules, barcodes and landed costs, but a specialised app may go further in your niche. The trade is depth in one field against one copy of the business with the rules enforced for everyone. If the niche depth is what your business runs on, keep the app and connect it through SORlean's API and webhooks.
+No. SORlean's inventory covers warehouses, locations, transfers, lots, reorder rules, barcodes and landed costs, and whatever your niche app does beyond that is an extension prompt on the same schema, inside the monthly plan. If you prefer to keep the app, it connects through SORlean's REST API and webhooks.
 
 ### What about mandatory e-invoicing? Our accounting tool sends them.
-In Belgium, structured e-invoices between VAT-registered companies have been compulsory since 1 January 2026, and other countries are introducing the same obligation on their own calendars. SORlean produces the Peppol BIS 3 file and you transmit it through an access point; the extension prompt in the documentation describes adding a certified access point as implementation work. If transmission from inside the tool is what you value, that is a real point for the accounting tool today.
+In Belgium, structured e-invoices between VAT-registered companies have been compulsory since 1 January 2026, and other countries are introducing the same obligation on their own calendars. SORlean produces the Peppol BIS 3 file and your access point transmits it; the [Peppol extension](/docs/ext-peppol) adds a certified access point as implementation work, in the kickoff when you invoice on Peppol from day one. Transmission from inside the tool is not a reason to keep the rules of your business in five places.
 :::
 
 ## Sources

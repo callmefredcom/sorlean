@@ -4,16 +4,14 @@ This page is for the owner or finance lead of a company of 20 to 50 people who h
 
 ## In short
 
-Odoo is a suite of business applications sold per user per month, hosted by Odoo or by you, with a free single-app tier and a company of 8,000 people and a partner network behind it. SORlean is a free system of record that puts every business rule in a PostgreSQL database you own, generates the interface from it, and costs you implementation work rather than seats. The choice is between a finished suite your company adapts to and a complete foundation your implementer shapes to your company.
+Odoo is a suite of business applications sold per user per month, hosted by Odoo or by you, with a free single-app tier and a company of 8,000 people and a partner network behind it. SORlean is a free system of record that puts every business rule in a PostgreSQL database you own, generates the interface from it, and costs you implementation work rather than seats. The choice is between renting a finished suite your company adapts to and owning a complete foundation your implementer shapes to your company. For a company of 20 to 50 people we think the second is the better choice, and this page says why: everything Odoo ships that SORlean does not is work on the same schema, scoped into the plan, while what SORlean gives you, rules the database enforces for every program, no seats and a system you own, cannot be added to Odoo at any price.
 
-## Choose Odoo if
+## When Odoo is still the reasonable choice
 
-- You want a packaged application your staff use as delivered, with Odoo's own support, training and release cycle.
-- You need an app SORlean does not cover today: payroll, helpdesk, e-signature, field service, rental, planning.
-- You want e-invoices transmitted over Peppol from inside the product, with the vendor acting as the access point.
-- You prefer a vendor-hosted service with backups and upgrades included in the subscription.
-- You need a country outside Belgium, France, the United Kingdom, Luxembourg and the Netherlands.
-- Your team wants to change screens and fields with a visual tool rather than through an implementer.
+- You want one application this afternoon, on Odoo's free single-app plan, with no implementer and no intention of running the company on it.
+- You are already deep in Odoo Enterprise with custom modules that work, and the cost of moving outweighs the seats you pay for; in that case the question is when, not whether, and the first FAQ below covers the move.
+
+That is the whole list. The other reasons usually given for Odoo, more apps, hosting, Peppol from inside the product, a visual customiser, more countries, are listed below with what each one takes on SORlean, because none of them is a reason to rent the rules of your business.
 
 ## Choose SORlean if
 
@@ -41,13 +39,15 @@ Countries and e-invoicing | Fiscal localisations for many countries; Peppol send
 
 A note on the pricing cells. Odoo's page lists the Standard plan at US$ 31.10 to US$ 38.90 per user per month and the Custom plan at US$ 61.00 to US$ 76.20, the lower figure being a discount valid for twelve months on the initial users, with a Light User at US$ 8.90. The page defines a paying user as anyone with access to the back end to create, view or edit documents, and also any employee record without a linked user. Customers and suppliers using the portal are not paying users. The plans include hosting on Odoo Online, support and upgrades; they do not include Odoo.sh hosting, implementation, in-app purchase credits or the maintenance of custom code.
 
-## Where Odoo is the better choice
+## What Odoo ships that SORlean does not, and what it takes to add it
 
-- **Breadth of applications today.** Odoo's Standard and Custom plans include all apps for one fee, and the list goes well beyond what SORlean covers: payroll, helpdesk, e-signature, rental, field service, planning, appointments. If you need two or more of these on day one, Odoo has them and SORlean does not.
-- **A vendor-hosted service.** Odoo Online runs the software for you with daily backups and upgrades included. SORlean is a database you or your implementer operate.
-- **E-invoicing transmitted, not exported.** Odoo registers your company on Peppol and sends and receives documents itself, in Belgium, France, Luxembourg, the Netherlands and the United Kingdom among others. SORlean produces the Peppol BIS 3 file and leaves the transmission to an access point you connect.
-- **Self-service customisation.** Odoo Studio lets a trained user add fields and change views without an implementer, on the Custom plan. SORlean's custom fields need no schema change, but new rules and new entities are SQL work.
-- **Countries.** Odoo documents fiscal localisations for dozens of countries. SORlean ships five.
+Every Odoo app is a set of tables, rules and screens. SORlean's schema is built so that an implementer, or a coding agent working from a carefully written prompt, adds exactly that: tables that follow the conventions, rules the database enforces, screens generated from the contract, with a migration and tests. The [extension prompts](/docs/extensions) are the pattern, and [Extending SORlean](/docs/extending) the rules.
+
+- **Apps SORlean does not cover today: helpdesk, e-signature, rental, field service, planning, appointments.** Each is an extension prompt on the schema you already have, written and tested by the implementer inside the monthly plan, and shaped to how your company actually does it rather than to Odoo's version of it. Payroll is the exception: SORlean leaves it to your payroll provider on purpose, and so do most companies of this size.
+- **Peppol transmission from inside the product.** The [Peppol extension](/docs/ext-peppol) adds a certified access point; when you invoice on Peppol from day one, it goes into the kickoff scope. Until then SORlean exports the BIS 3 file and your accountant's access point sends it.
+- **A vendor-hosted service.** Your implementer runs SORlean on an account you own, for about £20 a month of hosting, with backups and upgrades in the plan. You get the same service without the vendor between you and your data.
+- **Odoo Studio.** On SORlean a new field is a custom field with no schema change; a new rule or a new entity is a request to the implementer or a prompt to an agent, delivered as a migration with a test, and enforced for every program afterwards. Studio changes a screen; it cannot make a rule hold for an integration that writes to the database.
+- **More countries.** A [localisation pack](/docs/localisation) is a chart of accounts, tax regimes, VAT return grids and statement layouts built from the official sources; adding a jurisdiction is a bounded piece of work the documentation describes, reviewed by an accountant in that country. Five ship today; the next one is work in the scope, not a reason to choose a different product.
 
 ## Where SORlean is the better choice
 
@@ -66,13 +66,13 @@ SORlean is not a hosted service: you run it, or your implementer runs it, on hos
 You can, and many companies start with one Odoo app for free. Moving later means exporting your data from the Odoo backup and loading it into SORlean's tables, which your implementer scopes as part of the implementation. The rules you configured in Odoo do not move; they are rewritten as SQL, which is also the moment to decide which of them you still want.
 
 ### Is SORlean cheaper than Odoo?
-For the software, yes: SORlean is free and Odoo is priced per user per month. For the whole, it depends on your scope. Odoo's subscription includes hosting, support and upgrades; SORlean's cost is implementation, iterations and maintenance, and the implementer commits to staying under the fully loaded yearly cost of a junior employee. Fill in the comparator on the [cost page](/cost) with your own numbers.
+For the software, always: SORlean is free and Odoo is priced per paying user per month. For the whole, in the worked example on the [cost page](/cost), 25 people over five years cost £140,000 on a per-seat route with an integrator's implementation and £90,200 on SORlean on ADSYME's standard terms, with the most expensive year under the fully loaded cost of a junior employee. Fill in the comparator with your own numbers; the gap widens with every person you hire.
 
-### Does SORlean have as many features as Odoo?
-No, and this page does not claim it does. SORlean covers sales, purchasing, stock, manufacturing, accounting with statutory statements for five countries, people without payroll, projects, point of sale, a web shop and marketing. Odoo covers more applications. The difference SORlean argues for is where the rules live and who owns the result, not the length of the feature list.
+### Does SORlean have as many apps as Odoo?
+Odoo lists more applications, and SORlean does not need to match the list to be the better choice. SORlean ships sales, purchasing, stock, manufacturing, accounting with statutory statements for five countries, people without payroll, projects, point of sale, a web shop and marketing, all on one schema. Any app on Odoo's list can be prompted into existence on that schema as an extension, shaped to your company, and it then obeys the same rules as everything else. The question is not how many apps a vendor sells but who owns the rules when the app exists.
 
 ### Can SORlean send e-invoices over Peppol like Odoo does?
-Today SORlean exports the Peppol BIS 3 file and your access point transmits it. The Peppol extension prompt in the documentation describes how to add a certified access point, but that is implementation work, not a built-in service. If transmission from inside the product matters on day one, Odoo does it today.
+Yes, through the [Peppol extension](/docs/ext-peppol), which adds a certified access point as implementation work; if you invoice on Peppol from day one it goes into the kickoff. Out of the box SORlean exports the BIS 3 file and your accountant's access point transmits it, which is how most companies of this size already work.
 :::
 
 ## Sources
