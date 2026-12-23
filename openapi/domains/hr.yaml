@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — hr
-  version: 0.3.0
+  version: 0.4.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
