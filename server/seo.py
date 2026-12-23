@@ -587,7 +587,7 @@ class Seo:
         for fam in man.get("families", []):
             pages = [] if fam.get("single") else pages_of(fam)
             if pages:
-                cols.append(column(MENU_ICON.get(fam["code"], "file"), _fam_text(fam, "label", lang), "".join(item(p) for p in pages[:8])))
+                cols.append(column(MENU_ICON.get(fam["code"], "file"), _fam_text(fam, "label", lang), "".join(item(p) for p in pages[:10])))
         return "".join(cols)
 
     def hub_footer_links(self, lang="en"):
