@@ -26,6 +26,8 @@ Environment:
                                the baseline's (only after checking the differences the refusal lists)
     SORLEAN_PUBLIC_DEMO=1      with the demo: the sign-in page offers the demo users and the setup wizard provisions
                                visitor companies. Anyone who reaches the site can sign in, so use it for showcases only.
+    SORLEAN_PUBLIC_SITE=1      serve sorlean.com's own pages (landing, pages for companies, prompt library, contact form, sitemap);
+                               default 1 with SORLEAN_PUBLIC_DEMO=1, else 0: a company's installation sends / to /app/
     SORLEAN_STOREFRONT_HOST    host name of the public storefront (e.g. shop.example.com), served by this same service: requests
                                for that host get the storefront, all others the API and client. Needs a web.site with a public user.
     SORLEAN_SITE_ID            the web.site the storefront shows (default 1)

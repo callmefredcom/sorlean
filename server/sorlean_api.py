@@ -470,7 +470,11 @@ class App:
         if self.spec_path:   # build /openapi.json now, so the first sign-in after a start does not wait for it
             threading.Thread(target=self.openapi_json, name="sorlean-spec", daemon=True).start()
         self.client_dir = client_dir if client_dir and os.path.isdir(client_dir) else None
-        self.seo = seo_mod.Seo(self.client_dir, spec_path=self.spec_path) if self.client_dir else None   # per-page head, structured data, sitemap, llms
+        # the public site (the landing page, the pages for companies, the prompt library, the contact form, the sitemap and
+        # llms.txt) belongs to sorlean.com: SORLEAN_PUBLIC_SITE=1, on by default with the public demo. A company's own
+        # installation serves the web client, the API and the Help Docs, sends / to /app/ and keeps crawlers out.
+        self.site = os.environ.get("SORLEAN_PUBLIC_SITE", "1" if os.environ.get("SORLEAN_PUBLIC_DEMO") == "1" else "0") == "1"
+        self.seo = seo_mod.Seo(self.client_dir, spec_path=self.spec_path, site=self.site) if self.client_dir else None   # per-page head, structured data, sitemap, llms
         self.demo_keys = demo_keys
         # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
         self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
@@ -815,9 +819,11 @@ class App:
                 self.limit(req, "demo", self.client_ip(req))
                 return 200, (self.demo_keys or []) + (self.alive.seats() if self.alive else []), "application/json", [("Cache-Control", "no-store")]
 
-            if self.client_dir and not parts and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
-                return self.html(self.seo.page("landing.html"), req)   # what the demo is and what to try in it
-            if self.client_dir and parts == ["prompt-builder"]:
+            if self.client_dir and not parts:
+                if self.site and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
+                    return self.html(self.seo.page("landing.html"), req)   # what the demo is and what to try in it
+                return 302, None, None, [("Location", "/app/"), ("Cache-Control", "no-store")]   # a company's own installation: the client
+            if self.client_dir and self.site and parts == ["prompt-builder"]:
                 return self.html(self.seo.page("prompt-builder.html"), req)   # a custom build prompt for a coding agent, from a few answers
             if self.client_dir and parts == ["api-spec"]:
                 return self.html(self.seo.page("api-spec.html"), req)   # /openapi.json made readable, with a copy button
@@ -837,9 +843,9 @@ class App:
                     status, body, ctype, headers = self.html(self.seo.docs_missing(), req)
                     return (404 if status == 200 else status), body, ctype, headers
                 return self.html(page, req)
-            if self.client_dir and len(parts) == 1 and parts[0] != "en" and parts[0] in self.seo.hub_manifest().get("languages", []):
+            if self.client_dir and self.site and len(parts) == 1 and parts[0] != "en" and parts[0] in self.seo.hub_manifest().get("languages", []):
                 return 301, None, None, [("Location", f"/{parts[0]}/for-companies"), ("Cache-Control", "public, max-age=3600")]   # /fr, /nl: the hub in that language
-            if self.client_dir and self.seo.hub_family(parts):
+            if self.client_dir and self.site and self.seo.hub_family(parts):
                 # the buyers' hub (/why, /guides/<slug>, /compare/<slug>, /for/<slug>, /cost, /contact, /for-companies and /fr, /nl): prerendered
                 page = self.seo.hub(parts)
                 if page is None:
@@ -850,7 +856,9 @@ class App:
                     shown = b'id="contact-sent" hidden' if "sent" in q else b'id="contact-error" hidden'
                     page = page.replace(shown, shown[:-7], 1)
                 return self.html(page, req)
-            if self.client_dir and parts in (["robots.txt"], ["sitemap.xml"], ["llms.txt"], ["llms-full.txt"]):
+            if self.client_dir and parts == ["robots.txt"] and not self.site:
+                return self.html(b"User-agent: *\nDisallow: /\n", req, "text/plain; charset=utf-8")   # a company's own installation is not for search engines
+            if self.client_dir and self.site and parts in (["robots.txt"], ["sitemap.xml"], ["llms.txt"], ["llms-full.txt"]):
                 body = {"robots.txt": self.seo.robots, "sitemap.xml": self.seo.sitemap, "llms.txt": self.seo.llms, "llms-full.txt": self.seo.llms_full}[parts[0]]()
                 ctype = "application/xml" if parts[0] == "sitemap.xml" else "text/plain"
                 return self.html(body, req, ctype + "; charset=utf-8")
@@ -860,14 +868,14 @@ class App:
                 return self.static(["capabilities.json"], req)
             if self.client_dir and (not parts or parts[0] == "app"):
                 return self.static(parts[1:] if parts else [], req)
-        if parts == ["prompt-builder", "built"] and req.method == "POST":
+        if parts == ["prompt-builder", "built"] and req.method == "POST" and self.site:
             return self.prompt_built(req)
 
         if req.method == "GET" and self.client_dir and parts and not req.headers.get("authorization") \
                 and "text/html" in req.headers.get("accept", "") and not self.api_path(parts):
-            status, body, ctype, headers = self.html(self.seo.hub_missing(), req)   # a browser on a page that does not exist
+            status, body, ctype, headers = self.html(self.seo.hub_missing() if self.site else self.seo.docs_missing(), req)   # a browser on a page that does not exist
             return (404 if status == 200 else status), body, ctype, headers
-        if parts == ["contact"] and req.method == "POST":
+        if parts == ["contact"] and req.method == "POST" and self.site:
             return self.contact_submit(req)
         if parts == ["auth", "signin"] and req.method == "POST":
             return self.signin_request(req)
@@ -880,7 +888,8 @@ class App:
     def api_path(self, parts):
         """Whether the first segment names something the API serves: a domain of the catalog or one of the gateway's own routes."""
         cat = getattr(self, "catalog", None)
-        return parts[0] in self.API_ROOTS or (cat is not None and any(parts[0] == s for s, _ in list(cat.resources) + list(cat.actions)))
+        roots = self.API_ROOTS if self.site else self.API_ROOTS - {"contact", "prompt-builder"}   # the site's own routes do not exist elsewhere
+        return parts[0] in roots or (cat is not None and any(parts[0] == s for s, _ in list(cat.resources) + list(cat.actions)))
 
     def api_call(self, req, parts, fn):
         """An add-on's route as an authenticated API request: the same key or session token, rate limits, failed-key

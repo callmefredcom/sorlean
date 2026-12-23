@@ -59,8 +59,9 @@ def _fam_text(fam, key, lang):
     return (fam.get(key + "s") or {}).get(lang) or fam.get(key, "")
 
 class Seo:
-    def __init__(self, client_dir, base_url=None, spec_path=None):
+    def __init__(self, client_dir, base_url=None, spec_path=None, site=True):
         self.client_dir = client_dir
+        self.site = site   # the public site is served (sorlean.com); off on a company's own installation, where the Help Docs carry no marketing
         self.base = (base_url if base_url is not None else os.environ.get("SORLEAN_BASE_URL", "")).strip().rstrip("/")
         self.spec_path = spec_path   # openapi/sorlean.yaml: its version, and the per-domain specs beside it
         self._cache = {}
@@ -492,7 +493,7 @@ class Seo:
                 f'{esc(s.get("deploy_alt_or", ", or read the "))}<a class="text-accent hover:underline underline-offset-2" href="/docs/deploy">{esc(s.get("deploy_alt_docs", "deployment guide"))}</a>.</p></section>')
 
     def deploy_chrome(self, doc, lang="en", omit=False):
-        return doc.replace("<!-- deploy-widget -->", "" if omit else self.deploy_widget(lang), 1)
+        return doc.replace("<!-- deploy-widget -->", "" if omit or not self.site else self.deploy_widget(lang), 1)
 
     def hub_strings(self, lang):
         s = self.hub_manifest().get("strings", {})

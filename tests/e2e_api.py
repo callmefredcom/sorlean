@@ -1,3 +1,5 @@
+
+
 #!/usr/bin/env python3
 """End-to-end test of the reference API gateway, acting as AI agents with API keys.
 
@@ -100,6 +102,7 @@ def main():
         f.write("[]")
     env["SORLEAN_PROVISION_DSN"] = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}"
     env["SORLEAN_RATE_SESSION_CREATE"] = "6/60"   # low, so the e2e run reaches the sign-in limit
+    env["SORLEAN_PUBLIC_SITE"] = "1"   # this server is sorlean.com: the landing page, the hub and the crawl files are checked below
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "sorlean_api.py"), "--port", str(PORT),
                             "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e", "--demo", demo_keys],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
@@ -579,6 +582,7 @@ def main():
            "the agent's change records the agent, its principal and the key it used")
 
         public_demo(env, K, A)
+        private_instance(env)
 
         print(f"\n{passed} API checks passed; every response matched the OpenAPI spec.")
     finally:
@@ -627,6 +631,40 @@ def raw(base, method, path, body=None, key=None, host=None, headers=None, follow
 
 
 http = raw   # main() has a local named raw; the dry-run checks reach the helper through this name
+
+
+def private_instance(env):
+    """A company's own installation (SORLEAN_PUBLIC_SITE unset, no public demo): the client, the API and the Help Docs, and none of
+    sorlean.com's pages."""
+    base = f"http://127.0.0.1:{PORT + 2}"
+    env3 = {k: v for k, v in env.items() if k not in ("SORLEAN_PUBLIC_SITE", "SORLEAN_PUBLIC_DEMO", "SORLEAN_DEMO_KEYS")}
+    env3 = dict(env3, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e", SORLEAN_SECRET_KEY="e2e-private")
+    code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
+            f"make_server('127.0.0.1', {PORT + 2}, g.create_app(), server_class=g.ThreadingWSGIServer, handler_class=g.QuietHandler).serve_forever()")
+    srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env3)
+    try:
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(base + "/health"); break
+            except Exception:
+                time.sleep(0.2)
+        st, b, hd = raw(base, "GET", "/", follow=False)
+        ok(st == 302 and hd.get("Location") == "/app/", "private: / sends the visitor to the client")
+        st, b, _ = raw(base, "GET", "/app/")
+        ok(st == 200 and "<html" in b, "private: the client is served")
+        for path in ("/why", "/for-companies", "/prompts", "/deploy/claude", "/fr/cost", "/contact", "/sitemap.xml", "/llms.txt", "/prompt-builder"):
+            st, b, _ = raw(base, "GET", path, headers={"Accept": "text/html"})
+            ok(st == 404 and 'content="noindex"' in b and "data-cta-card" not in b, f"private: {path} does not exist")
+        st, b, _ = raw(base, "GET", "/robots.txt")
+        ok(st == 200 and b.strip() == "User-agent: *\nDisallow: /", "private: robots.txt keeps search engines out")
+        st, b, _ = raw(base, "POST", "/contact", {"name": "A", "email": "a@b.c", "message": "hello"})
+        ok(st in (401, 404), "private: there is no contact form to post to")
+        st, b, _ = raw(base, "GET", "/docs/deploy")
+        ok(st == 200 and "<h1" in b and "data-deploy" not in b and "co-menu" not in b, "private: the Help Docs are served without the marketing card")
+        st, b, _ = raw(base, "GET", "/api-spec")
+        ok(st == 200, "private: the API specification page is served")
+    finally:
+        srv.terminate()
 
 
 def public_demo(env, showroom_key, other_key):

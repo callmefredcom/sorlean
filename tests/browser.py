@@ -58,7 +58,7 @@ def setup():
 
 
 def start_server(owner, keys):
-    env = {**os.environ, "SORLEAN_PROVISION_DSN": owner}
+    env = {**os.environ, "SORLEAN_PROVISION_DSN": owner, "SORLEAN_PUBLIC_SITE": "1"}   # the landing page's links are part of the click-through
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "sorlean_api.py"), "--port", str(PORT),
                             "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=browser", "--demo", keys],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)

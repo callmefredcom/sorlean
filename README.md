@@ -200,6 +200,7 @@ SORLEAN_SECRET_KEY=<openssl rand -hex 32>                   # encrypts the API k
 SORLEAN_ADMIN_KEY=<openssl rand -hex 24>                    # first administrator's API key, registered on first start (32+ chars)
 SORLEAN_COMPANY_NAME=My Company                             # first company, read on first start only
 SORLEAN_COUNTRY=BE                                          # its localisation pack: BE, FR, GB, LU or NL
+# SORLEAN_PUBLIC_SITE=1                                    # sorlean.com's own pages; default 0 on your installation (/ goes to /app/)
 SORLEAN_TRUST_PROXY=1                                       # behind a proxy that sets X-Forwarded-For (Railway: yes)
 # SORLEAN_TRUST_CLOUDFLARE=1                               # behind Cloudflare's proxy (orange cloud): visitors' addresses from CF-Connecting-IP
 
@@ -300,7 +301,7 @@ tests/01 … 40_*.sql                SQL suites: accounting, supply chain, manuf
                                    users, plant floor, barcodes, media, key scopes, delivery, blockers, activity,
                                    the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
-tests/e2e_api.py                   220 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   227 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker

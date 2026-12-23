@@ -65,6 +65,7 @@ Variables the file leaves alone are yours to set in the dashboard:
 - **Upgrades:** a start applies pending migrations. `SORLEAN_AUTO_MIGRATE=0` makes it refuse to start instead, for upgrades by hand after a backup. See [Upgrade safely](/docs/upgrades).
 - **Storefront:** `SORLEAN_STOREFRONT_HOST` and `SORLEAN_SITE_ID`, in [A public demo](#a-public-demo) below; the same two variables serve your own shop.
 - **Demo:** `SORLEAN_SEED_DEMO`, `SORLEAN_PUBLIC_DEMO` and `SORLEAN_RATE_AI_DAILY`, below.
+- **The public site:** `SORLEAN_PUBLIC_SITE=1` serves sorlean.com's own pages on this installation: the landing page, the pages for companies, the prompt library, the contact form, the sitemap and `llms.txt`. It defaults to `1` with `SORLEAN_PUBLIC_DEMO=1` and to `0` otherwise, so a company's own installation serves the web client at `/app/`, the API and the Help Docs, sends `/` to `/app/`, and tells search engines to stay out.
 
 ## Every variable in one block
 
@@ -127,6 +128,7 @@ SORLEAN_JOBS_EVERY=600                                      # seconds between ru
 # ── Public demo instead of an empty company (never with real data) ──────────
 # SORLEAN_SEED_DEMO=1
 # SORLEAN_PUBLIC_DEMO=1
+# SORLEAN_PUBLIC_SITE=1                                    # sorlean.com's pages (landing, companies, prompts, contact, sitemap); default 1 with the public demo, else 0
 # SORLEAN_RATE_AI_DAILY=1000/86400                          # AI requests per day for the whole server (the demo's default)
 # SORLEAN_EMAIL_PROVIDER=console                            # nobody signs in by e-mail on a demo
 ```
