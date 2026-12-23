@@ -249,6 +249,15 @@ select pg_temp.eq((select count(*) from core.app_user where login like 'lum\_%')
 select pg_temp.eq((select count(*) from crm.lead where company_id = :lum_co), 0::bigint, 'and its data');
 select pg_temp.eq((select count(*) from core.audit_log where company_id = :lum_co) + (select count(*) from core.event where company_id = :lum_co), 0::bigint, 'and its history');
 select pg_temp.eq((select count(*) > 0 from crm.lead where company_id = 1), true, 'Acme''s rows untouched');
+-- a business that sells only services still gets its books: the foreign-currency invoice bills a service
+select (demo.seed_company(jsonb_build_object('company', jsonb_build_object('name', 'Bureau Verbeke', 'country', 'BE'), 'domains', '["crm", "accounting"]'::jsonb,
+                                             'products', '[{"name": "Brand strategy", "kind": "service", "price": 120}, {"name": "Campaign design", "kind": "service", "price": 95},
+                                                           {"name": "Account management", "kind": "service", "price": 80}]'::jsonb,
+                                             'logins_prefix', 'vbk_', 'scale', 'small', 'pack', :'pack_be'::jsonb)) ->> 'company_id')::bigint as vbk_co \gset
+select pg_temp.eq((select count(*) from accounting.journal_entry e join accounting.journal_line l on l.journal_entry_id = e.id and l.kind = 'product'
+                    where e.company_id = :vbk_co and e.ref like 'EXPORT-%' and e.state = 'posted') > 0, true, 'a services-only company is provisioned with its foreign-currency invoice');
+update core.company set settings = settings || '{"demo": {"expires_at": "2000-01-01T00:00:00Z"}}' where id = :vbk_co;
+select pg_temp.eq((select r ->> 'status' from jsonb_array_elements(demo.purge_expired()) r where (r ->> 'company_id')::bigint = :vbk_co), 'deleted', 'and purged like any other');
 select set_config('app.user_id','1',false), set_config('app.company_ids','1',false) \g /dev/null
 
 -- scheduled jobs: the API may pause a job or move it, never change what it runs (it runs as the owner); identity settings are the owner's.

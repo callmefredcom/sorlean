@@ -2411,7 +2411,7 @@
   "fn:demo.resolve_modules(p_domains text[])": "fi invoker d43305fa813f d41d8cd98f00",
   "fn:demo.rint(lo integer, hi integer)": "fv invoker e733bc63c198 d41d8cd98f00",
   "fn:demo.sales_manager(p_company bigint)": "fs invoker 7d31f40595a3 d41d8cd98f00",
-  "fn:demo.seed_accounting(p_company bigint, p_blueprint jsonb)": "fv invoker 6a2df91485c9 bbb325497f62",
+  "fn:demo.seed_accounting(p_company bigint, p_blueprint jsonb)": "fv invoker dfd4234951ac bbb325497f62",
   "fn:demo.seed_assets(p_company bigint, p_blueprint jsonb)": "fv invoker 5337750939f1 0a4f6b4f1449",
   "fn:demo.seed_bank(p_company bigint, p_blueprint jsonb)": "fv invoker f57f44457628 49b6ad10643a",
   "fn:demo.seed_catalog(p_company bigint, p_blueprint jsonb)": "fv invoker 2d29c2e2f972 c0f37e3b469f",

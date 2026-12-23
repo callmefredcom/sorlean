@@ -1422,7 +1422,7 @@ begin
 
   -- a foreign-currency invoice (a customer abroad) and the month-end revaluation of open items
   select cr.currency_id into v_fx_ccy from core.currency_rate cr where (cr.company_id = p_company or cr.company_id is null) and cr.currency_id <> v_ccy order by cr.valid_from desc, cr.currency_id limit 1;
-  if v_fx_ccy is not null and acc_recv is not null then
+  if v_fx_ccy is not null and acc_recv is not null and exists (select 1 from demo.products(p_company) p join catalog.variant va on va.product_id = p.id and va.active where p.kind in ('goods', 'service')) then
     select c.party_id into v_cust from demo.customers(p_company) c join core.country co on co.code = c.cc
      where co.currency_id = v_fx_ccy order by c.idx limit 1;
     if v_cust is null then select party_id into v_cust from demo.customers(p_company) order by idx desc limit 1; end if;
@@ -1432,7 +1432,8 @@ begin
     returning id into v_fx;
     insert into accounting.journal_line (journal_entry_id, kind, name, variant_id, quantity, unit_price, tax_ids)
     select v_fx, 'product', p.name, va.id, 6, round(p.sales_price * core.rate(v_fx_ccy, p_company, d), 2), '{}'
-      from demo.products(p_company) p join catalog.variant va on va.product_id = p.id and va.active where p.kind = 'goods' order by p.sales_price desc limit 2;
+      from demo.products(p_company) p join catalog.variant va on va.product_id = p.id and va.active where p.kind in ('goods', 'service')
+     order by p.kind = 'goods' desc, p.sales_price desc limit 2;   -- goods first; a business that sells only services bills a service
     perform accounting.journal_entry_post(v_fx); perform demo.dated('accounting.journal_entry', v_fx, d);
     if accounting.setting_id(p_company, 'exchange_gain_account_id') is not null and accounting.setting_id(p_company, 'exchange_loss_account_id') is not null then
       v_reval := accounting.revalue_open_items(p_company, (current_date - 1)::date, true);
