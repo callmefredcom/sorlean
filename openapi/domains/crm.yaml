@@ -1568,6 +1568,7 @@ components:
           format: int64
           x-references: web.visitor
           description: The website visitor who wrote it; their page views show what they read first. Id of a web.visitor row.
+      x-table: crm.lead
       x-flags:
       - audited
       x-access:
@@ -1951,6 +1952,8 @@ components:
           format: date
           description: Next activity date.
           readOnly: true
+      x-table: crm.pipeline
+      x-view: true
     CrmTeam:
       type: object
       description: Sales team (also used by POS, e-commerce and live chat to group revenue). owner_id is the team leader.
@@ -2035,6 +2038,7 @@ components:
           type: boolean
           description: 'False archives the team: hidden from choices, kept for history.'
           default: true
+      x-table: crm.team
       x-access:
         domain: crm
         read: read
@@ -2151,6 +2155,7 @@ components:
           type: boolean
           description: False takes the member out of the team and of automatic assignment without deleting the history.
           default: true
+      x-table: crm.team_member
       x-access:
         domain: crm
         read: read

@@ -37,5 +37,8 @@ document.getElementById("theme").addEventListener("click", () => {
   const dark = document.documentElement.classList.toggle("dark");
   try { localStorage.setItem("sorlean.theme", dark ? "dark" : "light"); } catch { /* not remembered */ }
 });
-window.addEventListener("popstate", () => draw(current(), location.hash.slice(1)));
-draw(current(), location.hash.slice(1));
+// /docs/schema and /docs/schema/<domain> are rendered by the server from the generated contract: the page stays as served,
+// with the header's search and theme toggle; moving back onto one reloads it
+const isSchema = (path) => /^\/docs\/schema(\/|$)/.test(path);
+window.addEventListener("popstate", () => { if (isSchema(location.pathname)) location.reload(); else draw(current(), location.hash.slice(1)); });
+if (!isSchema(location.pathname)) draw(current(), location.hash.slice(1));

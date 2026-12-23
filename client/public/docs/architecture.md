@@ -31,6 +31,8 @@ Every table and view of the default schema, grouped by domain. Drag to pan, scro
 :::schema-map
 :::
 
+The same schema as text, one page per domain with every table, field and action and the meaning of each: the [schema reference](/docs/schema), rendered from the generated contract.
+
 ## The SQL files, in load order
 
 `load.sh` creates the database and runs every `sql/[0-9]*.sql` file in name order, stopping at the first error. Each domain is a PostgreSQL schema of the same name.

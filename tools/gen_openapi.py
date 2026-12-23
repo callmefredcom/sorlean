@@ -444,7 +444,7 @@ def build_resource(rel, paths, schemas):
     title = pascal(full)
     desc = clean_comment(rel["comment"])
     props = {c["name"]: column_schema(rel, c) for c in cols}
-    read_schema = {"type": "object", "description": desc, "properties": props}
+    read_schema = {"type": "object", "description": desc, "properties": props, "x-table": full, **({"x-view": True} if is_view else {})}
     flags = FLAGS_RE.search(rel["comment"] or "")
     if flags:   # audited: changes go to core.audit_log; private: read with the write scope; append-only: rows never change
         read_schema["x-flags"] = [f.strip() for f in flags.group(1).split(",") if f.strip()]

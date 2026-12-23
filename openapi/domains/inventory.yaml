@@ -7160,6 +7160,7 @@ components:
           type: integer
           description: Order in which rules are tried (lower first); the first match applies.
           default: 10
+      x-table: inventory.barcode_rule
       x-access:
         domain: inventory
         read: read
@@ -7305,6 +7306,7 @@ components:
           - string
           - 'null'
           description: Loading dock or door where the batch is prepared or loaded.
+      x-table: inventory.batch
       x-access:
         domain: inventory
         read: read
@@ -7503,6 +7505,7 @@ components:
           type: boolean
           description: 'False = the method is archived: no longer offered, past shipments kept.'
           default: true
+      x-table: inventory.carrier
       x-access:
         domain: inventory
         read: read
@@ -7683,6 +7686,7 @@ components:
           description: 'Measure the factor multiplies: weight in kilograms, volume, price the order total, or quantity the
             number of units.'
           default: weight
+      x-table: inventory.carrier_rate
       x-access:
         domain: inventory
         read: read
@@ -7817,6 +7821,7 @@ components:
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
             of a accounting.journal_entry row.
+      x-table: inventory.landed_cost
       x-access:
         domain: inventory
         read: read
@@ -7940,6 +7945,7 @@ components:
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
             moves into stock (perpetual valuation). Id of a accounting.account row.
+      x-table: inventory.landed_cost_line
       x-access:
         domain: inventory
         read: read
@@ -8117,6 +8123,7 @@ components:
           type: boolean
           description: 'False = the location is archived: no longer offered as a source or destination, its history kept.'
           default: true
+      x-table: inventory.location
       x-access:
         domain: inventory
         read: read
@@ -8291,6 +8298,7 @@ components:
           - string
           - 'null'
           description: Free remarks about the lot (quality, origin, inspection).
+      x-table: inventory.lot
       x-access:
         domain: inventory
         read: read
@@ -8587,6 +8595,7 @@ components:
           - null
           description: 'What the part does in the repair: add a part fitted and consumed, remove a part taken out of the repaired
             product, recycle a part taken out and returned to stock.'
+      x-table: inventory.movement
       x-access:
         domain: inventory
         read: read
@@ -8715,6 +8724,8 @@ components:
           x-label: Inventory adjustment
           description: The movement corrected stock after a count.
           readOnly: true
+      x-table: inventory.movement_history
+      x-view: true
     InventoryMovementInput:
       type: object
       description: Writable fields of inventory.movement.
@@ -9023,6 +9034,7 @@ components:
           - 'null'
           format: date-time
           description: When the line was moved, set when the movement is done; NULL until then.
+      x-table: inventory.movement_line
       x-access:
         domain: inventory
         read: read
@@ -9124,6 +9136,7 @@ components:
           x-references: inventory.movement
           description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
             Id of a inventory.movement row.
+      x-table: inventory.movement_link
       x-access:
         domain: inventory
         read: read
@@ -9224,6 +9237,7 @@ components:
           - string
           - 'null'
           description: Tracking number the carrier gave this parcel; NULL = not shipped by a carrier.
+      x-table: inventory.package
       x-access:
         domain: inventory
         read: read
@@ -9354,6 +9368,7 @@ components:
           - 'null'
           description: Code the shipping carrier uses for this kind of packaging, sent when a shipment is declared to a provider;
             NULL = none.
+      x-table: inventory.package_type
       x-access:
         domain: inventory
         read: read
@@ -9418,6 +9433,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Supply route enabled on the product. Id of a inventory.supply_route row.
+      x-table: inventory.product_supply_route
       x-access:
         domain: inventory
         read: read
@@ -9526,6 +9542,7 @@ components:
           type: integer
           description: Order among rules of equal specificity (lower first).
           default: 10
+      x-table: inventory.putaway_rule
       x-access:
         domain: inventory
         read: read
@@ -9695,6 +9712,7 @@ components:
           type: boolean
           description: False = the rule is switched off and never replenishes.
           default: true
+      x-table: inventory.reorder_rule
       x-access:
         domain: inventory
         read: read
@@ -9884,6 +9902,7 @@ components:
           x-references: core.app_user
           description: Operator who last scanned a count on this balance (inventory.count_scan); cleared when the count is
             applied or thrown away. Id of a core.app_user row.
+      x-table: inventory.stock_level
       x-access:
         domain: inventory
         read: read
@@ -9985,6 +10004,8 @@ components:
           format: date-time
           description: Received timestamp.
           readOnly: true
+      x-table: inventory.stock_on_hand
+      x-view: true
     InventoryStockStatus:
       type: object
       description: 'Where each stocked product stands in each warehouse: on hand, reserved, available, incoming and outgoing
@@ -10097,6 +10118,8 @@ components:
           - 'null'
           description: Status.
           readOnly: true
+      x-table: inventory.stock_status
+      x-view: true
     InventoryStorageCategory:
       type: object
       description: 'Capacity class of locations: maximum weight, mixing policy and per-product or per-package-type capacities.'
@@ -10154,6 +10177,7 @@ components:
         capacities:
           description: JSON array of what fits in one location of this class, per product variant or package type (a variant_id
             or package_type_id with a quantity); empty = no limit. Declared; not checked when stock is put away.
+      x-table: inventory.storage_category
       x-access:
         domain: inventory
         read: read
@@ -10248,6 +10272,7 @@ components:
           type: boolean
           description: 'False = the route is switched off: its rules are ignored when a need is replenished.'
           default: true
+      x-table: inventory.supply_route
       x-access:
         domain: inventory
         read: read
@@ -10406,6 +10431,7 @@ components:
           type: boolean
           description: False = the rule is switched off and never serves a need.
           default: true
+      x-table: inventory.supply_rule
       x-access:
         domain: inventory
         read: read
@@ -10699,6 +10725,7 @@ components:
           format: date
           description: 'Date the stock value of this transfer is booked at (perpetual valuation). Empty: the day it is validated.
             A date in a locked period is booked on the first open day.'
+      x-table: inventory.transfer
       x-flags:
       - audited
       x-access:
@@ -10986,6 +11013,7 @@ components:
           type: boolean
           description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
           default: true
+      x-table: inventory.transfer_type
       x-access:
         domain: inventory
         read: read
@@ -11202,6 +11230,7 @@ components:
           - 'null'
           description: 'What the change is: the origin document or product name, Negative stock settled, or the landed cost
             line.'
+      x-table: inventory.valuation_layer
       x-access:
         domain: inventory
         read: read
@@ -11414,6 +11443,7 @@ components:
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
             else misc_journal_id. Id of a accounting.journal row.'
+      x-table: inventory.warehouse
       x-access:
         domain: inventory
         read: read
@@ -11528,6 +11558,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Default supply route of the site. Id of a inventory.supply_route row.
+      x-table: inventory.warehouse_supply_route
       x-access:
         domain: inventory
         read: read

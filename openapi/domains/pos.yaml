@@ -2978,6 +2978,7 @@ components:
               type:
               - number
               - 'null'
+      x-table: pos.category
       x-access:
         domain: pos
         read: read
@@ -3085,6 +3086,7 @@ components:
           type: boolean
           description: An inactive table is hidden from the plan but kept for the tickets it served.
           default: true
+      x-table: pos.dining_table
       x-access:
         domain: pos
         read: read
@@ -3175,6 +3177,7 @@ components:
           - string
           - 'null'
           description: 'Background drawn behind the tables on the plan: a colour or the address of an image; NULL = plain.'
+      x-table: pos.floor
       x-access:
         domain: pos
         read: read
@@ -3270,6 +3273,7 @@ components:
         card_info:
           description: What the terminal returned about the card (brand, last four digits, authorisation code), as the terminal
             gave it; NULL = not a card payment.
+      x-table: pos.payment
       x-access:
         domain: pos
         read: read
@@ -3399,6 +3403,7 @@ components:
           type: boolean
           description: An inactive method is no longer offered on the till; its past payments are kept.
           default: true
+      x-table: pos.payment_method
       x-access:
         domain: pos
         read: read
@@ -3593,6 +3598,7 @@ components:
           type: boolean
           description: An inactive register cannot open a session; it is kept for its history.
           default: true
+      x-table: pos.register
       x-access:
         domain: pos
         read: read
@@ -3905,6 +3911,7 @@ components:
           x-references: inventory.transfer
           description: Stock transfer that moved the goods out when the ticket was paid, or back in for a refund; set by the
             action. NULL when nothing moved in stock. Id of a inventory.transfer row.
+      x-table: pos.sale
       x-access:
         domain: pos
         read: read
@@ -4038,6 +4045,8 @@ components:
           - 'null'
           description: Margin.
           readOnly: true
+      x-table: pos.sale_analysis
+      x-view: true
     PosSaleInput:
       type: object
       description: Writable fields of pos.sale.
@@ -4330,6 +4339,7 @@ components:
           x-label: Reward line
           description: The line was added by a loyalty or promotion reward.
           default: false
+      x-table: pos.sale_line
       x-access:
         domain: pos
         read: read
@@ -4543,6 +4553,7 @@ components:
           description: The entry that posted the session (pos.session_close). Id of a accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
+      x-table: pos.session
       x-access:
         domain: pos
         read: read

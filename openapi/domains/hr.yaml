@@ -6298,6 +6298,7 @@ components:
           type: boolean
           description: Only active plans are credited by the daily accrual job.
           default: true
+      x-table: hr.accrual_plan
       x-access:
         domain: hr
         read: read
@@ -6526,6 +6527,7 @@ components:
           type: boolean
           description: false = archived; hr.applicant_refuse archives the applicant it refuses.
           default: true
+      x-table: hr.applicant
       x-flags:
       - private
       x-access:
@@ -6780,6 +6782,7 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.attendance
       x-flags:
       - private
       x-access:
@@ -6963,6 +6966,7 @@ components:
           description: '''draft'' being prepared, ''running'' in force, ''expired'' ended (by hr.employee_depart or the daily
             job once valid is past), ''cancelled'' never took effect. Draft and running contracts of an employee cannot overlap.'
           default: draft
+      x-table: hr.contract
       x-flags:
       - private
       x-access:
@@ -7129,6 +7133,7 @@ components:
           type: boolean
           description: false = archived, hidden from pickers.
           default: true
+      x-table: hr.department
       x-access:
         domain: hr
         read: read
@@ -7378,6 +7383,7 @@ components:
           type: boolean
           description: false = has left the company (archived); hr.employee_depart clears it once the departure date has passed.
           default: true
+      x-table: hr.employee
       x-flags:
       - audited
       x-access:
@@ -7659,6 +7665,7 @@ components:
           description: Distance from home to the workplace in kilometres (commuting allowance).
         extra:
           description: Extra.
+      x-table: hr.employee_private
       x-access:
         domain: hr
         read: admin
@@ -7911,6 +7918,7 @@ components:
           - string
           - 'null'
           description: Free notes for the approver.
+      x-table: hr.expense
       x-flags:
       - audited
       - private
@@ -8108,6 +8116,7 @@ components:
           type: boolean
           description: false = archived; archived positions are not published.
           default: true
+      x-table: hr.job
       x-access:
         domain: hr
         read: read
@@ -8306,6 +8315,7 @@ components:
           x-references: core.time_off
           description: Absence written to the employee's calendar (core.time_off) on final approval; removed on refusal or
             cancellation. Id of a core.time_off row.
+      x-table: hr.leave
       x-flags:
       - private
       x-access:
@@ -8415,6 +8425,7 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.leave_allocation
       x-flags:
       - private
       x-access:
@@ -8524,6 +8535,8 @@ components:
           - 'null'
           description: Remaining.
           readOnly: true
+      x-table: hr.leave_balance
+      x-view: true
     HrLeaveInput:
       type: object
       description: Writable fields of hr.leave.
@@ -8675,6 +8688,7 @@ components:
           type: boolean
           description: false = archived; inactive types are left out of balances and pickers.
           default: true
+      x-table: hr.leave_type
       x-access:
         domain: hr
         read: read
@@ -8767,6 +8781,8 @@ components:
           - 'null'
           description: Balance.
           readOnly: true
+      x-table: hr.lunch_balance
+      x-view: true
     HrLunchOrder:
       type: object
       description: A user's lunch order for a day. Balance = top-ups minus confirmed orders (view hr.lunch_balance).
@@ -8851,6 +8867,7 @@ components:
           - string
           - 'null'
           description: Instructions for the supplier (no onions ...).
+      x-table: hr.lunch_order
       x-flags:
       - private
       x-access:
@@ -8973,6 +8990,7 @@ components:
           type: boolean
           description: false = no longer on the menu.
           default: true
+      x-table: hr.lunch_product
       x-access:
         domain: hr
         read: read
@@ -9094,6 +9112,7 @@ components:
           type: boolean
           description: false = no longer ordered from.
           default: true
+      x-table: hr.lunch_supplier
       x-access:
         domain: hr
         read: read
@@ -9206,6 +9225,7 @@ components:
           - string
           - 'null'
           description: What the top-up is (cash received, payroll deduction, correction ...).
+      x-table: hr.lunch_topup
       x-flags:
       - private
       x-access:
@@ -9287,6 +9307,8 @@ components:
             format: int64
           description: Path.
           readOnly: true
+      x-table: hr.org_chart
+      x-view: true
     HrPersonSkill:
       type: object
       description: Proficiency of an employee or an applicant in a skill over a period (history kept by closing valid).
@@ -9371,6 +9393,7 @@ components:
           x-references: core.company
           description: Company of the employee or applicant (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.person_skill
       x-flags:
       - private
       x-access:
@@ -9513,6 +9536,7 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.resume_line
       x-flags:
       - private
       x-access:
@@ -9619,6 +9643,7 @@ components:
         name:
           type: string
           description: Name of the skill, unique within its type.
+      x-table: hr.skill
       x-access:
         domain: hr
         read: read
@@ -9685,6 +9710,7 @@ components:
           type: boolean
           description: Skills of this type are certifications held rather than graded abilities.
           default: false
+      x-table: hr.skill_type
       x-access:
         domain: hr
         read: read
@@ -9859,6 +9885,7 @@ components:
           type: boolean
           description: false = has left the fleet (archived).
           default: true
+      x-table: hr.vehicle
       x-access:
         domain: hr
         read: read
@@ -10124,6 +10151,7 @@ components:
           - string
           - 'null'
           description: Free notes.
+      x-table: hr.vehicle_log
       x-access:
         domain: hr
         read: read

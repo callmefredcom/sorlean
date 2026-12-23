@@ -4288,6 +4288,7 @@ components:
           type: boolean
           description: 'False archives the campaign: hidden from choices, its attributed leads and orders are kept.'
           default: true
+      x-table: marketing.campaign
       x-access:
         domain: marketing
         read: read
@@ -4396,6 +4397,8 @@ components:
           format: int64
           description: Clicks.
           readOnly: true
+      x-table: marketing.campaign_stats
+      x-view: true
     MarketingContact:
       type: object
       description: 'A newsletter contact (need not be a party), of one company: each company keeps its own audience.'
@@ -4482,6 +4485,7 @@ components:
           x-references: core.company
           description: 'Company whose audience the contact is (marketing.subscribe: the list''s company). Id of a core.company
             row.'
+      x-table: marketing.contact
       x-access:
         domain: marketing
         read: read
@@ -4694,6 +4698,7 @@ components:
           type: boolean
           description: 'False = archived: kept with its registrations, hidden from lists and from the reminder job.'
           default: true
+      x-table: marketing.event
       x-access:
         domain: marketing
         read: read
@@ -4784,6 +4789,7 @@ components:
           - rented
           description: available = free; reserved = held for an exhibitor; rented = sold, set when the sales order is confirmed.
           default: available
+      x-table: marketing.event_booth
       x-access:
         domain: marketing
         read: read
@@ -5096,6 +5102,7 @@ components:
           format: int64
           x-references: web.visitor
           description: Website visitor who registered, linking their page views to the registration. Id of a web.visitor row.
+      x-table: marketing.event_registration
       x-access:
         domain: marketing
         read: read
@@ -5208,6 +5215,7 @@ components:
           type: string
           format: date-time
           description: When it was queued.
+      x-table: marketing.event_reminder_sent
       x-access:
         domain: marketing
         read: read
@@ -5295,6 +5303,7 @@ components:
           type: integer
           description: 'Display order on the event page: the lowest first.'
           default: 10
+      x-table: marketing.event_sponsor
       x-access:
         domain: marketing
         read: read
@@ -5413,6 +5422,8 @@ components:
           - 'null'
           description: Revenue.
           readOnly: true
+      x-table: marketing.event_stats
+      x-view: true
     MarketingEventTicket:
       type: object
       description: Ticket type of an event with its price, quota and sales window. variant_id is the product sold.
@@ -5499,6 +5510,7 @@ components:
           type: integer
           description: 'Order of the ticket types when choosing: the lowest first.'
           default: 10
+      x-table: marketing.event_ticket
       x-access:
         domain: marketing
         read: read
@@ -5665,6 +5677,7 @@ components:
           description: Recording or stream of the talk.
         quiz:
           description: Quiz attendees can take about the talk (a list of questions with their answers); empty = none.
+      x-table: marketing.event_track
       x-access:
         domain: marketing
         read: read
@@ -5824,6 +5837,7 @@ components:
           - string
           - 'null'
           description: Short tag telling apart the links of one mailing or campaign (spring, li-blog).
+      x-table: marketing.link
       x-access:
         domain: marketing
         read: read
@@ -5866,6 +5880,7 @@ components:
           format: int64
           x-references: core.country
           description: Country the click came from, when known. Id of a core.country row.
+      x-table: marketing.link_click
       x-access:
         domain: marketing
         read: read
@@ -6074,6 +6089,7 @@ components:
           x-references: comms.mail_server
           description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
             Id of a comms.mail_server row.
+      x-table: marketing.mailing
       x-access:
         domain: marketing
         read: read
@@ -6199,6 +6215,7 @@ components:
           - null
           description: 'A/B test sample: a = received subject, b = received subject_b; NULL = not in the sample (sent with
             the winner).'
+      x-table: marketing.mailing_delivery
       x-access:
         domain: marketing
         read: read
@@ -6460,6 +6477,7 @@ components:
           type: boolean
           description: 'False = closed: no new subscriptions.'
           default: true
+      x-table: marketing.mailing_list
       x-access:
         domain: marketing
         read: read
@@ -6574,6 +6592,8 @@ components:
           - 'null'
           description: Open rate.
           readOnly: true
+      x-table: marketing.mailing_stats
+      x-view: true
     MarketingRegistrationAnswer:
       type: object
       description: Registration answers unpivoted to one row per registration and question, for analysis (the questions live
@@ -6621,6 +6641,8 @@ components:
         answer:
           description: Answer.
           readOnly: true
+      x-table: marketing.registration_answer
+      x-view: true
     MarketingSubscription:
       type: object
       description: Membership of a contact in a mailing list; opted_out_at set = unsubscribed.
@@ -6679,6 +6701,7 @@ components:
           - string
           - 'null'
           description: Reason given when unsubscribing.
+      x-table: marketing.subscription
       x-access:
         domain: marketing
         read: read

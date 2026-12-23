@@ -1396,6 +1396,7 @@ components:
           - string
           - 'null'
           description: Terms and remarks on the agreement.
+      x-table: purchasing.agreement
       x-access:
         domain: purchasing
         read: read
@@ -1607,6 +1608,8 @@ components:
           - 'null'
           description: Delay days.
           readOnly: true
+      x-table: purchasing.order_analysis
+      x-view: true
     PurchasingPurchaseOrder:
       type: object
       description: Request for quotation (draft/sent) that becomes a purchase order when confirmed; confirmation creates the
@@ -1819,6 +1822,7 @@ components:
           description: When the order was confirmed (purchasing.order_confirm).
           readOnly: true
           x-changed-by: action
+      x-table: purchasing.purchase_order
       x-flags:
       - audited
       x-access:
@@ -2083,6 +2087,7 @@ components:
           - string
           - 'null'
           description: Replenishment group that triggered this line (to-order supply), if any.
+      x-table: purchasing.purchase_order_line
       x-access:
         domain: purchasing
         read: read

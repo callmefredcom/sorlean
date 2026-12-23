@@ -83,6 +83,13 @@ def main():
                 if href.startswith(("http://", "https://", "mailto:")):
                     continue
                 target, _, anchor = href.partition("#")
+                m = re.fullmatch(r"/docs/schema(?:/([a-z]+))?", target)
+                if m:   # the schema reference, rendered from openapi/domains/<domain>.yaml: the domain must have a spec, the anchor a table
+                    if m.group(1) and not os.path.isfile(os.path.join(ROOT, "openapi", "domains", m.group(1) + ".yaml")):
+                        fail(path, n, f"link to unknown schema domain {href}")
+                    elif anchor and (not m.group(1) or f"x-table: {m.group(1)}.{anchor}\n" not in open(os.path.join(ROOT, "openapi", "domains", m.group(1) + ".yaml"), encoding="utf-8").read()):
+                        fail(path, n, f"link to missing table anchor {href}")
+                    continue
                 if target.startswith("/docs"):
                     page = target[len("/docs"):].strip("/") or "start"
                     if page not in pages:

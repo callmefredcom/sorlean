@@ -19,6 +19,7 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 | `GET /llms.txt`, `GET /llms-full.txt` | The docs for language models: an index with every page's Markdown address, and every page in one file. |
 | [/app/api](/app/api) | The API playground: run any request as the signed-in user. |
 | [/app/schema](/app/schema) | The schema explorer: every table, column, relation and row-security policy, rendered from `/openapi.json`. |
+| [/docs/schema](/docs/schema) | The schema reference, readable without signing in: every table, field and action per domain with its meaning, from the contract. |
 
 The contract covers 835 paths and 1,603 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
 

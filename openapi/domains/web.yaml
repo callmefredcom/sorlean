@@ -7870,6 +7870,7 @@ components:
           type: boolean
           description: An inactive badge can no longer be awarded; past awards stay.
           default: true
+      x-table: web.badge
       x-access:
         domain: web
         read: read
@@ -7934,6 +7935,7 @@ components:
           - string
           - 'null'
           description: Why the badge was given, shown with the award.
+      x-table: web.badge_award
       x-access:
         domain: web
         read: read
@@ -8065,6 +8067,7 @@ components:
           type: boolean
           description: An inactive blog and its posts are no longer shown to visitors.
           default: true
+      x-table: web.blog
       x-access:
         domain: web
         read: read
@@ -8179,6 +8182,7 @@ components:
           type: integer
           description: Number of times the post was read.
           default: 0
+      x-table: web.blog_post
       x-access:
         domain: web
         read: read
@@ -8335,6 +8339,7 @@ components:
           format: int64
           x-references: core.app_user
           description: User running the challenge. Id of a core.app_user row.
+      x-table: web.challenge
       x-access:
         domain: web
         read: read
@@ -8439,6 +8444,7 @@ components:
           - 1
           - null
           description: 'Learner''s rating of the lesson: 1 = useful, -1 = not; NULL = no vote.'
+      x-table: web.content_progress
       x-access:
         domain: web
         read: read
@@ -8581,6 +8587,7 @@ components:
           type: boolean
           description: An inactive course cannot be enrolled in; it is kept with its enrolments.
           default: true
+      x-table: web.course
       x-access:
         domain: web
         read: read
@@ -8693,6 +8700,7 @@ components:
           type: boolean
           description: Whether learners see the lesson; only published lessons count towards completion.
           default: true
+      x-table: web.course_content
       x-access:
         domain: web
         read: read
@@ -8922,6 +8930,7 @@ components:
           x-references: sales.sales_order_line
           description: Order line that bought a paid course; NULL for free or invited enrolments. Id of a sales.sales_order_line
             row.
+      x-table: web.enrollment
       x-access:
         domain: web
         read: read
@@ -9044,6 +9053,7 @@ components:
           type: boolean
           description: An inactive forum is closed to reading and posting but kept.
           default: true
+      x-table: web.forum
       x-access:
         domain: web
         read: read
@@ -9188,6 +9198,7 @@ components:
           - string
           - 'null'
           description: Why a moderator closed the post or marked it offensive (web.forum_post_moderate); NULL otherwise.
+      x-table: web.forum_post
       x-access:
         domain: web
         read: read
@@ -9259,6 +9270,7 @@ components:
           - -1
           - 1
           description: 1 = up, -1 = down. Cast through web.forum_vote, which also moves the author's karma.
+      x-table: web.forum_vote
       x-access:
         domain: web
         read: read
@@ -9364,6 +9376,7 @@ components:
           description: '''in_progress'' = being measured; ''reached'' = target met; ''failed'' = period over without reaching
             it; ''cancelled'' = dropped.'
           default: in_progress
+      x-table: web.goal
       x-access:
         domain: web
         read: read
@@ -9456,6 +9469,7 @@ components:
           - 'null'
           format: int64
           description: Row of that table.
+      x-table: web.karma_log
       x-access:
         domain: web
         read: read
@@ -9544,6 +9558,8 @@ components:
           - 'null'
           description: Version.
           readOnly: true
+      x-table: web.live_page
+      x-view: true
     WebMenu:
       type: object
       description: Navigation menu entry of a site.
@@ -9621,6 +9637,7 @@ components:
           - string
           - 'null'
           description: HTML of a mega-menu panel shown under the entry instead of a plain list of children; NULL = plain menu.
+      x-table: web.menu
       x-access:
         domain: web
         read: read
@@ -9816,6 +9833,7 @@ components:
           description: 'Company of the page''s site (server set): the page is seen within that company only. Id of a core.company
             row.'
           readOnly: true
+      x-table: web.page
       x-access:
         domain: web
         read: read
@@ -9969,6 +9987,7 @@ components:
           - string
           - 'null'
           description: Editor's note on what this publish changed.
+      x-table: web.page_version
       x-access:
         domain: web
         read: read
@@ -10040,6 +10059,7 @@ components:
           - string
           - 'null'
           description: Address of the page the visitor came from (search engine, social network); NULL = typed in or unknown.
+      x-table: web.page_view
       x-access:
         domain: web
         read: read
@@ -10110,6 +10130,7 @@ components:
           type: boolean
           description: Whether the rule is applied; an inactive rule is kept for later.
           default: true
+      x-table: web.redirect
       x-access:
         domain: web
         read: read
@@ -10212,6 +10233,7 @@ components:
           type: integer
           description: Order among the categories of the same level (lowest first).
           default: 10
+      x-table: web.shop_category
       x-access:
         domain: web
         read: read
@@ -10262,6 +10284,7 @@ components:
           format: int64
           x-references: catalog.product
           description: Product listed; shoppers see it only while it is published and sellable. Id of a catalog.product row.
+      x-table: web.shop_category_product
       x-access:
         domain: web
         read: read
@@ -10355,6 +10378,8 @@ components:
           format: int64
           description: Rating count.
           readOnly: true
+      x-table: web.shop_product
+      x-view: true
     WebSite:
       type: object
       description: A public website of a company. theme = colours, fonts, header/footer; settings = e-commerce checkout options,
@@ -10454,6 +10479,7 @@ components:
           type: boolean
           description: 'An inactive site is not served: visits, carts and pages are refused for it.'
           default: true
+      x-table: web.site
       x-access:
         domain: web
         read: read
@@ -10648,6 +10674,7 @@ components:
           type: boolean
           description: An inactive survey takes no more responses; it is kept with its results.
           default: true
+      x-table: web.survey
       x-access:
         domain: web
         read: read
@@ -10699,6 +10726,8 @@ components:
         answer:
           description: Answer.
           readOnly: true
+      x-table: web.survey_answer
+      x-view: true
     WebSurveyInput:
       type: object
       description: Writable fields of web.survey.
@@ -10889,6 +10918,7 @@ components:
         show_if:
           description: 'Condition to show the question: {question_id, option_key} = only when that option was chosen in that
             earlier question; NULL = always shown.'
+      x-table: web.survey_question
       x-access:
         domain: web
         read: read
@@ -11065,6 +11095,7 @@ components:
           - 'null'
           format: int64
           description: Row of that table.
+      x-table: web.survey_response
       x-access:
         domain: web
         read: read
@@ -11151,6 +11182,8 @@ components:
           - 'null'
           description: Karma.
           readOnly: true
+      x-table: web.user_karma
+      x-view: true
     WebVisitor:
       type: object
       description: An anonymous or identified browser visiting a site (tracked with consent).
@@ -11246,6 +11279,7 @@ components:
           description: 'Company of the visitor''s site (server set): the visitor is seen within that company only. Id of a
             core.company row.'
           readOnly: true
+      x-table: web.visitor
       x-access:
         domain: web
         read: read
@@ -11374,6 +11408,7 @@ components:
           type: boolean
           description: Whether the customer asked to be told when the variant is available again.
           default: false
+      x-table: web.wishlist
       x-access:
         domain: web
         read: read

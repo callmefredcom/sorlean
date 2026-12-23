@@ -3690,6 +3690,7 @@ components:
           x-references: core.company
           description: 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: catalog.attribute
       x-access:
         domain: catalog
         read: read
@@ -3804,6 +3805,7 @@ components:
           description: Surcharge proposed as product_option.extra_price when the value is offered on a product, in company
             currency.
           default: 0
+      x-table: catalog.attribute_value
       x-access:
         domain: catalog
         read: read
@@ -3937,6 +3939,7 @@ components:
           x-references: core.company
           description: 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: catalog.category
       x-access:
         domain: catalog
         read: read
@@ -4053,6 +4056,7 @@ components:
           x-references: core.company
           description: 'Company whose choice group it is (default: the request''s company); NULL = shared by every company,
             kept by platform administrators. Id of a core.company row.'
+      x-table: catalog.combo
       x-access:
         domain: catalog
         read: read
@@ -4125,6 +4129,7 @@ components:
           type: number
           description: Added to the combo product's price when this choice is picked, in company currency.
           default: 0
+      x-table: catalog.combo_item
       x-access:
         domain: catalog
         read: read
@@ -4226,6 +4231,7 @@ components:
           type: boolean
           description: 'False = archived: no longer offered, kept for the orders that used it.'
           default: true
+      x-table: catalog.price_list
       x-access:
         domain: catalog
         read: read
@@ -4416,6 +4422,7 @@ components:
           - 'null'
           description: 'Highest allowed margin over the variant''s cost, in the list''s currency: the price is capped at cost
             + max_margin. NULL = no cap.'
+      x-table: catalog.price_rule
       x-access:
         domain: catalog
         read: read
@@ -4772,6 +4779,7 @@ components:
           description: Barcodes and SKUs of the product's active variants, so that searching a code finds the product (server
             maintained).
           readOnly: true
+      x-table: catalog.product
       x-flags:
       - audited
       x-access:
@@ -4796,6 +4804,7 @@ components:
           type: integer
           description: 'Order of the choice groups when ordering the combo: the lowest comes first.'
           default: 10
+      x-table: catalog.product_combo
       x-access:
         domain: catalog
         read: read
@@ -4903,6 +4912,8 @@ components:
           format: int64
           description: Company the row belongs to (defaults to the active company).
           readOnly: true
+      x-table: catalog.product_image
+      x-view: true
     CatalogProductInput:
       type: object
       description: Writable fields of catalog.product.
@@ -5159,6 +5170,7 @@ components:
             format: int64
           description: Attribute values (catalog.attribute_value) that cannot be chosen together with this one on this product;
             empty = compatible with all. Not applied by catalog.generate_variants.
+      x-table: catalog.product_option
       x-access:
         domain: catalog
         read: read
@@ -5258,6 +5270,7 @@ components:
           type: boolean
           description: Offered as a unit on purchase order lines.
           default: true
+      x-table: catalog.product_unit
       x-access:
         domain: catalog
         read: read
@@ -5413,6 +5426,7 @@ components:
           x-references: core.company
           description: 'Company whose vendor price it is (default: the request''s company); NULL = shared by every company,
             kept by platform administrators. Id of a core.company row.'
+      x-table: catalog.supplier_price
       x-access:
         domain: catalog
         read: read
@@ -5582,6 +5596,7 @@ components:
           description: False = no longer offered (the placeholder variant is retired once real combinations are generated);
             kept for history.
           default: true
+      x-table: catalog.variant
       x-access:
         domain: catalog
         read: read
@@ -5601,6 +5616,7 @@ components:
           x-references: catalog.attribute_value
           description: One of the attribute values that make up the variant; together they form its combination. Id of a catalog.attribute_value
             row.
+      x-table: catalog.variant_attribute_value
       x-access:
         domain: catalog
         read: read

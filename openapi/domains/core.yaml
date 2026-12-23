@@ -12460,6 +12460,7 @@ components:
             records them in core.audit_log.principal_id. Id of a core.app_user row.'
           readOnly: true
           x-changed-by: action
+      x-table: core.app_user
       x-flags:
       - audited
       x-access:
@@ -12664,6 +12665,7 @@ components:
           x-references: core.company
           description: 'Company whose file it is (default: the request''s company); NULL = shared by every company, kept by
             platform administrators. Id of a core.company row.'
+      x-table: core.attachment
       x-access:
         domain: core
         read: read
@@ -12792,6 +12794,7 @@ components:
           type: integer
           description: Order of the slots on a record's page.
           default: 10
+      x-table: core.attachment_slot
       x-access:
         domain: core
         read: read
@@ -12908,6 +12911,7 @@ components:
           format: int64
           description: 'When user_id is an agent, the person who answered for it at the time (core.app_user.principal_id):
             the agent drafted, this person is accountable.'
+      x-table: core.audit_log
       x-flags:
       - append-only
       x-access:
@@ -12976,6 +12980,7 @@ components:
           type: boolean
           description: Whether the rule is in force.
           default: true
+      x-table: core.automation
       x-access:
         domain: core
         read: read
@@ -13062,6 +13067,7 @@ components:
           format: int64
           x-references: core.country
           description: Country the bank is established in. Id of a core.country row.
+      x-table: core.bank
       x-access:
         domain: core
         read: read
@@ -13169,6 +13175,7 @@ components:
           - string
           - 'null'
           description: Serial number of the certificate as issued by its authority.
+      x-table: core.certificate
       x-access:
         domain: core
         read: admin
@@ -13364,6 +13371,7 @@ components:
           - 'null'
           description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
             against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
+      x-table: core.company
       x-flags:
       - audited
       x-access:
@@ -13551,6 +13559,7 @@ components:
           items:
             type: string
           description: Country group codes (EU, SEPA, ...), used by tax regimes and price lists.
+      x-table: core.country
       x-access:
         domain: core
         read: read
@@ -13682,6 +13691,7 @@ components:
           format: date-time
           description: When the key last authenticated a request, kept current by the database (at most once a minute). NULL
             = never used.
+      x-table: core.credential
       x-flags:
       - private
       x-access:
@@ -13803,6 +13813,7 @@ components:
           type: boolean
           description: Whether the currency may be chosen for new companies, price lists and documents.
           default: true
+      x-table: core.currency
       x-access:
         domain: core
         read: read
@@ -13895,6 +13906,7 @@ components:
           type: number
           description: Units of the currency per 1 unit of the company currency (1.08 for USD when the books are in EUR);
             1 when no rate is found.
+      x-table: core.currency_rate
       x-access:
         domain: core
         read: read
@@ -14008,6 +14020,7 @@ components:
           - string
           - 'null'
           description: Explanation shown with the field; becomes part of the column's description when the field is promoted.
+      x-table: core.custom_field
       x-access:
         domain: core
         read: read
@@ -14132,6 +14145,7 @@ components:
           type: boolean
           description: Whether the device is in service.
           default: true
+      x-table: core.device
       x-access:
         domain: core
         read: read
@@ -14228,6 +14242,7 @@ components:
           - string
           - 'null'
           description: 'Why it happened: the API action, direct write, job or virtual team step of the request (see core.audit_log.cause).'
+      x-table: core.event
       x-access:
         domain: core
         read: read
@@ -14258,6 +14273,7 @@ components:
           type: boolean
           description: False makes the column read-only for holders of the role (they still read it when can_read is true).
           default: true
+      x-table: core.field_permission
       x-access:
         domain: core
         read: read
@@ -14370,6 +14386,7 @@ components:
           type: boolean
           description: Whether the job runs; pausing it is how an administrator stops a job.
           default: true
+      x-table: core.job
       x-access:
         domain: core
         read: read
@@ -14491,6 +14508,7 @@ components:
           type: boolean
           description: Whether the language is offered to users.
           default: true
+      x-table: core.language
       x-access:
         domain: core
         read: read
@@ -14608,6 +14626,7 @@ components:
           description: Server computed at insert from core.llm_price (tokens x price per million), in that price's currency.
             NULL when the price or the token counts are unknown; later price changes do not rewrite it.
           readOnly: true
+      x-table: core.llm_call
       x-flags:
       - append-only
       x-access:
@@ -14690,6 +14709,7 @@ components:
           - string
           - 'null'
           description: 'Remarks on the price: how it was read, cached-input rates, routing caveats.'
+      x-table: core.llm_price
       x-flags:
       - audited
       x-access:
@@ -14796,6 +14816,7 @@ components:
           type: boolean
           description: Whether the value may still be chosen; inactive values stay on the rows that hold them.
           default: true
+      x-table: core.lookup
       x-access:
         domain: core
         read: read
@@ -14876,6 +14897,7 @@ components:
           type: boolean
           description: Whether the rule is in force.
           default: true
+      x-table: core.notification_rule
       x-access:
         domain: core
         read: read
@@ -15160,6 +15182,7 @@ components:
           description: 'Server set by core.party_vat_verify: address registered for the VAT number, as returned by VIES (when
             the member state discloses it).'
           readOnly: true
+      x-table: core.party
       x-flags:
       - audited
       x-access:
@@ -15252,6 +15275,7 @@ components:
           type: boolean
           description: Whether the account may be used for new payments.
           default: true
+      x-table: core.party_bank_account
       x-flags:
       - audited
       x-access:
@@ -15540,6 +15564,7 @@ components:
         name:
           type: string
           description: Name of the region.
+      x-table: core.region
       x-access:
         domain: core
         read: read
@@ -15629,6 +15654,7 @@ components:
           format: int64
           x-references: core.company
           description: Company whose template it is; NULL = shared by every company. Id of a core.company row.
+      x-table: core.report_template
       x-access:
         domain: core
         read: read
@@ -15748,6 +15774,7 @@ components:
           type: boolean
           description: Whether the resource may be scheduled.
           default: true
+      x-table: core.resource
       x-access:
         domain: core
         read: read
@@ -15840,6 +15867,7 @@ components:
           - string
           - 'null'
           description: Column of the child table that references the parent; NULL when there is no parent.
+      x-table: core.rls_rule
       x-access:
         domain: core
         read: read
@@ -15892,6 +15920,7 @@ components:
           - string
           - 'null'
           description: What the role is for, in a sentence.
+      x-table: core.role
       x-access:
         domain: core
         read: read
@@ -15928,6 +15957,7 @@ components:
             or their employee record, plus rows with no owner) or party (rows of the user''s own company as customer or supplier,
             for portal users).'
           default: all
+      x-table: core.role_grant
       x-access:
         domain: core
         read: read
@@ -16038,6 +16068,7 @@ components:
           type: boolean
           description: Apply this filter when the entity's list opens.
           default: false
+      x-table: core.saved_filter
       x-flags:
       - private
       x-access:
@@ -16096,6 +16127,7 @@ components:
           type: integer
           description: Order of the columns; the one with the lowest position is the label shown in search results.
           default: 10
+      x-table: core.search_field
       x-access:
         domain: core
         read: read
@@ -16198,6 +16230,7 @@ components:
           format: int64
           description: Number the next document gets; kept current by the database (gapless, the row locked until commit).
           default: 1
+      x-table: core.sequence
       x-access:
         domain: core
         read: read
@@ -16289,6 +16322,7 @@ components:
             schema_version is the database''s own.'
         value:
           description: Value as JSON (a number, a string or an object), read as the setting's data type.
+      x-table: core.setting
       x-access:
         domain: core
         read: read
@@ -16316,6 +16350,7 @@ components:
         description:
           type: string
           description: What the setting does, and its default when unset.
+      x-table: core.setting_definition
       x-access:
         domain: core
         read: read
@@ -16412,6 +16447,7 @@ components:
           type: boolean
           description: Whether the stage is offered; inactive stages keep the records already in them.
           default: true
+      x-table: core.stage
       x-access:
         domain: core
         read: read
@@ -16528,6 +16564,7 @@ components:
           x-references: core.company
           description: 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: core.tag
       x-access:
         domain: core
         read: read
@@ -16581,6 +16618,7 @@ components:
           type: integer
           format: int64
           description: The tagged row.
+      x-table: core.tagging
       x-access:
         domain: core
         read: read
@@ -16690,6 +16728,7 @@ components:
               - string
               - 'null'
               format: date-time
+      x-table: core.time_off
       x-access:
         domain: core
         read: read
@@ -16772,6 +16811,7 @@ components:
         value:
           type: string
           description: Text in that language; core.t returns it for the request's language, else the base column.
+      x-table: core.translation
       x-access:
         domain: core
         read: read
@@ -16857,6 +16897,7 @@ components:
           type: boolean
           description: Whether the unit may be chosen on new products and lines.
           default: true
+      x-table: core.unit
       x-access:
         domain: core
         read: read
@@ -16904,6 +16945,7 @@ components:
           format: int64
           x-references: core.company
           description: Company the user may work in besides their home company. Id of a core.company row.
+      x-table: core.user_company
       x-access:
         domain: core
         read: read
@@ -16936,6 +16978,7 @@ components:
           format: int64
           x-references: core.role
           description: Role held. Id of a core.role row.
+      x-table: core.user_role
       x-access:
         domain: core
         read: read
@@ -17035,6 +17078,7 @@ components:
           x-references: core.company
           description: 'The company whose events it receives. Set to the request''s company when left empty: only the schema
             owner registers a webhook for every company. Id of a core.company row.'
+      x-table: core.webhook
       x-access:
         domain: core
         read: admin
@@ -17134,6 +17178,7 @@ components:
         history:
           description: 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).'
           readOnly: true
+      x-table: core.webhook_delivery
       x-access:
         domain: core
         read: admin
@@ -17250,6 +17295,7 @@ components:
           type: boolean
           description: Whether the calendar may be assigned.
           default: true
+      x-table: core.work_calendar
       x-access:
         domain: core
         read: read
@@ -17349,6 +17395,7 @@ components:
           - 1
           - null
           description: 'For two-week patterns: 0 = even ISO weeks only, 1 = odd weeks only; NULL = every week.'
+      x-table: core.work_calendar_slot
       x-access:
         domain: core
         read: read
@@ -17490,6 +17537,7 @@ components:
           format: date-time
           description: When the definition was archived (server set). NULL = live.
           readOnly: true
+      x-table: core.workflow
       x-flags:
       - audited
       x-access:
@@ -17660,6 +17708,7 @@ components:
           - string
           - 'null'
           description: Reason given when the run was cancelled or rejected.
+      x-table: core.workflow_run
       x-flags:
       - audited
       x-access:
@@ -17837,6 +17886,7 @@ components:
             type: string
           description: Record columns whose values are copied into the task when it is created, so an assignee without access
             to the record still sees them.
+      x-table: core.workflow_step
       x-flags:
       - audited
       x-access:
@@ -18108,6 +18158,7 @@ components:
           - string
           - 'null'
           description: Error message and hint of the failure.
+      x-table: core.workflow_step_run
       x-flags:
       - audited
       x-access:
@@ -18302,6 +18353,8 @@ components:
           format: int64
           description: Steps done.
           readOnly: true
+      x-table: core.workflow_task
+      x-view: true
   parameters:
     Id:
       name: id

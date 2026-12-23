@@ -4,6 +4,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 
 ## 23 December 2026 — every column described
 
+- **The schema as readable pages.** [/docs/schema](/docs/schema) lists every domain; each domain page shows its tables with every field's type, allowed values, what sets it, what it references and what it means, and its actions with the states they apply to and the events they emit, all rendered from the generated contract and crawlable without JavaScript. Linked from [How it is built](/docs/architecture), [Using the API](/docs/api) and [AI agents on SORlean](/docs/agents), and listed in the sitemap and `/llms.txt`.
 - **A description on every business column.** The 2,225 columns that had none now carry a comment written from the code that uses them: what the value means, its unit or currency, what each allowed value stands for, when NULL means something, and what keeps a derived value current. The API contract, the schema explorer and the per-domain specs publish them, so a client or an agent reads the real meaning instead of a description derived from the name. Where the schema declares a column nothing reads yet, the comment says so. Migration `0025`. See [Known limitations](/docs/limitations#schema-documentation).
 
 ## 23 December 2026 — built for agents to find, judge, install and use

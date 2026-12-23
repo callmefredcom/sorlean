@@ -5330,6 +5330,7 @@ components:
           type: boolean
           description: 'False = archived: no longer picked for production, kept for history.'
           default: true
+      x-table: mfg.bom
       x-access:
         domain: mfg
         read: read
@@ -5395,6 +5396,7 @@ components:
           description: Share of the actual production cost booked on the by-product, 0-100; the finished product takes the
             rest.
           default: 0
+      x-table: mfg.bom_byproduct
       x-access:
         domain: mfg
         read: read
@@ -5600,6 +5602,7 @@ components:
           - 'null'
           description: Weight of the component when a cost is apportioned over the components; NULL = none. Not used by mfg.bom_cost
             or mfg.production_done, which value components at their variant cost.
+      x-table: mfg.bom_line
       x-access:
         domain: mfg
         read: read
@@ -5735,6 +5738,7 @@ components:
             format: int64
           x-references: mfg.bom_operation
           description: Operations that must finish before this one starts.
+      x-table: mfg.bom_operation
       x-access:
         domain: mfg
         read: read
@@ -5859,6 +5863,7 @@ components:
           type: boolean
           description: False = no longer offered when reporting a stop; past logs keep it.
           default: true
+      x-table: mfg.downtime_reason
       x-access:
         domain: mfg
         read: read
@@ -6048,6 +6053,7 @@ components:
           type: boolean
           description: False = archived, kept for history.
           default: true
+      x-table: mfg.equipment
       x-access:
         domain: mfg
         read: read
@@ -6344,6 +6350,8 @@ components:
           - 'null'
           description: Oee target.
           readOnly: true
+      x-table: mfg.floor_status
+      x-view: true
     MfgMaintenanceRequest:
       type: object
       description: Request to fix (corrective) or service (preventive, optionally recurring via RRULE) a piece of equipment.
@@ -6487,6 +6495,7 @@ components:
           x-references: mfg.time_log
           description: The downtime this request was raised from (mfg.maintenance_request_from_downtime), when a breakdown
             started it. Id of a mfg.time_log row.
+      x-table: mfg.maintenance_request
       x-access:
         domain: mfg
         read: read
@@ -6708,6 +6717,8 @@ components:
           - 'null'
           description: Oee target.
           readOnly: true
+      x-table: mfg.oee_daily
+      x-view: true
     MfgOutputLog:
       type: object
       description: 'What an operation produced, reported from the floor: good units and scrap with its reason, by whom and
@@ -6796,6 +6807,7 @@ components:
           - string
           - 'null'
           description: Free-text note from the operator, e.g. what went wrong with the scrapped units.
+      x-table: mfg.output_log
       x-access:
         domain: mfg
         read: read
@@ -6934,6 +6946,7 @@ components:
           type: boolean
           description: False = closed or archived, kept for history.
           default: true
+      x-table: mfg.plant
       x-flags:
       - audited
       x-access:
@@ -7058,6 +7071,7 @@ components:
           type: boolean
           description: False = stopped or archived, kept for history.
           default: true
+      x-table: mfg.production_line
       x-access:
         domain: mfg
         read: read
@@ -7323,6 +7337,7 @@ components:
           format: date
           description: 'Date the stock value of the consumption and the output is booked at (perpetual valuation). Empty:
             the day the order is completed. A date in a locked period is booked on the first open day.'
+      x-table: mfg.production_order
       x-flags:
       - audited
       x-access:
@@ -7626,6 +7641,7 @@ components:
           - string
           - 'null'
           description: Description of the fault and the work done.
+      x-table: mfg.repair_order
       x-access:
         domain: mfg
         read: read
@@ -7785,6 +7801,7 @@ components:
           type: boolean
           description: False = no longer run; time logs are not attributed to it.
           default: true
+      x-table: mfg.shift
       x-access:
         domain: mfg
         read: read
@@ -7941,6 +7958,7 @@ components:
           format: int64
           x-references: mfg.equipment
           description: 'For a breakdown: the piece of equipment that failed. Id of a mfg.equipment row.'
+      x-table: mfg.time_log
       x-access:
         domain: mfg
         read: read
@@ -8137,6 +8155,7 @@ components:
           type: integer
           description: Position of the station on its production line, the lowest first; also the order on the floor screen.
           default: 10
+      x-table: mfg.work_center
       x-access:
         domain: mfg
         read: read
@@ -8278,6 +8297,8 @@ components:
           - 'null'
           description: Oee 30d.
           readOnly: true
+      x-table: mfg.work_center_load
+      x-view: true
     MfgWorkOrder:
       type: object
       description: One operation of a production order to perform at a work centre.
@@ -8397,6 +8418,7 @@ components:
           type: number
           description: Units rejected at this operation, reported through mfg.work_order_output (server computed).
           readOnly: true
+      x-table: mfg.work_order
       x-access:
         domain: mfg
         read: read

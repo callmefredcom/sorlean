@@ -770,6 +770,13 @@ class App:
                 return self.html(self.seo.page("api-spec.html"), req)   # /openapi.json made readable, with a copy button
             if self.client_dir and parts == ["3d-immersive"]:
                 return self.html(self.seo.page("3d-immersive.html"), req)   # the whole schema as a 3D world, with its flows
+            if self.client_dir and parts[:2] == ["docs", "schema"] and len(parts) <= 3 and self.spec_path:
+                # the schema reference: every table, field and action of a domain, rendered from its generated spec
+                page = self.seo.schema(parts[2] if len(parts) == 3 else None)
+                if page is None:
+                    status, body, ctype, headers = self.html(self.seo.docs_missing(), req)
+                    return (404 if status == 200 else status), body, ctype, headers
+                return self.html(page, req)
             if self.client_dir and parts and parts[0] == "docs" and len(parts) <= 2:
                 # the public Help Docs: the page prerendered for crawlers, then drawn from /app/docs/ in the browser
                 page = self.seo.docs(parts[1] if len(parts) == 2 else "start")

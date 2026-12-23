@@ -1977,6 +1977,7 @@ components:
           - 'null'
           description: Share of the sales order line delivered (made invoiceable) when the milestone is reached, percent 0-100;
             NULL = reaching it delivers nothing.
+      x-table: project.milestone
       x-access:
         domain: project
         read: read
@@ -2076,6 +2077,8 @@ components:
           - 'null'
           description: Margin.
           readOnly: true
+      x-table: project.profitability
+      x-view: true
     ProjectProject:
       type: object
       description: A body of work made of tasks, optionally billed to a customer. owner_id is the project manager.
@@ -2259,6 +2262,7 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-table: project.project
       x-flags:
       - audited
       x-access:
@@ -2486,6 +2490,7 @@ components:
           type: string
           format: date
           description: 'Date the report covers (default: today).'
+      x-table: project.status_update
       x-access:
         domain: project
         read: read
@@ -2727,6 +2732,7 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-table: project.task
       x-flags:
       - audited
       x-access:
@@ -2886,6 +2892,8 @@ components:
           - 'null'
           description: Rating.
           readOnly: true
+      x-table: project.task_analysis
+      x-view: true
     ProjectTaskAssignee:
       type: object
       description: Additional users assigned to a task.
@@ -2900,6 +2908,7 @@ components:
           format: int64
           x-references: core.app_user
           description: Additional user assigned to the task, besides its owner. Id of a core.app_user row.
+      x-table: project.task_assignee
       x-access:
         domain: project
         read: read
@@ -2933,6 +2942,7 @@ components:
           x-references: project.task
           description: The task that must be done (or cancelled) first; until then task_id is in state waiting. Id of a project.task
             row.
+      x-table: project.task_dependency
       x-access:
         domain: project
         read: read
@@ -3182,6 +3192,8 @@ components:
           format: int64
           description: Analytic account id.
           readOnly: true
+      x-table: project.timesheet
+      x-view: true
   parameters:
     Id:
       name: id

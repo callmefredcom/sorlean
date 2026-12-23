@@ -725,6 +725,19 @@ def public_demo(env, showroom_key, other_key):
            and caps["limitations"] and "Prefer: dry-run" == caps["interfaces"]["dry_run"], "capabilities.json is served, at the contract's version, with domains and limitations")
         st, b, _ = raw(base, "GET", "/docs/architecture")
         ok('<h2 id="the-gateway">' in b, "a prerendered docs page gives its headings the ids the browser gives them, so anchors work for crawlers")
+        st, b, _ = raw(base, "GET", "/docs/schema")
+        ok(st == 200 and b.count('href="/docs/schema/') >= 14 and '"TechArticle"' in b and '<link rel="canonical" href="https://e2e.test/docs/schema">' in b,
+           "the schema reference index lists every domain, with structured data and a canonical address")
+        st, b, _ = raw(base, "GET", "/docs/schema/sales")
+        ok(st == 200 and '<h2 id="sales_order">' in b and "Order number, assigned on creation." in b and "<code>order_confirm</code>" in b
+           and 'href="/docs/schema/core#party"' in b and "sales.sales_order.confirmed" in b and "/app/js/docs-public.js" in b,
+           "a domain page shows its tables with the columns' own descriptions, references to other domains, and its actions with the events they emit")
+        st, b, _ = raw(base, "GET", "/docs/schema/nope")
+        ok(st == 404 and 'content="noindex"' in b, "an unknown schema domain is a real 404")
+        st, b, _ = raw(base, "GET", "/sitemap.xml")
+        ok("<loc>https://e2e.test/docs/schema</loc>" in b and "<loc>https://e2e.test/docs/schema/accounting</loc>" in b, "sitemap.xml lists the schema reference")
+        st, b, _ = raw(base, "GET", "/llms.txt")
+        ok("## Schema reference" in b and "/docs/schema/inventory" in b, "llms.txt lists the schema reference")
         st, b, _ = raw(base, "GET", "/")
         ok("open-source" in b and 'codeRepository' in b, "the landing page says open-source and names the repository in its structured data")
         st, b, hd = raw(base, "GET", "/", host="shop.e2e.test")

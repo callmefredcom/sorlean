@@ -2826,6 +2826,7 @@ components:
           type: boolean
           description: 'False blocks the card: its code is refused.'
           default: true
+      x-table: sales.loyalty_card
       x-access:
         domain: sales
         read: read
@@ -2934,6 +2935,7 @@ components:
           - string
           - 'null'
           description: Reference of the document, e.g. the order number.
+      x-table: sales.loyalty_history
       x-access:
         domain: sales
         read: read
@@ -3096,6 +3098,7 @@ components:
           type: boolean
           description: 'False suspends the programme: its codes and cards are refused.'
           default: true
+      x-table: sales.loyalty_program
       x-access:
         domain: sales
         read: read
@@ -3305,6 +3308,7 @@ components:
           - string
           - 'null'
           description: Text of the reward line on the order; NULL = the programme name.
+      x-table: sales.loyalty_reward
       x-access:
         domain: sales
         read: read
@@ -3475,6 +3479,7 @@ components:
           type: number
           description: Points granted per order, per unit of currency or per unit bought, as points_mode says.
           default: 1
+      x-table: sales.loyalty_rule
       x-access:
         domain: sales
         read: read
@@ -3699,6 +3704,8 @@ components:
           - 'null'
           description: Untaxed to invoice company.
           readOnly: true
+      x-table: sales.order_analysis
+      x-view: true
     SalesQuoteTemplate:
       type: object
       description: Reusable quotation skeleton. lines = [{variant_id, quantity, name, is_optional}] copied onto a new quotation.
@@ -3773,6 +3780,7 @@ components:
           type: boolean
           description: 'False archives the template: no longer offered for new quotations.'
           default: true
+      x-table: sales.quote_template
       x-access:
         domain: sales
         read: read
@@ -4128,6 +4136,7 @@ components:
           format: date-time
           description: When the abandoned-cart reminder e-mail was queued (web.cart_remind); NULL = not sent. Each cart gets
             one reminder.
+      x-table: sales.sales_order
       x-flags:
       - audited
       x-access:
@@ -4552,6 +4561,7 @@ components:
           x-references: marketing.event_booth
           description: Event booth rented through this line; confirming the order books the booth for the customer. Id of
             a marketing.event_booth row.
+      x-table: sales.sales_order_line
       x-access:
         domain: sales
         read: read

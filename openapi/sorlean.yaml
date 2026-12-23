@@ -82187,6 +82187,7 @@ components:
           description: Whether the account can still be used on new lines; an archived account (false) blocks posting and
             keeps its history.
           default: true
+      x-table: accounting.account
       x-flags:
       - audited
       x-access:
@@ -82330,6 +82331,7 @@ components:
           type: boolean
           description: Inactive rules cannot be run.
           default: true
+      x-table: accounting.allocation_rule
       x-flags:
       - audited
       x-access:
@@ -82436,6 +82438,7 @@ components:
           description: done -> cancelled (accounting.allocation_run_cancel).
           readOnly: true
           x-changed-by: action
+      x-table: accounting.allocation_run
       x-access:
         domain: accounting
         read: read
@@ -82541,6 +82544,7 @@ components:
           description: Whether the analytic account can still receive entries and distributions; false archives it and keeps
             its history.
           default: true
+      x-table: accounting.analytic_account
       x-access:
         domain: accounting
         read: read
@@ -82642,6 +82646,7 @@ components:
           type: integer
           description: Colour index used to show the plan's accounts and tags in the interface; 0 = none.
           default: 0
+      x-table: accounting.analytic_dimension
       x-access:
         domain: accounting
         read: read
@@ -82830,6 +82835,7 @@ components:
           format: int64
           x-references: accounting.allocation_run
           description: The allocation run that made this entry (category allocation). Id of a accounting.allocation_run row.
+      x-table: accounting.analytic_entry
       x-access:
         domain: accounting
         read: read
@@ -83037,6 +83043,7 @@ components:
         distribution:
           description: 'Analytic distribution the rule proposes, {"<analytic_account_id>": percent}, the percentages adding
             up to 100.'
+      x-table: accounting.analytic_rule
       x-access:
         domain: accounting
         read: read
@@ -83254,6 +83261,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: Customer invoice the asset was sold on (accounting.asset_sell). Id of a accounting.journal_entry row.
+      x-table: accounting.asset
       x-flags:
       - audited
       x-access:
@@ -83380,6 +83388,7 @@ components:
           type: boolean
           description: False = the category is no longer used for new assets; its existing assets are not affected.
           default: true
+      x-table: accounting.asset_category
       x-flags:
       - audited
       x-access:
@@ -83551,6 +83560,7 @@ components:
           - impairment
           description: 'depreciation: a scheduled charge; impairment: a write-down to a lower value (accounting.asset_revalue).'
           default: depreciation
+      x-table: accounting.asset_depreciation
       x-access:
         domain: accounting
         read: read
@@ -83722,6 +83732,7 @@ components:
         percent:
           type: number
           description: Provision rate in percent (0 to 100) of the invoice's open amount without tax.
+      x-table: accounting.bad_debt_rule
       x-flags:
       - audited
       x-access:
@@ -83878,6 +83889,7 @@ components:
             never returned by the API.
           writeOnly: true
           x-changed-by: action
+      x-table: accounting.bank_feed
       x-flags:
       - audited
       x-access:
@@ -84035,6 +84047,7 @@ components:
           format: date-time
           description: When the statement was confirmed (server set).
           readOnly: true
+      x-table: accounting.bank_statement
       x-flags:
       - audited
       x-access:
@@ -84255,6 +84268,7 @@ components:
           description: 'Structured payment reference found on the transaction: a Belgian structured communication (OGM/VCS)
             as its 12 digits, or an ISO 11649 creditor reference (RF...) compact and upper-case. Both are checked (mod 97)
             before they are stored.'
+      x-table: accounting.bank_statement_line
       x-access:
         domain: accounting
         read: read
@@ -84412,6 +84426,7 @@ components:
           x-references: accounting.journal_entry
           description: 'Entry the statement line stands for: a payment it settles, or the entry booked for it. An entry belongs
             to one statement line. Id of a accounting.journal_entry row.'
+      x-table: accounting.bank_statement_link
       x-access:
         domain: accounting
         read: read
@@ -84492,6 +84507,7 @@ components:
           - string
           - 'null'
           description: What the book's adjustments are for and which standard they restate the statutory figures to.
+      x-table: accounting.book
       x-flags:
       - audited
       x-access:
@@ -84552,6 +84568,7 @@ components:
           x-references: accounting.journal_entry
           description: Posted entry, dated the year end in the book's journal, moving the book's income and expense balances
             of the year to the result account. Id of a accounting.journal_entry row.
+      x-table: accounting.book_closing
       x-access:
         domain: accounting
         read: read
@@ -84703,6 +84720,7 @@ components:
           format: int64
           x-references: accounting.budget
           description: The budget this version was copied from. Id of a accounting.budget row.
+      x-table: accounting.budget
       x-flags:
       - audited
       x-access:
@@ -84836,6 +84854,7 @@ components:
           description: Budgeted amount of the month in company currency, positive in the account's natural direction (a cost
             or a revenue).
           default: 0
+      x-table: accounting.budget_line
       x-access:
         domain: accounting
         read: read
@@ -84986,6 +85005,7 @@ components:
           description: 'Goods received not invoiced (perpetual valuation): purchase receipts credit it and vendor bills debit
             it, at the order price. Empty: the company setting, else receipts are booked against the stock variation account.
             Id of a accounting.account row.'
+      x-table: accounting.category_account
       x-access:
         domain: accounting
         read: read
@@ -85188,6 +85208,7 @@ components:
           description: 'How the amount is spread over the months: days (each month in proportion to its days inside the period)
             or months (an equal amount for every month the period touches).'
           default: days
+      x-table: accounting.deferral
       x-flags:
       - audited
       x-access:
@@ -85335,6 +85356,7 @@ components:
           x-references: accounting.journal_entry
           description: Posted recognition entry; NULL = not posted yet (server set). Id of a accounting.journal_entry row.
           readOnly: true
+      x-table: accounting.deferral_line
       x-access:
         domain: accounting
         read: read
@@ -85465,6 +85487,7 @@ components:
           - string
           - 'null'
           description: Free note on the customer's collection file (dispute, payment plan agreed ...).
+      x-table: accounting.dunning
       x-flags:
       - audited
       x-access:
@@ -85560,6 +85583,7 @@ components:
           format: int64
           x-references: comms.message
           description: The letter posted on the party (comms.message). Id of a comms.message row.
+      x-table: accounting.dunning_entry
       x-access:
         domain: accounting
         read: read
@@ -85733,6 +85757,7 @@ components:
           type: boolean
           description: Inactive levels are skipped by the dunning run and left out of the order check on the ladder.
           default: true
+      x-table: accounting.dunning_level
       x-flags:
       - audited
       x-access:
@@ -85912,6 +85937,7 @@ components:
           - 'null'
           format: date-time
           description: When the connector handed the document over to the network; NULL = not sent yet.
+      x-table: accounting.edi_document
       x-access:
         domain: accounting
         read: read
@@ -86068,6 +86094,7 @@ components:
           - string
           - 'null'
           description: 'Exemption reason text printed on the invoice (BT-120); default: the tax''s legal notes.'
+      x-table: accounting.einvoice_tax_category
       x-access:
         domain: accounting
         read: read
@@ -86225,6 +86252,7 @@ components:
           description: Who closed the year (server set). Id of a core.app_user row.
           readOnly: true
           x-changed-by: action
+      x-table: accounting.fiscal_year
       x-flags:
       - audited
       x-access:
@@ -86394,6 +86422,8 @@ components:
           format: int64
           description: Country id.
           readOnly: true
+      x-table: accounting.invoice_analysis
+      x-view: true
     AccountingJournal:
       type: object
       description: 'Book in which entries are recorded and numbered: sales, purchases, bank, cash, miscellaneous.'
@@ -86539,6 +86569,7 @@ components:
           description: How many entries the journal's hash chain holds (the integrity_seq of the last one).
           readOnly: true
           x-changed-by: action
+      x-table: accounting.journal
       x-access:
         domain: accounting
         read: read
@@ -86902,6 +86933,7 @@ components:
             a bill changed afterwards needs approving again.'
           readOnly: true
           x-changed-by: action
+      x-table: accounting.journal_entry
       x-flags:
       - audited
       x-access:
@@ -87438,6 +87470,7 @@ components:
           format: int64
           x-references: purchasing.purchase_order_line
           description: Purchase order line billed by this bill line. Id of a purchasing.purchase_order_line row.
+      x-table: accounting.journal_line
       x-access:
         domain: accounting
         read: read
@@ -87745,6 +87778,7 @@ components:
           - string
           - 'null'
           description: Free note (contract reference, options, index clause ...).
+      x-table: accounting.lease
       x-flags:
       - audited
       x-access:
@@ -87908,6 +87942,7 @@ components:
           x-references: accounting.journal_entry
           description: Posted entry of the month (the interest, and the payment owed to the lessor unless the lessor invoices);
             NULL = not posted yet (accounting.lease_post). Id of a accounting.journal_entry row.
+      x-table: accounting.lease_line
       x-access:
         domain: accounting
         read: read
@@ -88026,6 +88061,7 @@ components:
           type: boolean
           description: Whether the rule is still applied; false switches it off and keeps it.
           default: true
+      x-table: accounting.matching_rule
       x-access:
         domain: accounting
         read: read
@@ -88133,6 +88169,7 @@ components:
           - string
           - 'null'
           description: Where the rate was taken from (publication or service, and the date it was retrieved), for audit.
+      x-table: accounting.oss_rate
       x-access:
         domain: accounting
         read: read
@@ -88198,6 +88235,8 @@ components:
           - 'null'
           description: Payable.
           readOnly: true
+      x-table: accounting.party_balance
+      x-view: true
     AccountingPartyTerms:
       type: object
       description: 'Per-company commercial settings of a party: accounts, payment terms, tax regime, price list, credit limit.'
@@ -88336,6 +88375,7 @@ components:
           description: 'Tax withheld on this party''s bills (a purchase withholding tax) or invoices (a sale one, withheld
             by the customer): added to the default taxes of each product line (see accounting.tax.is_withholding). Id of a
             accounting.tax row.'
+      x-table: accounting.party_terms
       x-access:
         domain: accounting
         read: read
@@ -88596,6 +88636,7 @@ components:
           x-references: accounting.payment_transaction
           description: Online payment transaction (card, wallet) that produced the payment; NULL for payments registered by
             hand. Id of a accounting.payment_transaction row.
+      x-table: accounting.payment
       x-flags:
       - audited
       x-access:
@@ -88717,6 +88758,7 @@ components:
           format: date-time
           description: When the file was last exported (server set).
           readOnly: true
+      x-table: accounting.payment_batch
       x-flags:
       - audited
       x-access:
@@ -88854,6 +88896,7 @@ components:
           - string
           - 'null'
           description: Unstructured remittance information, at most 140 characters (RmtInf/Ustrd).
+      x-table: accounting.payment_batch_line
       x-access:
         domain: accounting
         read: read
@@ -89103,6 +89146,7 @@ components:
           type: integer
           description: Order of a journal's methods in lists (lowest first).
           default: 10
+      x-table: accounting.payment_method
       x-access:
         domain: accounting
         read: read
@@ -89256,6 +89300,7 @@ components:
           type: integer
           description: Order of the providers at checkout (lowest first).
           default: 10
+      x-table: accounting.payment_provider
       x-access:
         domain: accounting
         read: read
@@ -89409,6 +89454,7 @@ components:
           type: boolean
           description: Whether the term can still be chosen on new documents; false archives it.
           default: true
+      x-table: accounting.payment_term
       x-access:
         domain: accounting
         read: read
@@ -89518,6 +89564,7 @@ components:
           type: boolean
           description: Whether the due date is moved to the last day of the month reached after adding days.
           default: false
+      x-table: accounting.payment_term_line
       x-access:
         domain: accounting
         read: read
@@ -89623,6 +89670,7 @@ components:
           type: boolean
           description: Whether the saved method can still be charged; false when the customer removed it or it expired.
           default: true
+      x-table: accounting.payment_token
       x-access:
         domain: accounting
         read: read
@@ -89800,6 +89848,7 @@ components:
         provider_data:
           description: Data exchanged with the provider about the transaction (chosen method, session id, webhook payload),
             as JSON; {} = none.
+      x-table: accounting.payment_transaction
       x-access:
         domain: accounting
         read: read
@@ -89981,6 +90030,7 @@ components:
         analytic_distribution:
           description: 'Share of this employee''s gross pay and employer contributions per analytic account: {"<analytic_account_id>":
             percent}; the posted entry groups wages by it. NULL = no analytic split.'
+      x-table: accounting.payroll_line
       x-flags:
       - private
       x-access:
@@ -90120,6 +90170,7 @@ components:
           x-references: accounting.journal_entry
           description: Journal entry the run was posted as, set by accounting.payroll_post; NULL while draft. A cancelled
             run keeps it, reversed. Id of a accounting.journal_entry row.
+      x-table: accounting.payroll_run
       x-flags:
       - audited
       - private
@@ -90184,6 +90235,7 @@ components:
           x-references: accounting.tax
           description: 'Tax applied by default to the product''s lines: on customer invoices if its usage is sale, on vendor
             bills if purchase; removed with the tax. Id of a accounting.tax row.'
+      x-table: accounting.product_tax
       x-access:
         domain: accounting
         read: read
@@ -90308,6 +90360,7 @@ components:
           - string
           - 'null'
           description: Free note (the facts behind the estimate, references to the file).
+      x-table: accounting.provision
       x-flags:
       - audited
       x-access:
@@ -90446,6 +90499,7 @@ components:
           - string
           - 'null'
           description: Reason given with the adjustment or use (p_note), also quoted in the entry reference.
+      x-table: accounting.provision_movement
       x-access:
         domain: accounting
         read: read
@@ -90587,6 +90641,7 @@ components:
           format: date
           description: 'Date of the match: the later of the two lines'' dates, the settlement date used for the exchange entry
             and the partner ledger.'
+      x-table: accounting.reconciliation
       x-access:
         domain: accounting
         read: read
@@ -90697,6 +90752,7 @@ components:
           format: int64
           x-references: accounting.journal_entry
           description: The latest copy. Id of a accounting.journal_entry row.
+      x-table: accounting.recurring_entry
       x-flags:
       - audited
       x-access:
@@ -90860,6 +90916,7 @@ components:
           x-references: core.country
           description: Country whose statutory statement or VAT return the line belongs to; NULL = a report not tied to a
             country. Id of a core.country row.
+      x-table: accounting.report_line
       x-access:
         domain: accounting
         read: read
@@ -91027,6 +91084,7 @@ components:
           - string
           - 'null'
           description: 'Free note; accounting.sepa_mandate_revoke appends the reason given (Revoked: ...).'
+      x-table: accounting.sepa_mandate
       x-flags:
       - audited
       x-access:
@@ -91254,6 +91312,7 @@ components:
           description: 'A withholding tax: a negative rate kept back from the amount paid and owed to the tax authority (accounting.withholding_report),
             not VAT.'
           default: false
+      x-table: accounting.tax
       x-access:
         domain: accounting
         read: read
@@ -91325,6 +91384,7 @@ components:
           items:
             type: string
           description: VAT return grid tags put on the tax line booked from this row.
+      x-table: accounting.tax_distribution
       x-access:
         domain: accounting
         read: read
@@ -91608,6 +91668,7 @@ components:
           - string
           - 'null'
           description: Stable key of the tax regime within its localisation pack.
+      x-table: accounting.tax_regime
       x-access:
         domain: accounting
         read: read
@@ -91747,6 +91808,7 @@ components:
           - 'null'
           format: int64
           description: Tax or account (by kind) used instead; NULL on a tax rule = the tax is dropped (no tax).
+      x-table: accounting.tax_regime_rule
       x-access:
         domain: accounting
         read: read
@@ -91933,6 +91995,7 @@ components:
           - string
           - 'null'
           description: Free note kept with the return (payment of the VAT due, exchanges with the tax authority ...).
+      x-table: accounting.vat_filing
       x-flags:
       - audited
       x-access:
@@ -92039,6 +92102,7 @@ components:
           x-references: accounting.journal_entry
           description: Posted entry moving the non-deductible VAT to the cost account (setting vat_non_deductible_account_id);
             NULL when the run had nothing to book. Id of a accounting.journal_entry row.
+      x-table: accounting.vat_prorata
       x-flags:
       - audited
       x-access:
@@ -92208,6 +92272,7 @@ components:
           - string
           - 'null'
           description: 'Free note for whoever maintains the layout: what the box collects, the official instruction it follows.'
+      x-table: accounting.vat_return_box
       x-access:
         domain: accounting
         read: read
@@ -92369,6 +92434,7 @@ components:
           type: integer
           description: Order the checks are evaluated and listed in.
           default: 10
+      x-table: accounting.vat_return_check
       x-access:
         domain: accounting
         read: read
@@ -92482,6 +92548,7 @@ components:
           x-references: core.company
           description: 'Company whose attribute it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: catalog.attribute
       x-access:
         domain: catalog
         read: read
@@ -92596,6 +92663,7 @@ components:
           description: Surcharge proposed as product_option.extra_price when the value is offered on a product, in company
             currency.
           default: 0
+      x-table: catalog.attribute_value
       x-access:
         domain: catalog
         read: read
@@ -92729,6 +92797,7 @@ components:
           x-references: core.company
           description: 'Company whose category it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: catalog.category
       x-access:
         domain: catalog
         read: read
@@ -92845,6 +92914,7 @@ components:
           x-references: core.company
           description: 'Company whose choice group it is (default: the request''s company); NULL = shared by every company,
             kept by platform administrators. Id of a core.company row.'
+      x-table: catalog.combo
       x-access:
         domain: catalog
         read: read
@@ -92917,6 +92987,7 @@ components:
           type: number
           description: Added to the combo product's price when this choice is picked, in company currency.
           default: 0
+      x-table: catalog.combo_item
       x-access:
         domain: catalog
         read: read
@@ -93018,6 +93089,7 @@ components:
           type: boolean
           description: 'False = archived: no longer offered, kept for the orders that used it.'
           default: true
+      x-table: catalog.price_list
       x-access:
         domain: catalog
         read: read
@@ -93208,6 +93280,7 @@ components:
           - 'null'
           description: 'Highest allowed margin over the variant''s cost, in the list''s currency: the price is capped at cost
             + max_margin. NULL = no cap.'
+      x-table: catalog.price_rule
       x-access:
         domain: catalog
         read: read
@@ -93564,6 +93637,7 @@ components:
           description: Barcodes and SKUs of the product's active variants, so that searching a code finds the product (server
             maintained).
           readOnly: true
+      x-table: catalog.product
       x-flags:
       - audited
       x-access:
@@ -93588,6 +93662,7 @@ components:
           type: integer
           description: 'Order of the choice groups when ordering the combo: the lowest comes first.'
           default: 10
+      x-table: catalog.product_combo
       x-access:
         domain: catalog
         read: read
@@ -93695,6 +93770,8 @@ components:
           format: int64
           description: Company the row belongs to (defaults to the active company).
           readOnly: true
+      x-table: catalog.product_image
+      x-view: true
     CatalogProductInput:
       type: object
       description: Writable fields of catalog.product.
@@ -93951,6 +94028,7 @@ components:
             format: int64
           description: Attribute values (catalog.attribute_value) that cannot be chosen together with this one on this product;
             empty = compatible with all. Not applied by catalog.generate_variants.
+      x-table: catalog.product_option
       x-access:
         domain: catalog
         read: read
@@ -94050,6 +94128,7 @@ components:
           type: boolean
           description: Offered as a unit on purchase order lines.
           default: true
+      x-table: catalog.product_unit
       x-access:
         domain: catalog
         read: read
@@ -94205,6 +94284,7 @@ components:
           x-references: core.company
           description: 'Company whose vendor price it is (default: the request''s company); NULL = shared by every company,
             kept by platform administrators. Id of a core.company row.'
+      x-table: catalog.supplier_price
       x-access:
         domain: catalog
         read: read
@@ -94374,6 +94454,7 @@ components:
           description: False = no longer offered (the placeholder variant is retired once real combinations are generated);
             kept for history.
           default: true
+      x-table: catalog.variant
       x-access:
         domain: catalog
         read: read
@@ -94393,6 +94474,7 @@ components:
           x-references: catalog.attribute_value
           description: One of the attribute values that make up the variant; together they form its combination. Id of a catalog.attribute_value
             row.
+      x-table: catalog.variant_attribute_value
       x-access:
         domain: catalog
         read: read
@@ -94567,6 +94649,7 @@ components:
           x-references: core.company
           description: 'Company whose activity it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: comms.activity
       x-flags:
       - private
       x-access:
@@ -94719,6 +94802,7 @@ components:
           type: integer
           description: 'Order in the list of types: the lowest first.'
           default: 10
+      x-table: comms.activity_type
       x-access:
         domain: comms
         read: read
@@ -94844,6 +94928,7 @@ components:
           description: 'Who may write to the alias: everyone; parties = senders whose address is a known party; followers
             = followers of the parent row only.'
           default: everyone
+      x-table: comms.alias
       x-access:
         domain: comms
         read: read
@@ -94939,6 +95024,7 @@ components:
           - 'null'
           description: 'Why it was blocked: unsubscribed (marketing.unsubscribe from everything), a complaint, the person''s
             request.'
+      x-table: comms.blocklist
       x-access:
         domain: comms
         read: read
@@ -95025,6 +95111,7 @@ components:
           - string
           - 'null'
           description: Secret in the invitee's link that lets them answer without signing in.
+      x-table: comms.calendar_attendee
       x-access:
         domain: comms
         read: read
@@ -95202,6 +95289,7 @@ components:
           type: boolean
           description: 'False = archived: kept, hidden from calendars.'
           default: true
+      x-table: comms.calendar_event
       x-access:
         domain: comms
         read: read
@@ -95442,6 +95530,7 @@ components:
           type: boolean
           description: 'False = archived: kept with its history, hidden from the conversation list.'
           default: true
+      x-table: comms.channel
       x-access:
         domain: comms
         read: read
@@ -95614,6 +95703,7 @@ components:
           type: boolean
           description: Shown in the member's conversation list; false = hidden from it while staying a member.
           default: true
+      x-table: comms.channel_member
       x-access:
         domain: comms
         read: read
@@ -95729,6 +95819,7 @@ components:
         only_if_answers:
           description: Run the step only when the visitor chose one of these answers at an earlier selection step; empty =
             always.
+      x-table: comms.chatbot_step
       x-access:
         domain: comms
         read: read
@@ -95889,6 +95980,7 @@ components:
           - number
           - 'null'
           description: Amount the provider charged for this delivery, for example an SMS; NULL = free or not reported.
+      x-table: comms.delivery
       x-flags:
       - private
       x-access:
@@ -96006,6 +96098,7 @@ components:
           items:
             type: string
           description: Kinds of message the party wants to be told about, comment by default.
+      x-table: comms.follower
       x-access:
         domain: comms
         read: read
@@ -96141,6 +96234,7 @@ components:
           type: boolean
           description: False = account kept but not used.
           default: true
+      x-table: comms.mail_server
       x-access:
         domain: comms
         read: read
@@ -96357,6 +96451,7 @@ components:
           description: For a message written ahead, when it is to be delivered; NULL = sent at once.
         poll:
           description: Poll attached to a chat message (question, options and votes); NULL = none.
+      x-table: comms.message
       x-access:
         domain: comms
         read: read
@@ -96548,6 +96643,7 @@ components:
           type: boolean
           description: 'Shown publicly: a product review counts and appears on the shop only when published.'
           default: true
+      x-table: comms.rating
       x-access:
         domain: comms
         read: read
@@ -96712,6 +96808,7 @@ components:
           x-references: core.company
           description: 'Company whose template it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: comms.template
       x-access:
         domain: comms
         read: read
@@ -96908,6 +97005,7 @@ components:
             records them in core.audit_log.principal_id. Id of a core.app_user row.'
           readOnly: true
           x-changed-by: action
+      x-table: core.app_user
       x-flags:
       - audited
       x-access:
@@ -97112,6 +97210,7 @@ components:
           x-references: core.company
           description: 'Company whose file it is (default: the request''s company); NULL = shared by every company, kept by
             platform administrators. Id of a core.company row.'
+      x-table: core.attachment
       x-access:
         domain: core
         read: read
@@ -97240,6 +97339,7 @@ components:
           type: integer
           description: Order of the slots on a record's page.
           default: 10
+      x-table: core.attachment_slot
       x-access:
         domain: core
         read: read
@@ -97356,6 +97456,7 @@ components:
           format: int64
           description: 'When user_id is an agent, the person who answered for it at the time (core.app_user.principal_id):
             the agent drafted, this person is accountable.'
+      x-table: core.audit_log
       x-flags:
       - append-only
       x-access:
@@ -97424,6 +97525,7 @@ components:
           type: boolean
           description: Whether the rule is in force.
           default: true
+      x-table: core.automation
       x-access:
         domain: core
         read: read
@@ -97510,6 +97612,7 @@ components:
           format: int64
           x-references: core.country
           description: Country the bank is established in. Id of a core.country row.
+      x-table: core.bank
       x-access:
         domain: core
         read: read
@@ -97617,6 +97720,7 @@ components:
           - string
           - 'null'
           description: Serial number of the certificate as issued by its authority.
+      x-table: core.certificate
       x-access:
         domain: core
         read: admin
@@ -97812,6 +97916,7 @@ components:
           - 'null'
           description: 'Code of the parent''s account holding the investment in this company: consolidation eliminates it
             against the parent''s share of this company''s capital and reserves (the difference is goodwill).'
+      x-table: core.company
       x-flags:
       - audited
       x-access:
@@ -97999,6 +98104,7 @@ components:
           items:
             type: string
           description: Country group codes (EU, SEPA, ...), used by tax regimes and price lists.
+      x-table: core.country
       x-access:
         domain: core
         read: read
@@ -98130,6 +98236,7 @@ components:
           format: date-time
           description: When the key last authenticated a request, kept current by the database (at most once a minute). NULL
             = never used.
+      x-table: core.credential
       x-flags:
       - private
       x-access:
@@ -98251,6 +98358,7 @@ components:
           type: boolean
           description: Whether the currency may be chosen for new companies, price lists and documents.
           default: true
+      x-table: core.currency
       x-access:
         domain: core
         read: read
@@ -98343,6 +98451,7 @@ components:
           type: number
           description: Units of the currency per 1 unit of the company currency (1.08 for USD when the books are in EUR);
             1 when no rate is found.
+      x-table: core.currency_rate
       x-access:
         domain: core
         read: read
@@ -98456,6 +98565,7 @@ components:
           - string
           - 'null'
           description: Explanation shown with the field; becomes part of the column's description when the field is promoted.
+      x-table: core.custom_field
       x-access:
         domain: core
         read: read
@@ -98580,6 +98690,7 @@ components:
           type: boolean
           description: Whether the device is in service.
           default: true
+      x-table: core.device
       x-access:
         domain: core
         read: read
@@ -98676,6 +98787,7 @@ components:
           - string
           - 'null'
           description: 'Why it happened: the API action, direct write, job or virtual team step of the request (see core.audit_log.cause).'
+      x-table: core.event
       x-access:
         domain: core
         read: read
@@ -98706,6 +98818,7 @@ components:
           type: boolean
           description: False makes the column read-only for holders of the role (they still read it when can_read is true).
           default: true
+      x-table: core.field_permission
       x-access:
         domain: core
         read: read
@@ -98818,6 +98931,7 @@ components:
           type: boolean
           description: Whether the job runs; pausing it is how an administrator stops a job.
           default: true
+      x-table: core.job
       x-access:
         domain: core
         read: read
@@ -98939,6 +99053,7 @@ components:
           type: boolean
           description: Whether the language is offered to users.
           default: true
+      x-table: core.language
       x-access:
         domain: core
         read: read
@@ -99056,6 +99171,7 @@ components:
           description: Server computed at insert from core.llm_price (tokens x price per million), in that price's currency.
             NULL when the price or the token counts are unknown; later price changes do not rewrite it.
           readOnly: true
+      x-table: core.llm_call
       x-flags:
       - append-only
       x-access:
@@ -99138,6 +99254,7 @@ components:
           - string
           - 'null'
           description: 'Remarks on the price: how it was read, cached-input rates, routing caveats.'
+      x-table: core.llm_price
       x-flags:
       - audited
       x-access:
@@ -99244,6 +99361,7 @@ components:
           type: boolean
           description: Whether the value may still be chosen; inactive values stay on the rows that hold them.
           default: true
+      x-table: core.lookup
       x-access:
         domain: core
         read: read
@@ -99324,6 +99442,7 @@ components:
           type: boolean
           description: Whether the rule is in force.
           default: true
+      x-table: core.notification_rule
       x-access:
         domain: core
         read: read
@@ -99608,6 +99727,7 @@ components:
           description: 'Server set by core.party_vat_verify: address registered for the VAT number, as returned by VIES (when
             the member state discloses it).'
           readOnly: true
+      x-table: core.party
       x-flags:
       - audited
       x-access:
@@ -99700,6 +99820,7 @@ components:
           type: boolean
           description: Whether the account may be used for new payments.
           default: true
+      x-table: core.party_bank_account
       x-flags:
       - audited
       x-access:
@@ -99988,6 +100109,7 @@ components:
         name:
           type: string
           description: Name of the region.
+      x-table: core.region
       x-access:
         domain: core
         read: read
@@ -100077,6 +100199,7 @@ components:
           format: int64
           x-references: core.company
           description: Company whose template it is; NULL = shared by every company. Id of a core.company row.
+      x-table: core.report_template
       x-access:
         domain: core
         read: read
@@ -100196,6 +100319,7 @@ components:
           type: boolean
           description: Whether the resource may be scheduled.
           default: true
+      x-table: core.resource
       x-access:
         domain: core
         read: read
@@ -100288,6 +100412,7 @@ components:
           - string
           - 'null'
           description: Column of the child table that references the parent; NULL when there is no parent.
+      x-table: core.rls_rule
       x-access:
         domain: core
         read: read
@@ -100340,6 +100465,7 @@ components:
           - string
           - 'null'
           description: What the role is for, in a sentence.
+      x-table: core.role
       x-access:
         domain: core
         read: read
@@ -100376,6 +100502,7 @@ components:
             or their employee record, plus rows with no owner) or party (rows of the user''s own company as customer or supplier,
             for portal users).'
           default: all
+      x-table: core.role_grant
       x-access:
         domain: core
         read: read
@@ -100486,6 +100613,7 @@ components:
           type: boolean
           description: Apply this filter when the entity's list opens.
           default: false
+      x-table: core.saved_filter
       x-flags:
       - private
       x-access:
@@ -100544,6 +100672,7 @@ components:
           type: integer
           description: Order of the columns; the one with the lowest position is the label shown in search results.
           default: 10
+      x-table: core.search_field
       x-access:
         domain: core
         read: read
@@ -100646,6 +100775,7 @@ components:
           format: int64
           description: Number the next document gets; kept current by the database (gapless, the row locked until commit).
           default: 1
+      x-table: core.sequence
       x-access:
         domain: core
         read: read
@@ -100737,6 +100867,7 @@ components:
             schema_version is the database''s own.'
         value:
           description: Value as JSON (a number, a string or an object), read as the setting's data type.
+      x-table: core.setting
       x-access:
         domain: core
         read: read
@@ -100764,6 +100895,7 @@ components:
         description:
           type: string
           description: What the setting does, and its default when unset.
+      x-table: core.setting_definition
       x-access:
         domain: core
         read: read
@@ -100860,6 +100992,7 @@ components:
           type: boolean
           description: Whether the stage is offered; inactive stages keep the records already in them.
           default: true
+      x-table: core.stage
       x-access:
         domain: core
         read: read
@@ -100976,6 +101109,7 @@ components:
           x-references: core.company
           description: 'Company whose label it is (default: the request''s company); NULL = shared by every company, kept
             by platform administrators. Id of a core.company row.'
+      x-table: core.tag
       x-access:
         domain: core
         read: read
@@ -101029,6 +101163,7 @@ components:
           type: integer
           format: int64
           description: The tagged row.
+      x-table: core.tagging
       x-access:
         domain: core
         read: read
@@ -101138,6 +101273,7 @@ components:
               - string
               - 'null'
               format: date-time
+      x-table: core.time_off
       x-access:
         domain: core
         read: read
@@ -101220,6 +101356,7 @@ components:
         value:
           type: string
           description: Text in that language; core.t returns it for the request's language, else the base column.
+      x-table: core.translation
       x-access:
         domain: core
         read: read
@@ -101305,6 +101442,7 @@ components:
           type: boolean
           description: Whether the unit may be chosen on new products and lines.
           default: true
+      x-table: core.unit
       x-access:
         domain: core
         read: read
@@ -101352,6 +101490,7 @@ components:
           format: int64
           x-references: core.company
           description: Company the user may work in besides their home company. Id of a core.company row.
+      x-table: core.user_company
       x-access:
         domain: core
         read: read
@@ -101384,6 +101523,7 @@ components:
           format: int64
           x-references: core.role
           description: Role held. Id of a core.role row.
+      x-table: core.user_role
       x-access:
         domain: core
         read: read
@@ -101483,6 +101623,7 @@ components:
           x-references: core.company
           description: 'The company whose events it receives. Set to the request''s company when left empty: only the schema
             owner registers a webhook for every company. Id of a core.company row.'
+      x-table: core.webhook
       x-access:
         domain: core
         read: admin
@@ -101582,6 +101723,7 @@ components:
         history:
           description: 'The last 20 attempts: [{at, attempt, status_code, error, ms}] (server set).'
           readOnly: true
+      x-table: core.webhook_delivery
       x-access:
         domain: core
         read: admin
@@ -101698,6 +101840,7 @@ components:
           type: boolean
           description: Whether the calendar may be assigned.
           default: true
+      x-table: core.work_calendar
       x-access:
         domain: core
         read: read
@@ -101797,6 +101940,7 @@ components:
           - 1
           - null
           description: 'For two-week patterns: 0 = even ISO weeks only, 1 = odd weeks only; NULL = every week.'
+      x-table: core.work_calendar_slot
       x-access:
         domain: core
         read: read
@@ -101938,6 +102082,7 @@ components:
           format: date-time
           description: When the definition was archived (server set). NULL = live.
           readOnly: true
+      x-table: core.workflow
       x-flags:
       - audited
       x-access:
@@ -102108,6 +102253,7 @@ components:
           - string
           - 'null'
           description: Reason given when the run was cancelled or rejected.
+      x-table: core.workflow_run
       x-flags:
       - audited
       x-access:
@@ -102285,6 +102431,7 @@ components:
             type: string
           description: Record columns whose values are copied into the task when it is created, so an assignee without access
             to the record still sees them.
+      x-table: core.workflow_step
       x-flags:
       - audited
       x-access:
@@ -102556,6 +102703,7 @@ components:
           - string
           - 'null'
           description: Error message and hint of the failure.
+      x-table: core.workflow_step_run
       x-flags:
       - audited
       x-access:
@@ -102750,6 +102898,8 @@ components:
           format: int64
           description: Steps done.
           readOnly: true
+      x-table: core.workflow_task
+      x-view: true
     CrmLead:
       type: object
       description: Sales lead (unqualified) or opportunity (qualified, in the pipeline). Stages are core.stage rows with scope
@@ -103027,6 +103177,7 @@ components:
           format: int64
           x-references: web.visitor
           description: The website visitor who wrote it; their page views show what they read first. Id of a web.visitor row.
+      x-table: crm.lead
       x-flags:
       - audited
       x-access:
@@ -103410,6 +103561,8 @@ components:
           format: date
           description: Next activity date.
           readOnly: true
+      x-table: crm.pipeline
+      x-view: true
     CrmTeam:
       type: object
       description: Sales team (also used by POS, e-commerce and live chat to group revenue). owner_id is the team leader.
@@ -103494,6 +103647,7 @@ components:
           type: boolean
           description: 'False archives the team: hidden from choices, kept for history.'
           default: true
+      x-table: crm.team
       x-access:
         domain: crm
         read: read
@@ -103610,6 +103764,7 @@ components:
           type: boolean
           description: False takes the member out of the team and of automatic assignment without deleting the history.
           default: true
+      x-table: crm.team_member
       x-access:
         domain: crm
         read: read
@@ -103713,6 +103868,7 @@ components:
           type: boolean
           description: Only active plans are credited by the daily accrual job.
           default: true
+      x-table: hr.accrual_plan
       x-access:
         domain: hr
         read: read
@@ -103941,6 +104097,7 @@ components:
           type: boolean
           description: false = archived; hr.applicant_refuse archives the applicant it refuses.
           default: true
+      x-table: hr.applicant
       x-flags:
       - private
       x-access:
@@ -104195,6 +104352,7 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.attendance
       x-flags:
       - private
       x-access:
@@ -104378,6 +104536,7 @@ components:
           description: '''draft'' being prepared, ''running'' in force, ''expired'' ended (by hr.employee_depart or the daily
             job once valid is past), ''cancelled'' never took effect. Draft and running contracts of an employee cannot overlap.'
           default: draft
+      x-table: hr.contract
       x-flags:
       - private
       x-access:
@@ -104544,6 +104703,7 @@ components:
           type: boolean
           description: false = archived, hidden from pickers.
           default: true
+      x-table: hr.department
       x-access:
         domain: hr
         read: read
@@ -104793,6 +104953,7 @@ components:
           type: boolean
           description: false = has left the company (archived); hr.employee_depart clears it once the departure date has passed.
           default: true
+      x-table: hr.employee
       x-flags:
       - audited
       x-access:
@@ -105074,6 +105235,7 @@ components:
           description: Distance from home to the workplace in kilometres (commuting allowance).
         extra:
           description: Extra.
+      x-table: hr.employee_private
       x-access:
         domain: hr
         read: admin
@@ -105326,6 +105488,7 @@ components:
           - string
           - 'null'
           description: Free notes for the approver.
+      x-table: hr.expense
       x-flags:
       - audited
       - private
@@ -105523,6 +105686,7 @@ components:
           type: boolean
           description: false = archived; archived positions are not published.
           default: true
+      x-table: hr.job
       x-access:
         domain: hr
         read: read
@@ -105721,6 +105885,7 @@ components:
           x-references: core.time_off
           description: Absence written to the employee's calendar (core.time_off) on final approval; removed on refusal or
             cancellation. Id of a core.time_off row.
+      x-table: hr.leave
       x-flags:
       - private
       x-access:
@@ -105830,6 +105995,7 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.leave_allocation
       x-flags:
       - private
       x-access:
@@ -105939,6 +106105,8 @@ components:
           - 'null'
           description: Remaining.
           readOnly: true
+      x-table: hr.leave_balance
+      x-view: true
     HrLeaveInput:
       type: object
       description: Writable fields of hr.leave.
@@ -106090,6 +106258,7 @@ components:
           type: boolean
           description: false = archived; inactive types are left out of balances and pickers.
           default: true
+      x-table: hr.leave_type
       x-access:
         domain: hr
         read: read
@@ -106182,6 +106351,8 @@ components:
           - 'null'
           description: Balance.
           readOnly: true
+      x-table: hr.lunch_balance
+      x-view: true
     HrLunchOrder:
       type: object
       description: A user's lunch order for a day. Balance = top-ups minus confirmed orders (view hr.lunch_balance).
@@ -106266,6 +106437,7 @@ components:
           - string
           - 'null'
           description: Instructions for the supplier (no onions ...).
+      x-table: hr.lunch_order
       x-flags:
       - private
       x-access:
@@ -106388,6 +106560,7 @@ components:
           type: boolean
           description: false = no longer on the menu.
           default: true
+      x-table: hr.lunch_product
       x-access:
         domain: hr
         read: read
@@ -106509,6 +106682,7 @@ components:
           type: boolean
           description: false = no longer ordered from.
           default: true
+      x-table: hr.lunch_supplier
       x-access:
         domain: hr
         read: read
@@ -106621,6 +106795,7 @@ components:
           - string
           - 'null'
           description: What the top-up is (cash received, payroll deduction, correction ...).
+      x-table: hr.lunch_topup
       x-flags:
       - private
       x-access:
@@ -106702,6 +106877,8 @@ components:
             format: int64
           description: Path.
           readOnly: true
+      x-table: hr.org_chart
+      x-view: true
     HrPersonSkill:
       type: object
       description: Proficiency of an employee or an applicant in a skill over a period (history kept by closing valid).
@@ -106786,6 +106963,7 @@ components:
           x-references: core.company
           description: Company of the employee or applicant (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.person_skill
       x-flags:
       - private
       x-access:
@@ -106928,6 +107106,7 @@ components:
           x-references: core.company
           description: Company of the employee (server set). Id of a core.company row.
           readOnly: true
+      x-table: hr.resume_line
       x-flags:
       - private
       x-access:
@@ -107034,6 +107213,7 @@ components:
         name:
           type: string
           description: Name of the skill, unique within its type.
+      x-table: hr.skill
       x-access:
         domain: hr
         read: read
@@ -107100,6 +107280,7 @@ components:
           type: boolean
           description: Skills of this type are certifications held rather than graded abilities.
           default: false
+      x-table: hr.skill_type
       x-access:
         domain: hr
         read: read
@@ -107274,6 +107455,7 @@ components:
           type: boolean
           description: false = has left the fleet (archived).
           default: true
+      x-table: hr.vehicle
       x-access:
         domain: hr
         read: read
@@ -107539,6 +107721,7 @@ components:
           - string
           - 'null'
           description: Free notes.
+      x-table: hr.vehicle_log
       x-access:
         domain: hr
         read: read
@@ -107726,6 +107909,7 @@ components:
           type: integer
           description: Order in which rules are tried (lower first); the first match applies.
           default: 10
+      x-table: inventory.barcode_rule
       x-access:
         domain: inventory
         read: read
@@ -107871,6 +108055,7 @@ components:
           - string
           - 'null'
           description: Loading dock or door where the batch is prepared or loaded.
+      x-table: inventory.batch
       x-access:
         domain: inventory
         read: read
@@ -108069,6 +108254,7 @@ components:
           type: boolean
           description: 'False = the method is archived: no longer offered, past shipments kept.'
           default: true
+      x-table: inventory.carrier
       x-access:
         domain: inventory
         read: read
@@ -108249,6 +108435,7 @@ components:
           description: 'Measure the factor multiplies: weight in kilograms, volume, price the order total, or quantity the
             number of units.'
           default: weight
+      x-table: inventory.carrier_rate
       x-access:
         domain: inventory
         read: read
@@ -108383,6 +108570,7 @@ components:
           x-references: accounting.journal_entry
           description: Entry booking the cost into stock (perpetual valuation), set by inventory.landed_cost_validate. Id
             of a accounting.journal_entry row.
+      x-table: inventory.landed_cost
       x-access:
         domain: inventory
         read: read
@@ -108506,6 +108694,7 @@ components:
           x-references: accounting.account
           description: Account the cost was booked to on the vendor bill (e.g. freight to allocate); credited when the cost
             moves into stock (perpetual valuation). Id of a accounting.account row.
+      x-table: inventory.landed_cost_line
       x-access:
         domain: inventory
         read: read
@@ -108683,6 +108872,7 @@ components:
           type: boolean
           description: 'False = the location is archived: no longer offered as a source or destination, its history kept.'
           default: true
+      x-table: inventory.location
       x-access:
         domain: inventory
         read: read
@@ -108857,6 +109047,7 @@ components:
           - string
           - 'null'
           description: Free remarks about the lot (quality, origin, inspection).
+      x-table: inventory.lot
       x-access:
         domain: inventory
         read: read
@@ -109153,6 +109344,7 @@ components:
           - null
           description: 'What the part does in the repair: add a part fitted and consumed, remove a part taken out of the repaired
             product, recycle a part taken out and returned to stock.'
+      x-table: inventory.movement
       x-access:
         domain: inventory
         read: read
@@ -109281,6 +109473,8 @@ components:
           x-label: Inventory adjustment
           description: The movement corrected stock after a count.
           readOnly: true
+      x-table: inventory.movement_history
+      x-view: true
     InventoryMovementInput:
       type: object
       description: Writable fields of inventory.movement.
@@ -109589,6 +109783,7 @@ components:
           - 'null'
           format: date-time
           description: When the line was moved, set when the movement is done; NULL until then.
+      x-table: inventory.movement_line
       x-access:
         domain: inventory
         read: read
@@ -109690,6 +109885,7 @@ components:
           x-references: inventory.movement
           description: Downstream step that waits; its reservation is attempted again when the upstream movement is done.
             Id of a inventory.movement row.
+      x-table: inventory.movement_link
       x-access:
         domain: inventory
         read: read
@@ -109790,6 +109986,7 @@ components:
           - string
           - 'null'
           description: Tracking number the carrier gave this parcel; NULL = not shipped by a carrier.
+      x-table: inventory.package
       x-access:
         domain: inventory
         read: read
@@ -109920,6 +110117,7 @@ components:
           - 'null'
           description: Code the shipping carrier uses for this kind of packaging, sent when a shipment is declared to a provider;
             NULL = none.
+      x-table: inventory.package_type
       x-access:
         domain: inventory
         read: read
@@ -109984,6 +110182,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Supply route enabled on the product. Id of a inventory.supply_route row.
+      x-table: inventory.product_supply_route
       x-access:
         domain: inventory
         read: read
@@ -110092,6 +110291,7 @@ components:
           type: integer
           description: Order among rules of equal specificity (lower first).
           default: 10
+      x-table: inventory.putaway_rule
       x-access:
         domain: inventory
         read: read
@@ -110261,6 +110461,7 @@ components:
           type: boolean
           description: False = the rule is switched off and never replenishes.
           default: true
+      x-table: inventory.reorder_rule
       x-access:
         domain: inventory
         read: read
@@ -110450,6 +110651,7 @@ components:
           x-references: core.app_user
           description: Operator who last scanned a count on this balance (inventory.count_scan); cleared when the count is
             applied or thrown away. Id of a core.app_user row.
+      x-table: inventory.stock_level
       x-access:
         domain: inventory
         read: read
@@ -110551,6 +110753,8 @@ components:
           format: date-time
           description: Received timestamp.
           readOnly: true
+      x-table: inventory.stock_on_hand
+      x-view: true
     InventoryStockStatus:
       type: object
       description: 'Where each stocked product stands in each warehouse: on hand, reserved, available, incoming and outgoing
@@ -110663,6 +110867,8 @@ components:
           - 'null'
           description: Status.
           readOnly: true
+      x-table: inventory.stock_status
+      x-view: true
     InventoryStorageCategory:
       type: object
       description: 'Capacity class of locations: maximum weight, mixing policy and per-product or per-package-type capacities.'
@@ -110720,6 +110926,7 @@ components:
         capacities:
           description: JSON array of what fits in one location of this class, per product variant or package type (a variant_id
             or package_type_id with a quantity); empty = no limit. Declared; not checked when stock is put away.
+      x-table: inventory.storage_category
       x-access:
         domain: inventory
         read: read
@@ -110814,6 +111021,7 @@ components:
           type: boolean
           description: 'False = the route is switched off: its rules are ignored when a need is replenished.'
           default: true
+      x-table: inventory.supply_route
       x-access:
         domain: inventory
         read: read
@@ -110972,6 +111180,7 @@ components:
           type: boolean
           description: False = the rule is switched off and never serves a need.
           default: true
+      x-table: inventory.supply_rule
       x-access:
         domain: inventory
         read: read
@@ -111265,6 +111474,7 @@ components:
           format: date
           description: 'Date the stock value of this transfer is booked at (perpetual valuation). Empty: the day it is validated.
             A date in a locked period is booked on the first open day.'
+      x-table: inventory.transfer
       x-flags:
       - audited
       x-access:
@@ -111552,6 +111762,7 @@ components:
           type: boolean
           description: 'False = the operation type is archived: no new transfers of this type, existing ones kept.'
           default: true
+      x-table: inventory.transfer_type
       x-access:
         domain: inventory
         read: read
@@ -111768,6 +111979,7 @@ components:
           - 'null'
           description: 'What the change is: the origin document or product name, Negative stock settled, or the landed cost
             line.'
+      x-table: inventory.valuation_layer
       x-access:
         domain: inventory
         read: read
@@ -111980,6 +112192,7 @@ components:
           description: 'General journal of the stock valuation entries of the site (inventory.stock_journal): sites with their
             own journal number and post their stock entries without waiting for each other. Empty: the company setting stock_journal_id,
             else misc_journal_id. Id of a accounting.journal row.'
+      x-table: inventory.warehouse
       x-access:
         domain: inventory
         read: read
@@ -112094,6 +112307,7 @@ components:
           format: int64
           x-references: inventory.supply_route
           description: Default supply route of the site. Id of a inventory.supply_route row.
+      x-table: inventory.warehouse_supply_route
       x-access:
         domain: inventory
         read: read
@@ -112198,6 +112412,7 @@ components:
           type: boolean
           description: 'False archives the campaign: hidden from choices, its attributed leads and orders are kept.'
           default: true
+      x-table: marketing.campaign
       x-access:
         domain: marketing
         read: read
@@ -112306,6 +112521,8 @@ components:
           format: int64
           description: Clicks.
           readOnly: true
+      x-table: marketing.campaign_stats
+      x-view: true
     MarketingContact:
       type: object
       description: 'A newsletter contact (need not be a party), of one company: each company keeps its own audience.'
@@ -112392,6 +112609,7 @@ components:
           x-references: core.company
           description: 'Company whose audience the contact is (marketing.subscribe: the list''s company). Id of a core.company
             row.'
+      x-table: marketing.contact
       x-access:
         domain: marketing
         read: read
@@ -112604,6 +112822,7 @@ components:
           type: boolean
           description: 'False = archived: kept with its registrations, hidden from lists and from the reminder job.'
           default: true
+      x-table: marketing.event
       x-access:
         domain: marketing
         read: read
@@ -112694,6 +112913,7 @@ components:
           - rented
           description: available = free; reserved = held for an exhibitor; rented = sold, set when the sales order is confirmed.
           default: available
+      x-table: marketing.event_booth
       x-access:
         domain: marketing
         read: read
@@ -113006,6 +113226,7 @@ components:
           format: int64
           x-references: web.visitor
           description: Website visitor who registered, linking their page views to the registration. Id of a web.visitor row.
+      x-table: marketing.event_registration
       x-access:
         domain: marketing
         read: read
@@ -113118,6 +113339,7 @@ components:
           type: string
           format: date-time
           description: When it was queued.
+      x-table: marketing.event_reminder_sent
       x-access:
         domain: marketing
         read: read
@@ -113205,6 +113427,7 @@ components:
           type: integer
           description: 'Display order on the event page: the lowest first.'
           default: 10
+      x-table: marketing.event_sponsor
       x-access:
         domain: marketing
         read: read
@@ -113323,6 +113546,8 @@ components:
           - 'null'
           description: Revenue.
           readOnly: true
+      x-table: marketing.event_stats
+      x-view: true
     MarketingEventTicket:
       type: object
       description: Ticket type of an event with its price, quota and sales window. variant_id is the product sold.
@@ -113409,6 +113634,7 @@ components:
           type: integer
           description: 'Order of the ticket types when choosing: the lowest first.'
           default: 10
+      x-table: marketing.event_ticket
       x-access:
         domain: marketing
         read: read
@@ -113575,6 +113801,7 @@ components:
           description: Recording or stream of the talk.
         quiz:
           description: Quiz attendees can take about the talk (a list of questions with their answers); empty = none.
+      x-table: marketing.event_track
       x-access:
         domain: marketing
         read: read
@@ -113734,6 +113961,7 @@ components:
           - string
           - 'null'
           description: Short tag telling apart the links of one mailing or campaign (spring, li-blog).
+      x-table: marketing.link
       x-access:
         domain: marketing
         read: read
@@ -113776,6 +114004,7 @@ components:
           format: int64
           x-references: core.country
           description: Country the click came from, when known. Id of a core.country row.
+      x-table: marketing.link_click
       x-access:
         domain: marketing
         read: read
@@ -113984,6 +114213,7 @@ components:
           x-references: comms.mail_server
           description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
             Id of a comms.mail_server row.
+      x-table: marketing.mailing
       x-access:
         domain: marketing
         read: read
@@ -114109,6 +114339,7 @@ components:
           - null
           description: 'A/B test sample: a = received subject, b = received subject_b; NULL = not in the sample (sent with
             the winner).'
+      x-table: marketing.mailing_delivery
       x-access:
         domain: marketing
         read: read
@@ -114370,6 +114601,7 @@ components:
           type: boolean
           description: 'False = closed: no new subscriptions.'
           default: true
+      x-table: marketing.mailing_list
       x-access:
         domain: marketing
         read: read
@@ -114484,6 +114716,8 @@ components:
           - 'null'
           description: Open rate.
           readOnly: true
+      x-table: marketing.mailing_stats
+      x-view: true
     MarketingRegistrationAnswer:
       type: object
       description: Registration answers unpivoted to one row per registration and question, for analysis (the questions live
@@ -114531,6 +114765,8 @@ components:
         answer:
           description: Answer.
           readOnly: true
+      x-table: marketing.registration_answer
+      x-view: true
     MarketingSubscription:
       type: object
       description: Membership of a contact in a mailing list; opted_out_at set = unsubscribed.
@@ -114589,6 +114825,7 @@ components:
           - string
           - 'null'
           description: Reason given when unsubscribing.
+      x-table: marketing.subscription
       x-access:
         domain: marketing
         read: read
@@ -114739,6 +114976,7 @@ components:
           type: boolean
           description: 'False = archived: no longer picked for production, kept for history.'
           default: true
+      x-table: mfg.bom
       x-access:
         domain: mfg
         read: read
@@ -114804,6 +115042,7 @@ components:
           description: Share of the actual production cost booked on the by-product, 0-100; the finished product takes the
             rest.
           default: 0
+      x-table: mfg.bom_byproduct
       x-access:
         domain: mfg
         read: read
@@ -115009,6 +115248,7 @@ components:
           - 'null'
           description: Weight of the component when a cost is apportioned over the components; NULL = none. Not used by mfg.bom_cost
             or mfg.production_done, which value components at their variant cost.
+      x-table: mfg.bom_line
       x-access:
         domain: mfg
         read: read
@@ -115144,6 +115384,7 @@ components:
             format: int64
           x-references: mfg.bom_operation
           description: Operations that must finish before this one starts.
+      x-table: mfg.bom_operation
       x-access:
         domain: mfg
         read: read
@@ -115268,6 +115509,7 @@ components:
           type: boolean
           description: False = no longer offered when reporting a stop; past logs keep it.
           default: true
+      x-table: mfg.downtime_reason
       x-access:
         domain: mfg
         read: read
@@ -115457,6 +115699,7 @@ components:
           type: boolean
           description: False = archived, kept for history.
           default: true
+      x-table: mfg.equipment
       x-access:
         domain: mfg
         read: read
@@ -115753,6 +115996,8 @@ components:
           - 'null'
           description: Oee target.
           readOnly: true
+      x-table: mfg.floor_status
+      x-view: true
     MfgMaintenanceRequest:
       type: object
       description: Request to fix (corrective) or service (preventive, optionally recurring via RRULE) a piece of equipment.
@@ -115896,6 +116141,7 @@ components:
           x-references: mfg.time_log
           description: The downtime this request was raised from (mfg.maintenance_request_from_downtime), when a breakdown
             started it. Id of a mfg.time_log row.
+      x-table: mfg.maintenance_request
       x-access:
         domain: mfg
         read: read
@@ -116117,6 +116363,8 @@ components:
           - 'null'
           description: Oee target.
           readOnly: true
+      x-table: mfg.oee_daily
+      x-view: true
     MfgOutputLog:
       type: object
       description: 'What an operation produced, reported from the floor: good units and scrap with its reason, by whom and
@@ -116205,6 +116453,7 @@ components:
           - string
           - 'null'
           description: Free-text note from the operator, e.g. what went wrong with the scrapped units.
+      x-table: mfg.output_log
       x-access:
         domain: mfg
         read: read
@@ -116343,6 +116592,7 @@ components:
           type: boolean
           description: False = closed or archived, kept for history.
           default: true
+      x-table: mfg.plant
       x-flags:
       - audited
       x-access:
@@ -116467,6 +116717,7 @@ components:
           type: boolean
           description: False = stopped or archived, kept for history.
           default: true
+      x-table: mfg.production_line
       x-access:
         domain: mfg
         read: read
@@ -116732,6 +116983,7 @@ components:
           format: date
           description: 'Date the stock value of the consumption and the output is booked at (perpetual valuation). Empty:
             the day the order is completed. A date in a locked period is booked on the first open day.'
+      x-table: mfg.production_order
       x-flags:
       - audited
       x-access:
@@ -117035,6 +117287,7 @@ components:
           - string
           - 'null'
           description: Description of the fault and the work done.
+      x-table: mfg.repair_order
       x-access:
         domain: mfg
         read: read
@@ -117194,6 +117447,7 @@ components:
           type: boolean
           description: False = no longer run; time logs are not attributed to it.
           default: true
+      x-table: mfg.shift
       x-access:
         domain: mfg
         read: read
@@ -117350,6 +117604,7 @@ components:
           format: int64
           x-references: mfg.equipment
           description: 'For a breakdown: the piece of equipment that failed. Id of a mfg.equipment row.'
+      x-table: mfg.time_log
       x-access:
         domain: mfg
         read: read
@@ -117546,6 +117801,7 @@ components:
           type: integer
           description: Position of the station on its production line, the lowest first; also the order on the floor screen.
           default: 10
+      x-table: mfg.work_center
       x-access:
         domain: mfg
         read: read
@@ -117687,6 +117943,8 @@ components:
           - 'null'
           description: Oee 30d.
           readOnly: true
+      x-table: mfg.work_center_load
+      x-view: true
     MfgWorkOrder:
       type: object
       description: One operation of a production order to perform at a work centre.
@@ -117806,6 +118064,7 @@ components:
           type: number
           description: Units rejected at this operation, reported through mfg.work_order_output (server computed).
           readOnly: true
+      x-table: mfg.work_order
       x-access:
         domain: mfg
         read: read
@@ -117946,6 +118205,7 @@ components:
               type:
               - number
               - 'null'
+      x-table: pos.category
       x-access:
         domain: pos
         read: read
@@ -118053,6 +118313,7 @@ components:
           type: boolean
           description: An inactive table is hidden from the plan but kept for the tickets it served.
           default: true
+      x-table: pos.dining_table
       x-access:
         domain: pos
         read: read
@@ -118143,6 +118404,7 @@ components:
           - string
           - 'null'
           description: 'Background drawn behind the tables on the plan: a colour or the address of an image; NULL = plain.'
+      x-table: pos.floor
       x-access:
         domain: pos
         read: read
@@ -118238,6 +118500,7 @@ components:
         card_info:
           description: What the terminal returned about the card (brand, last four digits, authorisation code), as the terminal
             gave it; NULL = not a card payment.
+      x-table: pos.payment
       x-access:
         domain: pos
         read: read
@@ -118367,6 +118630,7 @@ components:
           type: boolean
           description: An inactive method is no longer offered on the till; its past payments are kept.
           default: true
+      x-table: pos.payment_method
       x-access:
         domain: pos
         read: read
@@ -118561,6 +118825,7 @@ components:
           type: boolean
           description: An inactive register cannot open a session; it is kept for its history.
           default: true
+      x-table: pos.register
       x-access:
         domain: pos
         read: read
@@ -118873,6 +119138,7 @@ components:
           x-references: inventory.transfer
           description: Stock transfer that moved the goods out when the ticket was paid, or back in for a refund; set by the
             action. NULL when nothing moved in stock. Id of a inventory.transfer row.
+      x-table: pos.sale
       x-access:
         domain: pos
         read: read
@@ -119006,6 +119272,8 @@ components:
           - 'null'
           description: Margin.
           readOnly: true
+      x-table: pos.sale_analysis
+      x-view: true
     PosSaleInput:
       type: object
       description: Writable fields of pos.sale.
@@ -119298,6 +119566,7 @@ components:
           x-label: Reward line
           description: The line was added by a loyalty or promotion reward.
           default: false
+      x-table: pos.sale_line
       x-access:
         domain: pos
         read: read
@@ -119511,6 +119780,7 @@ components:
           description: The entry that posted the session (pos.session_close). Id of a accounting.journal_entry row.
           readOnly: true
           x-changed-by: action
+      x-table: pos.session
       x-access:
         domain: pos
         read: read
@@ -119633,6 +119903,7 @@ components:
           - 'null'
           description: Share of the sales order line delivered (made invoiceable) when the milestone is reached, percent 0-100;
             NULL = reaching it delivers nothing.
+      x-table: project.milestone
       x-access:
         domain: project
         read: read
@@ -119732,6 +120003,8 @@ components:
           - 'null'
           description: Margin.
           readOnly: true
+      x-table: project.profitability
+      x-view: true
     ProjectProject:
       type: object
       description: A body of work made of tasks, optionally billed to a customer. owner_id is the project manager.
@@ -119915,6 +120188,7 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-table: project.project
       x-flags:
       - audited
       x-access:
@@ -120142,6 +120416,7 @@ components:
           type: string
           format: date
           description: 'Date the report covers (default: today).'
+      x-table: project.status_update
       x-access:
         domain: project
         read: read
@@ -120383,6 +120658,7 @@ components:
           format: date-time
           description: When the row was moved to the trash (server set). NULL = live.
           readOnly: true
+      x-table: project.task
       x-flags:
       - audited
       x-access:
@@ -120542,6 +120818,8 @@ components:
           - 'null'
           description: Rating.
           readOnly: true
+      x-table: project.task_analysis
+      x-view: true
     ProjectTaskAssignee:
       type: object
       description: Additional users assigned to a task.
@@ -120556,6 +120834,7 @@ components:
           format: int64
           x-references: core.app_user
           description: Additional user assigned to the task, besides its owner. Id of a core.app_user row.
+      x-table: project.task_assignee
       x-access:
         domain: project
         read: read
@@ -120589,6 +120868,7 @@ components:
           x-references: project.task
           description: The task that must be done (or cancelled) first; until then task_id is in state waiting. Id of a project.task
             row.
+      x-table: project.task_dependency
       x-access:
         domain: project
         read: read
@@ -120838,6 +121118,8 @@ components:
           format: int64
           description: Analytic account id.
           readOnly: true
+      x-table: project.timesheet
+      x-view: true
     PurchasingAgreement:
       type: object
       description: Long-term purchase agreement with a vendor (blanket order with agreed prices/quantities) or a purchase
@@ -120948,6 +121230,7 @@ components:
           - string
           - 'null'
           description: Terms and remarks on the agreement.
+      x-table: purchasing.agreement
       x-access:
         domain: purchasing
         read: read
@@ -121159,6 +121442,8 @@ components:
           - 'null'
           description: Delay days.
           readOnly: true
+      x-table: purchasing.order_analysis
+      x-view: true
     PurchasingPurchaseOrder:
       type: object
       description: Request for quotation (draft/sent) that becomes a purchase order when confirmed; confirmation creates the
@@ -121371,6 +121656,7 @@ components:
           description: When the order was confirmed (purchasing.order_confirm).
           readOnly: true
           x-changed-by: action
+      x-table: purchasing.purchase_order
       x-flags:
       - audited
       x-access:
@@ -121635,6 +121921,7 @@ components:
           - string
           - 'null'
           description: Replenishment group that triggered this line (to-order supply), if any.
+      x-table: purchasing.purchase_order_line
       x-access:
         domain: purchasing
         read: read
@@ -121801,6 +122088,7 @@ components:
           type: boolean
           description: 'False blocks the card: its code is refused.'
           default: true
+      x-table: sales.loyalty_card
       x-access:
         domain: sales
         read: read
@@ -121909,6 +122197,7 @@ components:
           - string
           - 'null'
           description: Reference of the document, e.g. the order number.
+      x-table: sales.loyalty_history
       x-access:
         domain: sales
         read: read
@@ -122071,6 +122360,7 @@ components:
           type: boolean
           description: 'False suspends the programme: its codes and cards are refused.'
           default: true
+      x-table: sales.loyalty_program
       x-access:
         domain: sales
         read: read
@@ -122280,6 +122570,7 @@ components:
           - string
           - 'null'
           description: Text of the reward line on the order; NULL = the programme name.
+      x-table: sales.loyalty_reward
       x-access:
         domain: sales
         read: read
@@ -122450,6 +122741,7 @@ components:
           type: number
           description: Points granted per order, per unit of currency or per unit bought, as points_mode says.
           default: 1
+      x-table: sales.loyalty_rule
       x-access:
         domain: sales
         read: read
@@ -122674,6 +122966,8 @@ components:
           - 'null'
           description: Untaxed to invoice company.
           readOnly: true
+      x-table: sales.order_analysis
+      x-view: true
     SalesQuoteTemplate:
       type: object
       description: Reusable quotation skeleton. lines = [{variant_id, quantity, name, is_optional}] copied onto a new quotation.
@@ -122748,6 +123042,7 @@ components:
           type: boolean
           description: 'False archives the template: no longer offered for new quotations.'
           default: true
+      x-table: sales.quote_template
       x-access:
         domain: sales
         read: read
@@ -123103,6 +123398,7 @@ components:
           format: date-time
           description: When the abandoned-cart reminder e-mail was queued (web.cart_remind); NULL = not sent. Each cart gets
             one reminder.
+      x-table: sales.sales_order
       x-flags:
       - audited
       x-access:
@@ -123527,6 +123823,7 @@ components:
           x-references: marketing.event_booth
           description: Event booth rented through this line; confirming the order books the booth for the customer. Id of
             a marketing.event_booth row.
+      x-table: sales.sales_order_line
       x-access:
         domain: sales
         read: read
@@ -123744,6 +124041,7 @@ components:
           type: boolean
           description: An inactive badge can no longer be awarded; past awards stay.
           default: true
+      x-table: web.badge
       x-access:
         domain: web
         read: read
@@ -123808,6 +124106,7 @@ components:
           - string
           - 'null'
           description: Why the badge was given, shown with the award.
+      x-table: web.badge_award
       x-access:
         domain: web
         read: read
@@ -123939,6 +124238,7 @@ components:
           type: boolean
           description: An inactive blog and its posts are no longer shown to visitors.
           default: true
+      x-table: web.blog
       x-access:
         domain: web
         read: read
@@ -124053,6 +124353,7 @@ components:
           type: integer
           description: Number of times the post was read.
           default: 0
+      x-table: web.blog_post
       x-access:
         domain: web
         read: read
@@ -124209,6 +124510,7 @@ components:
           format: int64
           x-references: core.app_user
           description: User running the challenge. Id of a core.app_user row.
+      x-table: web.challenge
       x-access:
         domain: web
         read: read
@@ -124313,6 +124615,7 @@ components:
           - 1
           - null
           description: 'Learner''s rating of the lesson: 1 = useful, -1 = not; NULL = no vote.'
+      x-table: web.content_progress
       x-access:
         domain: web
         read: read
@@ -124455,6 +124758,7 @@ components:
           type: boolean
           description: An inactive course cannot be enrolled in; it is kept with its enrolments.
           default: true
+      x-table: web.course
       x-access:
         domain: web
         read: read
@@ -124567,6 +124871,7 @@ components:
           type: boolean
           description: Whether learners see the lesson; only published lessons count towards completion.
           default: true
+      x-table: web.course_content
       x-access:
         domain: web
         read: read
@@ -124796,6 +125101,7 @@ components:
           x-references: sales.sales_order_line
           description: Order line that bought a paid course; NULL for free or invited enrolments. Id of a sales.sales_order_line
             row.
+      x-table: web.enrollment
       x-access:
         domain: web
         read: read
@@ -124918,6 +125224,7 @@ components:
           type: boolean
           description: An inactive forum is closed to reading and posting but kept.
           default: true
+      x-table: web.forum
       x-access:
         domain: web
         read: read
@@ -125062,6 +125369,7 @@ components:
           - string
           - 'null'
           description: Why a moderator closed the post or marked it offensive (web.forum_post_moderate); NULL otherwise.
+      x-table: web.forum_post
       x-access:
         domain: web
         read: read
@@ -125133,6 +125441,7 @@ components:
           - -1
           - 1
           description: 1 = up, -1 = down. Cast through web.forum_vote, which also moves the author's karma.
+      x-table: web.forum_vote
       x-access:
         domain: web
         read: read
@@ -125238,6 +125547,7 @@ components:
           description: '''in_progress'' = being measured; ''reached'' = target met; ''failed'' = period over without reaching
             it; ''cancelled'' = dropped.'
           default: in_progress
+      x-table: web.goal
       x-access:
         domain: web
         read: read
@@ -125330,6 +125640,7 @@ components:
           - 'null'
           format: int64
           description: Row of that table.
+      x-table: web.karma_log
       x-access:
         domain: web
         read: read
@@ -125418,6 +125729,8 @@ components:
           - 'null'
           description: Version.
           readOnly: true
+      x-table: web.live_page
+      x-view: true
     WebMenu:
       type: object
       description: Navigation menu entry of a site.
@@ -125495,6 +125808,7 @@ components:
           - string
           - 'null'
           description: HTML of a mega-menu panel shown under the entry instead of a plain list of children; NULL = plain menu.
+      x-table: web.menu
       x-access:
         domain: web
         read: read
@@ -125690,6 +126004,7 @@ components:
           description: 'Company of the page''s site (server set): the page is seen within that company only. Id of a core.company
             row.'
           readOnly: true
+      x-table: web.page
       x-access:
         domain: web
         read: read
@@ -125843,6 +126158,7 @@ components:
           - string
           - 'null'
           description: Editor's note on what this publish changed.
+      x-table: web.page_version
       x-access:
         domain: web
         read: read
@@ -125914,6 +126230,7 @@ components:
           - string
           - 'null'
           description: Address of the page the visitor came from (search engine, social network); NULL = typed in or unknown.
+      x-table: web.page_view
       x-access:
         domain: web
         read: read
@@ -125984,6 +126301,7 @@ components:
           type: boolean
           description: Whether the rule is applied; an inactive rule is kept for later.
           default: true
+      x-table: web.redirect
       x-access:
         domain: web
         read: read
@@ -126086,6 +126404,7 @@ components:
           type: integer
           description: Order among the categories of the same level (lowest first).
           default: 10
+      x-table: web.shop_category
       x-access:
         domain: web
         read: read
@@ -126136,6 +126455,7 @@ components:
           format: int64
           x-references: catalog.product
           description: Product listed; shoppers see it only while it is published and sellable. Id of a catalog.product row.
+      x-table: web.shop_category_product
       x-access:
         domain: web
         read: read
@@ -126229,6 +126549,8 @@ components:
           format: int64
           description: Rating count.
           readOnly: true
+      x-table: web.shop_product
+      x-view: true
     WebSite:
       type: object
       description: A public website of a company. theme = colours, fonts, header/footer; settings = e-commerce checkout options,
@@ -126328,6 +126650,7 @@ components:
           type: boolean
           description: 'An inactive site is not served: visits, carts and pages are refused for it.'
           default: true
+      x-table: web.site
       x-access:
         domain: web
         read: read
@@ -126522,6 +126845,7 @@ components:
           type: boolean
           description: An inactive survey takes no more responses; it is kept with its results.
           default: true
+      x-table: web.survey
       x-access:
         domain: web
         read: read
@@ -126573,6 +126897,8 @@ components:
         answer:
           description: Answer.
           readOnly: true
+      x-table: web.survey_answer
+      x-view: true
     WebSurveyInput:
       type: object
       description: Writable fields of web.survey.
@@ -126763,6 +127089,7 @@ components:
         show_if:
           description: 'Condition to show the question: {question_id, option_key} = only when that option was chosen in that
             earlier question; NULL = always shown.'
+      x-table: web.survey_question
       x-access:
         domain: web
         read: read
@@ -126939,6 +127266,7 @@ components:
           - 'null'
           format: int64
           description: Row of that table.
+      x-table: web.survey_response
       x-access:
         domain: web
         read: read
@@ -127025,6 +127353,8 @@ components:
           - 'null'
           description: Karma.
           readOnly: true
+      x-table: web.user_karma
+      x-view: true
     WebVisitor:
       type: object
       description: An anonymous or identified browser visiting a site (tracked with consent).
@@ -127120,6 +127450,7 @@ components:
           description: 'Company of the visitor''s site (server set): the visitor is seen within that company only. Id of a
             core.company row.'
           readOnly: true
+      x-table: web.visitor
       x-access:
         domain: web
         read: read
@@ -127248,6 +127579,7 @@ components:
           type: boolean
           description: Whether the customer asked to be told when the variant is available again.
           default: false
+      x-table: web.wishlist
       x-access:
         domain: web
         read: read

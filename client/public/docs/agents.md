@@ -21,6 +21,7 @@ The whole contract (`/openapi.json`) is over 3 MB; an agent rarely needs it. Sma
 | Every business action in one line each, by domain | `/openapi/actions.md` |
 | One domain's resources and actions, with every field, enum and reference | `/openapi/domains/<domain>.json` (or `.yaml`): `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web`, `marketing` |
 | What is implemented, measured from the schema | `/capabilities.json` |
+| A domain's tables, fields and actions as a readable page, each field with its meaning | `/docs/schema/<domain>` (index at `/docs/schema`) |
 | The docs, as Markdown | `/llms.txt` (index) and `/llms-full.txt` (everything), or one page at `/app/docs/<slug>.md` |
 | Which rows you may see, per table | `GET /core/rls_rules` (the predicates), `GET /core/role_grants` |
 | The custom fields a row's `extra` accepts | `GET /core/custom_fields` |
