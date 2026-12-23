@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 23 December 2026 — confirmed payee accounts
+
+- **Security fix: a second person confirms a vendor's bank account.** A credit transfer now pays only an account confirmed with `core.party_bank_account_trust`, by someone other than whoever entered or changed it, and never by an agent. Changing the account number, bank or party clears the confirmation, and bank accounts are now audited. `trusted` can no longer be written through the API (`PATCH /core/party_bank_accounts/{id}`); this break ships without a deprecation, as a security fix. After upgrading, review the accounts already marked trusted. See [SEPA payment files](/docs/accounting-collections#sepa-payment-files).
+
 ## 22 December 2026 — agents, history and stock journals
 
 - **Agents and their principals.** An administrator names the member of staff who answers for an agent. Every change then records the agent, its principal at the time and the API key used. Posted journal entries say who posted them and, for an agent, its principal. See [AI agents are users](/docs/security#ai-agents-are-users).

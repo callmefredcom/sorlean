@@ -16,6 +16,7 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 - `core_notification_mute` — Stop (or, with p_muted false, resume) notifications of one event topic or pattern for yourself only
 - `core_notifications_since` *(read)* — Read-only
 - `core_ops_status` *(read)* — What an operator needs to know, for the companies of the request
+- `core_party_bank_account_trust` — Confirm a bank account after checking it with its owner
 - `core_party_vat_lookup` *(read)* — The VAT number of a party split for a VIES query ({party_id, vat, country_code, number}), after checking…
 - `core_party_vat_verify` — Record the outcome of a VIES check of a party's VAT number
 - `core_record_restore` — Take a row out of the trash

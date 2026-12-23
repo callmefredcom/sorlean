@@ -1074,10 +1074,11 @@ begin
   v_company := (select name from core.company where id = p_company);
   -- the company's account on the bank journal (the collections module may have set it already); BE16999000010174 for company 1, as in the sample files
   if j.bank_account_id is null then
-    insert into core.party_bank_account (party_id, account_number, holder_name, currency_id, company_id, trusted)
-    values ((select party_id from core.company where id = p_company), demo.bank_be_iban(100 + p_company), v_company, v_ccy, p_company, true)
+    insert into core.party_bank_account (party_id, account_number, holder_name, currency_id, company_id)
+    values ((select party_id from core.company where id = p_company), demo.bank_be_iban(100 + p_company), v_company, v_ccy, p_company)
     on conflict (account_number, party_id) do update set active = true
     returning id into v_acc;
+    perform core.party_bank_account_trust(v_acc);
     update accounting.journal set bank_account_id = v_acc where id = v_bnk;
   end if;
   v_iban := (select account_number from core.party_bank_account ba join accounting.journal jj on jj.bank_account_id = ba.id where jj.id = v_bnk);

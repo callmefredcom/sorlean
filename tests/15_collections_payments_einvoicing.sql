@@ -111,6 +111,29 @@ insert into accounting.payment (id, direction, counterparty_kind, party_id, amou
 select pg_temp.fails($$select accounting.payment_batch_generate(1, 3, '{902}')$$, 'iban_invalid', 'sepa: a payee with an invalid IBAN is refused');
 select pg_temp.fails($$select accounting.payment_batch_generate(1, 3, '{903}')$$, 'sepa_currency', 'sepa: only EUR payments');
 select pg_temp.fails($$select accounting.payment_batch_generate(1, 2, '{900}')$$, 'journal_type', 'sepa: the journal must be a bank journal');
+
+-- payee accounts: a credit transfer pays only an account a second person confirmed
+insert into core.party (name, kind, company_id) values ('Pay Clerk', 'person', 1), ('Pay Accountant', 'person', 1), ('Pay Agent', 'person', 1);
+insert into core.app_user (login, party_id, kind, company_id)
+select lower(replace(name, ' ', '.')), id, case name when 'Pay Agent' then 'agent' else 'internal' end, 1 from core.party where name like 'Pay %' and kind = 'person';
+insert into core.user_role (user_id, role_id) select u.id, r.id from core.app_user u join core.role r on r.code in ('employee', 'accountant') where u.login like 'pay.%';
+insert into core.user_company (user_id, company_id) select id, 1 from core.app_user where login like 'pay.%' on conflict do nothing;
+select id as clerk from core.app_user where login = 'pay.clerk' \gset
+select id as acct from core.app_user where login = 'pay.accountant' \gset
+select id as agent from core.app_user where login = 'pay.agent' \gset
+select id as nl_acc from core.party_bank_account where party_id = 902 \gset
+select pg_temp.fails($$select accounting.payment_batch_generate(1, 3, '{900}')$$, 'bank_account_untrusted', 'sepa: an unconfirmed payee account is refused');
+select pg_temp.fails(format('update core.party_bank_account set trusted = true where id = %s', :nl_acc), 'action_only', 'sepa: trusted cannot be set directly');
+select set_config('app.user_id', :'clerk', false) \g /dev/null
+update core.party_bank_account set account_number = 'BE68539007547034' where id = :nl_acc;
+update core.party_bank_account set account_number = 'NL40LERP0000000101' where id = :nl_acc;
+select pg_temp.fails(format('select core.party_bank_account_trust(%s)', :nl_acc), 'trust_own_change', 'sepa: whoever changed the IBAN cannot confirm it');
+select set_config('app.user_id', :'agent', false) \g /dev/null
+select pg_temp.fails(format('select core.party_bank_account_trust(%s)', :nl_acc), 'trust_agent', 'sepa: an agent cannot confirm an account');
+select set_config('app.user_id', :'acct', false) \g /dev/null
+select core.party_bank_account_trust(:nl_acc) \g /dev/null
+select pg_temp.eq((select trusted from core.party_bank_account where id = :nl_acc), true, 'sepa: a second person confirms the account');
+select set_config('app.user_id', '1', false) \g /dev/null
 do $$
 declare b bigint; b2 bigint; x jsonb; doc xml; ns text[] := array[array['p', 'urn:iso:std:iso:20022:tech:xsd:pain.001.001.09']]; bt accounting.payment_batch;
 begin
@@ -133,6 +156,10 @@ begin
   perform pg_temp.eq(accounting.payment_batch_done(b), 2, 'sepa: done posts the draft payments');
   perform pg_temp.eq((select count(*) from accounting.payment where id in (900, 901) and state = 'posted'), 2::bigint, 'sepa: payments posted');
 end $$;
+update core.party_bank_account set holder_name = 'Good Supplier B.V.' where id = :nl_acc;
+select pg_temp.eq((select trusted from core.party_bank_account where id = :nl_acc), true, 'sepa: renaming the holder keeps the confirmation');
+update core.party_bank_account set account_number = 'BE68539007547034' where id = :nl_acc;
+select pg_temp.eq((select trusted from core.party_bank_account where id = :nl_acc), false, 'sepa: a changed IBAN must be confirmed again');
 
 -- SEPA direct debit (pain.008.001.08) under a mandate
 update core.company set settings = settings || '{"sepa_creditor_id": "DE98ZZZ09999999999"}' where id = 1;

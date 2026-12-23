@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API — accounting
-  version: 0.1.0
+  version: 0.2.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -6177,8 +6177,8 @@ paths:
       summary: Group EUR payments not yet batched into a SEPA batch on a bank journal
       description: 'Group EUR payments not yet batched into a SEPA batch on a bank journal: outbound vendor payments make
         a credit transfer batch, inbound customer payments a direct debit batch (each customer needs an active mandate). Every
-        counterparty IBAN is checked (mod 97) and BICs by format; amounts and accounts are frozen on the batch lines. Returns
-        the batch id.
+        counterparty IBAN is checked (mod 97) and BICs by format; amounts and accounts are frozen on the batch lines. A credit
+        transfer only pays a confirmed account (core.party_bank_account_trust). Returns the batch id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat

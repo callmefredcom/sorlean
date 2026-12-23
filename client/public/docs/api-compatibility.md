@@ -23,6 +23,8 @@ A breaking change only comes after a deprecation:
 2. It stays for at least six months, and is listed in [What's new](/docs/whats-new) when it is deprecated.
 3. It is removed in a release that raises the contract's major version (`info.version`), never in a minor one.
 
+The one exception is a security fix. When a field lets a caller get around a control, keeping it for six months would keep the hole open for six months. So the fix makes it read-only at once. It is listed in [What's new](/docs/whats-new) as a security fix, the contract's version goes up, and `tools/contract_check.py` lists it in `SECURITY_FIXES` with its reason, so it is reported as `SECURITY` rather than failing the check.
+
 `tools/contract_check.py` compares two versions of the contract and lists what would break an existing client: an operation removed or renamed, a parameter removed or now required, a request field removed or now required, an accepted value refused, a response field removed, no longer always present or of a new type. It exits 1 when something breaks:
 
 ```bash

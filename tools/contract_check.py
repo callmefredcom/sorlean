@@ -16,6 +16,9 @@ Breaking, for a client written against the old contract:
   * a resource schema losing a field.
 Reported but not breaking: additions (operations, optional parameters, response fields), and new enum values in
 responses, which a client that switches over every value should handle.
+
+A security fix may break the contract without a deprecation (see /docs/api-compatibility): each such break is listed
+in SECURITY_FIXES with its reason, and reported as SECURITY instead of failing.
 """
 import argparse, os, subprocess, sys
 import yaml
@@ -24,6 +27,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = os.path.join("openapi", "sorlean.yaml")
 METHODS = ("get", "post", "put", "patch", "delete")
 Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+# breaks shipped as security fixes, announced in /docs/whats-new: the message as reported -> why it could not wait
+SECURITY_FIXES = {
+    "PATCH /core/party_bank_accounts/{id} body.trusted: removed":
+        "only core.party_bank_account_trust confirms a payee account, by someone other than who entered it (migration 0015)",
+}
 
 
 def load(text):
@@ -179,10 +187,14 @@ def main():
             sys.exit(f"cannot read {SPEC} at {a.base}: {r.stderr.strip()}")
         old = load(r.stdout)
     d = Diff(old, load(open(a.new, encoding="utf-8"))).run()
+    security = [x for x in d.breaking if x in SECURITY_FIXES]
+    d.breaking = [x for x in d.breaking if x not in SECURITY_FIXES]
     print(f"contract {old.get('info', {}).get('version')} -> {d.new.get('info', {}).get('version')}: "
-          f"{len(d.breaking)} breaking, {len(d.notable)} to note, {len(d.added)} additions")
+          f"{len(d.breaking)} breaking, {len(security)} security fixes, {len(d.notable)} to note, {len(d.added)} additions")
     for x in d.breaking:
         print("  BREAKING  " + x)
+    for x in security:
+        print("  SECURITY  " + x + ": " + SECURITY_FIXES[x])
     for x in d.notable:
         print("  note      " + x)
     for x in d.added if a.verbose else []:

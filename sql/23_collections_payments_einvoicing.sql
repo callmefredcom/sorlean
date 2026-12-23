@@ -600,6 +600,34 @@ begin
 end $$;
 comment on function accounting.sepa_mandate_revoke(bigint, text) is '@action Revoke a direct debit mandate (the customer withdrew it): no further collection can use it. [when state in (active)]';
 
+-- Payee accounts: a credit transfer pays only an account a second person confirmed, so whoever enters or changes an IBAN
+-- (a person, an import or an agent) cannot also send money to it.
+create function core.party_bank_account_trust(p_account_id bigint) returns void language plpgsql set app.action = 'on' as $$
+begin
+  perform core.require_row('core.party_bank_account', p_account_id, 'write');
+  if core.uid() is not null then
+    if (select kind from core.app_user where id = core.uid()) = 'agent' then
+      perform core.fail('trust_agent', 'an agent cannot confirm a bank account', 'A member of staff confirms it.');
+    end if;
+    if exists (select 1 from core.party_bank_account where id = p_account_id and created_by = core.uid())
+       or exists (select 1 from core.audit_log where entity = 'core.party_bank_account' and entity_id = p_account_id and user_id = core.uid()
+                    and (operation = 'insert' or changes ?| array['account_number', 'bank_id', 'party_id'])) then
+      perform core.fail('trust_own_change', 'you entered or changed this bank account, so someone else confirms it', 'Ask a colleague to check the account with the party and confirm it.');
+    end if;
+  end if;
+  update core.party_bank_account set trusted = true where id = p_account_id and not trusted;
+end $$;
+comment on function core.party_bank_account_trust(bigint) is '@action Confirm a bank account after checking it with its owner: credit transfers can then pay it. Refused to whoever created it or changed its account number, bank or party, and to agents. [when trusted in (false)]';
+
+create function core.party_bank_account_untrust() returns trigger language plpgsql as $$
+begin
+  new.trusted := false;
+  return new;
+end $$;
+create trigger party_bank_account_untrust before update of account_number, bank_id, party_id on core.party_bank_account
+  for each row when (old.account_number is distinct from new.account_number or old.bank_id is distinct from new.bank_id or old.party_id is distinct from new.party_id)
+  execute function core.party_bank_account_untrust();
+
 create table accounting.payment_batch (
   like core._base including all,
   company_id   bigint not null default core.company_id() references core.company,
@@ -690,8 +718,8 @@ begin
   for p in select * from accounting.payment where id = any(p_payment_ids) order by id loop
     v_mandate := null;
     if v_kind = 'credit_transfer' then
-      -- the vendor's account: the one on the payment, else its most trusted active account
-      select ba.id, ba.account_number, b.bic, coalesce(ba.holder_name, pa.name) as holder into v_acc
+      -- the vendor's account: the one on the payment, else its confirmed active account; an unconfirmed account is refused
+      select ba.id, ba.account_number, b.bic, coalesce(ba.holder_name, pa.name) as holder, ba.trusted into v_acc
         from core.party_bank_account ba join core.party pa on pa.id = core.account_holder(p.party_id) left join core.bank b on b.id = ba.bank_id
        where (ba.id = p.party_bank_account_id or (p.party_bank_account_id is null and core.account_holder(ba.party_id) = pa.id and ba.active))
        order by (ba.id = p.party_bank_account_id) desc, ba.trusted desc, ba.id desc limit 1;
@@ -714,6 +742,10 @@ begin
     if v_acc.bic is not null and not accounting.bic_check(v_acc.bic) then
       perform core.fail('bic_invalid', format('%s is not a valid BIC', v_acc.bic), 'Correct the BIC of the bank (core.bank.bic).', 'payment_ids');
     end if;
+    if v_kind = 'credit_transfer' and not v_acc.trusted then
+      perform core.fail('bank_account_untrusted', format('the account %s of %s has not been confirmed', v_acc.account_number, (select name from core.party where id = p.party_id)),
+                        'A second person checks it with the supplier and confirms it (core.party_bank_account_trust).', 'payment_ids');
+    end if;
     insert into accounting.payment_batch_line (batch_id, payment_id, end_to_end_id, amount, party_id, party_name, iban, bic, mandate_id, sequence_type, remittance)
     values (v_batch, p.id, accounting.sepa_id(coalesce(p.name, 'PAY-' || p.id)), p.amount, core.account_holder(p.party_id),
             accounting.sepa_text(v_acc.holder, 70), accounting.iban_normalize(v_acc.account_number), upper(nullif(trim(v_acc.bic), '')),
@@ -725,7 +757,7 @@ begin
   perform core.emit('accounting.payment_batch.created', 'accounting.payment_batch', v_batch, jsonb_build_object('name', v_name, 'kind', v_kind, 'count', cardinality(p_payment_ids)), p_company_id);
   return v_batch;
 end $$;
-comment on function accounting.payment_batch_generate(bigint, bigint, bigint[]) is '@action Group EUR payments not yet batched into a SEPA batch on a bank journal: outbound vendor payments make a credit transfer batch, inbound customer payments a direct debit batch (each customer needs an active mandate). Every counterparty IBAN is checked (mod 97) and BICs by format; amounts and accounts are frozen on the batch lines. Returns the batch id.';
+comment on function accounting.payment_batch_generate(bigint, bigint, bigint[]) is '@action Group EUR payments not yet batched into a SEPA batch on a bank journal: outbound vendor payments make a credit transfer batch, inbound customer payments a direct debit batch (each customer needs an active mandate). Every counterparty IBAN is checked (mod 97) and BICs by format; amounts and accounts are frozen on the batch lines. A credit transfer only pays a confirmed account (core.party_bank_account_trust). Returns the batch id.';
 
 create function accounting.payment_batch_xml(p_batch_id bigint) returns text language plpgsql stable as $$
 -- Mandatory elements per the EPC implementation guidelines (EPC132-08 for pain.001.001.09, EPC130-08 / EPC131-08 for
@@ -1364,23 +1396,26 @@ begin
 
   -- 2. bank accounts: the company's on the bank journal, and the main suppliers'
   if (select bank_account_id from accounting.journal where id = v_bnk) is null then
-    insert into core.party_bank_account (party_id, bank_id, account_number, holder_name, currency_id, company_id, trusted)
-    values ((select party_id from core.company where id = p_company), v_bank, 'BE16999000010174', (select name from core.company where id = p_company), v_eur, p_company, true)
+    insert into core.party_bank_account (party_id, bank_id, account_number, holder_name, currency_id, company_id)
+    values ((select party_id from core.company where id = p_company), v_bank, 'BE16999000010174', (select name from core.company where id = p_company), v_eur, p_company)
     returning id into v_acc;
+    perform core.party_bank_account_trust(v_acc);
     update accounting.journal set bank_account_id = v_acc where id = v_bnk;
   end if;
   for r in select s.party_id from demo.suppliers(p_company) s order by s.idx limit 5 loop
     i := i + 1;
-    insert into core.party_bank_account (party_id, bank_id, account_number, holder_name, currency_id, trusted)
-    values (r.party_id, v_bank, c_ibans[i], (select name from core.party where id = r.party_id), v_eur, true)
+    insert into core.party_bank_account (party_id, bank_id, account_number, holder_name, currency_id)
+    values (r.party_id, v_bank, c_ibans[i], (select name from core.party where id = r.party_id), v_eur)
     on conflict (account_number, party_id) do nothing;
+    -- in the demo, the accounts are taken as checked with the suppliers
+    perform core.party_bank_account_trust(id) from core.party_bank_account where party_id = r.party_id and account_number = c_ibans[i];
   end loop;
 
   -- 3. a credit transfer batch paying two open EUR vendor bills, exported as pain.001
   if v_ccy = v_eur then
     for r in select m.id from accounting.journal_entry m
               where m.company_id = p_company and m.type = 'vendor_bill' and m.state = 'posted' and m.payment_status = 'not_paid' and m.currency_id = v_eur
-                and exists (select 1 from core.party_bank_account ba where ba.party_id = core.account_holder(m.party_id) and ba.active)
+                and exists (select 1 from core.party_bank_account ba where ba.party_id = core.account_holder(m.party_id) and ba.active and ba.trusted)
               order by m.due_on nulls last, m.id limit 2 loop
       v_pay := accounting.register_payment(array[r.id], v_bnk, null, current_date, null,
                  (select id from accounting.payment_method where journal_id = v_bnk and code = 'sepa_ct' and direction = 'outbound' limit 1));
@@ -1395,9 +1430,10 @@ begin
   -- 4. a direct debit mandate signed by the key account
   select c.party_id into v_cust from demo.customers(p_company) c order by c.idx limit 1;
   if v_cust is not null then
-    insert into core.party_bank_account (party_id, bank_id, account_number, holder_name, currency_id, trusted)
-    values (v_cust, v_bank, 'BE78999000040486', (select name from core.party where id = v_cust), v_eur, true)
+    insert into core.party_bank_account (party_id, bank_id, account_number, holder_name, currency_id)
+    values (v_cust, v_bank, 'BE78999000040486', (select name from core.party where id = v_cust), v_eur)
     on conflict (account_number, party_id) do nothing;
+    perform core.party_bank_account_trust(id) from core.party_bank_account where party_id = v_cust and account_number = 'BE78999000040486';
     if accounting.setting_text(p_company, 'sepa_creditor_id') is null then
       update core.company set settings = settings || '{"sepa_creditor_id": "BE63ZZZ0999999901"}' where id = p_company;
     end if;

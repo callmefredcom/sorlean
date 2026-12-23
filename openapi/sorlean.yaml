@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SORlean API
-  version: 0.1.0
+  version: 0.2.0
   description: "REST API over the SORlean PostgreSQL schema, generated from the database catalog.\n\n## How to use it (read\
     \ this first)\n\n1. **Everything is a resource or an action.** Resources (`/{domain}/{resources}`) are plain rows: list,\
     \ get, create,\n   update, delete. Actions (`POST /{domain}/actions/{name}`) are the business operations — confirm an\
@@ -6653,8 +6653,8 @@ paths:
       summary: Group EUR payments not yet batched into a SEPA batch on a bank journal
       description: 'Group EUR payments not yet batched into a SEPA batch on a bank journal: outbound vendor payments make
         a credit transfer batch, inbound customer payments a direct debit batch (each customer needs an active mandate). Every
-        counterparty IBAN is checked (mod 97) and BICs by format; amounts and accounts are frozen on the batch lines. Returns
-        the batch id.
+        counterparty IBAN is checked (mod 97) and BICs by format; amounts and accounts are frozen on the batch lines. A credit
+        transfer only pays a confirmed account (core.party_bank_account_trust). Returns the batch id.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -31124,6 +31124,64 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /core/actions/party_bank_account_trust:
+    post:
+      operationId: core_party_bank_account_trust
+      tags:
+      - core
+      summary: Confirm a bank account after checking it with its owner
+      description: 'Confirm a bank account after checking it with its owner: credit transfers can then pay it. Refused to
+        whoever created it or changed its account number, bank or party, and to agents.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.party_bank_account_trust
+      x-when:
+        trusted:
+        - 'false'
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account_id:
+                  type: integer
+                  format: int64
+                  description: Id of the account.
+                  x-references: core.party_bank_account
+              required:
+              - account_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /core/actions/party_vat_lookup:
     post:
       operationId: core_party_vat_lookup
@@ -37043,8 +37101,12 @@ paths:
       tags:
       - core
       summary: Create a party bank account
-      description: Creates a core.party_bank_account row. Omitted fields take their defaults; read-only fields are computed
+      description: 'Creates a core.party_bank_account row. Omitted fields take their defaults; read-only fields are computed
         by the server.
+
+
+        `trusted` cannot be set here: Confirmed by a second person (core.party_bank_account_trust): a credit transfer only
+        pays a confirmed account. Changing the account number, bank or party clears it.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
@@ -97450,8 +97512,10 @@ components:
           description: Id of a core.company row.
         trusted:
           type: boolean
-          description: Trusted.
-          default: false
+          description: 'Confirmed by a second person (core.party_bank_account_trust): a credit transfer only pays a confirmed
+            account. Changing the account number, bank or party clears it.'
+          readOnly: true
+          x-changed-by: action
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'
@@ -97496,10 +97560,6 @@ components:
           format: int64
           x-references: core.company
           description: Id of a core.company row.
-        trusted:
-          type: boolean
-          description: Trusted.
-          default: false
         active:
           type: boolean
           description: 'False = archived: hidden from default lists but kept for history.'

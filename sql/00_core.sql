@@ -1298,7 +1298,8 @@ create table core.party_bank_account (
   active      boolean not null default true,
   unique (account_number, party_id)
 );
-comment on table core.party_bank_account is 'Bank account (IBAN or local number) of a party or of the company itself.';
+comment on table core.party_bank_account is 'Bank account (IBAN or local number) of a party or of the company itself. | flags: audited';
+comment on column core.party_bank_account.trusted is '[action-only] Confirmed by a second person (core.party_bank_account_trust): a credit transfer only pays a confirmed account. Changing the account number, bank or party clears it.';
 
 create table core.report_template (
   like core._base including all,

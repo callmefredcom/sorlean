@@ -66,6 +66,8 @@ SORlean writes the XML files that banks accept for SEPA payments. A credit trans
 
 First, give the bank journal its account: set `bank_account_id` on the journal to a company `core.party_bank_account` with a valid IBAN. Vendors need an active bank account. IBANs are checked with mod 97 and the SEPA country lengths. BICs, taken from `core.bank`, are checked by format and are optional. You can check either yourself with the read-only actions `accounting.iban_check` and `accounting.bic_check`.
 
+A credit transfer only pays a vendor account that a second person has confirmed. Whoever enters or changes an IBAN, whether a person, an import or an agent, cannot confirm it. A colleague checks it with the vendor and calls `core.party_bank_account_trust`, which agents cannot call. Changing the account number, the bank or the party clears the confirmation, and a batch that would pay an unconfirmed account is refused with `bank_account_untrusted`.
+
 Then group EUR payments that are not in a batch yet into a batch. Outbound payments make a credit transfer batch. Inbound customer payments make a direct debit batch.
 
 ```http
