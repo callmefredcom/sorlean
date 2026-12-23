@@ -996,7 +996,7 @@ def _cost(rows):
                  f'<tr><th>{L("l_year_one", "The first year")}</th><td>{M(alt_y1)}</td><td>{M(by_year[0])}</td></tr>')
     example = (f'<figure class="hub-figure"><figcaption>{L("caption", f"A worked example over {years} years")}</figcaption><div style="overflow-x:auto"><table>'
                f'<thead><tr><th></th><th>{L("h_alt", "Per-seat software")}</th><th>{L("h_sor", "SORlean")}</th></tr></thead><tbody>{rows_html}</tbody></table></div>'
-               + (f'<p class="hub-bar-note">{_inline(vals["note"])}</p>' if vals.get("note") else "") + "</figure>")
+               + (f'<p class="hub-figure-note">{_inline(vals["note"])}</p>' if vals.get("note") else "") + "</figure>")
     return example + form
 
 

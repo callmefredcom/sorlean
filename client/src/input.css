@@ -104,7 +104,8 @@
   .hub-bar-track { @apply flex-1 h-5 rounded bg-subtle overflow-hidden; }
   .hub-bar-fill { @apply block h-5 rounded bg-accent; }
   .hub-bar-value { @apply w-24 shrink-0 text-right tabular-nums text-ink; }
-  .hub-bar-note { @apply text-xs text-ink-3 leading-5 mt-1 mb-2 pl-0 sm:pl-[11.75rem]; }
+  .hub-figure .hub-bar-note { @apply text-xs text-ink-3 leading-5 mt-1 mb-2 pl-0 sm:pl-[11.75rem]; }   /* under the bars, beside their labels */
+  .hub-figure .hub-figure-note { @apply text-xs text-ink-3 leading-5 mt-3 mb-0; }   /* under a table, flush with it */
   .hub-matrix th { @apply text-left; }
   .hub-matrix th:first-child { @apply font-medium text-ink; }
   .hub-matrix td { @apply text-left; }
