@@ -1087,7 +1087,7 @@ def _library(collect):
             f'<div class="relative">{_svg("search", "w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none")}'
             f'<input id="library-q" type="search" class="input w-full !pl-10 !h-12 !text-base" placeholder="{esc(words.get("library_placeholder", "Search: approval, returns, Shopify, VAT, Ireland…"))}" autocomplete="off" spellcheck="false"></div>'
             f'<div class="mt-3 flex flex-wrap gap-2">{chips}</div>'
-            f'<p class="mt-2 text-xs text-ink-3 !my-0 !text-xs">{esc(words.get("library_showing", "Showing")) } <span data-count>{len(prompts)}</span> {esc(words.get("library_of", "of"))} {len(prompts)} {esc(words.get("library_count", "prompts"))}</p></div>'
+            f'<p class="text-xs text-ink-3 !mt-4 !mb-0 !text-xs">{esc(words.get("library_showing", "Showing")) } <span data-count>{len(prompts)}</span> {esc(words.get("library_of", "of"))} {len(prompts)} {esc(words.get("library_count", "prompts"))}</p></div>'
             f'<div class="grid gap-4 sm:grid-cols-2 mt-4">{"".join(cards)}</div>'
             f'<p class="text-ink-3 mt-6" data-empty hidden>{esc(words.get("library_empty", "No prompt matches. Try another word, or write your own with the guide below."))}</p></div>')
 
