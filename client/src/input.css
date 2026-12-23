@@ -105,8 +105,9 @@
   .hub-bar-fill { @apply block h-5 rounded bg-accent; }
   .hub-bar-value { @apply w-24 shrink-0 text-right tabular-nums text-ink; }
   .hub-bar-note { @apply text-xs text-ink-3 leading-5 mt-1 mb-2 pl-0 sm:pl-[11.75rem]; }
-  .hub-matrix th:first-child { @apply text-left font-medium text-ink; }
-  .hub-matrix td { @apply text-center; }
+  .hub-matrix th { @apply text-left; }
+  .hub-matrix th:first-child { @apply font-medium text-ink; }
+  .hub-matrix td { @apply text-left; }
   .hub-yes { @apply text-emerald-600 dark:text-emerald-400 font-semibold; }
   .hub-partial { @apply text-amber-600 dark:text-amber-400; }
   .hub-no { @apply text-ink-3; }
