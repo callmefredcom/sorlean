@@ -2,6 +2,9 @@
 
 Every company of 20 to 50 people has rules that no package ships: a delivery window the warehouse promises, a second signature above a certain amount, a returns process, a sales channel the owner wants to see on every report. This guide explains how such rules are added to SORlean, through a prompt that a coding agent turns into tables, columns, rules and tests, and compares that with the way customisation was done before coding agents. By the end you will have six prompts you can copy, and a clear idea of what you give an implementer and what you get back.
 
+> [!TIP]
+> Looking for a ready-made prompt? The [prompt library](/prompts) holds 48 of them, from a delivery window to a country pack, with a search box and a copy button on every card. This guide explains the approach behind them.
+
 ## What an extension prompt is
 
 An extension prompt is a page of plain language that describes a business requirement and ends with instructions a coding agent can carry out on your SORlean repository. The agent reads the repository's own rules first, then adds what the requirement needs: a table that follows SORlean's conventions, a column with its check, an action that refuses what must be refused, a migration that brings an existing database to the same state, and tests that prove the rule, including the refusals and a check with a user who lacks the permission. Then the API contract and the documentation regenerate from the schema, and the screens follow.
@@ -122,6 +125,8 @@ Deliver it as data, not code, in the form the existing packs use, with a migrati
 What you give is the requirement in business terms: what must happen, what must be refused, who may do what, and from when. The prompts above show the level of detail that works: a paragraph, not a specification document, with the edge cases you already know about. What you get back is a plan to approve, then a change you can read, a migration that applies it to your database, tests that prove it, the contract and the documentation regenerated, and the screens showing the new field or state. On ADSYME's terms this is what the [monthly plan](/cost) is for: iterations, one at a time, each scoped before it is written.
 
 What stays with people: deciding the rule, approving the plan, and the review before the change runs on real data. An agent proposes; the person who owns the process approves; the database enforces.
+
+When you are ready, [open the library](/prompts), search for the request closest to yours, and copy the prompt.
 
 ## What this does not cover
 

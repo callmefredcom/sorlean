@@ -146,7 +146,7 @@ class Seo:
         """One of the PUBLIC pages (landing.html, prompt-builder.html...) with its head completed (bytes), or None."""
         if name not in PUBLIC:
             return None
-        return self._cached(("page", name), [name, "docs/manifest.json", "hub/manifest.json", "hub/agents.json"], lambda: self._page(name))
+        return self._cached(("page", name), [name, "docs/manifest.json", "hub/manifest.json", "hub/agents.json", "hub/prompts.json"], lambda: self._page(name))
 
     def _page(self, name):
         try:
@@ -158,7 +158,6 @@ class Seo:
         title = _meta(doc, "title") or SITE
         desc = _meta(doc, "description") or ""
         if name == "landing.html":
-            doc = doc.replace("<!-- extensions-menu -->", self.extensions_menu(), 1)
             doc = self.deploy_chrome(self.hub_chrome(doc, "en"), "en")
             graph = self.site_graph(desc)
         else:
@@ -547,7 +546,7 @@ class Seo:
             return self._cached(("hub", lang, fam["code"], slug or ""), ["hub.html", "hub/manifest.json", "hub/agents.json", "hub/prompts.json", "hub/" + page["path"]], lambda: self._hub(page))
         if not any(p["section"] == fam["code"] and p["lang"] == lang for p in self.hub_manifest().get("pages", [])):
             return None
-        return self._cached(("hub-index", lang, fam["code"]), ["hub.html", "hub/manifest.json", "hub/agents.json"], lambda: self._hub_index(lang, fam))
+        return self._cached(("hub-index", lang, fam["code"]), ["hub.html", "hub/manifest.json", "hub/agents.json", "hub/prompts.json"], lambda: self._hub_index(lang, fam))
 
     def hub_missing(self):
         def build():
@@ -565,7 +564,8 @@ class Seo:
 
     def hub_chrome(self, doc, lang):
         """The For companies menu and the footer links, written into a shell (the landing page or hub.html)."""
-        return doc.replace("<!-- companies-menu -->", self.companies_menu(lang), 1).replace("<!-- hub-footer -->", self.hub_footer_links(lang), 1)
+        return (doc.replace("<!-- companies-menu -->", self.companies_menu(lang), 1).replace("<!-- hub-footer -->", self.hub_footer_links(lang), 1)
+                .replace("<!-- extensions-menu -->", self.extensions_menu(), 1))
 
     def companies_menu(self, lang="en"):
         """The For companies menu: the single pages as one "Start here" column, then one column of short titles per family of pages."""
@@ -738,19 +738,25 @@ class Seo:
     def extensions(self):
         return [p for p in self.manifest().get("pages", []) if p.get("section") == EXT_SECTION and p.get("slug") != "extensions"]
 
+    POPULAR_PROMPTS = ("delivery-window", "second-approval", "customer-returns", "credit-hold", "weekly-kpi-digest", "shop-order-import")
+
     def extensions_menu(self):
-        """The landing page's Extensions menu: one column per group, each extension with its summary."""
-        groups = {}
-        for p in self.extensions():
-            groups.setdefault(p.get("group") or "More", []).append(p)
-        cols = []
-        for name, pages in groups.items():
-            items = "".join(
-                f'<li><a href="{self.docs_path(p["slug"])}" class="block rounded-md px-2 py-1.5 hover:bg-subtle focus-visible:bg-subtle">'
-                f'<span class="block text-sm font-medium text-ink">{esc(p["title"])}</span>'
-                f'<span class="block text-xs text-ink-3 leading-5 line-clamp-2">{esc(p.get("summary", ""))}</span></a></li>' for p in pages)
-            cols.append(f'<div><p class="px-2 mb-1 text-2xs uppercase tracking-wide font-semibold text-ink-3">{esc(name)}</p><ul class="space-y-0.5">{items}</ul></div>')
-        return "".join(cols)
+        """The Extensions menu, built from the prompt library: the areas with their counts, a few popular prompts, and the compliance
+        add-ons, every link into /prompts (the docs page stays as "how they are built", in the shell's footer line)."""
+        lib = self.prompts(); prompts = lib.get("prompts", [])
+        if not prompts:
+            return ""
+        link = 'class="block rounded-md px-2 py-1 text-sm text-ink-2 hover:text-ink hover:bg-subtle focus-visible:bg-subtle"'
+        def column(icon, label, items):
+            return (f'<div><p class="flex items-center gap-1.5 px-2 mb-1 text-2xs uppercase tracking-wide font-semibold text-ink-3">{_svg(icon)}{esc(label)}</p>'
+                    f'<ul class="space-y-0.5">{items}</ul></div>')
+        areas = "".join(f'<li><a href="/prompts?category={_q(c)}" {link}>{esc(c)} <span class="text-ink-3">{sum(1 for p in prompts if p["category"] == c)}</span></a></li>'
+                        for c in lib.get("categories", []) if c != "Compliance" and any(p["category"] == c for p in prompts))
+        by_slug = {p["slug"]: p for p in prompts}
+        popular = [by_slug[x] for x in self.POPULAR_PROMPTS if x in by_slug] or [p for p in prompts if p["category"] != "Compliance"][:6]
+        pop = "".join(f'<li><a href="/prompts#prompt-{esc(p["slug"])}" {link}>{esc(p["title"])}</a></li>' for p in popular)
+        comp = "".join(f'<li><a href="/prompts#prompt-{esc(p["slug"])}" {link}>{esc(p["title"])}</a></li>' for p in prompts if p["category"] == "Compliance")
+        return column("columns", "By area", areas) + column("sparkles", "Popular prompts", pop) + column("file", "Compliance add-ons", comp)
 
     # ------------------------------------------------------------------ crawl files
     def robots(self):

@@ -18,6 +18,7 @@ if (lib) {
     if (empty) empty.hidden = shown > 0;
     const url = new URL(location.href);
     if (box.value.trim()) url.searchParams.set("q", box.value.trim()); else url.searchParams.delete("q");
+    if (category) url.searchParams.set("category", category); else url.searchParams.delete("category");
     history.replaceState(null, "", url);
   };
   box.addEventListener("input", apply);
@@ -28,9 +29,20 @@ if (lib) {
       apply();
     });
   }
-  const initial = new URL(location.href).searchParams.get("q");
-  if (initial) box.value = initial;
+  const url0 = new URL(location.href);
+  if (url0.searchParams.get("q")) box.value = url0.searchParams.get("q");
+  const cat0 = url0.searchParams.get("category");
+  if (cat0 && chips.some((c) => c.dataset.filter === cat0)) {   // the Extensions menu links an area
+    category = cat0;
+    for (const c of chips) { const on = c.dataset.filter === category; c.setAttribute("aria-pressed", on ? "true" : "false"); c.classList.toggle("btn-primary", on); }
+  }
   apply();
+  const target = location.hash && document.getElementById(location.hash.slice(1));   // the menu links one prompt: open it
+  if (target && target.matches("[data-card]")) {
+    const d = target.querySelector("details"); if (d) d.open = true;
+    target.classList.add("ring-2", "ring-accent");
+    setTimeout(() => target.scrollIntoView({ block: "center" }), 0);
+  }
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && document.activeElement !== box && !/^(input|textarea|select)$/i.test(document.activeElement?.tagName || "")) { e.preventDefault(); box.focus(); }
   });

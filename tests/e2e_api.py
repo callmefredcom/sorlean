@@ -702,8 +702,11 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 404 and 'content="noindex"' in b, "docs: an unknown page is a real 404, kept out of search results")
         st, b, _ = raw(base, "GET", "/")
         exts = [p for p in man["pages"] if p["section"] == "Extension prompts" and p["slug"] != "extensions"]
-        ok(all(f'href="/docs/{p["slug"]}"' in b for p in exts) and '"SoftwareApplication"' in b and 'content="https://e2e.test/app/assets/og.png"' in b,
-           f"landing: the Extensions menu lists all {len(exts)} extensions, with structured data and an absolute preview image")
+        plib = json.load(open(os.path.join(ROOT, "client", "public", "hub", "prompts.json"), encoding="utf-8"))["prompts"]
+        ok(all(any(e.get("docs") == f'/docs/{p["slug"]}' for e in plib) for p in exts)
+           and all(f'href="/prompts#prompt-{e["slug"]}"' in b for e in plib if e["category"] == "Compliance")
+           and '"SoftwareApplication"' in b and 'content="https://e2e.test/app/assets/og.png"' in b,
+           f"landing: the Extensions menu links all {len(exts)} compliance extensions into the prompt library, with structured data and an absolute preview image")
         st, b, hd = raw(base, "GET", "/sitemap.xml")
         ok(st == 200 and "xml" in hd.get("Content-Type", "") and all(f"<loc>https://e2e.test/docs/{p['slug']}</loc>" in b for p in man["pages"] if p["slug"] != "start"),
            "sitemap.xml lists every docs page")
@@ -795,6 +798,7 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 401, "a browser on an API path is still asked for a key")
         st, b, _ = raw(base, "GET", "/")
         ok('id="co-menu"' in b and 'href="/why"' in b and 'href="/cost"' in b and 'href="/for-companies"' in b, "landing: the For companies menu lists the hub")
+        ok('id="ext-menu"' in b and 'href="/prompts"' in b and 'href="/prompts?category=Sales"' in b and 'href="/prompts#prompt-gdpr"' in b, "landing: the Extensions menu links the prompt library")
         st, b, _ = raw(base, "GET", "/sitemap.xml")
         ok("<loc>https://e2e.test/why</loc>" in b and "<loc>https://e2e.test/cost</loc>" in b, "sitemap.xml lists the hub")
         st, b, _ = raw(base, "GET", "/llms.txt")

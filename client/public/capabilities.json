@@ -213,7 +213,7 @@
  ],
  "tests": {
   "sql_assertions": 1848,
-  "api_checks": 218,
+  "api_checks": 219,
   "suites": [
    "sql",
    "docs",
