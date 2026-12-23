@@ -816,6 +816,48 @@ begin
 end $$;
 comment on function inventory.refresh_cost(bigint, bigint, numeric) is 'Internal: sets the cost of a variant from its valuation layers: average = stock value / quantity on hand, FIFO = value of the units still on hand / their quantity; standard cost is never changed.';
 
+create function inventory.has_valued_stock(p_variant_ids bigint[]) returns boolean language sql stable security definer
+set search_path = inventory, pg_temp as $$
+  select exists (select 1 from inventory.valuation_layer where variant_id = any(p_variant_ids)
+                  group by variant_id, company_id having coalesce(sum(quantity), 0) <> 0 or sum(value) <> 0)
+$$;
+comment on function inventory.has_valued_stock(bigint[]) is 'True when any of the variants has stock with a value in some company (valuation layers that do not net to zero).';
+
+-- how stock is valued changes through its movements: the cost of an average or FIFO variant, the costing method and
+-- valuation of a category, and the category of a product hold still while stock is valued under them
+create function inventory.valuation_guard() returns trigger language plpgsql as $$
+declare v_old record; v_new record;
+begin
+  if core.in_action() or core.is_maintenance() or core.is_trusted() then return new; end if;
+  if tg_table_name = 'variant' then
+    if new.cost is distinct from old.cost
+       and (select coalesce(c.costing_method, 'standard') from catalog.product p left join catalog.category c on c.id = p.category_id where p.id = new.product_id) <> 'standard'
+       and inventory.has_valued_stock(array[new.id]) then
+      perform core.fail('cost_follows_stock', 'the cost of an average or FIFO product follows the value of its stock',
+                        'Receive, adjust or add a landed cost to change it; set it directly only while none is in stock.', 'cost');
+    end if;
+  elsif tg_table_name = 'category' then
+    if (new.costing_method, new.valuation) is distinct from (old.costing_method, old.valuation)
+       and inventory.has_valued_stock(array(select v.id from catalog.variant v join catalog.product p on p.id = v.product_id where p.category_id = new.id)) then
+      perform core.fail('category_has_stock', 'products of this category have stock valued by its costing method',
+                        'Change the costing method or valuation while none of its products is in stock, or use a new category.', 'costing_method');
+    end if;
+  elsif tg_table_name = 'product' then
+    select coalesce(costing_method, 'standard') as m, coalesce(valuation, 'periodic') as v into v_old from catalog.category where id = old.category_id;
+    select coalesce(costing_method, 'standard') as m, coalesce(valuation, 'periodic') as v into v_new from catalog.category where id = new.category_id;
+    if (coalesce(v_old.m, 'standard'), coalesce(v_old.v, 'periodic')) is distinct from (coalesce(v_new.m, 'standard'), coalesce(v_new.v, 'periodic'))
+       and inventory.has_valued_stock(array(select id from catalog.variant where product_id = new.id)) then
+      perform core.fail('category_has_stock', 'this product has stock valued by the costing method of its category',
+                        'Move it to a category valued the same way, or while none is in stock.', 'category_id');
+    end if;
+  end if;
+  return new;
+end $$;
+comment on function inventory.valuation_guard() is 'Keeps how stock is valued in step with its valuation layers: refuses a direct change to the cost of an average or FIFO variant, to a category''s costing method or valuation, or to a product''s category (to one valued differently) while stock is valued.';
+create trigger ab_valuation_guard before update of cost on catalog.variant for each row execute function inventory.valuation_guard();
+create trigger ab_valuation_guard before update of costing_method, valuation on catalog.category for each row execute function inventory.valuation_guard();
+create trigger ab_valuation_guard before update of category_id on catalog.product for each row execute function inventory.valuation_guard();
+
 create function inventory.movement_value(p_movement_id bigint, p_qty numeric, p_onhand numeric) returns void
 language plpgsql set app.action = 'on' as $$
 declare m inventory.movement; p record; v_in boolean; v_supplier boolean; v_date date; v_cost numeric; v_value numeric; v_used record; v_layer bigint;

@@ -45,12 +45,13 @@ create table catalog.product (
   web_description text,
   web_slug    text,
   ribbon      text,
-  company_id  bigint references core.company,
+  company_id  bigint references core.company default core.company_id(),
   owner_id    bigint references core.app_user,
   active      boolean not null default true,
   deleted_at timestamptz
 );
 comment on table catalog.product is 'Sellable/purchasable item as presented to users; stock and pricing details live on its variants. | flags: audited';
+comment on column catalog.product.company_id is 'Company whose product it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 comment on column catalog.product.is_pos_available is 'Sold at the point of sale: the product appears on the tills of the company''s registers. [label: Available in POS]';
 comment on column catalog.product.pos_category_ids is 'Screen categories under which the product appears on the till (pos.category). [label: POS categories] [references pos.category]';
 comment on column catalog.product.deleted_at is 'When the row was moved to the trash (server set). NULL = live.';
@@ -73,7 +74,7 @@ create table catalog.variant (
   unique (product_id, combination)
 );
 comment on table catalog.variant is 'Concrete stock-keeping unit of a product (one per attribute combination; every product has at least one). This is what order lines and stock movements reference.';
-comment on column catalog.variant.cost is 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO.';
+comment on column catalog.variant.cost is 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO (set directly only while none is in stock).';
 comment on column catalog.variant.combination is 'Sorted comma-separated attribute value ids; empty for a single-variant product.';
 create unique index on catalog.variant (barcode) where barcode is not null;
 create index on catalog.variant (sku);
@@ -128,9 +129,10 @@ comment on table catalog.variant_attribute_value is 'Attribute values that defin
 create table catalog.combo (
   like core._base including all,
   name text not null,
-  company_id bigint references core.company
+  company_id bigint references core.company default core.company_id()
 );
 comment on table catalog.combo is 'A choice group inside a combo product ("pick one drink").';
+comment on column catalog.combo.company_id is 'Company whose choice group it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table catalog.combo_item (
   like core._base including all,
@@ -152,7 +154,7 @@ create table catalog.price_list (
   like core._base including all,
   name        text not null,
   currency_id bigint not null references core.currency,
-  company_id  bigint references core.company,
+  company_id  bigint references core.company default core.company_id(),
   country_groups text[] not null default '{}',
   sequence    int not null default 10,
   is_selectable_online boolean not null default false,
@@ -160,6 +162,7 @@ create table catalog.price_list (
   active      boolean not null default true
 );
 comment on table catalog.price_list is 'Set of pricing rules in one currency, assigned to customers, websites or POS.';
+comment on column catalog.price_list.company_id is 'Company whose price list it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table catalog.price_rule (
   like core._base including all,
@@ -197,9 +200,10 @@ create table catalog.supplier_price (
   lead_days   int not null default 1,
   valid       daterange not null default '(,)',
   sequence    int not null default 10,
-  company_id  bigint references core.company
+  company_id  bigint references core.company default core.company_id()
 );
 comment on table catalog.supplier_price is 'Vendor price list entry: who sells the product, at what price, minimum quantity and lead time. First match by sequence is the default vendor.';
+comment on column catalog.supplier_price.company_id is 'Company whose vendor price it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table catalog.product_unit (
   like core._base including all,

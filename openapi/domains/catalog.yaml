@@ -3961,7 +3961,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose choice group it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
     CatalogComboInput:
       type: object
       description: Writable fields of catalog.combo.
@@ -3977,7 +3978,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose choice group it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
     CatalogComboItem:
       type: object
       description: Selectable variant within a combo choice.
@@ -4100,7 +4102,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose price list it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         country_groups:
           type: array
           items:
@@ -4143,7 +4146,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose price list it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
         country_groups:
           type: array
           items:
@@ -4608,7 +4612,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose product it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -4933,7 +4938,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose product it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         owner_id:
           type:
           - integer
@@ -5241,7 +5247,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose vendor price it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
     CatalogSupplierPriceInput:
       type: object
       description: Writable fields of catalog.supplier_price.
@@ -5320,7 +5327,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose vendor price it is (default: the request''s company); NULL = shared by every company,
+            kept by platform administrators. Id of a core.company row.'
     CatalogVariant:
       type: object
       description: Concrete stock-keeping unit of a product (one per attribute combination; every product has at least one).
@@ -5376,7 +5384,8 @@ components:
           description: Barcode.
         cost:
           type: number
-          description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO.'
+          description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO
+            (set directly only while none is in stock).'
           default: 0
         extra_price:
           type: number
@@ -5451,7 +5460,8 @@ components:
           description: Barcode.
         cost:
           type: number
-          description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO.'
+          description: 'Unit cost in company currency: manual for standard costing, maintained by inventory for average/FIFO
+            (set directly only while none is in stock).'
           default: 0
         extra_price:
           type: number

@@ -492,6 +492,25 @@ begin
 end $$;
 comment on function core.require_row(text, bigint, text) is 'Raises unless the current user may read/write that row under the row-level security rule of its table. Action functions call it for their main row before doing work with definer rights.';
 
+create function core.can_change(p_entity text, p_id bigint) returns boolean language plpgsql stable as $$
+declare r core.rls_rule; v boolean; v_parent_id bigint;
+begin
+  if core.is_maintenance() or core.is_trusted() then return true; end if;
+  select * into r from core.rls_rule where entity = p_entity;
+  if not found or p_id is null then return false; end if;
+  if r.parent is not null then
+    if core.perm_scope(r.domain, r.write_level) is null then return false; end if;
+    execute format('select %I from %s where id = $1', r.parent_col, p_entity::regclass) into v_parent_id using p_id;
+    return v_parent_id is not null and core.can_change(r.parent, v_parent_id);
+  end if;
+  -- runs as the caller: the row must be visible and pass the write rule of its table
+  execute format('select exists (select 1 from %s where id = $1 and (%s))', p_entity::regclass, r.write_expr) into v using p_id;
+  return v;
+exception when undefined_column or undefined_table or invalid_text_representation then
+  return false;
+end $$;
+comment on function core.can_change(text, bigint) is 'True when the current user may change the row p_entity/p_id under the row-level security rule of its table (through its parent for a child table). A translation is written by whoever may change the row it translates.';
+
 -- ---------------------------------------------------------------------
 -- Settings, sequences, custom fields, translations
 -- ---------------------------------------------------------------------
@@ -1241,13 +1260,14 @@ comment on function core.convert(numeric, bigint, bigint, bigint, date) is 'Conv
 create table core.work_calendar (
   like core._base including all,
   name          text not null,
-  company_id    bigint references core.company,
+  company_id    bigint references core.company default core.company_id(),
   tz            text not null default 'UTC',
   hours_per_day numeric not null default 8,
   flexible      boolean not null default false,
   active        boolean not null default true
 );
 comment on table core.work_calendar is 'Working schedule (weekly pattern) used for employees, work centres and lead-time maths.';
+comment on column core.work_calendar.company_id is 'Company whose calendar it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table core.work_calendar_slot (
   like core._base including all,
@@ -1266,22 +1286,24 @@ create table core.resource (
   kind        text not null default 'human' check (kind in ('human','material')),
   calendar_id bigint references core.work_calendar,
   user_id     bigint references core.app_user,
-  company_id  bigint references core.company,
+  company_id  bigint references core.company default core.company_id(),
   efficiency  numeric not null default 100,
   active      boolean not null default true
 );
 comment on table core.resource is 'Something schedulable: a person or a machine.';
+comment on column core.resource.company_id is 'Company whose resource it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
 
 create table core.time_off (
   like core._base including all,
   calendar_id bigint references core.work_calendar on delete cascade,
   resource_id bigint references core.resource on delete cascade,
-  company_id  bigint references core.company,
+  company_id  bigint references core.company default core.company_id(),
   name        text,
   kind        text not null default 'leave' check (kind in ('leave','public_holiday','other')),
   period      tstzrange not null
 );
 comment on table core.time_off is 'Non-working period: public holiday (resource_id NULL) or absence of one resource.';
+comment on column core.time_off.company_id is 'Company the period applies to (default: the request''s company); NULL = every company, kept by platform administrators.';
 create index on core.time_off using gist (period);
 
 create function core.work_hours(p_calendar_id bigint, p_from timestamptz, p_to timestamptz, p_resource_id bigint default null)

@@ -349,7 +349,8 @@ declare
         'core.attachment_slot','core.notification_rule','core.field_permission','core.lookup','core.stage','core.unit','core.search_field',
         'core.bank','comms.blocklist','comms.activity_type','comms.alias','comms.chatbot_step'];
   -- tables whose rows belong to a company or, without one, are shared: the shared rows are the platform administrators'
-  c_shared_rows constant text[] := array['core.tag','core.currency_rate'];
+  c_shared_rows constant text[] := array['core.tag','core.currency_rate','core.work_calendar','core.time_off','core.resource',
+        'catalog.product','catalog.price_list','catalog.supplier_price','catalog.combo'];
   c_admin_read constant text[] := array['hr.employee_private','core.certificate','core.webhook','core.credential','core.webhook_delivery'];
   -- tables every signed-in user may read whatever their roles (reference data needed to use anything)
   c_public_read constant text[] := array['core.currency','core.country','core.region','core.language','core.unit','core.lookup','core.stage','core.tag',
@@ -357,7 +358,7 @@ declare
         'core.notification_rule'];
   r record; v_tbl text; v_cols text[]; v_flags text; v_dom text; v_parent record; v_own text; v_party text; v_company text;
   v_read text; v_write text; v_n int := 0; v_idx int := 0; v_sel text; v_lr text; v_lw text; v_default text; col record; v_missing text;
-  v_skip text; v_search text; v_internal text[] := '{}'; v_visible text; v_company_write text;
+  v_skip text; v_search text; v_internal text[] := '{}'; v_visible text; v_company_write text; v_chain record; v_from text; v_root text; v_i int;
 begin
   -- visibility of attached rows: for the main business tables (audited or searchable) a set-based test that the
   -- planner turns into one hashed or indexed lookup per query; any other target goes through core.can_see per row
@@ -535,7 +536,8 @@ begin
                                                      then '((select core.perm_scope(''core'', ''admin'')) is not null or ' || v_visible || ')'
                                                      else v_visible end)
                  || case when v_tbl = 'core.audit_log' then ' and core.audit_readable(entity, changes)' else '' end;   -- history shows no field hidden from the reader
-      v_write := format('(%s) and core.can_see(entity, entity_id)', v_write);
+      -- a translation is changed by whoever may change the row it translates (a shared row: a platform administrator)
+      v_write := format('(%s) and %s', v_write, case when v_tbl = 'core.translation' then 'core.can_change(entity, entity_id)' else 'core.can_see(entity, entity_id)' end);
     end if;
     -- workflows: definitions are read by whoever may read the entity's domain and written by its designers (admin level
     -- in that domain); a run is seen through its record or by the people involved in it (initiator, task holders);
@@ -568,6 +570,26 @@ begin
     v_n := v_n + 1;
   end loop;
   if v_missing is not null then raise exception 'tables without a comment: %', v_missing; end if;
+  -- a child of a shared row (a shared product's variants, a shared calendar's slots), at any depth, is the platform
+  -- administrators' too: its write rule follows its parents up to the table whose rows carry the company
+  for v_chain in select entity, parent, parent_col from core.rls_rule where parent is not null order by entity loop
+    v_from := format('%s a0', v_chain.parent::regclass); v_root := v_chain.parent; v_i := 0;
+    while not v_root = any(c_shared_rows) loop
+      select parent, parent_col into r from core.rls_rule where entity = v_root;
+      exit when r.parent is null;
+      v_i := v_i + 1;
+      v_from := v_from || format(' join %s a%s on a%s.id = a%s.%I', r.parent::regclass, v_i, v_i, v_i - 1, r.parent_col);
+      v_root := r.parent;
+    end loop;
+    continue when not v_root = any(c_shared_rows);
+    v_write := format('(%s) and exists (select 1 from %s where a0.id = %I and (a%s.company_id is not null or (select core.is_platform_admin())))',
+                      (select write_expr from core.rls_rule where entity = v_chain.entity), v_from, v_chain.parent_col, v_i);
+    update core.rls_rule set write_expr = v_write where entity = v_chain.entity;
+    execute format('drop policy p_insert on %1$s; drop policy p_update on %1$s; drop policy p_delete on %1$s', v_chain.entity::regclass);
+    execute format('create policy p_insert on %s for insert to erp_api with check (%s)', v_chain.entity::regclass, v_write);
+    execute format('create policy p_update on %s for update to erp_api using (%s) with check (%s)', v_chain.entity::regclass, v_write, v_write);
+    execute format('create policy p_delete on %s for delete to erp_api using (%s)', v_chain.entity::regclass, v_write);
+  end loop;
 
   -- 5. foreign-key indexes (skipping columns that already lead an index)
   for r in select format('%I.%I', n.nspname, c.relname) as tbl, a.attname

@@ -8,7 +8,8 @@ begin
   select stock_location_id into stock from inventory.warehouse where code = 'WH';
   select id into w from catalog.variant where product_id = 1; select id into bolt from catalog.variant where product_id = 3; select id into g from catalog.variant where product_id = 4;
   perform inventory.adjust(w, stock, 20); perform inventory.adjust(bolt, stock, 500);
-  update catalog.variant set cost = 50 where id = w; update catalog.variant set cost = 1 where id = bolt;
+  -- fixture: the parts are in stock, so their cost is set as schema code would
+  perform core.trust_begin(); update catalog.variant set cost = 50 where id = w; update catalog.variant set cost = 1 where id = bolt; perform core.trust_end();
   insert into mfg.work_center (name, cost_per_hour) values ('Assembly', 60) returning id into wc;
   insert into mfg.bom (product_id, quantity, unit_id) values (4, 1, 1) returning id into b;
   insert into mfg.bom_line (bom_id, variant_id, quantity, unit_id) values (b, w, 2, 1), (b, bolt, 1, 2);

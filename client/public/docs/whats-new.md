@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 23 December 2026 — shared catalog and calendars
+
+- **A company's own catalog and calendars.** New products, price lists, vendor prices, combo choice groups, work calendars, holidays and resources belong to the company that creates them. Those without a company are shared by every company and kept by platform administrators, with their variants, rules and working hours; on a single-company installation, the existing ones become the company's. Translations are written by whoever may change the row they translate. See [Security](/docs/security).
+- **Stock valuation follows the stock.** While stock is valued, the cost of an average or FIFO product, a category's costing method and valuation, and a product's category change only through stock movements. See [Stock valuation](/docs/accounting#stock-valuation).
+
 ## 23 December 2026 — stronger controls across modules
 
 - **Approvals by the right person.** Expenses, leave, overtime and leave allocations are approved by the employee's manager or HR, never by the requester; workflow approvals are never given by whoever started the request; agents do not approve vendor bills, and a bill's approval covers its vendor, currency and lines. See [Workflows](/docs/workflows) and [Vendor bill controls](/docs/accounting#vendor-bill-controls).

@@ -338,4 +338,26 @@ begin
   update inventory.transfer set accounting_date = '2026-05-23' where id = t; perform inventory.transfer_validate(t);
   perform pg_temp.eq((select cost from catalog.variant where id = w), 12.000000, 'average: the 5 on hand cost what they were bought at');
   perform pg_temp.stock_ok(co, 'after negative average stock is settled');
+
+  -- with stock valued, how it is valued changes only through its movements
+  begin
+    update catalog.variant set cost = 1 where id = w;
+    raise exception 'average cost changed directly';
+  exception when sqlstate 'ERP01' then
+    perform pg_temp.eq(sqlerrm like 'cost_follows_stock:%', true, 'average: the cost of a part in stock is not set directly');
+  end;
+  begin
+    update catalog.category set costing_method = 'standard' where name = 'Inventory to GL';
+    raise exception 'costing method changed with stock';
+  exception when sqlstate 'ERP01' then
+    perform pg_temp.eq(sqlerrm like 'category_has_stock:%', true, 'nor the costing method of its category');
+  end;
+  begin
+    update catalog.product set category_id = (select id from catalog.category where name = 'Inventory to GL standard') where id = (select product_id from catalog.variant where id = w);
+    raise exception 'product moved to a standard category with stock';
+  exception when sqlstate 'ERP01' then
+    perform pg_temp.eq(sqlerrm like 'category_has_stock:%', true, 'nor is the part moved to a category valued another way');
+  end;
+  update catalog.variant set cost = 3 where id = y;
+  perform pg_temp.eq((select cost from catalog.variant where id = y), 3::numeric, 'a standard cost is still set directly');
 end $$;

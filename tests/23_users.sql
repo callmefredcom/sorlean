@@ -143,10 +143,54 @@ select pg_temp.eq((select count(*) from core.tag where id = :far_tag), 0::bigint
 select pg_temp.eq((select count(*) from core.saved_filter where id = :pat_filter), 0::bigint, 'nor someone else''s saved views');
 reset role;
 select pg_temp.eq((select name from core.tag where id = :shared_tag), 'Shared label', 'a shared label is not renamed by one company');
+
+-- calendars, holidays, products, price lists and vendor prices without a company are shared too, and so is what hangs
+-- off them; translations follow the row they translate
+insert into core.stage (scope, name) values ('crm.lead', 'Shared stage') returning id as shared_stage \gset
+insert into core.work_calendar (name, company_id) values ('Shared week', null) returning id as shared_cal \gset
+insert into core.work_calendar_slot (calendar_id, weekday, from_time, to_time) values (:shared_cal, 1, '09:00', '17:00') returning id as shared_slot \gset
+insert into core.time_off (calendar_id, company_id, name, kind, period) values (:shared_cal, null, 'Shared holiday', 'public_holiday', '[2026-12-25,2026-12-26)') returning id as shared_hol \gset
+insert into catalog.product (name, unit_id, sales_price, company_id) values ('Shared widget', (select id from core.unit where name = 'Unit'), 100, null) returning id as shared_prod \gset
+insert into catalog.price_list (name, currency_id, company_id) values ('Shared prices', 1, null) returning id as shared_pl \gset
+insert into catalog.supplier_price (party_id, product_id, price, currency_id, company_id) values (:other_party, :shared_prod, 10, 1, null) returning id as shared_sp \gset
+select id as shared_var from catalog.variant where product_id = :shared_prod \gset
+set role :"role_ada";
+select pg_temp.denied(format($$insert into core.translation (entity, entity_id, field, lang, value) values ('core.stage', %s, 'name', 'fr', 'Pirate')$$, :shared_stage), '42501',
+                      'one company''s administrator does not translate a shared stage');
+update core.work_calendar set hours_per_day = 2 where id = :shared_cal;
+update core.work_calendar_slot set to_time = '10:00' where id = :shared_slot;
+delete from core.time_off where id = :shared_hol;
+update catalog.product set sales_price = 1 where id = :shared_prod;
+update catalog.variant set extra_price = 5 where id = :shared_var;
+update catalog.price_list set name = 'Renamed' where id = :shared_pl;
+update catalog.supplier_price set price = 0 where id = :shared_sp;
+insert into core.work_calendar (name) values ('Acme week') returning id as own_cal \gset
+insert into catalog.product (name, unit_id) values ('Acme widget', (select id from core.unit where name = 'Unit')) returning id as own_prod \gset
+insert into core.translation (entity, entity_id, field, lang, value) values ('catalog.product', :own_prod, 'name', 'fr', 'Gadget Acme');
+reset role;
+select pg_temp.eq((select hours_per_day from core.work_calendar where id = :shared_cal), 8::numeric, 'nor changes a shared calendar''s hours');
+select pg_temp.eq((select to_time from core.work_calendar_slot where id = :shared_slot), '17:00'::time, 'nor its working times');
+select pg_temp.eq((select count(*) from core.time_off where id = :shared_hol), 1::bigint, 'nor removes a holiday every company keeps');
+select pg_temp.eq((select sales_price from catalog.product where id = :shared_prod), 100::numeric, 'nor reprices a shared product');
+select pg_temp.eq((select extra_price from catalog.variant where id = :shared_var), 0::numeric, 'nor its variants');
+select pg_temp.eq((select name from catalog.price_list where id = :shared_pl), 'Shared prices', 'nor renames a shared price list');
+select pg_temp.eq((select price from catalog.supplier_price where id = :shared_sp), 10::numeric, 'nor changes a shared vendor price');
+select pg_temp.eq((select company_id from core.work_calendar where id = :own_cal) || '/' || (select company_id from catalog.product where id = :own_prod), '1/1',
+                  'a new calendar or product is the company''s own');
+select pg_temp.eq((select value from core.translation where entity = 'catalog.product' and entity_id = :own_prod and lang = 'fr'), 'Gadget Acme',
+                  'and its rows are translated by those who may change them');
 select set_config('app.user_id', :'paul', false) \g /dev/null
 set role :"role_paul";
 insert into core.stage (scope, name) values ('crm.lead', 'Platform stage');
 select pg_temp.eq((select count(*) from core.stage where name = 'Platform stage'), 1::bigint, 'a platform administrator adds a stage');
+insert into core.translation (entity, entity_id, field, lang, value) values ('core.stage', :shared_stage, 'name', 'fr', 'Étape partagée');
+update core.work_calendar_slot set to_time = '16:00' where id = :shared_slot;
+update catalog.product set sales_price = 120 where id = :shared_prod;
+reset role;
+select pg_temp.eq((select count(*) from core.translation where entity = 'core.stage' and entity_id = :shared_stage)::text || '/' ||
+                  (select to_time from core.work_calendar_slot where id = :shared_slot) || '/' || (select sales_price from catalog.product where id = :shared_prod),
+                  '1/16:00:00/120', 'a platform administrator translates shared rows, and keeps shared calendars and products');
+set role :"role_paul";
 reset role;
 select set_config('app.user_id', :'ada', false) \g /dev/null
 set role :"role_ada";

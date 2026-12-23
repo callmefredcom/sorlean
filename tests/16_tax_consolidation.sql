@@ -254,6 +254,7 @@ begin
   perform pg_temp.eq(demo.seed_tax_extras(gb, '{}'), '{}'::jsonb, 'demo seed skipped for a company without journals');
   insert into core.party (name, country_id, is_customer) values ('Ghent Retail NV', 1, true) returning id into p_fr;
   insert into accounting.party_terms (party_id, company_id) values (p_fr, be);
+  insert into catalog.product (name, kind, sales_price, unit_id, company_id) values ('OSS consulting', 'service', 250, (select id from core.unit where name = 'Unit'), be);
   res := demo.seed_tax_extras(be, '{}');
   perform pg_temp.eq((res->>'early_discount_invoices') || '/' || (res->>'oss_enabled'), '2/true', 'demo seed: discount term invoices and OSS');
   perform pg_temp.eq((select count(*) from accounting.journal_entry where company_id = be and ref like 'Early payment discount on %' and state = 'posted'), 1::bigint, 'demo: one discount taken');

@@ -15487,7 +15487,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose resource it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         efficiency:
           type: number
           description: Efficiency.
@@ -15532,7 +15533,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose resource it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         efficiency:
           type: number
           description: Efficiency.
@@ -16319,7 +16321,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the period applies to (default: the request''s company); NULL = every company, kept by platform
+            administrators. Id of a core.company row.'
         name:
           type:
           - string
@@ -16373,7 +16376,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company the period applies to (default: the request''s company); NULL = every company, kept by platform
+            administrators. Id of a core.company row.'
         name:
           type:
           - string
@@ -16848,7 +16852,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose calendar it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         tz:
           type: string
           description: IANA time zone.
@@ -16880,7 +16885,8 @@ components:
           - 'null'
           format: int64
           x-references: core.company
-          description: Id of a core.company row.
+          description: 'Company whose calendar it is (default: the request''s company); NULL = shared by every company, kept
+            by platform administrators. Id of a core.company row.'
         tz:
           type: string
           description: IANA time zone.
