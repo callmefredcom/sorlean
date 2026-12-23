@@ -33,7 +33,7 @@ class Problem(Exception):
 def main():
     subprocess.run([os.path.join(ROOT, "load.sh"), DB], check=True, stdout=subprocess.DEVNULL)
     demo_wizard.Problem = Problem
-    owner = f"host={HOST} dbname={DB}"
+    owner = f"host={HOST} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}"
     app = type("App", (), {})()
     app.dsn = f"host={HOST} dbname={DB} user=erp_gateway"
     app.pool = ConnectionPool(app.dsn, min_size=1, max_size=2, open=True)

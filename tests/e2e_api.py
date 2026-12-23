@@ -27,7 +27,7 @@ passed = 0
 
 
 def psql(sql_text):
-    r = subprocess.run(["psql", "-d", DB, "-AtX", "-v", "ON_ERROR_STOP=1", "-c", sql_text], capture_output=True, text=True)
+    r = subprocess.run(["psql", "-d", DB, "-AtXq", "-v", "ON_ERROR_STOP=1", "-c", sql_text], capture_output=True, text=True)   # -q: values only, no command tags
     if r.returncode:
         sys.exit(r.stderr)
     return r.stdout.strip()
@@ -98,7 +98,7 @@ def main():
     demo_keys = os.path.join(ROOT, "tests", ".e2e_keys.json")
     with open(demo_keys, "w") as f:
         f.write("[]")
-    env["SORLEAN_PROVISION_DSN"] = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}"
+    env["SORLEAN_PROVISION_DSN"] = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}"
     env["SORLEAN_RATE_SESSION_CREATE"] = "6/60"   # low, so the e2e run reaches the sign-in limit
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "sorlean_api.py"), "--port", str(PORT),
                             "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e", "--demo", demo_keys],
@@ -621,10 +621,10 @@ def public_demo(env, showroom_key, other_key):
     env2 = {k: v for k, v in env.items() if k != "SORLEAN_EMAIL_PROVIDER"}
     env2 = dict(env2, SORLEAN_PUBLIC_DEMO="1", SORLEAN_DEMO_KEYS=seats, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e",
                 SORLEAN_BASE_URL="https://e2e.test",   # a public address with no mail provider configured (see below)
-                SORLEAN_JOBS_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}", SORLEAN_JOBS_EVERY="1",
+                SORLEAN_JOBS_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}", SORLEAN_JOBS_EVERY="1",
                 SORLEAN_STOREFRONT_HOST="shop.e2e.test", SORLEAN_SITE_KEY=site_key, SORLEAN_SITE_ID=site, SORLEAN_SITE_SECURE="0",
                 SORLEAN_SECRET_KEY="e2e-public-demo", SORLEAN_RATE_AI_DAILY="1/86400",
-                SORLEAN_ALIVE="1", SORLEAN_ALIVE_EVERY="1", SORLEAN_PROVISION_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB}",
+                SORLEAN_ALIVE="1", SORLEAN_ALIVE_EVERY="1", SORLEAN_PROVISION_DSN=f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}",
                 SORLEAN_INSPECTOR_URL=f"http://127.0.0.1:{PORT + 1}", SORLEAN_WEBHOOK_ALLOW_PRIVATE="1", SORLEAN_WORKER_EVERY="1",
                 SORLEAN_RATE_ALIVE_HAND="50/3600")   # this run asks for more seats and inspectors than one visitor may
     code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
