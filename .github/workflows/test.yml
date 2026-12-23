@@ -25,8 +25,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: PostgreSQL client tools (pg_dump for the upgrade test)
-        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client-16
+      - name: PostgreSQL client tools (a pg_dump at least as new as the service, for the upgrade test)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+          pg_dump --version
       - name: Python dependencies and the browser
         run: |
           pip install -q -r requirements.txt playwright
