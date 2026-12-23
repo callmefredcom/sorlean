@@ -4,8 +4,8 @@ scratch database, starts the gateway as erp_gateway with the demo's seats, and c
 Chromium as the demo users: the sales manager of three companies sees which company each row belongs to, edits a
 product and a price list (saved, still there after a reload), narrows the scope to one company and edits there, meets a
 read-only screen with locks and no New button; the salesperson's products are read-only; the accountant edits a payment
-term; and the company switcher is still there after navigating with one company selected. Every console error, every
-response of 400 or above and every failed check fails the run.
+term and opens the invoices board, where nothing reads "null"; and the company switcher is still there after navigating
+with one company selected. Every console error, every response of 400 or above and every failed check fails the run.
 
     PGHOST=/tmp PGUSER=postgres .venv/bin/python tests/browser.py [dbname]      (default sorlean_browser; port 8779)
     needs: pip install playwright && python -m playwright install chromium
@@ -213,6 +213,16 @@ def run(page):
     ok(page.get_by_role("button", name="New payment term").count() == 1, "the accountant may add a payment term")
     edit_first(page, "name", "Browser test term")
     step(page, "alex payment term edited")
+    # the invoices board: tiles and aging columns, and no word the client wrote by mistake (a null child once showed as "null")
+    page.goto(f"{BASE}/app/r/accounting/journal_entries?view=invoices")
+    page.wait_for_selector(ROWS)
+    step(page, "alex invoices board")
+    ok(page.get_by_text("Outstanding", exact=True).count() == 1, "the invoices board shows its Outstanding tile")
+    stray = page.locator("main").evaluate("""el => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const found = [];
+      while (w.nextNode()) if (["null", "undefined", "NaN"].includes(w.currentNode.textContent.trim())) found.push(w.currentNode.textContent.trim());
+      return found; }""")
+    ok(not stray, f"nothing on the board reads null, undefined or NaN ({stray})")
 
 
 def main():

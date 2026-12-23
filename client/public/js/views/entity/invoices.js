@@ -5,7 +5,7 @@ import { get, post } from "../../api.js";
 import { recordHref } from "../../spec.js";
 import { navigate } from "../../router.js";
 import { canWrite } from "../../state.js";
-import { h, icon, clear, badge, modal, toast, reportError, confirmDialog, fmtMoney, fmtDate, humanizeValue } from "../../ui.js";
+import { h, icon, clear, fill, badge, modal, toast, reportError, confirmDialog, fmtMoney, fmtDate, humanizeValue } from "../../ui.js";
 import { VIEWS } from "../shell.js";
 import { fetchRows, countText, viewPage, boardSkeleton, errorBlock, moneyTotal, kanban, companyLine, reloadOnCompanyChange } from "./common.js";
 import { viewSwitcher } from "./index.js";
@@ -65,7 +65,7 @@ export async function renderInvoicesMoney(main, res, query) {
     const blocked = drafts.filter((r) => blockers.has(r.id));
 
     const board = h("div", {});
-    clear(body).append(
+    fill(body,
       blocked.length ? attention(blocked) : null,
       h("div", { class: "grid grid-cols-1 sm:grid-cols-3 gap-3 px-4 sm:px-6 pb-4" },
         tile("Outstanding", moneyTotal(open, "balance_due"), `${open.length} open invoice${open.length === 1 ? "" : "s"}`),
