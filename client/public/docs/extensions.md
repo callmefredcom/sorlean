@@ -50,6 +50,10 @@ Every extension is a SORlean [add-on with its own schema](/docs/extending#add-on
 
 Because each extension is a migration with tests, it is versioned, reviewable and repeatable like any other code. Install it on a test copy, prove it, then install it in production.
 
+## The prompt library
+
+Beyond compliance, [the prompt library](/prompts) on the pages for companies holds ready-made prompts for the requests companies make most: a column, a rule, a document state, a new entity, a report, an integration, a country pack. Each follows the conventions of [Extending SORlean](/docs/extending) and asks the agent for a plan, tests, the contract and the docs.
+
 ## Write your own extension
 
 Your framework isn't listed? Write the prompt yourself, or ask your agent to draft one from this template. A good extension page has these sections, in this order:

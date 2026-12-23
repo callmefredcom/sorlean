@@ -3,6 +3,7 @@
 import { applyTheme, currentTheme } from "./state.js";
 import { mountMenu } from "./site-menu.js";
 import "./deploy.js";
+import "./library.js";
 
 document.getElementById("theme")?.addEventListener("click", () => applyTheme(currentTheme() === "dark" ? "light" : "dark"));
 mountMenu("ext-menu-btn", "ext-menu", "ext-menu-wrap");

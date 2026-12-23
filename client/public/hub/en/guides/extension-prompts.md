@@ -43,7 +43,7 @@ Two things did not change. Someone who knows the business still has to say what 
 
 ## Six things companies ask for, as prompts
 
-Each prompt below is written to be pasted into Claude Code, Codex or Gemini in a copy of your SORlean repository, or handed to your implementer as the specification. Each starts by sending the agent to the repository's rules, asks for a plan before any code, and ends with the tests and the contract. Replace the business details with your own.
+These six are the start of the [prompt library](/prompts), which holds a ready-made prompt for the requests companies make most, with a search box. Each prompt below is written to be pasted into Claude Code, Codex or Gemini in a copy of your SORlean repository, or handed to your implementer as the specification. Each starts by sending the agent to the repository's rules, asks for a plan before any code, and ends with the tests and the contract. Replace the business details with your own.
 
 ### A new column: a delivery window on sales orders
 

@@ -779,6 +779,10 @@ def public_demo(env, showroom_key, other_key):
         st, b, _ = raw(base, "GET", "/guides/leaving-spreadsheets")
         ok(st == 200 and 'class="hub-figure hub-folder' in b and b.count("</li>") >= 6 and "data-copy-text" in b and "Prefer: dry-run" in b,
            "the spreadsheets guide carries the folder mockup and the copyable import prompt")
+        lib = json.load(open(os.path.join(ROOT, "client", "public", "hub", "prompts.json"), encoding="utf-8"))
+        st, b, _ = raw(base, "GET", "/prompts")
+        ok(st == 200 and 'id="library-q"' in b and b.count("data-card") == len(lib["prompts"]) and b.count("data-copy-text") == len(lib["prompts"])
+           and "/app/js/library.js" in b or "library.js" in open(os.path.join(ROOT, "client", "public", "js", "hub.js")).read(), "the prompt library renders every prompt with its copy button and the search box")
         st, b, _ = raw(base, "GET", "/deploy")
         ok(st == 200 and all(f'href="/deploy/{a["slug"]}"' in b for a in agents), "/deploy lists every agent")
         st, b, hd = raw(base, "GET", "/fr", follow=False)

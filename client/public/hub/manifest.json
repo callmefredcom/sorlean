@@ -95,6 +95,16 @@
         "fr": "Confiez le déploiement à l'agent que vous utilisez déjà : un prompt, collé dans Claude Code, Codex, Gemini CLI, Claude Duet, Dots, Muse, Grok Bot ou Instinct, installe SORlean sur votre propre compte Railway, avec votre société et votre compte administrateur prêts.",
         "nl": "Geef de uitrol aan de agent die u al gebruikt: één prompt, geplakt in Claude Code, Codex, Gemini CLI, Claude Duet, Dots, Muse, Grok Bot of Instinct, zet SORlean op uw eigen Railway-account, met uw bedrijf en uw beheerdersaccount klaar."
       }
+    },
+    {
+      "code": "prompts",
+      "label": "Prompt library",
+      "url": "/prompts",
+      "single": true,
+      "labels": {
+        "fr": "Bibliothèque de prompts",
+        "nl": "Promptbibliotheek"
+      }
     }
   ],
   "languages": [
@@ -134,7 +144,14 @@
       "deploy_alt_button": "Déployez sur Railway en un clic",
       "deploy_alt_or": ", ou lisez le ",
       "deploy_alt_docs": "guide de déploiement (en anglais)",
-      "menu_start": "Pour commencer"
+      "menu_start": "Pour commencer",
+      "library_search": "Chercher un prompt",
+      "library_placeholder": "Chercher : approbation, retours, Shopify, TVA, Irlande…",
+      "library_count": "prompts",
+      "library_hint": "appuyez sur / pour chercher",
+      "library_show": "Voir le prompt",
+      "library_docs": "Lire l'extension",
+      "library_empty": "Aucun prompt ne correspond. Essayez un autre mot, ou écrivez le vôtre avec le guide ci-dessous."
     },
     "nl": {
       "menu": "Voor bedrijven",
@@ -158,7 +175,14 @@
       "deploy_alt_button": "Rol uit op Railway met één klik",
       "deploy_alt_or": ", of lees de ",
       "deploy_alt_docs": "uitrolgids (in het Engels)",
-      "menu_start": "Om te beginnen"
+      "menu_start": "Om te beginnen",
+      "library_search": "Zoek een prompt",
+      "library_placeholder": "Zoek: goedkeuring, retouren, Shopify, btw, Ierland…",
+      "library_count": "prompts",
+      "library_hint": "druk op / om te zoeken",
+      "library_show": "Toon de prompt",
+      "library_docs": "Lees de uitbreiding",
+      "library_empty": "Geen prompt past. Probeer een ander woord, of schrijf uw eigen met de gids hieronder."
     }
   },
   "pages": [
@@ -1281,6 +1305,26 @@
         "system of record"
       ],
       "updated": "2026-12-23"
+    },
+    {
+      "slug": "prompts",
+      "path": "en/prompts.md",
+      "section": "prompts",
+      "lang": "en",
+      "title": "Extension prompts: the library",
+      "summary": "Ready-made prompts for the things companies ask for: a column, a rule, a state, an entity, a report, an integration, a country, a compliance framework. Search, copy, hand it to your agent.",
+      "keywords": [
+        "extension prompts",
+        "ERP customisation prompts",
+        "customise SORlean",
+        "AI agent ERP extension",
+        "prompt library",
+        "compliance extensions"
+      ],
+      "updated": "2026-12-23",
+      "cta": {
+        "preset": "full"
+      }
     }
   ]
 }

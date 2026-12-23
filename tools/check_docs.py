@@ -179,6 +179,24 @@ def main():
     heads = {slug: anchors(md) for slug, md in pages.items()}
     hub_man, hub_pages, hub_urls = hub_load()
     hub_heads = {url: anchors(md) for url, (f, md) in hub_pages.items()}
+    try:   # the extension prompt library: one entry per request, complete and unique
+        lib = json.load(open(os.path.join(HUB, "prompts.json"), encoding="utf-8"))
+        seen = set()
+        for e in lib.get("prompts", []):
+            for k in ("slug", "title", "category", "kind", "summary", "tags", "prompt"):
+                if not e.get(k):
+                    fail(os.path.join(HUB, "prompts.json"), 0, f"prompt {e.get('slug')!r} lacks {k}")
+            if e.get("category") not in lib.get("categories", []):
+                fail(os.path.join(HUB, "prompts.json"), 0, f"prompt {e.get('slug')!r} has an unknown category {e.get('category')!r}")
+            if e.get("slug") in seen:
+                fail(os.path.join(HUB, "prompts.json"), 0, f"prompt slug {e.get('slug')!r} is used twice")
+            seen.add(e.get("slug"))
+            if len(e.get("summary", "")) > 160:
+                fail(os.path.join(HUB, "prompts.json"), 0, f"prompt {e.get('slug')!r} has a summary over 160 characters")
+            if e.get("docs") and not (e["docs"].startswith("/docs/") and e["docs"][6:] in slugs):
+                fail(os.path.join(HUB, "prompts.json"), 0, f"prompt {e.get('slug')!r} links an unknown docs page {e['docs']}")
+    except (OSError, ValueError) as ex:
+        fail(os.path.join(HUB, "prompts.json"), 0, f"unreadable: {ex}")
     for slug in AGENTS:   # the deploy widget links /deploy/<agent> on every page
         if "/deploy/" + slug not in hub_urls:
             fail(os.path.join(HUB, "agents.json"), 0, f"agent {slug} has no page /deploy/{slug} in the hub manifest")

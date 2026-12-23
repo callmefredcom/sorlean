@@ -39,6 +39,7 @@ def esc(s):
 
 
 MENU_ICONS = {  # the same drawings as icon() in client/public/js/ui.js
+    "search": "M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM21 21l-5.2-5.2",
     "home": "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
     "file": "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
     "columns": "M4 5h16v14H4zM10 5v14M15 5v14",
@@ -439,6 +440,16 @@ class Seo:
                 return {"agents": [], "prompt": {}, "defaults": {}}
         return self._cached("hub-agents", ["hub/agents.json"], load)
 
+    def prompts(self):
+        """client/public/hub/prompts.json: the extension prompt library, one ready-made prompt per request companies make."""
+        def load():
+            try:
+                with open(self._path("hub", "prompts.json"), encoding="utf-8") as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                return {"categories": [], "prompts": []}
+        return self._cached("hub-prompts", ["hub/prompts.json"], load)
+
     def agent(self, slug):
         return next((a for a in self.agents().get("agents", []) if a["slug"] == slug), None)
 
@@ -533,7 +544,7 @@ class Seo:
             page = self.hub_page(lang, fam["code"], slug)
             if page is None:
                 return None
-            return self._cached(("hub", lang, fam["code"], slug or ""), ["hub.html", "hub/manifest.json", "hub/agents.json", "hub/" + page["path"]], lambda: self._hub(page))
+            return self._cached(("hub", lang, fam["code"], slug or ""), ["hub.html", "hub/manifest.json", "hub/agents.json", "hub/prompts.json", "hub/" + page["path"]], lambda: self._hub(page))
         if not any(p["section"] == fam["code"] and p["lang"] == lang for p in self.hub_manifest().get("pages", [])):
             return None
         return self._cached(("hub-index", lang, fam["code"]), ["hub.html", "hub/manifest.json", "hub/agents.json"], lambda: self._hub_index(lang, fam))
@@ -1029,6 +1040,43 @@ def _copy_block(caption, buf, collect):
             f'data-select="{esc(words.get("deploy_select", "Select the text and copy it"))}">{esc(words.get("deploy_copy", "Copy the prompt"))}</button></p></figure>')
 
 
+def _search_key(*parts):
+    import unicodedata
+    s = " ".join(p for p in parts if p).lower()
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
+def _library(collect):
+    """:::library: the extension prompt library from hub/prompts.json, complete in the HTML; library.js filters it as you type."""
+    seo = (collect or {}).get("seo")
+    if seo is None:
+        return '<p class="hub-bar-note">The prompt library is on <a href="/prompts">/prompts</a>.</p>'
+    lib = seo.prompts(); words = seo.hub_strings((collect or {}).get("lang", "en"))
+    prompts = lib.get("prompts", []); cats = [c for c in lib.get("categories", []) if any(p["category"] == c for p in prompts)]
+    copy_btn = (f'<button type="button" class="btn btn-sm btn-primary" data-copy-text data-copied="{esc(words.get("deploy_copied", "Copied"))}" '
+                f'data-select="{esc(words.get("deploy_select", "Select the text and copy it"))}">{esc(words.get("deploy_copy", "Copy the prompt"))}</button>')
+    cards = []
+    for p in prompts:
+        docs = f'<a class="btn btn-sm" href="{esc(p["docs"])}">{esc(words.get("library_docs", "Read the extension"))}</a>' if p.get("docs") else ""
+        cards.append(f'<article class="card p-4 flex flex-col gap-2 min-w-0" id="prompt-{esc(p["slug"])}" data-card data-category="{esc(p["category"])}" '
+                     f'data-search="{esc(_search_key(p["title"], p["summary"], p["category"], p.get("kind", ""), " ".join(p.get("tags", []))))}" data-copy-block>'
+                     f'<p class="flex items-center gap-2 text-2xs uppercase tracking-wide font-semibold text-ink-3 !my-0 !text-2xs !leading-5"><span>{esc(p["category"])}</span><span aria-hidden="true">·</span><span>{esc(p.get("kind", ""))}</span></p>'
+                     f'<h3 class="text-base font-semibold text-ink leading-6 !mt-0 !mb-0">{esc(p["title"])}</h3>'
+                     f'<p class="text-sm text-ink-2 !leading-6 !my-0 !text-sm">{esc(p["summary"])}</p>'
+                     f'<details class="mt-1"><summary class="cursor-pointer text-sm text-accent select-none">{esc(words.get("library_show", "Show the prompt"))}</summary>'
+                     f'<pre class="hub-deploy-prompt !mt-2 max-h-72 !text-xs"><code>{esc(p["prompt"])}</code></pre></details>'
+                     f'<div class="mt-auto pt-1 flex flex-wrap items-center gap-2">{copy_btn}{docs}</div></article>')
+    chips = "".join(f'<button type="button" class="btn btn-sm" data-filter="{esc(c)}" aria-pressed="false">{esc(c)} <span class="text-ink-3">{sum(1 for p in prompts if p["category"] == c)}</span></button>' for c in cats)
+    return (f'<div class="hub-library" data-library><div class="sticky top-14 z-10 -mx-1 px-1 py-3 bg-bg/95 backdrop-blur">'
+            f'<label class="sr-only" for="library-q">{esc(words.get("library_search", "Search the prompts"))}</label>'
+            f'<div class="relative">{_svg("search", "w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none")}'
+            f'<input id="library-q" type="search" class="input w-full !pl-10 !h-12 !text-base" placeholder="{esc(words.get("library_placeholder", "Search: approval, returns, Shopify, VAT, Ireland…"))}" autocomplete="off" spellcheck="false"></div>'
+            f'<div class="mt-3 flex flex-wrap gap-2">{chips}</div>'
+            f'<p class="mt-2 text-xs text-ink-3 !my-0 !text-xs"><span data-count>{len(prompts)}</span> {esc(words.get("library_count", "prompts"))} · {esc(words.get("library_hint", "press / to search"))}</p></div>'
+            f'<div class="grid gap-4 sm:grid-cols-2 mt-4">{"".join(cards)}</div>'
+            f'<p class="text-ink-3 mt-6" data-empty hidden>{esc(words.get("library_empty", "No prompt matches. Try another word, or write your own with the guide below."))}</p></div>')
+
+
 def _prompt(slug, collect):
     seo = (collect or {}).get("seo")
     agent = seo.agent(slug) if seo else None
@@ -1107,6 +1155,9 @@ def markdown(md, collect=None):
                 continue
             if kind == "contact":
                 out.append(_contact(rows, collect))
+                continue
+            if kind == "library":   # :::library: the extension prompt library
+                out.append(_library(collect))
                 continue
             if kind == "folder":   # :::folder <title>: a mockup of a folder of spreadsheets
                 out.append(_folder(caption, rows))

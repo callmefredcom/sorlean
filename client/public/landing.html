@@ -180,7 +180,7 @@
             <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">5</span>
             <div>
               <h3 class="text-lg font-medium">An agent can read every rule.</h3>
-              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,847 database assertions and 217 API checks to tell it when it got something wrong.</p>
+              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 1,848 database assertions and 218 API checks to tell it when it got something wrong.</p>
             </div>
           </li>
         </ol>
@@ -525,7 +525,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
           <div>
             <h3 class="text-lg font-medium">The execution layers are demonstrably disposable.</h3>
             <ul class="mt-2 space-y-2 text-ink-2 leading-7 list-disc pl-5">
-              <li>We rewrote the API server wholesale — threaded prototype to pooled WSGI, ~1,550 generic lines, zero per-resource code — and every one of the 1,847 database assertions passed untouched.</li>
+              <li>We rewrote the API server wholesale — threaded prototype to pooled WSGI, ~1,550 generic lines, zero per-resource code — and every one of the 1,848 database assertions passed untouched.</li>
               <li>The browser client reads <a href="/openapi.json" class="text-accent hover:underline font-mono text-sm">/openapi.json</a> at sign-in and knows nothing about invoices.</li>
               <li>When trash, search and field permissions were added, clients gained them by regenerating the spec, not by feature code.</li>
               <li>Bespoke views read their affordances off the catalog: leads get drag-and-drop because <code class="font-mono text-sm">stage_id</code> is writable; orders get action buttons because <code class="font-mono text-sm">state</code> is action-only.</li>

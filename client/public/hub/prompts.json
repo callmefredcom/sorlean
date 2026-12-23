@@ -1,0 +1,755 @@
+{
+  "updated": "2026-12-23",
+  "categories": [
+    "Sales",
+    "Purchasing and stock",
+    "Manufacturing",
+    "Accounting",
+    "People",
+    "Projects and services",
+    "Shop and point of sale",
+    "Reporting",
+    "Integrations",
+    "AI agents",
+    "Countries",
+    "Compliance"
+  ],
+  "prompts": [
+    {
+      "slug": "sales-commission",
+      "title": "A commission scheme per salesperson",
+      "category": "Sales",
+      "kind": "entity",
+      "summary": "A rate per salesperson, or per product category, earned when the invoice is paid and gathered into a monthly statement a sales manager approves.",
+      "tags": [
+        "commission",
+        "salesperson",
+        "incentive",
+        "statement",
+        "paid invoices"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a commission per salesperson: a percentage of the net amount, or a rate per product category, from a date. A line is earned when the customer invoice is paid, never before, for the salesperson who owns the order; a credit note takes its share back. Lines gather into a monthly statement (draft, approved, paid); a sales manager approves, never their own, and an approved statement cannot change.\n\nTables like core._base in the sales schema with table and column comments, owner_id for the salesperson, a text state with a check list, a hook on accounting.journal_entry.paid, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, apply_conventions.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "credit-hold",
+      "title": "A credit hold on a customer",
+      "category": "Sales",
+      "kind": "rule",
+      "summary": "A hold set by hand or when an invoice is overdue past a per-company number of days; no order is confirmed until an accountant releases it.",
+      "tags": [
+        "credit hold",
+        "overdue",
+        "credit control",
+        "payment terms",
+        "block"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a customer goes on credit hold by hand, with a reason, or automatically when an invoice is overdue by more than a number of days set per company (default 30). While it is on, confirming a sales order for the customer is refused, naming the reason and who can release it. Only the accounting write permission releases, recorded with who and when; paying the invoice does not.\n\nColumns on accounting.party_terms with a comment each and booleans starting with is_, the check inside sales.order_confirm beside the credit limit check, hold and release as plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, a core.job for the automatic hold.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "delivery-window",
+      "title": "A delivery window on sales orders",
+      "category": "Sales",
+      "kind": "column",
+      "summary": "A promised start and end date on every order, refused when impossible, copied to the delivery and frozen once delivered.",
+      "tags": [
+        "delivery",
+        "dates",
+        "warehouse",
+        "promise"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: every sales order carries a promised delivery window, a start date and an end date. The end cannot be before the start, and neither can be before the order date. The window is set on the quotation, can be changed while the order is a draft or confirmed, and is frozen once the delivery is done. The delivery created from the order copies the window.\n\nDo it the SORlean way: columns on the existing tables with a check constraint and a column comment each, dates ending in _on.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "legal-review-state",
+      "title": "A legal review state on quotations",
+      "category": "Sales",
+      "kind": "state",
+      "summary": "Large or non-standard quotations pass a legal reviewer before they can be sent; salespeople cannot approve their own.",
+      "tags": [
+        "quotation",
+        "review",
+        "state",
+        "terms",
+        "role"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a quotation above an amount set per company, or any quotation that carries non-standard terms (a flag the salesperson ticks), must pass a legal review before it can be sent to the customer. Add the state to the quotation's state machine, an action that sends it for review, an action that approves or returns it with a comment, recorded with who and when, and make the send action refuse a quotation that needs review and has not had it. People with a new legal reviewer role can approve; salespeople cannot approve their own.\n\nKeep the states and the actions where they are: the state column's check list, [when state in (...)] on the actions, a role added with the conventions, refusals with codes and hints. Tests for both triggers of the review, the refusal to send, the self-approval refusal and a user without the role.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "second-approval",
+      "title": "A second approval above an amount",
+      "category": "Sales",
+      "kind": "rule",
+      "summary": "Orders above a per-company threshold cannot be confirmed by their creator; a sales manager approves, and the refusal says who can.",
+      "tags": [
+        "approval",
+        "threshold",
+        "four eyes",
+        "control",
+        "workflow"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/workflows in this repository before you write anything, and show me a plan first.\n\nRequirement: a sales order whose total exceeds a threshold set per company (default 10,000 in the company's currency) cannot be confirmed by the person who created it. Confirming it needs an approval by a user with the sales manager role, recorded with who approved and when. Below the threshold nothing changes. The refusal must name the threshold and say who can approve.\n\nEnforce it in the database: a check inside the confirm action, or a hook on the confirmation event, that refuses with a stable code and a hint, and an approval recorded on the order. Use the existing workflow approval step where it fits. Tests for the four cases: below the threshold, above and unapproved, above and approved by a manager, above and approved by the creator (refused).\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "order-minimums",
+      "title": "Minimum order quantity and multiples per product",
+      "category": "Sales",
+      "kind": "rule",
+      "summary": "A minimum quantity and a pack multiple per product, refused at confirmation with the figures in the message, waived line by line by a sales manager.",
+      "tags": [
+        "minimum order",
+        "MOQ",
+        "pack size",
+        "multiples",
+        "quantity"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a product can carry a minimum order quantity and an order multiple, in the product unit. A line below the minimum or off the multiple can be typed on a quotation, but confirming the order is refused, naming the product, the minimum and the multiple. A sales manager can waive it on one line, recorded with who and when; other units are converted first.\n\nColumns on catalog.product and sales.sales_order_line with a check constraint and a comment each, quantities as <qualifier>_qty, an is_ boolean for the waiver, the check inside sales.order_confirm with core.fail, a stable code and a hint, the waiver as a plpgsql action with set app.action and core.require_row first.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "receipt-quality-check",
+      "title": "A quality check at goods receipt that blocks putaway",
+      "category": "Purchasing and stock",
+      "kind": "entity",
+      "summary": "Checks declared per product or supplier are raised when goods arrive; nothing leaves the quality location until each check has passed.",
+      "tags": [
+        "quality",
+        "inspection",
+        "receipt",
+        "quarantine",
+        "putaway",
+        "supplier"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a quality point per product or supplier names what to check at receipt, a measurement with a tolerance or pass or fail, and how often. Validating a receipt raises one check per matching line (pending, passed, failed). Nothing leaves the quality location until its check passes; failed goods stay in quarantine or go back to the supplier. Only the inventory write permission records results, never whoever validated the receipt.\n\nA table like core._base with table and column comments, a text state with a check list, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, apply_conventions; inventory.transfer_return for the supplier return inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "supplier-delivery-score",
+      "title": "A supplier on-time delivery score",
+      "category": "Purchasing and stock",
+      "kind": "report",
+      "summary": "Per supplier and period: lines received on time, late or short against the promised date, with a per-company threshold that flags a supplier for review.",
+      "tags": [
+        "supplier",
+        "on-time",
+        "delivery performance",
+        "vendor rating",
+        "late"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a delivery score per supplier from each purchase order line: quantity received against ordered, receipt date against promised date. It gives lines on time, late and short, average days late and the on-time percentage, per supplier and product, for a month, a quarter or a range. Below an on-time percentage set per company the supplier is flagged for review, with the review date and outcome recorded.\n\nA read-only action declared stable with a DOMAIN for the period, an is_ flag and a date ending in _on on accounting.party_terms with comments, the review as a plpgsql action with set app.action, core.require_row first, core.fail with stable codes and hints, apply_conventions.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "customer-consignment",
+      "title": "Consignment stock at a customer",
+      "category": "Purchasing and stock",
+      "kind": "entity",
+      "summary": "Goods held at the customer's site stay in your stock and are invoiced only as the customer reports using them; use above what is there is refused.",
+      "tags": [
+        "consignment",
+        "customer stock",
+        "call-off",
+        "invoicing on use",
+        "statement"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: consignment stock at a customer: a location tied to the customer party whose goods stay company stock, not invoiced when they leave the warehouse. The customer reports consumption; recording it moves the quantities to the customer and invoices them at the price list in force that day, refused above what the location holds. Only the sales write permission records consumption; stock_level.owner_id already covers the other direction.\n\nA table like core._base with table and column comments, a party reference on inventory.location, quantities as <qualifier>_qty, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, apply_conventions; the stock movement and the invoice through existing actions inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "customer-returns",
+      "title": "Customer returns with inspection and credit notes",
+      "category": "Purchasing and stock",
+      "kind": "entity",
+      "summary": "A return linked to its delivery, received into quarantine, inspected line by line, closed with a credit note for the accepted lines.",
+      "tags": [
+        "returns",
+        "RMA",
+        "quarantine",
+        "credit note",
+        "warranty"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a customer return, linked to the delivery it comes from and to the customer, with lines for the products and quantities returned and a reason per line (damaged, wrong item, not wanted, warranty). States: draft, received, inspected, closed. Actions: receive (stock comes back into a quarantine location, never straight to saleable stock), inspect (each line is accepted or rejected with a note; accepted lines move to saleable stock, rejected lines to a write-off), and close, which creates the credit note for the accepted lines. A return cannot be received twice, cannot be closed before inspection, and only people with the inventory write permission can receive and inspect.\n\nA table like core._base in the sales schema with comments, a text state with a check list, actions as plpgsql with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit for each state change, [when state in (...)] on the action comments, apply_conventions. Reuse the stock movement, location and credit note actions through core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "maintenance-plan",
+      "title": "A maintenance plan per machine with its downtime",
+      "category": "Manufacturing",
+      "kind": "entity",
+      "summary": "A plan per piece of equipment, by calendar days or running hours, raises each preventive request when due and books the planned downtime on its station.",
+      "tags": [
+        "maintenance",
+        "preventive",
+        "plan",
+        "downtime",
+        "running hours",
+        "equipment"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a maintenance plan per equipment: the service, its duration, and an interval in calendar days or running hours of its station. A scheduled job raises the next preventive request when a plan is due, never while the previous is open or for scrapped equipment. Starting the intervention opens a planned downtime on the station, closing the request ends it, so the time does not count against availability. Only the mfg write permission manages plans.\n\nA table like core._base with table and column comments, a core.job for the schedule, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, apply_conventions; mfg.maintenance_request, mfg.downtime_start and mfg.downtime_end reused inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "work-order-quality-check",
+      "title": "An in-process quality check on a work order",
+      "category": "Manufacturing",
+      "kind": "entity",
+      "summary": "A check declared on an operation is raised when the work order starts; output is refused until it has passed, and a failure sends units to scrap or rework.",
+      "tags": [
+        "quality",
+        "work order",
+        "first article",
+        "inspection",
+        "tolerance",
+        "rework"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a quality point on a BoM operation names a measurement with a tolerance or pass or fail, on the first or every unit. Starting such a work order raises a pending check; output and completion are refused while it is pending or failed. A failure keeps the value; the units are scrapped with a reason or the check is retaken after rework. Only the mfg write permission records results.\n\nA table like core._base with table and column comments, a text state with a check list, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, apply_conventions; the refusal inside mfg.work_order_output and mfg.production_done, scrap through the former inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "bom-revision",
+      "title": "Bill of materials revisions with an effective date",
+      "category": "Manufacturing",
+      "kind": "state",
+      "summary": "A revision is drafted from the current bill, released by a manufacturing manager and picked by production from its effective date; released ones are frozen.",
+      "tags": [
+        "BoM",
+        "revision",
+        "engineering change",
+        "effective date",
+        "version"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a bill of materials revision, drafted as a copy of the current one with a number, a change note and an effective date. States draft, released, superseded; released ones are frozen. Releasing needs the mfg admin level and an effective date after the current revision's, which is superseded on that date. Production picks the revision effective at its planned start; a confirmed order keeps its revision.\n\nColumns on mfg.bom with comments, a text state with a check list, revise and release as plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, [when state in (...)] on the comments, a trigger freezing released revisions, apply_conventions.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "subcontract-shipment",
+      "title": "Subcontracted production with the component shipment",
+      "category": "Manufacturing",
+      "kind": "state",
+      "summary": "A subcontract production order ships the components to the vendor, receives the finished goods back and books the vendor's fee into the product cost.",
+      "tags": [
+        "subcontracting",
+        "components",
+        "vendor",
+        "outsourced",
+        "shipment",
+        "fee"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a subcontract production order today only names the vendor. Confirming one creates a component delivery to the subcontractor, a receipt of the product back and a purchase order for the fee. Completion is refused until the components have shipped and is done through the receipt, which consumes them there and receives the product at their cost plus the fee. Cancelling before shipment cancels all three; afterwards it is refused.\n\nNo new tables: new states in the production order's check list, [when state in (...)] on the comments, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit, the three documents through existing actions inside core.trust_begin and core.trust_end, apply_conventions.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "cash-forecast",
+      "title": "A cash forecast by week",
+      "category": "Accounting",
+      "kind": "report",
+      "summary": "The bank balance thirteen weeks ahead from open invoices, open bills, recurring entries and each customer's payment habits.",
+      "tags": [
+        "cash",
+        "forecast",
+        "treasury",
+        "liquidity",
+        "cash flow"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a thirteen-week cash forecast per company: the balance of the bank journals, plus open customer invoices by due date, less open vendor bills by theirs, plus the copies the recurring entries will produce. A customer who pays late on average is forecast at their usual delay; overdue items fall in the first week. One row per week with receipts, payments and the closing balance. Accounting read permission required.\n\nA read-only action declared stable in the accounting schema, plpgsql with set app.action, core.require(domain, level) first, core.fail with stable codes and hints. No table and no posting: it reads the journal lines and their due dates, accounting.recurring_entry and the payment terms as they are.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "purchase-requisition",
+      "title": "A purchase requisition with a budget check",
+      "category": "Accounting",
+      "kind": "entity",
+      "summary": "Anyone asks for a purchase; the budget line is checked before it becomes a purchase order, and the refusal names what is left.",
+      "tags": [
+        "requisition",
+        "budget",
+        "purchase request",
+        "approval",
+        "spend control"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/workflows in this repository before you write anything, and show me a plan first.\n\nRequirement: a purchase requisition any employee can raise: lines with a product or a description, a quantity, an estimated price and a needed-by date. States: draft, submitted, approved, refused, ordered. Submitting is refused, naming the amount left, when the line would exceed the approved budget after actuals and other approved requisitions. A purchasing manager approves, never their own; approving creates the draft purchase order.\n\nA table like core._base in the purchasing schema, a text state with a check list, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints and core.emit on each state change, apply_conventions; the budget read through accounting.budget_vs_actual, the order created inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "vendor-bill-matching",
+      "title": "A vendor bill matched to the order and the receipt",
+      "category": "Accounting",
+      "kind": "rule",
+      "summary": "A bill on a purchase order cannot be posted for more than was received or above the agreed price, beyond a tolerance set per company.",
+      "tags": [
+        "three-way match",
+        "vendor bill",
+        "tolerance",
+        "receipt",
+        "price variance"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a vendor bill on a purchase order cannot be posted when a line bills more than was received and not yet billed, or at a unit price above the order's beyond a company tolerance; the refusal names what was agreed and what is billed. A purchasing manager can release a blocked bill with a reason; whoever entered the bill cannot.\n\nEnforce it inside the existing posting, a check in accounting.journal_entry_post or a hook on its event, from the received_qty and billed_qty on purchasing.purchase_order_line; the tolerance as a company setting; the release as action-only columns set by a plpgsql action with set app.action, core.require_row first and core.fail with stable codes and hints.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "expense-policy",
+      "title": "An expense policy with ceilings per category",
+      "category": "People",
+      "kind": "rule",
+      "summary": "A ceiling per expense category, per claim and per month; claims over it are refused at submission, and a receipt is required above an amount.",
+      "tags": [
+        "expenses",
+        "policy",
+        "ceiling",
+        "receipt",
+        "per diem"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: an expense policy per company: per expense product, a ceiling per claim, a ceiling per employee per month, and the amount above which a receipt is required. Submitting a claim over a ceiling (counting the month's submitted and approved claims) or without the required receipt is refused, naming the ceiling and what is left. Only an HR officer can record an exception on one claim.\n\nA policy table like core._base in the hr schema with apply_conventions; the check inside the existing hr.expense_submit or a hook on hr.expense.submitted, core.fail with stable codes and hints; the exception as action-only columns set by a plpgsql action with set app.action and core.require_row first.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "certification-expiry",
+      "title": "Certifications that expire and the work they gate",
+      "category": "People",
+      "kind": "rule",
+      "summary": "Required certifications per work centre; a work order cannot start for an operator whose certificate has lapsed, and HR sees what expires within ninety days.",
+      "tags": [
+        "certification",
+        "expiry",
+        "skills matrix",
+        "compliance",
+        "work centre",
+        "training"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a work centre lists the certifications it requires, from the skill types marked as certifications. Starting a work order for an operator whose required certification is missing or has lapsed is refused, naming the certification and its expiry date; a production manager can override it with a reason. A read-only view lists each employee's certifications as expired, expiring within ninety days or valid.\n\nReuse hr.skill_type, hr.skill and hr.person_skill with its validity period; a requirement table like core._base in the mfg schema with apply_conventions; the check inside the existing mfg.work_order_start or a hook on it, core.fail with stable codes and hints; the override as action-only columns set by an action with core.require_row first.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "employee-equipment",
+      "title": "Equipment issued to employees",
+      "category": "People",
+      "kind": "entity",
+      "summary": "Laptops, phones, badges and keys issued to each person, acknowledged, and returned before a departure can be registered.",
+      "tags": [
+        "equipment",
+        "laptop",
+        "assets",
+        "departure",
+        "offboarding",
+        "inventory"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a register of company equipment with a serial number, and an issue record per item: who holds it from when, acknowledged by the employee, returned when and in what condition. An item cannot be issued to two people at once. hr.employee_depart is refused while the person still holds equipment, and the refusal lists the items. Employees see their own items, HR officers everything.\n\nTables like core._base in the hr schema for the item and the issue, a text state with a check list, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints and core.emit on each state change, apply_conventions; the departure check as a hook on the existing action.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "change-request",
+      "title": "A change request on a fixed-price project",
+      "category": "Projects and services",
+      "kind": "entity",
+      "summary": "Extra scope on a fixed-price project is written up, estimated, approved by the project manager and quoted to the customer before any hour is logged on it.",
+      "tags": [
+        "change request",
+        "scope",
+        "fixed price",
+        "approval",
+        "variation"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/workflows in this repository before you write anything, and show me a plan first.\n\nRequirement: a change request on a fixed-price project: the extra scope, the hours estimated, the price and who asked for it. The project manager approves, never the author; rejecting needs a reason. Approving creates a quotation linked to the project for the extra scope; the project's allocated hours rise by the estimate when it is confirmed, and the confirmed order is never changed.\n\nA table like core._base in the project schema, a text state with a check list, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit on each state change, apply_conventions; the quotation created through the existing sales tables inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "retainer",
+      "title": "A retainer with hours included and overage billing",
+      "category": "Projects and services",
+      "kind": "entity",
+      "summary": "A monthly retainer: hours included, hours used, the excess invoiced at the overage rate, and unused hours lost or carried over as agreed.",
+      "tags": [
+        "retainer",
+        "overage",
+        "hours",
+        "monthly fee",
+        "agency",
+        "billing"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a retainer: a monthly fee on a sales order line, hours included per month, an overage rate, and whether unused hours carry over. Past the included hours of a month, each further hour becomes invoiceable at the overage rate. The project manager closes a month, which fixes hours used, carried over and overage; a month not over or already closed is refused.\n\nAdd 'retainer' to the project's billing check list; a period table like core._base in the project schema with a text state, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, apply_conventions; the overage delivered through the existing sales order line inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "timesheet-approval",
+      "title": "Weekly timesheet approval before invoicing",
+      "category": "Projects and services",
+      "kind": "rule",
+      "summary": "Each employee submits the week, the manager approves it, the hours freeze, and only approved hours reach the customer's invoice.",
+      "tags": [
+        "timesheets",
+        "approval",
+        "week",
+        "freeze",
+        "invoicing",
+        "hours"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/workflows in this repository before you write anything, and show me a plan first.\n\nRequirement: timesheets are approved by the week. An employee submits a week; the employee's manager approves it or returns it; nobody approves their own. Approved hours are frozen: changing them or logging more time on that week is refused. Invoicing on timesheets delivers approved hours only, so an unapproved week never reaches the customer's invoice.\n\nReuse the is_validated flag on accounting.analytic_entry; a week table like core._base in the project schema, a text state with a check list, plpgsql actions with set app.action, core.require_row first, core.fail with stable codes and hints, core.emit on each state change, apply_conventions; the freeze as a trigger on the analytic entries, the invoicing rule where delivered quantities are computed.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "gift-cards-till",
+      "title": "Gift cards sold and redeemed at the till",
+      "category": "Shop and point of sale",
+      "kind": "rule",
+      "summary": "A gift card sold on a ticket is loaded with its value; the customer pays with its code at any register, down to the last cent of the balance.",
+      "tags": [
+        "gift card",
+        "voucher",
+        "till",
+        "balance",
+        "liability",
+        "POS"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: gift cards at the till. Selling the gift card product on a ticket creates a card loaded with the amount paid; a ticket is then paid, wholly or in part, with the card code. An expired, blocked or empty card, another company's card or an amount above the balance is refused, naming the balance left. Card sales post to the gift card liability account; revenue is recognised when the card is spent.\n\nExtend sales.loyalty_card and sales.loyalty_history rather than a new balance; a gift card kind in pos.payment_method's check list; the checks inside the existing pos.sale_pay and pos.sale_refund, core.fail with stable codes and hints; the postings through the existing session close inside core.trust_begin and core.trust_end.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "loyalty-till",
+      "title": "Loyalty points earned and spent at the till",
+      "category": "Shop and point of sale",
+      "kind": "rule",
+      "summary": "A named customer earns points on every paid ticket under the programme's rules and spends them on a reward at the counter; a refund takes them back.",
+      "tags": [
+        "loyalty",
+        "points",
+        "reward",
+        "till",
+        "customer card",
+        "POS"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: the loyalty programme works at the till. Paying a ticket with a named customer grants points to the customer's card under the earning rules; before payment the cashier can apply a reward, which debits the points and adds the reward line to the ticket. Spending more than the balance, a second reward on one ticket, or another customer's card is refused. A refund takes back points earned and returns points spent.\n\nReuse sales.loyalty_program, sales.loyalty_card and sales.loyalty_history and the functions behind sales.apply_code, called inside core.trust_begin and core.trust_end from the existing pos.sale_pay and pos.sale_refund; the reward as a plpgsql action with set app.action, core.require_row first and core.fail with stable codes and hints.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "sales-channel",
+      "title": "A sales channel on orders, invoices and the books",
+      "category": "Reporting",
+      "kind": "dimension",
+      "summary": "Web shop, trade counter, field sales or marketplace on every order and invoice, carried to the journal lines for margin per channel.",
+      "tags": [
+        "channel",
+        "analytic",
+        "margin",
+        "dashboard",
+        "dimension"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a sales channel (web shop, trade counter, field sales, marketplace) as a small reference table the administrator maintains, with a code and a label, per company. Every sales order and customer invoice carries a channel; the invoice inherits it from the order and it can be corrected until the invoice is posted. The channel is carried to the journal lines of the invoice as an analytic dimension so that revenue and margin per channel can be read from the books, and the sales dashboard shows the month's revenue per channel.\n\nA table like core._base with company_id and comments, apply_conventions for its policies and grants, a column with a foreign key on the documents, and tests that prove inheritance, the correction window, the analytic line and a refusal for a channel of another company.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "weekly-kpi-digest",
+      "title": "A weekly KPI digest e-mailed to the owner",
+      "category": "Reporting",
+      "kind": "report",
+      "summary": "Every Monday the owner receives last week's revenue, orders, cash collected, overdue receivables and shortages for each company, in one e-mail.",
+      "tags": [
+        "KPI",
+        "digest",
+        "e-mail",
+        "weekly",
+        "owner",
+        "dashboard"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: every Monday morning the owner of each company receives one e-mail with last week's figures next to the week before: revenue invoiced, orders confirmed, cash collected, overdue receivables and products short of stock. Recipients are the users an administrator lists per company; a company without recipients is skipped, a week is never sent twice, and a failed send shows in the operations status.\n\nUse what exists: a read-only action, declared stable, computing the figures from posted entries and stock levels; a message template; a row in core.job that renders it and queues the e-mail in comms.delivery for the mail worker. No figure is computed in Python: the server only moves data.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "aged-stock",
+      "title": "An aged stock report with months of cover",
+      "category": "Reporting",
+      "kind": "report",
+      "summary": "Per variant and warehouse: stock on hand and its value, last receipt and delivery, months of cover at the recent sales rate, and what has not moved in a year.",
+      "tags": [
+        "aged stock",
+        "months of cover",
+        "dead stock",
+        "inventory",
+        "valuation"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: per variant and warehouse at a date: quantity on hand and its value at current unit cost, last receipt and last delivery, average monthly quantity delivered over twelve months, the months of cover that gives (empty when nothing was sold) and a flag for stock unmoved for a year, with totals per warehouse and product category. Only the inventory read permission sees it, and the value columns follow the field permission on costs.\n\nA read-only action declared stable, or a view with a table comment and column comments, in the inventory schema, reading the stock ledger (inventory.movement and inventory.stock_level) and never a copy of it, with every computation in SQL.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "customer-profitability",
+      "title": "Customer profitability by customer group",
+      "category": "Reporting",
+      "kind": "report",
+      "summary": "Revenue, cost of sales and margin per customer and per customer group for a period, read from the posted books; costs hidden from those who may not see them.",
+      "tags": [
+        "profitability",
+        "margin",
+        "customer group",
+        "cost of sales",
+        "report"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a customer group (key account, reseller) chosen on the party from a lookup the administrator maintains, and a report per customer and per group for a period: revenue invoiced, cost of goods delivered, gross margin and margin percentage, credit notes deducted. People who may not see costs get no cost or margin column; salespeople with an own scope see only their own customers.\n\nA read-only action declared stable, or a view with a table comment and column comments, reading posted entries and the unit costs on stock movements so row-level security and field permissions apply; a lookup for the group and a column on core.party ending in _id.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "bank-feed-second-provider",
+      "title": "A bank feed through a second provider",
+      "category": "Integrations",
+      "kind": "integration",
+      "summary": "Transactions from a second open-banking provider arrive in the neutral feed format and are reconciled by the same rules, with consent and its expiry tracked.",
+      "tags": [
+        "bank feed",
+        "open banking",
+        "PSD2",
+        "reconciliation",
+        "provider"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: a bank journal can be fed by a second open-banking provider. After the account owner's consent, each sync imports the booked transactions in SORlean's neutral JSON feed format, so duplicates are skipped and the existing matching rules reconcile them. The consent's expiry is visible; a sync on an expired or revoked consent is refused, and a feed never imports into another company's journal. Only administrators connect or revoke a feed.\n\nAn add-on with its own schema: feed and consent rows in SQL, refusals through core.fail, and server code that only talks to the provider and hands the transactions to bank_statement_import through the generated API with a scoped key.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "carrier-labels",
+      "title": "Carrier labels and tracking at delivery",
+      "category": "Integrations",
+      "kind": "integration",
+      "summary": "Validating a delivery books the parcels with the carrier, attaches the label, writes the tracking reference on each package and gives the customer the link.",
+      "tags": [
+        "carrier",
+        "shipping label",
+        "tracking",
+        "parcel",
+        "delivery"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: validating a delivery whose carrier is an external provider (inventory.carrier already declares one) declares the parcels to that provider, attaches the label to the delivery, writes the tracking reference on each package and puts the tracking link in the customer's confirmation. A delivery without packages or weights is refused. A provider failure leaves the delivery validated and the shipment in a visible to-retry state, never a second booking. Only the inventory write permission books or retries.\n\nAn add-on with its own schema: a shipment table, refusals through core.fail, a core.hook on the delivery's event, and server code that only carries the request and the answer, through the generated API with a scoped key.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "shop-order-import",
+      "title": "Web shop orders imported as sales orders",
+      "category": "Integrations",
+      "kind": "integration",
+      "summary": "Orders from a Shopify or WooCommerce shop become sales orders with their customer, lines and payment, once each, under the rules every other order follows.",
+      "tags": [
+        "Shopify",
+        "WooCommerce",
+        "web shop",
+        "orders",
+        "import",
+        "e-commerce"
+      ],
+      "prompt": "Read AGENTS.md and /docs/extending in this repository before you write anything, and show me a plan first.\n\nRequirement: orders placed in our Shopify or WooCommerce shop become sales orders: the customer found or created by e-mail, lines matched to variants by SKU, and the payment received recorded against the order. An order is never imported twice. A line with an unknown SKU holds the order in a visible queue for a person to map, never dropped or guessed. Prices come from the shop; taxes and totals from SORlean.\n\nA private add-on in addons/<name>/ that only moves data: it fetches orders and calls the generated API with its own user and a scoped key (sales:write catalog:read), never the database directly. Matching, de-duplication and the hold are SQL rules in its own schema.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "agent-order-status",
+      "title": "An agent that answers where my order is for portal customers",
+      "category": "AI agents",
+      "kind": "agent",
+      "summary": "A customer asks where their order is and gets its delivery state, tracking and invoice status, from their own documents only, with no document changed.",
+      "tags": [
+        "agent",
+        "portal",
+        "order status",
+        "tracking",
+        "customer service"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/agents in this repository before you write anything, and show me a plan first.\n\nRequirement: a portal customer asks where their order is, and an agent answers: the order's state, the delivery's state and tracking reference, and the invoice's payment status. The agent sees what that customer may see: another customer's order answers not_found; costs, margins and staff names stay hidden. It changes no document, invents no date, and hands what it cannot answer to a person as an activity on the order.\n\nOne read-only action, declared stable, answering for an order reference, limited by the portal party scope. The agent is a user with the portal customer's rights, a scoped expiring key (sales:read inventory:read accounting:read comms:write) and a named human principal, using Prefer: dry-run while exploring.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "agent-collections-drafts",
+      "title": "An agent that drafts collection e-mails a person approves",
+      "category": "AI agents",
+      "kind": "agent",
+      "summary": "Between dunning levels an agent drafts a personal e-mail per overdue customer from its payment history; a credit controller approves each before it goes.",
+      "tags": [
+        "agent",
+        "collections",
+        "overdue",
+        "dunning",
+        "e-mail",
+        "approval"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/agents in this repository before you write anything, and show me a plan first.\n\nRequirement: between the dunning ladder's levels an agent drafts one personal e-mail per customer with overdue invoices, from the invoices, payment history and any noted dispute, and leaves it as a proposal. A credit controller approves, edits or discards each; only approval queues the e-mail through the existing deliveries. The agent never pauses dunning, books a fee, promises a discount or writes to a paused or disputed customer.\n\nA proposal table in an add-on schema, an approval action that refuses a user of kind agent through core.fail. The agent is a user with a scoped expiring key (accounting:read comms:write) and a named human principal, refused like a person, using Prefer: dry-run while exploring.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "agent-purchase-drafts",
+      "title": "An agent that drafts purchase orders from reorder suggestions",
+      "category": "AI agents",
+      "kind": "agent",
+      "summary": "Each morning an agent turns what the reorder rules call for into draft purchase orders per vendor, with its reasoning, and a buyer confirms or discards them.",
+      "tags": [
+        "agent",
+        "purchasing",
+        "reorder",
+        "replenishment",
+        "draft",
+        "buyer"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/agents in this repository before you write anything, and show me a plan first.\n\nRequirement: each morning an agent reviews what the reorder rules say is short, groups the needs per vendor at supplier prices and minimum quantities, and leaves draft purchase orders with a note explaining each line. It never confirms an order: purchasing.order_confirm refuses a user of kind agent with a stable code, as approving a bill already does; a buyer confirms or discards each draft. Nothing is drafted for an archived vendor.\n\nThe agent is a user with a scoped expiring key (purchasing:write inventory:read) and a named human principal, refused like a person, using Prefer: dry-run while exploring. The refusal is SQL, never in the agent's code.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "localisation-germany",
+      "title": "A localisation pack for Germany",
+      "category": "Countries",
+      "kind": "pack",
+      "summary": "A chart of accounts on the HGB structure, VAT rates and regimes, the Umsatzsteuer-Voranmeldung boxes and statement layouts; gaps marked for a Steuerberater.",
+      "tags": [
+        "Germany",
+        "localisation",
+        "Umsatzsteuer",
+        "HGB",
+        "chart of accounts",
+        "country"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/localisation in this repository before you write anything, and show me a plan first.\n\nRequirement: a localisation pack for Germany (DE). No statutory chart exists: author one on the HGB balance sheet and profit and loss structures (sections 266 and 275), copying no proprietary chart. VAT at 19% and 7% with exemptions; regimes for domestic, reverse charge (section 13b), intra-EU and non-EU supplies; the Umsatzsteuer-Voranmeldung boxes as return grids; the statement layouts. Cite each source's URL and date checked; leave marked gaps for the Steuerberater, never guesses.\n\nDeliver it as data in the existing packs' form, with tests that open a German company, post domestic, reverse-charge and intra-EU sales and purchases, and check the grids and statements. Put the gaps at the top of your report.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "localisation-ireland",
+      "title": "A localisation pack for Ireland",
+      "category": "Countries",
+      "kind": "pack",
+      "summary": "Chart of accounts, VAT rates and regimes, the Revenue return grids and statement layouts from official sources, with gaps marked for an accountant.",
+      "tags": [
+        "Ireland",
+        "localisation",
+        "VAT",
+        "chart of accounts",
+        "country"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/localisation in this repository before you write anything, and show me a plan first.\n\nRequirement: a localisation pack for Ireland (IE) built the way the five existing packs are built: the chart of accounts from the official sources, VAT rates and tax regimes for domestic, intra-EU and non-EU supplies of goods and services, the VAT return grids in the Revenue layout, and the statutory statement layouts. Cite every source with its URL and the date you checked it in the pack's comments. Where a figure or a layout is uncertain, leave a marked gap for the accountant rather than a guess.\n\nDeliver it as data, not code, in the form the existing packs use, with a migration, and tests that open a company in Ireland, post a domestic and an intra-EU sale and purchase, and check the VAT return grids and the statements. List the gaps for the accountant's review at the top of your report.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "localisation-spain",
+      "title": "A localisation pack for Spain",
+      "category": "Countries",
+      "kind": "pack",
+      "summary": "The Plan General de Contabilidad, IVA rates and regimes with recargo de equivalencia, the Modelo 303 boxes and statement layouts; gaps marked for an asesor.",
+      "tags": [
+        "Spain",
+        "localisation",
+        "IVA",
+        "Modelo 303",
+        "chart of accounts",
+        "country"
+      ],
+      "prompt": "Read AGENTS.md, /docs/extending and /docs/localisation in this repository before you write anything, and show me a plan first.\n\nRequirement: a localisation pack for Spain (ES): the chart of accounts from the Plan General de Contabilidad (Real Decreto 1514/2007); IVA at 21%, 10% and 4%, exemptions and the recargo de equivalencia; domestic, intra-EU and non-EU regimes; the Modelo 303 boxes as return grids; the statement layouts. Canary Islands, Ceuta and Melilla (outside IVA) are a marked gap, not modelled. Cite each source's URL and date checked; leave gaps for the asesor fiscal, never guesses.\n\nDeliver it as data in the existing packs' form, with tests that open a Spanish company, post domestic and intra-EU sales and purchases, and check the grids and statements. Put the gaps at the top of your report.\n\nFollow the conventions: a migration, tests for the rule, its refusals and a user without the permission, the contract and the docs regenerated. Run ./test.sh and report what you ran, what passed and what you did not verify."
+    },
+    {
+      "slug": "ai-act",
+      "title": "EU AI Act logging",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "Every agent action and model call logged and kept, gated by human oversight where you choose.",
+      "tags": [
+        "AI Act",
+        "logging",
+        "oversight",
+        "agents"
+      ],
+      "docs": "/docs/ext-ai-act",
+      "prompt": "Read AGENTS.md in this repository first. Then install the EU AI Act logging extension: fetch the extension prompt at https://sorlean.com/docs/ext-ai-act and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "food-traceability",
+      "title": "Food traceability and HACCP",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "One step back and one step forward under EU 178/2002, critical control points, holds and recalls.",
+      "tags": [
+        "HACCP",
+        "food",
+        "traceability",
+        "recall"
+      ],
+      "docs": "/docs/ext-food-traceability",
+      "prompt": "Read AGENTS.md in this repository first. Then install the Food traceability and HACCP extension: fetch the extension prompt at https://sorlean.com/docs/ext-food-traceability and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "gdpr",
+      "title": "GDPR",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "A record of processing, consent, retention, subject access, erasure with legal holds and a breach register.",
+      "tags": [
+        "GDPR",
+        "privacy",
+        "personal data",
+        "erasure",
+        "consent"
+      ],
+      "docs": "/docs/ext-gdpr",
+      "prompt": "Read AGENTS.md in this repository first. Then install the GDPR extension: fetch the extension prompt at https://sorlean.com/docs/ext-gdpr and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "gmp-part11",
+      "title": "GMP and 21 CFR Part 11",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "Lots quarantined until QA releases them with an electronic signature, a tamper-evident audit trail and recall tracing.",
+      "tags": [
+        "GMP",
+        "Part 11",
+        "pharma",
+        "quarantine",
+        "electronic signature"
+      ],
+      "docs": "/docs/ext-gmp-part11",
+      "prompt": "Read AGENTS.md in this repository first. Then install the GMP and 21 CFR Part 11 extension: fetch the extension prompt at https://sorlean.com/docs/ext-gmp-part11 and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "ifrs15",
+      "title": "IFRS 15 revenue recognition",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "Contracts, performance obligations, allocation, recognition schedules and disclosures.",
+      "tags": [
+        "IFRS 15",
+        "revenue recognition",
+        "deferred revenue"
+      ],
+      "docs": "/docs/ext-ifrs15",
+      "prompt": "Read AGENTS.md in this repository first. Then install the IFRS 15 revenue recognition extension: fetch the extension prompt at https://sorlean.com/docs/ext-ifrs15 and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "iso13485",
+      "title": "ISO 13485",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "The medical-device quality system: UDI, device history records, nonconformance, CAPA, complaints and approved suppliers.",
+      "tags": [
+        "ISO 13485",
+        "medical devices",
+        "CAPA",
+        "UDI"
+      ],
+      "docs": "/docs/ext-iso13485",
+      "prompt": "Read AGENTS.md in this repository first. Then install the ISO 13485 extension: fetch the extension prompt at https://sorlean.com/docs/ext-iso13485 and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "iso27001",
+      "title": "ISO 27001",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "A Statement of Applicability, asset inventory, access reviews, logging and records protection.",
+      "tags": [
+        "ISO 27001",
+        "ISMS",
+        "security",
+        "assets"
+      ],
+      "docs": "/docs/ext-iso27001",
+      "prompt": "Read AGENTS.md in this repository first. Then install the ISO 27001 extension: fetch the extension prompt at https://sorlean.com/docs/ext-iso27001 and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "nis2",
+      "title": "NIS2",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "An incident register with the 24-hour, 72-hour and one-month deadlines, risk measures, suppliers and access reviews.",
+      "tags": [
+        "NIS2",
+        "security",
+        "incident",
+        "cyber"
+      ],
+      "docs": "/docs/ext-nis2",
+      "prompt": "Read AGENTS.md in this repository first. Then install the NIS2 extension: fetch the extension prompt at https://sorlean.com/docs/ext-nis2 and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "peppol",
+      "title": "Peppol e-invoicing",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "Send and receive through a certified access point, with supplier invoices drafted as bills.",
+      "tags": [
+        "Peppol",
+        "e-invoicing",
+        "access point",
+        "BIS 3"
+      ],
+      "docs": "/docs/ext-peppol",
+      "prompt": "Read AGENTS.md in this repository first. Then install the Peppol e-invoicing extension: fetch the extension prompt at https://sorlean.com/docs/ext-peppol and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    },
+    {
+      "slug": "sox",
+      "title": "SOX internal controls",
+      "category": "Compliance",
+      "kind": "add-on",
+      "summary": "Segregation of duties, approval thresholds, a signed period close and control evidence.",
+      "tags": [
+        "SOX",
+        "controls",
+        "segregation of duties",
+        "period close"
+      ],
+      "docs": "/docs/ext-sox",
+      "prompt": "Read AGENTS.md in this repository first. Then install the SOX internal controls extension: fetch the extension prompt at https://sorlean.com/docs/ext-sox and carry it out as written, as an add-on with its own schema, on a test copy of the database. Show me the plan before you write anything. When it is done, report the traceability matrix at the top of the add-on's migration, the tests you ran, and the gaps that need a person's decision."
+    }
+  ]
+}
