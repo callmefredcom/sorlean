@@ -98,27 +98,7 @@ Some decisions are a person's by construction: an agent cannot approve a vendor 
 
 ## The MCP server
 
-`server/mcp.py` is a Model Context Protocol server for agents that speak it (Claude Code, Codex, Cursor and others): a thin head, standard library only, that turns tool calls into ordinary HTTP requests to the gateway with your key. Nothing in it decides anything; the database does, as for every other caller.
-
-```json
-{"mcpServers": {"sorlean": {"command": "python3", "args": ["/path/to/sorlean/server/mcp.py"],
-                            "env": {"SORLEAN_API_URL": "https://erp.example.com", "SORLEAN_API_KEY": "sor_..."}}}}
-```
-
-| Tool | Does | Changes data |
-|---|---|---|
-| `whoami` | `GET /me`: roles, permissions, companies, key scope, hidden fields | no |
-| `domains` | The domains with their resource and action counts, from the per-domain specs | no |
-| `describe` | One resource (fields, enums, references, read-only fields) or one action (arguments, `x-when`, read-only) | no |
-| `list` | Rows of a resource with `filter`, `fields`, `order`, `limit`, `cursor`, `expand`, `q` | no |
-| `get` | One row by id, with `expand` | no |
-| `search` | `core.search` across every searchable entity | no |
-| `events_since` | Events after an id, optionally one topic | no |
-| `docs` | A Help Docs page as Markdown, or the index | no |
-| `create`, `update` | A row of a resource (`PATCH` merges) | yes, unless `dry_run` |
-| `action` | `POST /{domain}/actions/{name}` with arguments | yes, unless `dry_run` or the action is read-only |
-
-Resources: `sorlean://docs/<slug>` (a page) and `sorlean://openapi/<domain>` (a domain's spec). Set `SORLEAN_COMPANY_IDS` to pin the companies. Every write gets an `Idempotency-Key`; `dry_run: true` sends `Prefer: dry-run`. Run `tests/mcp_unit.py` to see it drive a fake gateway.
+`server/mcp.py` is a Model Context Protocol server for agents that speak it (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI and others): a thin head, standard library only, that turns tool calls into ordinary HTTP requests to the gateway with your key. Nothing in it decides anything; the database does, as for every other caller. Discovery and reads (`whoami`, `domains`, `describe`, `list`, `get`, `search`, `events_since`, `docs`) change nothing; `create`, `update` and `action` do, unless `dry_run` is set. [Connect an MCP client](/docs/mcp) has the configuration for each client, a demo key in two minutes, questions to ask and what each refusal means.
 
 ## What to read next
 

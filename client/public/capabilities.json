@@ -29,6 +29,7 @@
   "decision_guide": "/docs/choosing",
   "limitations": "/docs/limitations",
   "agents": "/docs/agents",
+  "mcp_guide": "/docs/mcp",
   "api": "/docs/api",
   "agent_instructions": "https://github.com/callmefredcom/sorlean/blob/main/AGENTS.md"
  },

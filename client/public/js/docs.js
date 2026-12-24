@@ -239,7 +239,9 @@ function codeBlock(code, lang) {
   });
   return h("div", { class: "relative group my-5" },
     lang ? h("span", { class: "absolute top-2 left-3 text-2xs uppercase tracking-wide text-ink-3 font-medium" }, lang) : null,
-    h("pre", { class: "rounded-lg border border-line bg-subtle pl-4 pr-24 pb-3.5 overflow-x-auto scroll-thin text-[13px] leading-6 font-mono text-ink " + (lang ? "pt-7" : "pt-3.5"), tabindex: "0" }, h("code", {}, code)),
+    // prose to paste (```text: a prompt, a question) wraps; code and configuration keep their lines and scroll
+    h("pre", { class: "rounded-lg border border-line bg-subtle pl-4 pr-24 pb-3.5 scroll-thin text-[13px] leading-6 font-mono text-ink " + (lang ? "pt-7" : "pt-3.5")
+      + (lang === "text" ? " whitespace-pre-wrap break-words" : " overflow-x-auto"), tabindex: "0" }, h("code", {}, code)),
     btn);
 }
 

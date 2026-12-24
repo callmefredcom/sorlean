@@ -232,7 +232,7 @@ def capabilities(stats, domains):
                          "multi-company", "multi-currency", "multi-country", "event outbox and webhooks", "workflows as data"],
         "not": ["a hosted service", "a finished suite to adapt to", "an AI wrapper", "a low-code studio"],
         "docs": {"index": "/llms.txt", "full": "/llms-full.txt", "decision_guide": "/docs/choosing", "limitations": "/docs/limitations",
-                 "agents": "/docs/agents", "api": "/docs/api", "agent_instructions": REPO + "/blob/main/AGENTS.md"},
+                 "agents": "/docs/agents", "mcp_guide": "/docs/mcp", "api": "/docs/api", "agent_instructions": REPO + "/blob/main/AGENTS.md"},
         "interfaces": {"rest": "/api/v1 (and the root)", "openapi": "/openapi.json", "openapi_by_domain": "/openapi/domains/{domain}.json",
                        "actions_index": "/openapi/actions.md", "events": "/core/events", "webhooks": "/core/webhooks",
                        "dry_run": "Prefer: dry-run", "mcp": "server/mcp.py (stdio)", "assistant": "optional: an OpenAI-compatible model",

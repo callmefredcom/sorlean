@@ -48,7 +48,7 @@ Each item says whether it is **simplified** (works, with a known simplification)
 ## Agents and tooling
 
 - **The AI assistant and the setup wizard need a model.** They call any OpenAI-compatible endpoint configured server-wide (`GROQ_*`, `HF_*`); there is no per-user provider or key. Without one they answer 503 `assistant_not_configured` and everything else works.
-- **The MCP server is new.** `server/mcp.py` is a thin head over the HTTP API, with discovery, read, search, action and docs tools; it has a unit test and no field history yet. See [AI agents on SORlean](/docs/agents).
+- **The MCP server is new.** `server/mcp.py` is a thin head over the HTTP API, with discovery, read, search, action and docs tools; it has a unit test and no field history yet. See [Connect an MCP client](/docs/mcp).
 - **Dry-run covers the database.** `Prefer: dry-run` rolls back everything a request did in PostgreSQL; routes with effects outside it (file uploads, provisioning) refuse it.
 - **No SDK.** Integrations use the REST API directly; `examples/integration/client.py` is a copy-in client, not a package.
 

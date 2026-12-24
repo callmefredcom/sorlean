@@ -7,6 +7,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **The MCP server names itself.** `server/mcp.py` sends a `User-Agent` on every request, so a site behind Cloudflare, sorlean.com included, lets it through. Its `domains` tool reports a gateway that serves neither `/capabilities.json` nor the actions index, instead of an empty list.
 - **The actions index names each action by its path.** `/openapi/actions.md` lists `sales/actions/order_confirm`: the path to POST, in the form `describe` accepts.
 - **Ten actions say what they do in one line.** `core.notifications_since`, `core.workflow_check`, `catalog.find_code`, `catalog.product_labels`, `accounting.general_ledger`, `accounting.trial_balance`, `mfg.oee`, `mfg.shift_at`, `pos.price_preview` and `pos.till_catalog` open their comment with the sentence the contract publishes as their summary. Migration `0030`.
+- **A guide to the MCP server.** [Connect an MCP client](/docs/mcp): the configuration for Claude Code, Claude Desktop, Cursor, Codex and Gemini CLI, a demo key in two minutes, questions to ask with the tools each one reaches for, a company the agent may write to, and what each refusal means. Linked from the landing page, the agents page and the API page.
 - **A key without a person.** [AI agents on SORlean](/docs/agents#connect) says where an agent gets a key on the public demo, that the shared companies are a showroom which refuses writes and dry runs alike, and how to provision a company of its own by API.
 
 ## 23 December 2026 — the health of a build

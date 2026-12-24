@@ -706,6 +706,27 @@
       "updated": "2026-12-23"
     },
     {
+      "slug": "mcp",
+      "section": "Developers",
+      "title": "Connect an MCP client",
+      "summary": "Give Claude, Cursor, Codex or Gemini a SORlean to talk to: the configuration per client, a demo key in two minutes, questions to ask, a company the agent may write to, and what each refusal means.",
+      "keywords": [
+        "mcp",
+        "model context protocol",
+        "claude code",
+        "claude desktop",
+        "cursor",
+        "codex",
+        "gemini cli",
+        "connect",
+        "tools",
+        "agent",
+        "demo key",
+        "dry run"
+      ],
+      "updated": "2026-12-24"
+    },
+    {
       "slug": "recipes",
       "section": "Developers",
       "title": "Implementation recipes",
