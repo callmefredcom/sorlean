@@ -1174,7 +1174,7 @@ begin
   if jsonb_array_length(v_rows) = 0 then v_cursor := greatest(v_cursor, coalesce((select max(id) from core.event), v_cursor)); end if;
   return jsonb_build_object('cursor', v_cursor, 'events', v_rows, 'patterns', to_jsonb(v_patterns), 'muted', to_jsonb(v_muted));
 end $$;
-comment on function core.notifications_since(bigint, int) is '@action Read-only. The business events the current user is notified of, after an event id: those of records they may see whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that someone else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts from now. Poll it with the returned cursor.';
+comment on function core.notifications_since(bigint, int) is '@action The business events the current user is notified of, after an event id: those of records they may see whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that someone else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts from now. Poll it with the returned cursor. Read-only.';
 
 create function core.notification_mute(p_topic text, p_muted boolean default true) returns jsonb language plpgsql set app.action = 'on' as $$
 declare v_muted jsonb;

@@ -89,9 +89,19 @@ out = json.loads(r["result"]["content"][0]["text"])
 ok(out["user"]["login"] == "agent.sales" and not r["result"].get("isError"), "whoami is GET /me")
 m, url, h, data = calls[-1]
 ok(h["authorization"] == "Bearer sor_test" and h["x-company-ids"] == "1,3", "the key and the companies travel as headers")
+ok(h["user-agent"] == mcp.USER_AGENT, "every request names its user agent, as Cloudflare in front of a site expects")
 
 r = rpc(srv, "tools/call", {"name": "domains"})
 ok(json.loads(r["result"]["content"][0]["text"])["domains"]["sales"]["actions"] == 20, "domains reads /capabilities.json")
+
+
+
+def refusing(req, timeout=None):
+    raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {"Content-Type": "text/html"}, io.BytesIO(b"error code: 1010"))
+
+
+r = rpc(mcp.Server(mcp.Gateway("http://edge.test", "sor_test", opener=refusing)), "tools/call", {"name": "domains"})
+ok(r["result"].get("isError") is True and "neither" in r["result"]["content"][0]["text"], "domains reports a gateway that answers neither file instead of an empty list")
 
 r = rpc(srv, "tools/call", {"name": "describe", "arguments": {"name": "sales.order_confirm"}})
 d = json.loads(r["result"]["content"][0]["text"])

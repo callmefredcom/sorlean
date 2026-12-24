@@ -71,7 +71,7 @@ begin
    where l.name = c and p.deleted_at is null and (l.company_id is null or l.company_id = any(core.company_ids())) order by l.id desc limit 1;
   return coalesce(r, jsonb_build_object('kind', 'none', 'code', c));
 end $$;
-comment on function catalog.find_code(text) is '@action Read-only: what a scanned or typed code is: a product variant by its barcode (UPC and EAN-13 alike) or SKU, or a lot/serial number with its product. Returns {kind: variant | lot | none, variant_id, product_id, name, label, barcode, sku, lot_id, lot, matched}.';
+comment on function catalog.find_code(text) is '@action What a scanned or typed code is: a product variant by its barcode (UPC and EAN-13 alike) or SKU, or a lot/serial number with its product. Returns {kind: variant | lot | none, variant_id, product_id, name, label, barcode, sku, lot_id, lot, matched}. Read-only.';
 
 create function catalog.product_assign_barcodes(p_product_ids bigint[]) returns int language plpgsql set app.action = 'on' as $$
 declare v record; v_code text; v_n int := 0;
@@ -102,7 +102,7 @@ create function catalog.product_labels(p_product_ids bigint[]) returns jsonb lan
     cross join lateral (select currency_id as ccy from core.company where id = coalesce(p.company_id, core.company_id())) x
    where p.id = any(p_product_ids) and p.deleted_at is null
 $$;
-comment on function catalog.product_labels(bigint[]) is '@action Read-only: what goes on the labels of these products, one entry per variant: name, variant, price taxes included with its currency, and the code to print as bars (the barcode, else the SKU) with its symbology (ean13, upca, ean8, code128; null when there is nothing to print). [labels]';
+comment on function catalog.product_labels(bigint[]) is '@action What goes on the labels of these products, one entry per variant: name, variant, price taxes included with its currency, and the code to print as bars (the barcode, else the SKU) with its symbology (ean13, upca, ean8, code128; null when there is nothing to print). Read-only. [labels]';
 
 -- ---------------------------------------------------------------------
 -- picking a transfer by scanning

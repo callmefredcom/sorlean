@@ -66,10 +66,10 @@ paths:
       operationId: pos_price_preview
       tags:
       - pos
-      summary: Read-only
-      description: 'Read-only: price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity,
-        discount?, unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as
-        pos.sale_line will compute them.
+      summary: Price a ticket being built on a register before it exists
+      description: 'Price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity, discount?,
+        unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as pos.sale_line
+        will compute them. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -582,9 +582,9 @@ paths:
       operationId: pos_till_catalog
       tags:
       - pos
-      summary: Read-only
-      description: 'Read-only: what a register sells, for a till screen: the products available in POS with their variants,
-        screen categories, barcode, the register''s price and the price taxes included, and the currency.
+      summary: What a register sells, for a till screen
+      description: 'What a register sells, for a till screen: the products available in POS with their variants, screen categories,
+        barcode, the register''s price and the price taxes included, and the currency. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

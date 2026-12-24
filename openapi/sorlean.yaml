@@ -5219,10 +5219,10 @@ paths:
       operationId: accounting_general_ledger
       tags:
       - accounting
-      summary: General ledger
-      description: 'General ledger: per account, the opening balance at p_from (a first row with no entry) and every posted
-        line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code
-        keeps the accounts whose code starts with it; p_book adds a book''s adjustments. Read-only.
+      summary: The general ledger of a period, per account
+      description: 'The general ledger of a period, per account: the opening balance at p_from (a first row with no entry)
+        and every posted line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit
+        positive). p_account_code keeps the accounts whose code starts with it; p_book adds a book''s adjustments. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -8223,9 +8223,9 @@ paths:
       operationId: accounting_trial_balance
       tags:
       - accounting
-      summary: Trial balance
-      description: 'Trial balance: opening balance, period debit/credit and closing balance per account from posted entries.
-        p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.
+      summary: The trial balance of a period
+      description: 'The trial balance of a period: opening balance, period debit/credit and closing balance per account from
+        posted entries. p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -23574,10 +23574,10 @@ paths:
       operationId: catalog_find_code
       tags:
       - catalog
-      summary: Read-only
-      description: 'Read-only: what a scanned or typed code is: a product variant by its barcode (UPC and EAN-13 alike) or
-        SKU, or a lot/serial number with its product. Returns {kind: variant | lot | none, variant_id, product_id, name, label,
-        barcode, sku, lot_id, lot, matched}.
+      summary: What a scanned or typed code is
+      description: 'What a scanned or typed code is: a product variant by its barcode (UPC and EAN-13 alike) or SKU, or a
+        lot/serial number with its product. Returns {kind: variant | lot | none, variant_id, product_id, name, label, barcode,
+        sku, lot_id, lot, matched}. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -23810,10 +23810,10 @@ paths:
       operationId: catalog_product_labels
       tags:
       - catalog
-      summary: Read-only
-      description: 'Read-only: what goes on the labels of these products, one entry per variant: name, variant, price taxes
-        included with its currency, and the code to print as bars (the barcode, else the SKU) with its symbology (ean13, upca,
-        ean8, code128; null when there is nothing to print).
+      summary: What goes on the labels of these products, one entry per variant
+      description: 'What goes on the labels of these products, one entry per variant: name, variant, price taxes included
+        with its currency, and the code to print as bars (the barcode, else the SKU) with its symbology (ean13, upca, ean8,
+        code128; null when there is nothing to print). Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -31376,11 +31376,11 @@ paths:
       operationId: core_notifications_since
       tags:
       - core
-      summary: Read-only
-      description: 'Read-only. The business events the current user is notified of, after an event id: those of records they
-        may see whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that
-        someone else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts
-        from now. Poll it with the returned cursor.
+      summary: The business events the current user is notified of, after an event id
+      description: 'The business events the current user is notified of, after an event id: those of records they may see
+        whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that someone
+        else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts from now.
+        Poll it with the returned cursor. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -32260,9 +32260,9 @@ paths:
       operationId: core_workflow_check
       tags:
       - core
-      summary: Check now
-      description: 'Check now: re-evaluate the condition of the run''s current wait or action step and move on if it holds.
-        Returns the run status.
+      summary: Check a workflow run now
+      description: 'Check a workflow run now: re-evaluate the condition of its current wait or action step and move on if
+        it holds. Returns the run status.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
@@ -61256,11 +61256,11 @@ paths:
       operationId: mfg_oee
       tags:
       - mfg
-      summary: Read-only
-      description: 'Read-only: overall equipment effectiveness of a work centre over a period. availability = run / (run +
-        unplanned downtime); performance = standard minutes of the units reported / run minutes (capped at 100); quality =
-        good / (good + scrap); oee = the product. A factor with nothing to measure counts as 100. Planned downtime is reported
-        but not held against the station.
+      summary: Overall equipment effectiveness of a work centre over a period
+      description: 'Overall equipment effectiveness of a work centre over a period: availability = run / (run + unplanned
+        downtime); performance = standard minutes of the units reported / run minutes (capped at 100); quality = good / (good
+        + scrap); oee = the product. A factor with nothing to measure counts as 100. Planned downtime is reported but not
+        held against the station. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -61639,9 +61639,9 @@ paths:
       operationId: mfg_shift_at
       tags:
       - mfg
-      summary: Read-only
-      description: 'Read-only: the shift running at a moment (now by default) in a plant, in that plant''s time zone; the
-        company-wide shifts apply where the plant has none. Null outside every shift.
+      summary: The shift running in a plant at a moment (now by default)
+      description: 'The shift running in a plant at a moment (now by default): in that plant''s time zone, the company-wide
+        shifts applying where the plant has none; null outside every shift. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -66016,10 +66016,10 @@ paths:
       operationId: pos_price_preview
       tags:
       - pos
-      summary: Read-only
-      description: 'Read-only: price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity,
-        discount?, unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as
-        pos.sale_line will compute them.
+      summary: Price a ticket being built on a register before it exists
+      description: 'Price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity, discount?,
+        unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as pos.sale_line
+        will compute them. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -66532,9 +66532,9 @@ paths:
       operationId: pos_till_catalog
       tags:
       - pos
-      summary: Read-only
-      description: 'Read-only: what a register sells, for a till screen: the products available in POS with their variants,
-        screen categories, barcode, the register''s price and the price taxes included, and the currency.
+      summary: What a register sells, for a till screen
+      description: 'What a register sells, for a till screen: the products available in POS with their variants, screen categories,
+        barcode, the register''s price and the price taxes included, and the currency. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

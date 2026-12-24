@@ -1020,11 +1020,11 @@ paths:
       operationId: core_notifications_since
       tags:
       - core
-      summary: Read-only
-      description: 'Read-only. The business events the current user is notified of, after an event id: those of records they
-        may see whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that
-        someone else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts
-        from now. Poll it with the returned cursor.
+      summary: The business events the current user is notified of, after an event id
+      description: 'The business events the current user is notified of, after an event id: those of records they may see
+        whose topic matches a rule of one of their roles (core.notification_rule), that they have not muted and that someone
+        else caused. Without p_after_id it returns no events and a cursor at the latest event, so a client starts from now.
+        Poll it with the returned cursor. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -1904,9 +1904,9 @@ paths:
       operationId: core_workflow_check
       tags:
       - core
-      summary: Check now
-      description: 'Check now: re-evaluate the condition of the run''s current wait or action step and move on if it holds.
-        Returns the run status.
+      summary: Check a workflow run now
+      description: 'Check a workflow run now: re-evaluate the condition of its current wait or action step and move on if
+        it holds. Returns the run status.
 
 
         Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat

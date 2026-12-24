@@ -13,6 +13,7 @@ SORLEAN_COMPANY_IDS pins the companies (X-Company-Ids). Docs: client/public/docs
 import json, os, re, sys, urllib.error, urllib.parse, urllib.request, uuid
 
 PROTOCOL = "2025-06-18"
+USER_AGENT = "sorlean-mcp/1"   # a named agent: Cloudflare in front of an installation lets it through
 DOMAINS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing", "mfg", "hr", "project", "pos", "web", "marketing"]
 
 
@@ -26,7 +27,7 @@ class Gateway:
 
     def request(self, method, path, body=None, query=None, headers=None):
         url = self.base + path + ("?" + urllib.parse.urlencode({k: v for k, v in query.items() if v is not None}) if query else "")
-        h = {"Authorization": f"Bearer {self.key}", "Accept": "application/json", **(headers or {})}
+        h = {"Authorization": f"Bearer {self.key}", "Accept": "application/json", "User-Agent": USER_AGENT, **(headers or {})}
         if self.companies:
             h["X-Company-Ids"] = self.companies
         data = None
@@ -157,6 +158,8 @@ def call_tool(gw, name, a):
         if status == 200 and isinstance(caps, dict):
             return 200, {"version": caps.get("version"), "domains": caps["schema"]["domains"], "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md"}
         status, md = gw.request("GET", "/openapi/actions.md")
+        if status != 200 or not isinstance(md, str):
+            raise ToolError(f"the gateway served neither /capabilities.json nor /openapi/actions.md ({status}): check SORLEAN_API_URL and the key")
         counts = {}
         for line in (md if isinstance(md, str) else "").splitlines():
             if line.startswith("## "):

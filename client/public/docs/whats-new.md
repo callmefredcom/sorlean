@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 24 December 2026 — an agent's first minute
+
+- **The MCP server names itself.** `server/mcp.py` sends a `User-Agent` on every request, so a site behind Cloudflare, sorlean.com included, lets it through. Its `domains` tool reports a gateway that serves neither `/capabilities.json` nor the actions index, instead of an empty list.
+- **The actions index names each action by its path.** `/openapi/actions.md` lists `sales/actions/order_confirm`: the path to POST, in the form `describe` accepts.
+- **Ten actions say what they do in one line.** `core.notifications_since`, `core.workflow_check`, `catalog.find_code`, `catalog.product_labels`, `accounting.general_ledger`, `accounting.trial_balance`, `mfg.oee`, `mfg.shift_at`, `pos.price_preview` and `pos.till_catalog` open their comment with the sentence the contract publishes as their summary. Migration `0030`.
+- **A key without a person.** [AI agents on SORlean](/docs/agents#connect) says where an agent gets a key on the public demo, that the shared companies are a showroom which refuses writes and dry runs alike, and how to provision a company of its own by API.
+
 ## 23 December 2026 — the health of a build
 
 - **Seven more invariants.** `core.check_invariants()` now also catches a note, follower, activity, rating, attachment, tag or translation whose record is gone, a done or cancelled production order with an open movement, a work order still to do or time still running, a posted payroll run or a posted or paid expense without its posted entry, and a payroll entry that does not cost what its lines say ([Run it in production](/docs/operations#check-that-the-business-state-is-sound)).

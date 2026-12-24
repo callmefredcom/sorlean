@@ -771,7 +771,8 @@ def public_demo(env, showroom_key, other_key):
            and "audited" in dom["components"]["schemas"]["SalesSalesOrder"].get("x-flags", []),
            "and as JSON, with the events an action emits, the access level a resource needs and its flags")
         st, b, hd = raw(base, "GET", "/openapi/actions.md")
-        ok(st == 200 and "markdown" in hd.get("Content-Type", "") and "`sales_order_confirm`" in b, "the actions index is served")
+        ok(st == 200 and "markdown" in hd.get("Content-Type", "") and "`sales/actions/order_confirm`" in b and "`sales_order_confirm`" not in b,
+           "the actions index is served and names each action by its path")
         st, b, _ = raw(base, "GET", "/openapi/domains/../sorlean.yaml")
         ok(st == 404, "only the generated domain files are served")
         st, b, hd = raw(base, "GET", "/capabilities.json")

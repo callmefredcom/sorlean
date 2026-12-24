@@ -115,7 +115,7 @@ returns bigint language sql stable as $$
    order by (s.plant_id is not null) desc, s.start_time
    limit 1
 $$;
-comment on function mfg.shift_at(timestamptz, bigint, bigint) is '@action Read-only: the shift running at a moment (now by default) in a plant, in that plant''s time zone; the company-wide shifts apply where the plant has none. Null outside every shift.';
+comment on function mfg.shift_at(timestamptz, bigint, bigint) is '@action The shift running in a plant at a moment (now by default): in that plant''s time zone, the company-wide shifts applying where the plant has none; null outside every shift. Read-only.';
 
 -- ---------------------------------------------------------------------
 -- Why a station stops: downtime reasons; what a station makes: output
@@ -301,7 +301,7 @@ create function mfg.oee(p_work_center_id bigint, p_from timestamptz, p_to timest
                              * coalesce(o.good / nullif(o.good + o.scrap, 0), 1) * 100, 1) end)
     from m, o
 $$;
-comment on function mfg.oee(bigint, timestamptz, timestamptz) is '@action Read-only: overall equipment effectiveness of a work centre over a period. availability = run / (run + unplanned downtime); performance = standard minutes of the units reported / run minutes (capped at 100); quality = good / (good + scrap); oee = the product. A factor with nothing to measure counts as 100. Planned downtime is reported but not held against the station.';
+comment on function mfg.oee(bigint, timestamptz, timestamptz) is '@action Overall equipment effectiveness of a work centre over a period: availability = run / (run + unplanned downtime); performance = standard minutes of the units reported / run minutes (capped at 100); quality = good / (good + scrap); oee = the product. A factor with nothing to measure counts as 100. Planned downtime is reported but not held against the station. Read-only.';
 
 create view mfg.oee_daily with (security_invoker = true) as
   with days as (

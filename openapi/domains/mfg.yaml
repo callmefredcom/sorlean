@@ -389,11 +389,11 @@ paths:
       operationId: mfg_oee
       tags:
       - mfg
-      summary: Read-only
-      description: 'Read-only: overall equipment effectiveness of a work centre over a period. availability = run / (run +
-        unplanned downtime); performance = standard minutes of the units reported / run minutes (capped at 100); quality =
-        good / (good + scrap); oee = the product. A factor with nothing to measure counts as 100. Planned downtime is reported
-        but not held against the station.
+      summary: Overall equipment effectiveness of a work centre over a period
+      description: 'Overall equipment effectiveness of a work centre over a period: availability = run / (run + unplanned
+        downtime); performance = standard minutes of the units reported / run minutes (capped at 100); quality = good / (good
+        + scrap); oee = the product. A factor with nothing to measure counts as 100. Planned downtime is reported but not
+        held against the station. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -772,9 +772,9 @@ paths:
       operationId: mfg_shift_at
       tags:
       - mfg
-      summary: Read-only
-      description: 'Read-only: the shift running at a moment (now by default) in a plant, in that plant''s time zone; the
-        company-wide shifts apply where the plant has none. Null outside every shift.
+      summary: The shift running in a plant at a moment (now by default)
+      description: 'The shift running in a plant at a moment (now by default): in that plant''s time zone, the company-wide
+        shifts applying where the plant has none; null outside every shift. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

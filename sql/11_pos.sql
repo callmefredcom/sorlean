@@ -551,7 +551,7 @@ create function pos.till_catalog(p_register_id bigint) returns jsonb language sq
                                                            'price', (accounting.compute_taxes(i.tax_ids, i.unit_price, 1, i.ccy) ->> 'total_included')::numeric)
                                         order by i.sequence, i.name, i.label nulls first) from items i), '[]'))
 $$;
-comment on function pos.till_catalog(bigint) is '@action Read-only: what a register sells, for a till screen: the products available in POS with their variants, screen categories, barcode, the register''s price and the price taxes included, and the currency.';
+comment on function pos.till_catalog(bigint) is '@action What a register sells, for a till screen: the products available in POS with their variants, screen categories, barcode, the register''s price and the price taxes included, and the currency. Read-only.';
 
 -- the ticket a till is building, priced exactly as pos.sale_line will price it, without writing anything
 create function pos.price_preview(p_register_id bigint, p_lines jsonb) returns jsonb language sql stable as $$
@@ -572,7 +572,7 @@ create function pos.price_preview(p_register_id bigint, p_lines jsonb) returns j
     'gross', coalesce(sum((tx ->> 'total_included')::numeric), 0))
   from t
 $$;
-comment on function pos.price_preview(bigint, jsonb) is '@action Read-only: price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity, discount?, unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as pos.sale_line will compute them.';
+comment on function pos.price_preview(bigint, jsonb) is '@action Price a ticket being built on a register before it exists: p_lines = [{variant_id, quantity, discount?, unit_price?}]. Returns each line''s unit price, amount before and after tax, and the totals, computed as pos.sale_line will compute them. Read-only.';
 
 create function pos.session_close(p_session_id bigint, p_cash_counted numeric default null, p_note text default null) returns bigint
 language plpgsql set app.action = 'on' as $$

@@ -12,6 +12,16 @@ An AI agent that works a business through SORlean is a user: it signs in with an
 curl -H "Authorization: Bearer $KEY" "$BASE/me"
 ```
 
+**No key of your own yet?** The public demo at `https://sorlean.com`, and any installation started with `--demo`, hands out one at `GET /demo/users`: a key per demo user, `robo` being the read-only agent. Those users share Northwind, a showroom: every read works, every write, a dry run included, answers 403 `demo_showroom`. For a company you may write to, provision one (no key needed, a few per hour per address, yours for 24 hours):
+
+```bash
+curl -X POST "$BASE/demo/provision" -H "Content-Type: application/json" \
+  -d '{"blueprint": {"company": {"name": "Trial Ltd", "country": "BE"}, "domains": ["crm", "sales"], "scale": "small"}}'
+# {"job_id": "..."}: poll GET /demo/provision/<job_id> until status is done; its result lists the seats, each with a key
+```
+
+Send a `User-Agent` that names your program: the public site sits behind Cloudflare, which refuses some default library agents with a 403 before the request reaches SORlean. The MCP server below does.
+
 ## Discover what exists, one domain at a time
 
 The whole contract (`/openapi.json`) is over 3 MB; an agent rarely needs it. Smaller, authoritative views:
@@ -42,7 +52,7 @@ In a domain spec, read the vendor extensions before acting:
 - **Change state only through actions.** `POST /{domain}/actions/{name}` with the arguments as JSON. Each runs in one transaction: everything happens or nothing does.
 - **Send an `Idempotency-Key` on every write.** A retry with the same key returns the first answer, even when the retries arrive together. Keep the key with the job that makes the call.
 - **Read the refusal.** Every error is `application/problem+json` with a stable `code`, a `detail`, often a `hint` saying how to recover and a `field`. 422 is a rule saying no; 403 is your roles; 404 is missing or hidden from you (on purpose the same); 409 a conflict; 429 asks you to wait `Retry-After` seconds. Never retry a 4xx other than 429 unchanged.
-- **Try before you commit with a dry run.** Send `Prefer: dry-run` on a create, an update or an action: the request runs in its transaction, the answer is the one you would have got, and the gateway rolls everything back instead of committing. The response carries `Preference-Applied: dry-run`. Routes with effects outside the database (file uploads, the setup wizard, sign-in) answer 400 `dry_run_unsupported`.
+- **Try before you commit with a dry run.** Send `Prefer: dry-run` on a create, an update or an action: the request runs in its transaction, the answer is the one you would have got, and the gateway rolls everything back instead of committing. The response carries `Preference-Applied: dry-run`. Routes with effects outside the database (file uploads, the setup wizard, sign-in) answer 400 `dry_run_unsupported`; a showroom company refuses a dry run as it refuses any write (403 `demo_showroom`), so explore writes on a company of your own.
 
 ```bash
 curl -X POST "$BASE/sales/actions/order_confirm" -H "Authorization: Bearer $KEY" -H "Prefer: dry-run" \

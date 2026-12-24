@@ -1041,4 +1041,4 @@ if __name__ == "__main__":
             if schema != cur:
                 f.write(f"\n## {schema}\n\n{DOMAIN_DOC[schema]}\n\n")
                 cur = schema
-            f.write(f"- `{schema}_{fn}`{' *(read)*' if ro else ''} — {summary}\n")
+            f.write(f"- `{schema}/actions/{fn}`{' *(read)*' if ro else ''} — {summary}\n")

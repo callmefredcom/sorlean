@@ -983,7 +983,7 @@ begin
   perform core.workflow_recheck(r.id);
   return (select status from core.workflow_run where id = r.id);
 end $$;
-comment on function core.workflow_check(bigint) is '@action Check now: re-evaluate the condition of the run''s current wait or action step and move on if it holds. Returns the run status.';
+comment on function core.workflow_check(bigint) is '@action Check a workflow run now: re-evaluate the condition of its current wait or action step and move on if it holds. Returns the run status.';
 
 create function core.workflow_new_version(p_workflow_id bigint) returns bigint language plpgsql set app.action = 'on' set app.workflow_copy = 'on' as $$
 declare w core.workflow; v_new bigint; v_version int; s core.workflow_step; v_sid bigint; v_map jsonb := '{}';

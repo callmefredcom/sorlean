@@ -66,10 +66,10 @@ paths:
       operationId: catalog_find_code
       tags:
       - catalog
-      summary: Read-only
-      description: 'Read-only: what a scanned or typed code is: a product variant by its barcode (UPC and EAN-13 alike) or
-        SKU, or a lot/serial number with its product. Returns {kind: variant | lot | none, variant_id, product_id, name, label,
-        barcode, sku, lot_id, lot, matched}.
+      summary: What a scanned or typed code is
+      description: 'What a scanned or typed code is: a product variant by its barcode (UPC and EAN-13 alike) or SKU, or a
+        lot/serial number with its product. Returns {kind: variant | lot | none, variant_id, product_id, name, label, barcode,
+        sku, lot_id, lot, matched}. Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'
@@ -302,10 +302,10 @@ paths:
       operationId: catalog_product_labels
       tags:
       - catalog
-      summary: Read-only
-      description: 'Read-only: what goes on the labels of these products, one entry per variant: name, variant, price taxes
-        included with its currency, and the code to print as bars (the barcode, else the SKU) with its symbology (ean13, upca,
-        ean8, code128; null when there is nothing to print).
+      summary: What goes on the labels of these products, one entry per variant
+      description: 'What goes on the labels of these products, one entry per variant: name, variant, price taxes included
+        with its currency, and the code to print as bars (the barcode, else the SKU) with its symbology (ean13, upca, ean8,
+        code128; null when there is nothing to print). Read-only.
 
 
         Safe to call repeatedly: it changes nothing.'

@@ -2160,7 +2160,7 @@ language sql stable as $$
    where a.company_id = p_company_id
    group by a.id order by a.code
 $$;
-comment on function accounting.trial_balance(bigint, date, date, text) is '@action Trial balance: opening balance, period debit/credit and closing balance per account from posted entries. p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.';
+comment on function accounting.trial_balance(bigint, date, date, text) is '@action The trial balance of a period: opening balance, period debit/credit and closing balance per account from posted entries. p_book (a book code, e.g. IFRS) adds that book''s adjustments to the statutory figures. Read-only.';
 
 create domain accounting.ledger_side as text check (value in ('receivable', 'payable'));
 comment on domain accounting.ledger_side is 'Which open items a report looks at: customers (receivable) or vendors (payable).';
@@ -2218,7 +2218,7 @@ language sql stable as $$
                  mv.matching_ref, mv.line_id, 1 from moves mv) x
    order by x.code, x.sort, x.date, x.entry_name, x.line_id
 $$;
-comment on function accounting.general_ledger(bigint, date, date, text, text) is '@action General ledger: per account, the opening balance at p_from (a first row with no entry) and every posted line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code keeps the accounts whose code starts with it; p_book adds a book''s adjustments. Read-only.';
+comment on function accounting.general_ledger(bigint, date, date, text, text) is '@action The general ledger of a period, per account: the opening balance at p_from (a first row with no entry) and every posted line from p_from to p_to with its journal, entry, partner and label, and the running balance (debit positive). p_account_code keeps the accounts whose code starts with it; p_book adds a book''s adjustments. Read-only.';
 
 create function accounting.partner_ledger(p_company_id bigint, p_from date, p_to date, p_kind accounting.ledger_side default 'receivable', p_party_id bigint default null)
 returns table (party_id bigint, party_name text, date date, journal_code text, journal_entry_id bigint, entry_name text, ref text, label text, due_on date,
