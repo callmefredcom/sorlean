@@ -41,7 +41,7 @@
   "events": "/core/events",
   "webhooks": "/core/webhooks",
   "dry_run": "Prefer: dry-run",
-  "mcp": "server/mcp.py (stdio)",
+  "mcp": "/mcp (Streamable HTTP; a public demo answers without a key as its read-only agent) and server/mcp.py (stdio)",
   "assistant": "optional: an OpenAI-compatible model",
   "pdf": "/{domain}/{resources}/{id}/pdf"
  },
@@ -214,7 +214,7 @@
  ],
  "tests": {
   "sql_assertions": 1887,
-  "api_checks": 228,
+  "api_checks": 239,
   "suites": [
    "sql",
    "docs",
@@ -265,7 +265,7 @@
   ],
   "Agents and tooling": [
    "The AI assistant and the setup wizard need a model",
-   "The MCP server is new",
+   "The MCP server is new, and `/mcp` has no OAuth",
    "Dry-run covers the database",
    "No SDK"
   ]

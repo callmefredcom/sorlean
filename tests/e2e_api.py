@@ -582,7 +582,7 @@ def main():
            "the agent's change records the agent, its principal and the key it used")
 
         public_demo(env, K, A)
-        private_instance(env)
+        private_instance(env, K)
 
         print(f"\n{passed} API checks passed; every response matched the OpenAPI spec.")
     finally:
@@ -633,7 +633,7 @@ def raw(base, method, path, body=None, key=None, host=None, headers=None, follow
 http = raw   # main() has a local named raw; the dry-run checks reach the helper through this name
 
 
-def private_instance(env):
+def private_instance(env, K):
     """A company's own installation (SORLEAN_PUBLIC_SITE unset, no public demo): the client, the API and the Help Docs, and none of
     sorlean.com's pages."""
     base = f"http://127.0.0.1:{PORT + 2}"
@@ -663,6 +663,10 @@ def private_instance(env):
         ok(st == 200 and "<h1" in b and "data-deploy" not in b and "co-menu" not in b, "private: the Help Docs are served without the marketing card")
         st, b, _ = raw(base, "GET", "/api-spec")
         ok(st == 200, "private: the API specification page is served")
+        st, b, hd = raw(base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "whoami"}})
+        ok(st == 401 and hd.get("WWW-Authenticate") == "Bearer" and json.loads(b)["code"] == "unauthorized", "private: /mcp without a key is 401, there is no anonymous seat")
+        st, b, _ = raw(base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "whoami"}}, key=K)
+        ok(st == 200 and json.loads(json.loads(b)["result"]["content"][0]["text"])["user"]["login"] == "agent.sales", "private: /mcp with a key works as that user")
     finally:
         srv.terminate()
 
@@ -677,9 +681,14 @@ def public_demo(env, showroom_key, other_key):
          "insert into core.user_role (user_id, role_id) select u.id, r.id from u, core.role r where r.code = 'public'")
     site_key = psql("select core.api_key_create((select id from core.app_user where login = 'e2e.public'), 'storefront head')")
     psql("update core.job set next_run_at = now() - interval '1 minute', last_run_at = null where name = 'core.purge_trash'")
+    # the read-only agent seat: what /mcp answers as when the caller sends no key
+    psql("with p as (insert into core.party (name, kind, company_id) values ('Robo Agent', 'person', 1) returning id), "
+         "u as (insert into core.app_user (login, party_id, kind, company_id) select 'agent.robo', id, 'agent', 1 from p returning id) "
+         "insert into core.user_role (user_id, role_id) select u.id, r.id from u, core.role r where r.code = 'agent_readonly'")
+    robo_key = psql("select core.api_key_create((select id from core.app_user where login = 'agent.robo'), 'mcp seat')")
     seats = os.path.join(ROOT, "tests", ".e2e_showroom.json")
     with open(seats, "w") as f:
-        json.dump([{"login": "agent.sales", "key": showroom_key}], f)
+        json.dump([{"login": "agent.sales", "key": showroom_key}, {"login": "agent.robo", "kind": "agent", "roles": ["agent_readonly"], "key": robo_key}], f)
     env2 = {k: v for k, v in env.items() if k != "SORLEAN_EMAIL_PROVIDER"}
     env2 = dict(env2, SORLEAN_PUBLIC_DEMO="1", SORLEAN_DEMO_KEYS=seats, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e",
                 SORLEAN_BASE_URL="https://e2e.test",   # a public address with no mail provider configured (see below)
@@ -775,6 +784,28 @@ def public_demo(env, showroom_key, other_key):
            "the actions index is served and names each action by its path")
         st, b, _ = raw(base, "GET", "/openapi/domains/../sorlean.yaml")
         ok(st == 404, "only the generated domain files are served")
+        # /mcp: the Model Context Protocol over Streamable HTTP, the stdio server run in-process under the caller's key
+        rpc = lambda body, key=None: raw(base, "POST", "/mcp", body, key=key, headers={"Accept": "application/json, text/event-stream"})
+        st, b, hd = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "0"}}})
+        ok(st == 200 and json.loads(b)["result"]["serverInfo"]["name"] == "sorlean" and hd.get("Cache-Control") == "no-store", "/mcp answers initialize over Streamable HTTP")
+        st, b, _ = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        ok(st == 200 and {t["name"] for t in json.loads(b)["result"]["tools"]} >= {"whoami", "describe", "list", "action"}, "and lists the tools")
+        st, b, _ = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "whoami"}})
+        me = json.loads(json.loads(b)["result"]["content"][0]["text"])
+        ok(st == 200 and me["user"]["login"] == "agent.robo" and me["roles"] == ["agent_readonly"] and me["showroom"] is True, "without a key, a public demo answers as its read-only agent seat")
+        st, b, _ = rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "whoami"}}, key=showroom_key)
+        ok(st == 200 and json.loads(json.loads(b)["result"]["content"][0]["text"])["user"]["login"] == "agent.sales", "with a key, /mcp acts as that key's user")
+        st, b, _ = rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "create", "arguments": {"resource": "crm/leads", "data": {"name": "MCP anonymous"}}}})
+        r = json.loads(b)["result"]
+        ok(st == 200 and r.get("isError") is True and json.loads(r["content"][0]["text"])["code"] in ("permission_denied", "demo_showroom"), "a write from the anonymous seat is refused by the database")
+        st, b = call(showroom_key, "GET", "/crm/leads", query={"filter": json.dumps({"name": "MCP anonymous"}), "count": "true"}, expect=200)
+        ok(b["total"] == 0, "and nothing was created")
+        st, b, _ = rpc({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "list", "arguments": {"resource": "sales/sales_orders", "limit": 1, "fields": "id,company_id"}}}, key=showroom_key)
+        ok(st == 200 and json.loads(json.loads(b)["result"]["content"][0]["text"])["data"][0]["company_id"] == 1, "a read through /mcp is the API's answer")
+        st, b, hd = raw(base, "GET", "/mcp", headers={"Accept": "text/html"})
+        ok(st == 405 and hd.get("Allow") == "POST", "GET /mcp is 405: no server-initiated stream")
+        st, b, _ = raw(base, "POST", "/mcp", "{not json")
+        ok(st == 400 and json.loads(b)["error"]["code"] == -32700, "a body that is not JSON is a JSON-RPC parse error")
         st, b, hd = raw(base, "GET", "/capabilities.json")
         caps = json.loads(b)
         ok(st == 200 and caps["version"] == SPEC["info"]["version"] and caps["schema"]["domains"]["sales"]["actions"] > 0 and "MIT" == caps["license"]

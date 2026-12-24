@@ -200,7 +200,7 @@ curl -X POST "$BASE/sales/actions/order_confirm" -H "Authorization: Bearer $KEY"
 # {"result": "S00116"}
 ```
 
-Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 257 actions is in `openapi/ACTIONS.md`. An agent that speaks MCP gets these same calls as tools: [Connect an MCP client](/docs/mcp).
+Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 257 actions is in `openapi/ACTIONS.md`. An agent that speaks MCP gets these same calls as tools, at `/mcp` or through the local file: [Connect an MCP client](/docs/mcp).
 
 ## Companies, idempotency and events
 

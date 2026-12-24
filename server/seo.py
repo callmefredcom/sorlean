@@ -822,7 +822,9 @@ class Seo:
         out += ["## Machine-readable",
                 f"- [Capability description]({self.url('/capabilities.json')}): what is implemented, measured from the running schema (SORlean's own format)",
                 f"- [OpenAPI 3.1, whole API]({self.url('/openapi.json')}): large; prefer one domain at a time",
-                f"- [Actions index]({self.url('/openapi/actions.md')}): one line per business action, by domain"]
+                f"- [Actions index]({self.url('/openapi/actions.md')}): one line per business action, by domain",
+                f"- [MCP server]({self.url('/mcp')}): the Model Context Protocol over Streamable HTTP (POST), the same tools as server/mcp.py; "
+                f"without a key, a public demo answers as its read-only agent ({self.url('/docs/mcp')})"]
         out += [f"- [OpenAPI, {d} domain]({self.url('/openapi/domains/' + d + '.json')}) (also .yaml)" for d in self.domains()]
         out += ["", "## Optional", f"- [API specification]({self.url('/api-spec')}): the OpenAPI 3.1 contract, readable",
                 f"- [Prompt builder]({self.url('/prompt-builder')}): a build prompt for Claude Code or Codex",

@@ -149,6 +149,23 @@ r = rpc(srv, "no/such")
 ok(r["error"]["code"] == -32601, "an unknown method is a JSON-RPC error")
 ok(all(c[0] == "GET" for c in calls if "/actions/" not in c[1] and not (c[0] == "POST" and c[1].endswith("/sales/sales_orders"))), "every discovery and read tool is a GET")
 
+# the Streamable HTTP exchange (served by the gateway at /mcp)
+st, body, ctype, hd = mcp.http(srv, "GET", {}, b"")
+ok(st == 405 and ("Allow", "POST") in hd and json.loads(body)["error"]["code"] == -32000, "HTTP: GET is 405 with Allow: POST (no stream, no session)")
+st, body, ctype, hd = mcp.http(srv, "POST", {}, b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t"}}}')
+ok(st == 200 and ctype == "application/json" and json.loads(body)["result"]["serverInfo"]["name"] == "sorlean" and ("Cache-Control", "no-store") in hd, "HTTP: a request is answered as JSON")
+st, body, ctype, hd = mcp.http(srv, "POST", {}, b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
+ok(st == 202 and body is None, "HTTP: a notification alone is 202 with no body")
+st, body, ctype, hd = mcp.http(srv, "POST", {}, b'[{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"whoami"}}]')
+out = json.loads(body)
+ok(st == 200 and isinstance(out, list) and len(out) == 1 and out[0]["id"] == 5 and json.loads(out[0]["result"]["content"][0]["text"])["user"]["login"] == "agent.sales", "HTTP: a batch answers its requests only, as a list")
+st, body, ctype, hd = mcp.http(srv, "POST", {}, b"not json")
+ok(st == 400 and json.loads(body)["error"]["code"] == -32700, "HTTP: a body that is not JSON is 400 with a parse error")
+shared = {}
+g1, g2 = mcp.Gateway("http://gw.test", "k1", opener=opener, specs=shared), mcp.Gateway("http://gw.test", "k2", opener=opener, specs=shared)
+g1.spec("sales"); n = len(calls); g2.spec("sales")
+ok(len(calls) == n and "sales" in shared, "gateways given one specs dict share the domain specs")
+
 # the stdio loop
 inp = io.StringIO(json.dumps({"jsonrpc": "2.0", "id": 9, "method": "ping"}) + "\nnot json\n")
 out = io.StringIO()

@@ -235,7 +235,7 @@ def capabilities(stats, domains):
                  "agents": "/docs/agents", "mcp_guide": "/docs/mcp", "api": "/docs/api", "agent_instructions": REPO + "/blob/main/AGENTS.md"},
         "interfaces": {"rest": "/api/v1 (and the root)", "openapi": "/openapi.json", "openapi_by_domain": "/openapi/domains/{domain}.json",
                        "actions_index": "/openapi/actions.md", "events": "/core/events", "webhooks": "/core/webhooks",
-                       "dry_run": "Prefer: dry-run", "mcp": "server/mcp.py (stdio)", "assistant": "optional: an OpenAI-compatible model",
+                       "dry_run": "Prefer: dry-run", "mcp": "/mcp (Streamable HTTP; a public demo answers without a key as its read-only agent) and server/mcp.py (stdio)", "assistant": "optional: an OpenAI-compatible model",
                        "pdf": "/{domain}/{resources}/{id}/pdf"},
         "schema": {"tables": stats["tables"], "views": stats["views"], "columns": stats["columns"], "actions": stats["actions"],
                    "api_operations": stats["operations"], "rls_policies": stats["policies"], "audited_tables": db["audited_tables"],

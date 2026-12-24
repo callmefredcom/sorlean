@@ -1,5 +1,6 @@
 """A Model Context Protocol server for SORlean: a thin head over the HTTP API for agents that speak MCP (Claude Code, Codex,
-Cursor ...). Standard library only, JSON-RPC over stdio. Every tool call is an ordinary request to the gateway with the
+Cursor ...). Standard library only, JSON-RPC over stdio, or over Streamable HTTP when the gateway serves it at /mcp
+(server/sorlean_api.py runs this same server in-process). Every tool call is an ordinary request to the gateway with the
 caller's API key, so roles, key scopes, row-level security, the showroom rule and the audit log apply exactly as they do
 to curl; nothing here decides anything.
 
@@ -20,10 +21,10 @@ DOMAINS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory"
 class Gateway:
     """The HTTP side: one method per verb, answers as (status, parsed body); specs and docs cached per process."""
 
-    def __init__(self, base, key, companies=None, opener=None, timeout=60):
+    def __init__(self, base, key, companies=None, opener=None, timeout=60, specs=None):
         self.base, self.key, self.companies = base.rstrip("/"), key, companies
         self.open, self.timeout = opener or urllib.request.urlopen, timeout
-        self._specs = {}
+        self._specs = {} if specs is None else specs   # the domain specs, shared between gateways of one process when given
 
     def request(self, method, path, body=None, query=None, headers=None):
         url = self.base + path + ("?" + urllib.parse.urlencode({k: v for k, v in query.items() if v is not None}) if query else "")
@@ -261,6 +262,26 @@ class Server:
                 return {"contents": [{"uri": uri, "mimeType": "text/markdown", "text": out if isinstance(out, str) else json.dumps(out)}]}
             return {"contents": [{"uri": uri, "mimeType": "application/json", "text": json.dumps(self.gw.spec(m.group(2)), separators=(",", ":"))}]}
         raise NotImplementedError
+
+
+def http(server, method, headers, body):
+    """One exchange of the Streamable HTTP transport (MCP 2025-03-26 and later), without sessions or a server-initiated stream:
+    POST carries one JSON-RPC message or a batch and gets the answer as JSON, or 202 with no body when there is nothing to
+    answer (notifications); GET and DELETE are 405. Returns (status, body bytes or None, content type, headers)."""
+    plain = [("Cache-Control", "no-store")]
+    if method != "POST":
+        err = {"jsonrpc": "2.0", "id": None, "error": {"code": -32000, "message": "POST a JSON-RPC message to this address; there is no server-initiated stream and no session"}}
+        return 405, json.dumps(err).encode(), "application/json", plain + [("Allow", "POST")]
+    try:
+        msg = json.loads(body.decode("utf-8") if isinstance(body, bytes) else body or "")
+    except (ValueError, UnicodeDecodeError):
+        return 400, json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}).encode(), "application/json", plain
+    batch = isinstance(msg, list)
+    answers = [r for r in (server.handle(m) for m in (msg if batch else [msg]) if isinstance(m, dict)) if r is not None]
+    if not answers:
+        return 202, None, None, plain
+    out = answers if batch else answers[0]
+    return 200, json.dumps(out, ensure_ascii=False).encode(), "application/json", plain
 
 
 def serve(server, inp=sys.stdin, out=sys.stdout):

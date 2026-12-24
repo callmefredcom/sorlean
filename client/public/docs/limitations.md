@@ -48,7 +48,7 @@ Each item says whether it is **simplified** (works, with a known simplification)
 ## Agents and tooling
 
 - **The AI assistant and the setup wizard need a model.** They call any OpenAI-compatible endpoint configured server-wide (`GROQ_*`, `HF_*`); there is no per-user provider or key. Without one they answer 503 `assistant_not_configured` and everything else works.
-- **The MCP server is new.** `server/mcp.py` is a thin head over the HTTP API, with discovery, read, search, action and docs tools; it has a unit test and no field history yet. See [Connect an MCP client](/docs/mcp).
+- **The MCP server is new, and `/mcp` has no OAuth.** The server is a thin head over the HTTP API, with discovery, read, search, action and docs tools, served at `/mcp` and as a local file; it has unit and end-to-end tests and no field history yet. A key travels as a header, so claude.ai and ChatGPT, which send none, reach only the public demo's read-only seat; connecting them to an installation of your own needs the OAuth sign-in connectors expect. See [Connect an MCP client](/docs/mcp).
 - **Dry-run covers the database.** `Prefer: dry-run` rolls back everything a request did in PostgreSQL; routes with effects outside it (file uploads, provisioning) refuse it.
 - **No SDK.** Integrations use the REST API directly; `examples/integration/client.py` is a copy-in client, not a package.
 

@@ -35,6 +35,7 @@ try:
     from . import pdf as pdf_mod
     from . import demo_wizard as wizard_mod
     from . import alive as alive_mod
+    from . import mcp as mcp_mod
     from . import vies as vies_mod
     from . import bank_feeds as feeds_mod
     from . import kv as kv_mod
@@ -47,6 +48,7 @@ except ImportError:
     import pdf as pdf_mod
     import demo_wizard as wizard_mod
     import alive as alive_mod
+    import mcp as mcp_mod
     import vies as vies_mod
     import bank_feeds as feeds_mod
     import kv as kv_mod
@@ -476,6 +478,7 @@ class App:
         self.site = os.environ.get("SORLEAN_PUBLIC_SITE", "1" if os.environ.get("SORLEAN_PUBLIC_DEMO") == "1" or demo_keys is not None else "0") == "1"
         self.seo = seo_mod.Seo(self.client_dir, spec_path=self.spec_path, site=self.site) if self.client_dir else None   # per-page head, structured data, sitemap, llms
         self.demo_keys = demo_keys
+        self._mcp_specs = {}   # the domain specs the in-process MCP server reads, loaded once per process
         # the setup wizard (POST /demo/setup, /demo/provision) exists only in demo mode; it provisions on its own connection
         self.wizard = wizard_mod.Wizard(dsn) if demo_keys is not None else None
         # rate limits, caches and browser sessions: Redis when REDIS_URL is set, else in this process (server/kv.py)
@@ -877,13 +880,34 @@ class App:
             return (404 if status == 200 else status), body, ctype, headers
         if parts == ["contact"] and req.method == "POST" and self.site:
             return self.contact_submit(req)
+        if parts == ["mcp"]:
+            return self.mcp_route(req)
         if parts == ["auth", "signin"] and req.method == "POST":
             return self.signin_request(req)
         if parts == ["auth", "sessions"] and req.method == "POST":
             return self.session_create(req)
         return self.authenticated(req, parts, self.dispatch)
 
-    API_ROOTS = {"me", "auth", "assistant", "demo", "prompt-builder", "openapi", "openapi.yaml", "openapi.json", "api", "media", "health", "contact"}
+    API_ROOTS = {"me", "auth", "assistant", "demo", "prompt-builder", "openapi", "openapi.yaml", "openapi.json", "api", "media", "health", "contact", "mcp"}
+
+    def mcp_route(self, req):
+        """/mcp: the Model Context Protocol over Streamable HTTP, served by the same server as server/mcp.py, run in-process:
+        every tool call becomes an API request through the gateway under the caller's key, with the same roles, limits and
+        audit as any other call. The key travels as `Authorization: Bearer <key>`; without one, a public demo answers as its
+        agent seat (read-only, counted against the demo limit) so a client that cannot send a header can still look around."""
+        auth = req.headers.get("authorization", "")
+        key = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not key:
+            seat = next((u for u in self.demo_keys or [] if u.get("kind") == "agent" and u.get("key")), None) if self.showroom else None
+            if seat is None:
+                raise Problem(401, "unauthorized", "send your API key as `Authorization: Bearer <key>`",
+                              "An MCP client that cannot send a header can look around the public demo at https://sorlean.com/mcp.",
+                              headers=[("WWW-Authenticate", "Bearer")])
+            self.limit(req, "demo", self.client_ip(req))
+            key = seat["key"]
+        gw = mcp_mod.Gateway("http://in-process", key, req.headers.get("x-company-ids") or None, opener=inprocess_opener(self), specs=self._mcp_specs)
+        status, body, ctype, headers = mcp_mod.http(mcp_mod.Server(gw), req.method, req.headers, req.body)
+        return status, body, ctype, headers
 
     def api_path(self, parts):
         """Whether the first segment names something the API serves: a domain of the catalog or one of the gateway's own routes."""
@@ -1581,9 +1605,16 @@ def load_demo_keys(path):
 _storefront_visitor = threading.local()   # the shop visitor behind the storefront's in-process API call
 
 
+class InprocessAnswer(io.BytesIO):
+    """What the in-process opener returns: the body as a stream, with the status and headers urllib's answers carry."""
+    def __init__(self, status, headers, data):
+        super().__init__(data)
+        self.status, self.headers = status, dict(headers)
+
+
 def inprocess_opener(app):
-    """A urllib-style opener that hands the request straight to the gateway's WSGI callable. The storefront, served by
-    the same process, calls the API this way: no network round trip, and no worker left waiting on itself."""
+    """A urllib-style opener that hands the request straight to the gateway's WSGI callable. The storefront and the MCP
+    server, served by the same process, call the API this way: no network round trip, and no worker left waiting on itself."""
     def opener(req, timeout=None):
         url = urllib.parse.urlsplit(req.full_url)
         body = req.data or b""
@@ -1599,7 +1630,7 @@ def inprocess_opener(app):
         data = b"".join(app(env, start_response))
         if out["status"] >= 400:
             raise urllib.error.HTTPError(req.full_url, out["status"], STATUS_TEXT.get(out["status"], ""), dict(out["headers"]), io.BytesIO(data))
-        return io.BytesIO(data)
+        return InprocessAnswer(out["status"], out["headers"], data)
     return opener
 
 

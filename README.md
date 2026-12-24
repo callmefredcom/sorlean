@@ -285,7 +285,7 @@ server/kv.py                       rate limits, browser sessions and caches: Red
 server/storage.py                  attachment bytes in Cloudflare R2 or another S3-compatible store (rules: sql/32_media.sql)
 server/bootstrap.py                start on a hosted platform: schema or migrations, gateway password, company, gunicorn
 server/worker.py                   sends what the database queued: webhooks (signed, retried) and e-mail
-server/mcp.py                      a Model Context Protocol server: an agent's tool calls become API requests with its key
+server/mcp.py                      the Model Context Protocol server, served at /mcp and runnable over stdio: tool calls become API requests with the caller's key
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
 openapi/sorlean.yaml               the whole API (835 paths, 1,603 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
@@ -307,7 +307,7 @@ tests/01 … 42_*.sql                SQL suites: accounting, supply chain, manuf
                                    the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes,
                                    the build's health
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
-tests/e2e_api.py                   228 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   239 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker

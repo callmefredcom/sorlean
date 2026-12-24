@@ -98,7 +98,7 @@ Some decisions are a person's by construction: an agent cannot approve a vendor 
 
 ## The MCP server
 
-`server/mcp.py` is a Model Context Protocol server for agents that speak it (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI and others): a thin head, standard library only, that turns tool calls into ordinary HTTP requests to the gateway with your key. Nothing in it decides anything; the database does, as for every other caller. Discovery and reads (`whoami`, `domains`, `describe`, `list`, `get`, `search`, `events_since`, `docs`) change nothing; `create`, `update` and `action` do, unless `dry_run` is set. [Connect an MCP client](/docs/mcp) has the configuration for each client, a demo key in two minutes, questions to ask and what each refusal means.
+Every SORlean serves a Model Context Protocol server at `/mcp` (Streamable HTTP, the key as `Authorization: Bearer`; the public demo answers without one as its read-only agent), and `server/mcp.py` is the same server run locally over stdio for Claude Desktop and other clients that start it themselves: a thin head, standard library only, that turns tool calls into ordinary HTTP requests to the gateway with your key. Nothing in it decides anything; the database does, as for every other caller. Discovery and reads (`whoami`, `domains`, `describe`, `list`, `get`, `search`, `events_since`, `docs`) change nothing; `create`, `update` and `action` do, unless `dry_run` is set. [Connect an MCP client](/docs/mcp) has the configuration for each client, a demo key in two minutes, questions to ask and what each refusal means.
 
 ## What to read next
 

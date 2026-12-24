@@ -1,6 +1,6 @@
 # Connect an MCP client
 
-Give Claude, Cursor, Codex or Gemini a SORlean to talk to. The MCP server is one Python file that turns an agent's tool calls into ordinary API requests under your key: the agent gets eleven tools, the database keeps every rule, and nothing new is allowed by connecting. Two minutes on the public demo, then your own installation.
+Give claude.ai, ChatGPT, Claude Code, Cursor, Codex or Gemini a SORlean to talk to. Every SORlean serves a Model Context Protocol server at `/mcp`, and the same server runs locally as one Python file: the agent gets eleven tools that become ordinary API requests under your key, the database keeps every rule, and nothing new is allowed by connecting. Two minutes on the public demo, then your own installation.
 
 ## What the agent can do once connected
 
@@ -12,17 +12,17 @@ Give Claude, Cursor, Codex or Gemini a SORlean to talk to. The MCP server is one
 ## Two minutes on the public demo
 
 :::steps
-- mcp-clone | Get the server | | One file, standard library only, no install. Clone the repository or download `server/mcp.py` on its own: `git clone https://github.com/callmefredcom/sorlean.git`
-- mcp-key | Take a demo key | | The public demo hands out a key per demo user at `https://sorlean.com/demo/users`. Pick **robo**, the read-only agent, for a first look (the command is below).
-- mcp-add | Add the server to your client | | One command for Claude Code, one file for the others: see [Your client](#your-client). Point `SORLEAN_API_URL` at `https://sorlean.com`.
+- mcp-remote | Add the demo as a connector | | In claude.ai, ChatGPT, Claude Code, Cursor, Codex or Gemini, add `https://sorlean.com/mcp`: nothing to install and no key to find, you are **robo**, the read-only agent. The blocks are under [Your client](#your-client).
 - mcp-ask | Ask it something | | Start with *"Who am I in SORlean, and what may I see?"*, then one of the [questions to ask](#questions-to-ask). Watch `whoami`, `domains` and `describe` fire before any data is read.
+- mcp-key | Bring a key when you want more | | A key sent as `Authorization: Bearer` makes the server act as that user: another demo seat from `https://sorlean.com/demo/users`, a company of your own, or a real installation. See [A company the agent may write to](#a-company-the-agent-may-write-to).
+- mcp-local | Or run the file locally | | `server/mcp.py` speaks the same protocol over standard input and output, with the key in its environment: for Claude Desktop, and for any client that cannot send a header.
 :::
 
-Fetch the read-only agent's key into a variable, without printing it:
+Nothing to install for a first look: the public demo answers without a key, as robo.
 
 ```bash
-export SORLEAN_API_URL=https://sorlean.com
-export SORLEAN_API_KEY=$(curl -s -A sorlean-mcp https://sorlean.com/demo/users | python3 -c 'import json,sys; print(next(u["key"] for u in json.load(sys.stdin) if u["login"] == "robo"))')
+curl -s -X POST https://sorlean.com/mcp -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "whoami"}}'
 ```
 
 > [!NOTE]
@@ -30,9 +30,25 @@ export SORLEAN_API_KEY=$(curl -s -A sorlean-mcp https://sorlean.com/demo/users |
 
 ## Your client
 
-Each block is the whole configuration. Replace the path with where you cloned SORlean; the two variables are read from the environment the client starts the server with.
+Two ways in. **Remote**: every SORlean serves the server at `/mcp` (Streamable HTTP, POST only, no session), so a client adds a URL and sends its key as a header; on the public demo the key is optional. **Local**: the client starts `server/mcp.py` itself over standard input and output, with the URL and the key in its environment. Same tools either way.
+
+### claude.ai, on the web and the phone
+
+Settings, Connectors, **Add custom connector**: name it SORlean, URL `https://sorlean.com/mcp`, no authentication. Enable it in a chat's tools menu and ask away. claude.ai sends no key of yours, so it is the read-only demo seat; connecting it to an installation of your own needs a sign-in flow for connectors (OAuth), which SORlean does not offer yet.
+
+### ChatGPT
+
+Settings, Connectors, **Create**: URL `https://sorlean.com/mcp`, authentication none. The same read-only demo seat as claude.ai.
 
 ### Claude Code
+
+Remote, with your key as a header (leave the header out on the demo):
+
+```bash
+claude mcp add --transport http sorlean https://sorlean.com/mcp --header "Authorization: Bearer $SORLEAN_API_KEY"
+```
+
+Local, with the file:
 
 ```bash
 claude mcp add sorlean -e SORLEAN_API_URL=https://sorlean.com -e SORLEAN_API_KEY="$SORLEAN_API_KEY" -- python3 /path/to/sorlean/server/mcp.py
@@ -40,25 +56,22 @@ claude mcp add sorlean -e SORLEAN_API_URL=https://sorlean.com -e SORLEAN_API_KEY
 
 Then, in a session, `/mcp` lists the server and its tools. Add `-s user` to keep it for every project.
 
-### Claude Desktop
+### Cursor
 
-Settings, Developer, Edit Config opens `claude_desktop_config.json`:
+`.cursor/mcp.json` in the project (or `~/.cursor/mcp.json` for every project), remote:
 
 ```json
 {
   "mcpServers": {
     "sorlean": {
-      "command": "python3",
-      "args": ["/path/to/sorlean/server/mcp.py"],
-      "env": {"SORLEAN_API_URL": "https://sorlean.com", "SORLEAN_API_KEY": "sor_..."}
+      "url": "https://sorlean.com/mcp",
+      "headers": {"Authorization": "Bearer sor_..."}
     }
   }
 }
 ```
 
-### Cursor
-
-`.cursor/mcp.json` in the project (or `~/.cursor/mcp.json` for every project):
+Or local, with the file:
 
 ```json
 {
@@ -74,7 +87,15 @@ Settings, Developer, Edit Config opens `claude_desktop_config.json`:
 
 ### Codex
 
-`~/.codex/config.toml`:
+`~/.codex/config.toml`, remote:
+
+```toml
+[mcp_servers.sorlean]
+url = "https://sorlean.com/mcp"
+http_headers = { Authorization = "Bearer sor_..." }
+```
+
+Or local, with the file:
 
 ```toml
 [mcp_servers.sorlean]
@@ -85,7 +106,24 @@ env = { SORLEAN_API_URL = "https://sorlean.com", SORLEAN_API_KEY = "sor_..." }
 
 ### Gemini CLI
 
-`~/.gemini/settings.json`:
+`~/.gemini/settings.json`, remote:
+
+```json
+{
+  "mcpServers": {
+    "sorlean": {
+      "httpUrl": "https://sorlean.com/mcp",
+      "headers": {"Authorization": "Bearer sor_..."}
+    }
+  }
+}
+```
+
+Or local, with the file, as the `command`, `args` and `env` block above for Cursor.
+
+### Claude Desktop
+
+Local only. Settings, Developer, Edit Config opens `claude_desktop_config.json`:
 
 ```json
 {
@@ -101,7 +139,7 @@ env = { SORLEAN_API_URL = "https://sorlean.com", SORLEAN_API_KEY = "sor_..." }
 
 ### Any other client
 
-Standard input and output, JSON-RPC, protocol `2025-06-18` (the two earlier versions are accepted). Run it by hand to see it answer:
+Remote: POST JSON-RPC to `/mcp` with `Content-Type: application/json`; one message or a batch, answered as JSON, 202 for a notification alone, 405 on GET. Local: the file reads one JSON-RPC message per line on standard input, protocol `2025-06-18` (the two earlier versions are accepted):
 
 ```bash
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"me","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"whoami"}}' | python3 /path/to/sorlean/server/mcp.py
@@ -180,7 +218,7 @@ Read the SORlean page on workflows and explain how an approval step would fit a 
 
 ## A company the agent may write to
 
-On the public demo, provision one: no key needed, a few per hour per address, yours for 24 hours. The job's result lists the seats, each with a key; take the administrator's and restart the server with it.
+On the public demo, provision one: no key needed, a few per hour per address, yours for 24 hours. The job's result lists the seats, each with a key; send the administrator's as the `Authorization` header of your remote connection, or restart the local file with it.
 
 ```bash
 curl -s -X POST https://sorlean.com/demo/provision -H "Content-Type: application/json" \
@@ -200,7 +238,7 @@ curl -X POST "$SORLEAN_API_URL/core/actions/api_key_create" -H "Authorization: B
   -d '{"user_id": 41, "name": "Claude on the sales desk", "scope": "sales:write catalog:read crm:read", "expires_at": "2027-03-31T00:00:00Z"}'
 ```
 
-The key is shown once. Set `SORLEAN_COMPANY_IDS=1` beside the other two variables to pin the agent to one company, and read [AI agents on SORlean](/docs/agents) for the governance side: principals, approvals reserved to people, the audit log.
+The key is shown once. Your installation serves `/mcp` too: `https://erp.example.com/mcp` with that key as the header, or the file with `SORLEAN_API_URL` pointing at it. Set `SORLEAN_COMPANY_IDS=1` beside the other variables (or send `X-Company-Ids: 1` with a remote connection) to pin the agent to one company, and read [AI agents on SORlean](/docs/agents) for the governance side: principals, approvals reserved to people, the audit log.
 
 > [!TIP]
 > Give every agent and every integration a user and a key of its own, never a person's. The audit log then says which agent did what, under whose responsibility, with which key.
@@ -209,7 +247,7 @@ The key is shown once. Set `SORLEAN_COMPANY_IDS=1` beside the other two variable
 
 | The agent reports | It means | Do |
 |---|---|---|
-| 401 `unauthorized` | The key is missing or wrong | Check `SORLEAN_API_KEY` in the client's configuration, not in the shell you tested from |
+| 401 `unauthorized` | The key is missing or wrong | Check `SORLEAN_API_KEY` in the client's configuration, not in the shell you tested from. On your own installation `/mcp` has no anonymous seat: send a key header, or run the file locally |
 | 403 `demo_showroom` | A write on a shared demo company | Provision a company of your own, or use a real installation |
 | 403 `permission_denied` | The key's user or scope may not do that | `whoami` shows what it may; widen the role or the scope on purpose, or let a person do it |
 | 404 on a record | Missing, or hidden by row-level security on purpose | The two are the same answer by design; check the company and the role |
@@ -232,7 +270,7 @@ The key is shown once. Set `SORLEAN_COMPANY_IDS=1` beside the other two variable
 | `create`, `update` | A row of a resource (`PATCH` merges) | yes, unless `dry_run` |
 | `action` | `POST /{domain}/actions/{name}` with arguments | yes, unless `dry_run` or the action is read-only |
 
-Resources, for clients that read them: `sorlean://docs/<slug>` (a page) and `sorlean://openapi/<domain>` (a domain's spec). Every write carries an `Idempotency-Key`; `dry_run: true` sends `Prefer: dry-run`. The code is [server/mcp.py](https://github.com/callmefredcom/sorlean/blob/main/server/mcp.py); `tests/mcp_unit.py` drives it against a fake gateway.
+Resources, for clients that read them: `sorlean://docs/<slug>` (a page) and `sorlean://openapi/<domain>` (a domain's spec). Every write carries an `Idempotency-Key`; `dry_run: true` sends `Prefer: dry-run`. The code is [server/mcp.py](https://github.com/callmefredcom/sorlean/blob/main/server/mcp.py), run by the gateway in-process for `/mcp` and by you for stdio; `tests/mcp_unit.py` drives it against a fake gateway.
 
 ## What to read next
 
