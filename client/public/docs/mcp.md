@@ -1,6 +1,6 @@
 # Connect an MCP client
 
-Give claude.ai, ChatGPT, Claude Code, Cursor, Codex or Gemini a SORlean to talk to. Every SORlean serves a Model Context Protocol server at `/mcp`, and the same server runs locally as one Python file: the agent gets eleven tools that become ordinary API requests under your key, the database keeps every rule, and nothing new is allowed by connecting. Two minutes on the public demo, then your own installation.
+Give claude.ai, ChatGPT, Claude Code, Cursor, Codex or Gemini a SORlean to talk to. Every SORlean serves a Model Context Protocol server at `/mcp`, and the same server runs locally as one Python file: the agent gets fourteen tools that become ordinary API requests under your key, the database keeps every rule, and nothing new is allowed by connecting. Two minutes on the public demo, then your own installation.
 
 ## What the agent can do once connected
 
@@ -149,6 +149,14 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
 
 Each one is a prompt to paste. The agent chooses the tools; the right column says which ones it will reach for.
 
+**Ask the data**
+
+```text
+Which customers owe us the most, and since when? Then read me the board "Monday review".
+```
+
+The agent uses `ask` for the question and `list` on `core/insight_boards` then `board_get` for the board; every number comes from SQL run under the key, as described in [AI dashboards and automated reports](/docs/insights).
+
 **Look around**
 
 ```text
@@ -267,6 +275,9 @@ The key is shown once. Your installation serves `/mcp` too: `https://erp.example
 | `search` | Every searchable entity at once, by name or reference | no |
 | `events_since` | Events after an id, optionally one topic | no |
 | `docs` | A Help Docs page as Markdown, or the index | no |
+| `ask` | A question in words, answered by the assistant: one read-only SQL query run under the key, with the rows, a chart suggestion and a short answer | no |
+| `question_run` | A saved [Insights](/docs/insights) question run again as the key, with its parameters | no |
+| `board_get` | Every card of an Insights board run as the key, with filter values | no |
 | `create`, `update` | A row of a resource (`PATCH` merges) | yes, unless `dry_run` |
 | `action` | `POST /{domain}/actions/{name}` with arguments | yes, unless `dry_run` or the action is read-only |
 

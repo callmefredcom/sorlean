@@ -235,6 +235,57 @@ def run(page):
        f"the e-invoice actions are named by their label in the menu ({items})")
     page.keyboard.press("Escape")
 
+    # --- Insights: a shared board of maria's, with a filter, opened by maria then by sam, on a phone in dark mode
+    board = psql("""
+      with q as (insert into core.insight_question (title, prompt, sql_text, chart, params, is_shared, owner_id, company_id)
+                 select 'Orders by state', 'How many orders per state?', 'select state, count(*) as n from sales.sales_order where created_at >= :since group by state order by 2 desc',
+                        '{"type": "bar", "x": "state", "y": "n"}', '[{"name": "since", "kind": "date", "default": "-5y"}]', true, u.id, u.company_id
+                   from core.app_user u where u.login = 'maria' returning id, owner_id, company_id),
+           b as (insert into core.insight_board (title, description, is_shared, owner_id, company_id) select 'Browser review', 'Orders at a glance', true, owner_id, company_id from q returning id),
+           f as (insert into core.insight_board_filter (board_id, name, label, kind, default_value) select id, 'since', 'Since', 'date', '-5y' from b),
+           c as (insert into core.insight_board_card (board_id, question_id, width, param_map) select b.id, q.id, 2, '{"since": "filter:since"}' from b, q)
+      select b.id from b""")
+    sign_in(page, "maria", "/app/insights")
+    page.wait_for_selector(f'a[href="/app/insights/boards/{board}"]')
+    step(page, "maria insights boards")
+    ok(page.get_by_text("Browser review", exact=True).count() == 1, "insights: maria finds her shared board in the list")
+    page.goto(f"{BASE}/app/insights/boards/{board}")
+    page.wait_for_selector("[data-card] svg")
+    step(page, "maria insights board")
+    ok(page.locator("[data-card]").count() == 1 and page.get_by_role("button", name="Edit layout").count() == 1,
+       "insights: the board draws its card as a chart, and its owner may edit the layout")
+    page.get_by_label("Since").fill("start_of_year")
+    page.get_by_role("button", name="Apply").click()
+    page.wait_for_url("**since=start_of_year**")
+    page.wait_for_selector("[data-card]")
+    step(page, "maria insights board filtered")
+    ok("since=start_of_year" in page.url, "insights: a filter applies to every card and stays in the address")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('dark')")
+    page.wait_for_timeout(200)
+    step(page, "maria insights board phone dark")
+    ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "insights: the board fits a 390 px screen in dark mode, nothing scrolls sideways")
+    page.evaluate("document.documentElement.classList.remove('dark')")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    sign_in(page, "sam", f"/app/insights/boards/{board}")
+    page.wait_for_selector("[data-card]")
+    step(page, "sam insights board")
+    ok(page.get_by_role("button", name="Edit layout").count() == 0 and page.get_by_role("button", name="Subscribe").count() == 1,
+       "insights: a salesperson opens the shared board, may subscribe to it, but not change it")
+    # an answer in the assistant (staged as the conversation, no model needed) is saved as a question
+    sign_in(page, "maria", "/app/insights")
+    page.evaluate("""sessionStorage.setItem('sorlean.assistant.thread', JSON.stringify([{role: 'user', text: 'Orders per state'},
+      {role: 'assistant', data: {question: 'Orders per state', title: 'Orders per state', sql: 'select state, count(*) as n from sales.sales_order group by state',
+       chart: {type: 'bar', x: 'state', y: 'n'}, columns: ['state', 'n'], rows: [{state: 'sale', n: 3}], kinds: {}, links: {}, answer: 'Three orders.', followups: [], ms: 5}}]))""")
+    page.goto(f"{BASE}/app/assistant")
+    page.wait_for_selector("[data-insight-actions]")
+    page.locator("[data-insight-actions]").get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Save question").click()
+    page.wait_for_selector("[data-insight-actions] a[href^='/app/insights/questions/']")
+    step(page, "maria assistant answer saved")
+    ok(psql("select count(*) from core.insight_question where title = 'Orders per state' and prompt = 'Orders per state'") == "1",
+       "insights: Save under an answer keeps it as a question, with the words it was asked in")
+
 
 def main():
     owner, keys = setup()

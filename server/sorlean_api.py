@@ -43,6 +43,7 @@ try:
     from . import seo as seo_mod
     from . import storage as storage_mod
     from . import worker as worker_mod
+    from . import insights as insights_mod
 except ImportError:
     import assistant as assistant_mod          # development: python3 server/sorlean_api.py
     import pdf as pdf_mod
@@ -56,6 +57,7 @@ except ImportError:
     import seo as seo_mod
     import storage as storage_mod
     import worker as worker_mod
+    import insights as insights_mod
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMAS = ["core", "comms", "catalog", "crm", "sales", "accounting", "inventory", "purchasing",
@@ -515,7 +517,10 @@ class App:
         data = body if isinstance(body, bytes) else b"" if body is None else \
             body.encode() if isinstance(body, Raw) else json.dumps(body, ensure_ascii=False, default=str).encode()
         headers = [("Content-Length", str(len(data)))] + ([("Content-Type", ctype)] if data else []) + extra_headers + req.extra_headers
-        headers += SECURITY_HEADERS   # every response: the browser pages carry the policy, API answers are inert to it
+        # every response: the browser pages carry the policy, API answers are inert to it; a route that sets its own framing
+        # policy (an embedded board, framed by the origins its share names) replaces the global CSP and X-Frame-Options
+        own = any(k.lower() == "content-security-policy" and "frame-ancestors" in v for k, v in extra_headers)
+        headers += [h for h in SECURITY_HEADERS if not (own and h[0] in ("Content-Security-Policy", "X-Frame-Options"))]
         if self.hsts:
             headers.append(("Strict-Transport-Security", "max-age=31536000"))
         start_response(f"{status} {STATUS_TEXT.get(status, '')}", headers)
@@ -803,6 +808,8 @@ class App:
                 return res
         if req.method == "GET" and len(parts) == 2 and parts[0] == "media":
             return self.public_file(req, parts[1])
+        if req.method == "GET" and len(parts) == 2 and parts[0] in ("s", "embed") and re.fullmatch(r"sis_[0-9a-f]{48}", parts[1]):
+            return self.insight_share_page(req, parts[0], parts[1])
         if req.method == "GET":
             if parts in (["openapi.yaml"], ["openapi"]) and self.spec_path:
                 return 200, open(self.spec_path, "rb").read(), "application/yaml", []
@@ -888,7 +895,7 @@ class App:
             return self.session_create(req)
         return self.authenticated(req, parts, self.dispatch)
 
-    API_ROOTS = {"me", "auth", "assistant", "demo", "prompt-builder", "openapi", "openapi.yaml", "openapi.json", "api", "media", "health", "contact", "mcp"}
+    API_ROOTS = {"me", "auth", "assistant", "insights", "demo", "prompt-builder", "openapi", "openapi.yaml", "openapi.json", "api", "media", "health", "contact", "mcp"}
 
     def mcp_route(self, req):
         """/mcp: the Model Context Protocol over Streamable HTTP, served by the same server as server/mcp.py, run in-process:
@@ -1270,6 +1277,8 @@ class App:
                 self.ai_budget(req)
             req.llm_auth = (key, wanted)   # set first: a failed call is still flushed and logged
             status, body = self.assistant.handle(cur, parts[1], req.json(), ident, log=req.llm_records.append)
+        elif parts[:1] == ["insights"]:   # saved questions and boards run again as the caller (server/insights.py)
+            status, body = self.insights_route(cur, req, parts)
         elif parts == ["accounting", "vat_check"] and req.method == "POST":   # VIES check of a party's VAT number (server/vies.py)
             self.limit(req, "vies", ident["user_id"])   # an EU service with its own patience
             status, body = vies_mod.check(cur, req.json(), kv=self.kv)
@@ -1308,6 +1317,54 @@ class App:
             conn.commit()
             self.reload()
         return status, body
+
+    def insights_route(self, cur, req, parts):
+        """GET /insights/boards/{id}/data, POST /insights/questions/{id}/run, POST /insights/shares/{id}/snapshot: every query
+        runs on the request's connection as the caller, so each person gets the rows their roles allow."""
+        if len(parts) == 4 and parts[3:] == ["data"] and parts[1] == "boards" and parts[2].isdigit() and req.method == "GET":
+            return 200, insights_mod.board_data(cur, int(parts[2]), {k: v for k, v in dict(req.query).items() if isinstance(v, str)})
+        if len(parts) == 4 and parts[3:] == ["run"] and parts[1] == "questions" and parts[2].isdigit() and req.method == "POST":
+            body = req.json() if req.body else {}
+            values = body.get("params") if isinstance(body, dict) and isinstance(body.get("params"), dict) else {}
+            return 200, insights_mod.run_question(cur, insights_mod.question(cur, int(parts[2])), values)
+        if len(parts) == 4 and parts[3:] == ["snapshot"] and parts[1] == "shares" and parts[2].isdigit() and req.method == "POST":
+            row = cur.execute("select board_id, locked_params from core.insight_share where id = %s", (int(parts[2]),)).fetchone()
+            if not row:
+                raise Problem(404, "not_found", f"share {parts[2]} not found or not accessible")
+            data = insights_mod.board_data(cur, row[0], locked=row[1])
+            at = cur.execute("select core.insight_share_snapshot(%s, %s)", (int(parts[2]), Jsonb(data))).fetchone()[0]
+            return 200, {"share_id": int(parts[2]), "snapshot_at": at, "cards": len(data["cards"])}
+        raise Problem(404, "no_such_route", f"no route {req.method} /{'/'.join(parts)}",
+                      "Insights has GET /insights/boards/{id}/data, POST /insights/questions/{id}/run and POST /insights/shares/{id}/snapshot.")
+
+    def insight_share_page(self, req, kind, token):
+        """/s/{token}: a public share's stored snapshot (no query runs). /embed/{token}: the board run live as the share's
+        read-only agent with its locked filters, framed only by the origins the share names. No script on either page."""
+        self.limit(req, "insights_share", self.client_ip(req))
+        with self.pool.connection() as conn:
+            with conn.transaction():
+                cur = conn.cursor()
+                # a public share is read, never run; an embed's token takes on its read-only agent for this transaction
+                share = cur.execute("select core.insight_share_open(%s)" if kind == "s" else "select core.insight_share_begin(%s)", (token,)).fetchone()[0]
+                if not share or share["kind"] != ("public" if kind == "s" else "embed"):
+                    page = insights_mod.page_html("Link not available", [], "This link was revoked, has expired, or never existed.")
+                    return 404, page, "text/html; charset=utf-8", [("Cache-Control", "no-store"), ("X-Robots-Tag", "noindex")]
+                if kind == "s":
+                    snap = share.get("snapshot") or {}
+                    title = (snap.get("board") or {}).get("title") or "Shared board"
+                    note = f"Snapshot of {str(share.get('snapshot_at') or '')[:16].replace('T', ' ')} UTC" if share.get("snapshot_at") else "No snapshot stored yet."
+                    page = insights_mod.page_html(title, snap.get("cards") or [], note)
+                    policy = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                else:
+                    cur.execute(S.SQL("set local role {}").format(S.Identifier(share.get("db_role") or "erp_api")))
+                    cur.execute("set transaction read only")
+                    values = {k: v for k, v in dict(req.query).items() if isinstance(v, str)}
+                    data = insights_mod.board_data(cur, share["board_id"], values, locked=share.get("locked_params") or {})
+                    page = insights_mod.page_html(data["board"]["title"], data["cards"], data["board"].get("description"), data["filters"])
+                    policy = ("default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors "
+                              + " ".join(share.get("allowed_origins") or []))
+        return 200, page, "text/html; charset=utf-8", [("Cache-Control", "no-store"), ("X-Robots-Tag", "noindex"),
+                                                        ("Content-Security-Policy", policy), ("Referrer-Policy", "no-referrer")]
 
     def llm_log(self, key, wanted, rec):
         """One core.llm_call row, written on another pooled connection in its own short transaction, so it

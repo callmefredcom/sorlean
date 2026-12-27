@@ -64,6 +64,8 @@ def opener(req, timeout=None):
             raise urllib.error.HTTPError(req.full_url, 422, "Unprocessable", {"Content-Type": "application/problem+json"},
                                          io.BytesIO(json.dumps({"code": "order_not_quotation", "hint": "Already confirmed."}).encode()))
         return Resp(200, {"result": "S00116"})
+    if path in ("assistant/query", "insights/questions/4/run", "insights/boards/2/data"):
+        return Resp(200, {"path": path})
     if path == "app/docs/agents.md":
         return Resp(200, "# AI agents on SORlean\n", "text/markdown; charset=utf-8")
     if path == "app/docs/manifest.json":
@@ -81,7 +83,8 @@ r = rpc(srv, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
 ok(r["result"]["protocolVersion"] == "2025-06-18" and "tools" in r["result"]["capabilities"], "initialize answers the protocol version and capabilities")
 ok(srv.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None, "a notification gets no answer")
 tools = rpc(srv, "tools/list")["result"]["tools"]
-ok({t["name"] for t in tools} == {"whoami", "domains", "describe", "list", "get", "search", "events_since", "docs", "create", "update", "action"}, "tools/list names the eleven tools")
+ok({t["name"] for t in tools} == {"whoami", "domains", "describe", "list", "get", "search", "events_since", "docs", "ask", "question_run", "board_get",
+                                  "create", "update", "action"}, "tools/list names the fourteen tools")
 ok(all("inputSchema" in t and t["description"] for t in tools), "every tool has a description and an input schema")
 
 r = rpc(srv, "tools/call", {"name": "whoami"})
@@ -133,6 +136,16 @@ ok(url.endswith("/sales/actions/order_confirm") and "prefer" not in h and h["ide
    "action: POST /{domain}/actions/{name} with an Idempotency-Key and no Prefer header")
 r = rpc(srv, "tools/call", {"name": "action", "arguments": {"domain": "sales", "name": "order_confirm", "arguments": {"order_id": 7}}})
 ok(r["result"].get("isError") is True and json.loads(r["result"]["content"][0]["text"])["code"] == "order_not_quotation", "a refusal is isError with the problem's code and hint")
+r = rpc(srv, "tools/call", {"name": "ask", "arguments": {"question": "revenue by month"}})
+m, url, h, data = calls[-1]
+ok(m == "POST" and url.endswith("/assistant/query") and json.loads(data) == {"question": "revenue by month", "answer": True} and "idempotency-key" not in h,
+   "ask is POST /assistant/query with the answer, and no write headers")
+r = rpc(srv, "tools/call", {"name": "question_run", "arguments": {"id": 4, "params": {"from_on": "-30d"}}})
+m, url, h, data = calls[-1]
+ok(m == "POST" and url.endswith("/insights/questions/4/run") and json.loads(data) == {"params": {"from_on": "-30d"}}, "question_run posts the parameters to the question")
+r = rpc(srv, "tools/call", {"name": "board_get", "arguments": {"id": 2, "filters": {"period_from": "start_of_year"}}})
+m, url, h, data = calls[-1]
+ok(m == "GET" and "/insights/boards/2/data?period_from=start_of_year" in url and data is None, "board_get reads the board with its filters as the query")
 r = rpc(srv, "tools/call", {"name": "action", "arguments": {"domain": "nope", "name": "x"}})
 ok(r["result"].get("isError") is True and "domain" in r["result"]["content"][0]["text"], "an unknown domain is refused before any request")
 r = rpc(srv, "tools/call", {"name": "list", "arguments": {"resource": "drop table"}})
@@ -147,7 +160,8 @@ r = rpc(srv, "resources/read", {"uri": "sorlean://openapi/sales"})
 ok(json.loads(r["result"]["contents"][0]["text"])["paths"], "a domain spec is readable as a resource")
 r = rpc(srv, "no/such")
 ok(r["error"]["code"] == -32601, "an unknown method is a JSON-RPC error")
-ok(all(c[0] == "GET" for c in calls if "/actions/" not in c[1] and not (c[0] == "POST" and c[1].endswith("/sales/sales_orders"))), "every discovery and read tool is a GET")
+ok(all(c[0] == "GET" for c in calls if "/actions/" not in c[1] and not (c[0] == "POST" and c[1].endswith("/sales/sales_orders"))
+        and not c[1].endswith(("/assistant/query", "/run"))), "every discovery and read tool is a GET (ask and question_run post a question, never a write)")
 
 # the Streamable HTTP exchange (served by the gateway at /mcp)
 st, body, ctype, hd = mcp.http(srv, "GET", {}, b"")

@@ -8,7 +8,7 @@ The sign-in screen offers two ways in: pick a demo user (on a demo server) or pa
 
 Every signed-in page shares the same frame:
 
-- **Sidebar.** A *Workspace* list with the curated entries (Dashboard, My work, Contacts, Leads, Quotations & Orders, Invoices, Products, Employees, Projects, Tasks, Workflows, Assistant, AI usage, Schema, API playground), then *All resources*, every table of the contract grouped by domain with a filter box. Entries your roles cannot read are not shown.
+- **Sidebar.** A *Workspace* list with the curated entries (Dashboard, My work, Contacts, Leads, Quotations & Orders, Invoices, Products, Employees, Projects, Tasks, Workflows, Assistant, Insights, AI usage, Schema, API playground), then *All resources*, every table of the contract grouped by domain with a filter box. Entries your roles cannot read are not shown.
 - **Search bar.** "Search or jump to…" opens the command palette.
 - **Company switcher.** A building icon with "Companies in scope": tick one or several of your companies and press Apply. The client sends your choice with every request, and the database narrows rows to those companies.
 - **Dark mode.** The sun/moon button switches themes; the choice is remembered in the browser.
@@ -74,6 +74,7 @@ On the Attachments tab you upload files up to 20 MB and download them. An image 
 
 ## Assistant, AI usage, schema and playground
 
+- **Insights.** Saved questions, boards with filters, business definitions, subscriptions and alerts, at `/app/insights`. Save or pin an answer from the assistant to start. See [AI dashboards and automated reports](/docs/insights).
 - **Assistant.** A floating button at the bottom right of every page opens the assistant as a side panel. It knows which record you are looking at, so "this order" means the one on screen. *Open full view* goes to `/app/assistant`. See [The AI assistant](/docs/assistant).
 - **AI usage.** `/app/ai-usage` shows the models in use (names only), cost per day, per feature and per model, and every call: yours, or everyone's in your companies for administrators.
 - **Finance.** `/app/finance` gathers the accountant's reports: statements with comparatives, the VAT return, aged balances, the asset register, budget against actuals and the group consolidation. See [Accounting](/docs/accounting).

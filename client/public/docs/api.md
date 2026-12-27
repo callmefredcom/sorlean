@@ -21,7 +21,7 @@ The whole API is described by an OpenAPI 3.1 document generated from the Postgre
 | [/app/schema](/app/schema) | The schema explorer: every table, column, relation and row-security policy, rendered from `/openapi.json`. |
 | [/docs/schema](/docs/schema) | The schema reference, readable without signing in: every table, field and action per domain with its meaning, from the contract. |
 
-The contract covers 835 paths and 1,603 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
+The contract covers 864 paths and 1,662 operations across 14 domains: `core`, `comms`, `catalog`, `crm`, `sales`, `accounting`, `inventory`, `purchasing`, `mfg`, `hr`, `project`, `pos`, `web` and `marketing`. Tables become resources, `CHECK` lists become enums, foreign keys become `x-references`, column comments become descriptions, and `@action` functions become operations.
 
 ## Authentication
 
@@ -200,7 +200,7 @@ curl -X POST "$BASE/sales/actions/order_confirm" -H "Authorization: Bearer $KEY"
 # {"result": "S00116"}
 ```
 
-Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 257 actions is in `openapi/ACTIONS.md`. An agent that speaks MCP gets these same calls as tools, at `/mcp` or through the local file: [Connect an MCP client](/docs/mcp).
+Actions marked `x-read-only: true` in the contract change nothing and are safe to repeat: `available`, `search`, `trial_balance`, `aged_balance`, `price`, `event_topics` and others. They are still called with POST. An unknown argument returns 400 `unknown_field` with the accepted arguments in the hint; a missing one returns 400 `missing_argument`. The full list of 262 actions is in `openapi/ACTIONS.md`. An agent that speaks MCP gets these same calls as tools, at `/mcp` or through the local file: [Connect an MCP client](/docs/mcp).
 
 ## Companies, idempotency and events
 

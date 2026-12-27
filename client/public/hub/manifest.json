@@ -555,6 +555,26 @@
       "menu": "AI in the back office"
     },
     {
+      "slug": "ai-in-erp",
+      "path": "en/guides/ai-in-erp.md",
+      "section": "guides",
+      "lang": "en",
+      "title": "AI in ERP: what it should read, change and never touch",
+      "summary": "AI in ERP for reporting, dashboards, alerts and agents, and how row-level security and read-only queries keep AI from seeing or changing what it should not.",
+      "keywords": [
+        "ai in erp",
+        "ai erp",
+        "erp with ai",
+        "erp reporting",
+        "erp dashboard",
+        "ai reporting tools",
+        "ai agents erp",
+        "chatgpt erp"
+      ],
+      "updated": "2026-12-27",
+      "menu": "AI in ERP"
+    },
+    {
       "slug": "choosing-an-implementer",
       "path": "en/guides/choosing-an-implementer.md",
       "section": "guides",
@@ -694,6 +714,28 @@
         "open source ERP Europe",
         "odoo vs sorlean",
         "ERP for small business"
+      ],
+      "updated": "2026-12-27",
+      "cta": {
+        "preset": "full"
+      }
+    },
+    {
+      "slug": "metabase-alternatives",
+      "path": "en/compare/metabase-alternatives.md",
+      "section": "compare",
+      "lang": "en",
+      "title": "Metabase alternatives for ERP reporting",
+      "summary": "Metabase, Power BI and Querio next to SORlean on licence, price, row-level security, scheduled reports and embedding, from each vendor's own pages.",
+      "keywords": [
+        "metabase alternatives",
+        "metabase alternative",
+        "power bi alternative",
+        "querio alternative",
+        "open source bi",
+        "embedded analytics",
+        "self-hosted dashboards",
+        "metabase pricing"
       ],
       "updated": "2026-12-27",
       "cta": {
@@ -959,6 +1001,26 @@
       "menu": "Peppol et facturation électronique en Belgique"
     },
     {
+      "slug": "ai-in-erp",
+      "path": "fr/guides/ai-in-erp.md",
+      "section": "guides",
+      "lang": "fr",
+      "translation_of": "ai-in-erp",
+      "title": "L'IA dans l'ERP : lire, changer, ne jamais toucher",
+      "summary": "ERP et IA : reporting, tableaux de bord IA, alertes et agents, et comment la sécurité par ligne et la lecture seule protègent vos données.",
+      "keywords": [
+        "erp ia",
+        "ia dans l'erp",
+        "erp intelligence artificielle",
+        "tableau de bord ia",
+        "reporting erp",
+        "rapport automatisé",
+        "chatgpt erp"
+      ],
+      "updated": "2026-12-27",
+      "menu": "L'IA dans l'ERP"
+    },
+    {
       "slug": "how-to-run-a-company-in-one-system",
       "path": "nl/guides/how-to-run-a-company-in-one-system.md",
       "section": "guides",
@@ -1095,6 +1157,26 @@
         "preset": "wholesaler"
       },
       "menu": "Peppol en e-facturatie in België"
+    },
+    {
+      "slug": "ai-in-erp",
+      "path": "nl/guides/ai-in-erp.md",
+      "section": "guides",
+      "lang": "nl",
+      "translation_of": "ai-in-erp",
+      "title": "AI in een ERP: lezen, wijzigen, nooit aanraken",
+      "summary": "ERP met AI: rapportage, AI-dashboards, waarschuwingen en agents, en hoe beveiliging op rijniveau en alleen-lezen queries uw gegevens beschermen.",
+      "keywords": [
+        "erp ai",
+        "ai erp",
+        "erp met ai",
+        "ai dashboard",
+        "ai data analyse",
+        "erp rapportage",
+        "automatische rapportage"
+      ],
+      "updated": "2026-12-27",
+      "menu": "AI in een ERP"
     },
     {
       "slug": "wholesale-distribution",

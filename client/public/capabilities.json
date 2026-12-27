@@ -46,14 +46,14 @@
   "pdf": "/{domain}/{resources}/{id}/pdf"
  },
  "schema": {
-  "tables": 285,
+  "tables": 295,
   "views": 28,
-  "columns": 4324,
-  "actions": 257,
-  "api_operations": 1603,
-  "rls_policies": 1112,
-  "audited_tables": 43,
-  "event_topics": 109,
+  "columns": 4475,
+  "actions": 262,
+  "api_operations": 1662,
+  "rls_policies": 1152,
+  "audited_tables": 49,
+  "event_topics": 112,
   "domains": {
    "accounting": {
     "tables": 62,
@@ -71,9 +71,9 @@
     "read_only_actions": 0
    },
    "core": {
-    "tables": 60,
-    "actions": 29,
-    "read_only_actions": 7
+    "tables": 70,
+    "actions": 34,
+    "read_only_actions": 8
    },
    "crm": {
     "tables": 3,
@@ -147,7 +147,7 @@
    "sales_user"
   ],
   "row_level_security": "every table, deny by default, generated from role grants",
-  "column_privileges": "538 field permission rows, enforced by profile roles",
+  "column_privileges": "569 field permission rows, enforced by profile roles",
   "key_scopes": true,
   "agent_principals": true,
   "audit_log": "append-only",
@@ -213,8 +213,8 @@
   "Railway template (.railway/railway.ts)"
  ],
  "tests": {
-  "sql_assertions": 1887,
-  "api_checks": 239,
+  "sql_assertions": 1965,
+  "api_checks": 251,
   "suites": [
    "sql",
    "docs",

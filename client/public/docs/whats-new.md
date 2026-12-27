@@ -2,6 +2,16 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 27 December 2026 — Insights: AI dashboards and automated reports
+
+- **Keep what the assistant answers.** *Save* and *Pin to board* under every answer turn it into a saved question: its SQL, chart and parameters, never its rows. Every later run happens as whoever looks or receives, so one board shows each person the rows their roles allow. See [AI dashboards and automated reports](/docs/insights).
+- **Verified questions and business definitions.** A person with admin level in every domain a question reads verifies it; changing its SQL clears the mark. Definitions ("revenue is …") and verified questions are handed to the assistant before it writes SQL (`core.insight_context`).
+- **Boards with filters.** Cards in up to three columns, filters that feed the cards' `:name` parameters (dates accept `start_of_year`, `-30d` …), values checked by kind and bound, never pasted into the SQL.
+- **Scheduled reports and alerts.** E-mail, Slack or Discord (incoming webhooks, stored write-only) or a to-do in *My work*, each run as its recipient by the worker; alerts tell once per crossing of a threshold.
+- **Shared outside SORlean.** A public snapshot link (`/s/{token}`) or a live embed (`/embed/{token}`) run as a read-only agent with locked filters and framed only by named origins; every card must be verified. See [Embedded analytics](/docs/insights-embed).
+- **On the demo.** Northwind holds definitions, five verified questions and a shared board, *Monday review*: open it as Maria, then as Sam ([Run the demo](/docs/demo)).
+- **For agents.** The MCP server gains `ask`, `question_run` and `board_get` ([Connect an MCP client](/docs/mcp)). New tables `core.insight_*`, migration `0031`; tests in `tests/43_insights.sql` and the end-to-end suite.
+
 ## 24 December 2026 — an agent's first minute
 
 - **The MCP server names itself.** `server/mcp.py` sends a `User-Agent` on every request, so a site behind Cloudflare, sorlean.com included, lets it through. Its `domains` tool reports a gateway that serves neither `/capabilities.json` nor the actions index, instead of an empty list.

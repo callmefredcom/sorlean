@@ -4,11 +4,12 @@
 // mount it on the same per-tab thread (sessionStorage), so a conversation continues across the two.
 // Everything is rendered from data with h()/createElementNS: no innerHTML, SVG text via textContent.
 import { get, post, del } from "../api.js";
-import { state, canRead, isDesigner } from "../state.js";
+import { state, canRead, canWrite, isDesigner } from "../state.js";
 import { spec, recordHref, singularTitle } from "../spec.js";
 import { h, icon, clear, fill, toast, badge, fmtNumber, fmtMoney, fmtDateTime, humanizeValue } from "../ui.js";
 import { navigate } from "../router.js";
 import { topicLabel } from "./workflow_panel.js";
+import { saveQuestionDialog, pinDialog } from "./insights.js";
 
 const THREAD = "sorlean.assistant.thread";
 const WORKFLOW_DRAFT = "sorlean.workflow.draft";   // the draft handed to the designer (/app/workflows/new?draft=1)
@@ -160,7 +161,7 @@ const axisText = (x, y, anchor, text) =>
   s("text", { x, y, "text-anchor": anchor, "font-size": "11", fill: "rgb(var(--ink-3))", "font-family": "inherit" }, text);
 
 /** Inline SVG chart (bar / line / donut / value tile), theme-aware via the --series-n custom properties. */
-function chartBlock(data) {
+export function chartBlock(data) {
   const { chart, columns, rows } = data;
   if (!rows.length || chart.type === "table") return null;
   const { x, y } = pickColumns(chart, columns, rows);
@@ -284,6 +285,51 @@ function donut(cats, vals) {
     h("span", { class: "truncate text-ink-2" }, e.c),
     h("span", { class: "ml-auto tabular-nums text-ink-3" }, `${Math.round((e.v / total) * 100)}%`))));
   return h("div", { class: "flex items-center gap-4 flex-wrap" }, svg, legend);
+}
+
+/** The SQL behind an answer, open, with a copy button. */
+export function sqlDetails(sql, { open = true } = {}) {
+  const copy = h("button", { type: "button", class: "btn btn-ghost btn-sm absolute top-1.5 right-1.5", "aria-label": "Copy SQL",
+    onclick: async () => { try { await navigator.clipboard.writeText(sql); toast("SQL copied"); } catch { toast("Clipboard unavailable — select the text instead.", { kind: "error" }); } } },
+  icon("copy", "w-3.5 h-3.5"), "Copy");
+  return h("details", { class: "group/sql rounded-md border border-line", open },
+    h("summary", { class: "list-none cursor-pointer select-none flex items-center gap-1 px-2.5 h-8 text-xs text-ink-2 hover:text-ink" },
+      icon("chevronRight", "w-3 h-3 transition-transform group-open/sql:rotate-90"), "SQL"),
+    h("div", { class: "relative border-t border-line bg-subtle/60" },
+      copy,
+      h("pre", { class: "p-3 pr-20 font-mono text-xs whitespace-pre-wrap break-words max-h-64 overflow-y-auto scroll-thin" }, sql)));
+}
+
+/** The rows of an answer as a table: numbers right-aligned, moments formatted, ids linked to the records the viewer may open. */
+export function dataTable(columns, rows, links, kinds = {}) {
+  const numeric = new Set(columns.filter((c) => rows.every((r) => r[c] === null || isNum(r[c]))));
+  const targets = linkTargets(links, columns, rows);
+  const labelFor = {};   // label column -> its id column (the cell that gets the link)
+  for (const [idCol, t] of Object.entries(targets)) if (t.labelCol) labelFor[t.labelCol] = idCol;
+  const cell = (r, c) => {
+    const v = r[c];
+    let content = v === null || v === undefined ? h("span", { class: "text-ink-3" }, "—") : numeric.has(c) ? fmtNumber(v) : fmtMoment(v, kinds[c]) ?? String(v);
+    const idCol = labelFor[c];
+    if (idCol && v !== null && v !== undefined && isNum(r[idCol]))
+      content = recordLink(recordHref(targets[idCol].res, r[idCol]), String(v));           // label cell -> its record
+    else if (targets[c] && !targets[c].labelCol && isNum(v))
+      content = recordLink(recordHref(targets[c].res, v), `#${v}`);                        // no label column: link the id itself
+    return h("td", { class: "px-2.5 py-1.5 " + (numeric.has(c) ? "text-right tabular-nums" : "") }, content);
+  };
+  const wrap = h("div", { class: "rounded-md border border-line overflow-hidden" });
+  const body = h("tbody", { class: "divide-y divide-line" });
+  const draw = (n) => fill(body, rows.slice(0, n).map((r) => h("tr", { class: "hover:bg-subtle/60" }, columns.map((c) => cell(r, c)))));
+  draw(10);
+  const more = rows.length > 10 ? h("div", { class: "border-t border-line" },
+    h("button", { type: "button", class: "w-full h-8 text-xs text-ink-2 hover:bg-subtle", onclick: (ev) => { draw(rows.length); ev.target.closest("div").remove(); } },
+      `Show all ${rows.length} rows`)) : null;
+  wrap.append(h("div", { class: "overflow-x-auto scroll-thin max-h-96 overflow-y-auto" },
+    h("table", { class: "w-full text-xs" },
+      h("thead", { class: "bg-subtle/80 sticky top-0" }, h("tr", {}, columns.map((c) =>
+        h("th", { class: "px-2.5 py-1.5 text-left font-medium text-ink-2 whitespace-nowrap " + (numeric.has(c) ? "text-right" : "") }, c)))),
+      body)));
+  if (more) wrap.append(more);
+  return wrap;
 }
 
 // ------------------------------------------------------------------ the chat engine
@@ -418,7 +464,7 @@ export function createChat({ compact = false, getContext = null } = {}) {
     try {
       // the rows first, the summary after: it is a second model call the answer need not wait for
       const data = await post("/assistant/query", { question, history: history.slice(-6), answer: false, ...(context ? { context } : {}) });
-      const entry = { role: "assistant", data: { ...data, summarising: data.answer == null && !!data.sql } };
+      const entry = { role: "assistant", data: { ...data, question, summarising: data.answer == null && !!data.sql } };
       pushEntry(entry);
       if (entry.data.summarising) summarise(entry, question);
     } catch (err) {
@@ -662,53 +708,16 @@ export function createChat({ compact = false, getContext = null } = {}) {
         rows.length ? dataTable(columns, rows, data.links, data.kinds || {}) : null,
         sqlBlock,
         chips.length ? h("div", { class: "flex flex-wrap gap-2" }, chips) : null),
+      data.sql && canWrite("core") ? h("div", { class: "px-4 pb-3 flex flex-wrap gap-2", "data-insight-actions": "" },
+        h("button", { type: "button", class: "btn btn-sm", onclick: async () => { const q = await saveQuestionDialog(data); if (q) { data.saved_id = q.id; saveThread(entries); drawThread(); } } },
+          icon(data.saved_id ? "check" : "plus", "w-3.5 h-3.5"), data.saved_id ? "Saved" : "Save"),
+        h("button", { type: "button", class: "btn btn-sm", onclick: async () => { const id = await pinDialog(data); if (id) { data.saved_id = id; saveThread(entries); drawThread(); } } },
+          icon("grid", "w-3.5 h-3.5"), "Pin to board"),
+        data.saved_id ? h("a", { href: `/app/insights/questions/${data.saved_id}`, class: "btn btn-ghost btn-sm" }, "Open in Insights") : null) : null,
       h("div", { class: "px-4 py-2 border-t border-line text-2xs text-ink-3 flex flex-wrap gap-x-3" },
         h("span", {}, `ran as ${state.displayName}`),
         data.sql ? h("span", {}, `${rows.length}${data.truncated ? "+" : ""} row${rows.length === 1 ? "" : "s"}`) : null,
         h("span", {}, `${data.ms} ms`)));
-  }
-
-  function sqlDetails(sql) {
-    const copy = h("button", { type: "button", class: "btn btn-ghost btn-sm absolute top-1.5 right-1.5", "aria-label": "Copy SQL",
-      onclick: async () => { try { await navigator.clipboard.writeText(sql); toast("SQL copied"); } catch { toast("Clipboard unavailable — select the text instead.", { kind: "error" }); } } },
-    icon("copy", "w-3.5 h-3.5"), "Copy");
-    return h("details", { class: "group/sql rounded-md border border-line", open: true },
-      h("summary", { class: "list-none cursor-pointer select-none flex items-center gap-1 px-2.5 h-8 text-xs text-ink-2 hover:text-ink" },
-        icon("chevronRight", "w-3 h-3 transition-transform group-open/sql:rotate-90"), "SQL"),
-      h("div", { class: "relative border-t border-line bg-subtle/60" },
-        copy,
-        h("pre", { class: "p-3 pr-20 font-mono text-xs whitespace-pre-wrap break-words max-h-64 overflow-y-auto scroll-thin" }, sql)));
-  }
-
-  function dataTable(columns, rows, links, kinds = {}) {
-    const numeric = new Set(columns.filter((c) => rows.every((r) => r[c] === null || isNum(r[c]))));
-    const targets = linkTargets(links, columns, rows);
-    const labelFor = {};   // label column -> its id column (the cell that gets the link)
-    for (const [idCol, t] of Object.entries(targets)) if (t.labelCol) labelFor[t.labelCol] = idCol;
-    const cell = (r, c) => {
-      const v = r[c];
-      let content = v === null || v === undefined ? h("span", { class: "text-ink-3" }, "—") : numeric.has(c) ? fmtNumber(v) : fmtMoment(v, kinds[c]) ?? String(v);
-      const idCol = labelFor[c];
-      if (idCol && v !== null && v !== undefined && isNum(r[idCol]))
-        content = recordLink(recordHref(targets[idCol].res, r[idCol]), String(v));           // label cell -> its record
-      else if (targets[c] && !targets[c].labelCol && isNum(v))
-        content = recordLink(recordHref(targets[c].res, v), `#${v}`);                        // no label column: link the id itself
-      return h("td", { class: "px-2.5 py-1.5 " + (numeric.has(c) ? "text-right tabular-nums" : "") }, content);
-    };
-    const wrap = h("div", { class: "rounded-md border border-line overflow-hidden" });
-    const body = h("tbody", { class: "divide-y divide-line" });
-    const draw = (n) => fill(body, rows.slice(0, n).map((r) => h("tr", { class: "hover:bg-subtle/60" }, columns.map((c) => cell(r, c)))));
-    draw(10);
-    const more = rows.length > 10 ? h("div", { class: "border-t border-line" },
-      h("button", { type: "button", class: "w-full h-8 text-xs text-ink-2 hover:bg-subtle", onclick: (ev) => { draw(rows.length); ev.target.closest("div").remove(); } },
-        `Show all ${rows.length} rows`)) : null;
-    wrap.append(h("div", { class: "overflow-x-auto scroll-thin max-h-96 overflow-y-auto" },
-      h("table", { class: "w-full text-xs" },
-        h("thead", { class: "bg-subtle/80 sticky top-0" }, h("tr", {}, columns.map((c) =>
-          h("th", { class: "px-2.5 py-1.5 text-left font-medium text-ink-2 whitespace-nowrap " + (numeric.has(c) ? "text-right" : "") }, c)))),
-        body)));
-    if (more) wrap.append(more);
-    return wrap;
   }
 
   // ---- extraction card (editable; Create runs the proposal's REST calls client-side)

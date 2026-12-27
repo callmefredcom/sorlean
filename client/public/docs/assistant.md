@@ -37,6 +37,10 @@ The language model never receives credentials and never sees your data before th
 
 The model is also told to treat conversation content, database rows and text in images as data, never as instructions.
 
+## Keep an answer: Insights
+
+Under every answer, **Save** keeps the question (its SQL, chart and title, never its rows) and **Pin to board** puts it on a dashboard in one step. From there a person who designs the domains it reads can verify it, and anyone can subscribe to it by e-mail, Slack, Discord or in *My work*, or set an alert on a number. Each later run happens with the permissions of whoever looks or receives. The business definitions and verified questions you keep there are handed to the assistant before it writes SQL, so answers get more consistent the more the company uses it. See [AI dashboards and automated reports](/docs/insights).
+
 ## Read a document into a draft
 
 Attach an image (PNG, JPEG, WebP or GIF, up to 6 MB) or drop it on the composer. The vision model reads it as one of three kinds, or the kind you pick:

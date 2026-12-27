@@ -12,7 +12,7 @@ AI in a back office is a language model reading and writing text and numbers. Th
 - **Draft.** A vendor bill from that invoice, an expense from that receipt, a purchase order from that confirmation, as a draft the system holds until a person posts it. A workflow from a sentence: "when an expense over 500 is submitted, the manager approves, then accounting posts it within two days."
 - **Propose.** A purchase order for the three products that will run out this month, a price change, a customer to chase. A proposal arrives as a draft or a request, and a person confirms it, changes it or deletes it.
 - **Suggest reconciliations.** This bank line probably pays that invoice: same amount, close date, a matching reference. The accountant confirms with one click or rejects.
-- **Answer questions from the books.** "Which customers owe us the most?" "Revenue by month this year." "What did we pay this supplier in 2025?" The answer comes from the live data, with the query shown, as a chart or a table.
+- **Answer questions from the books.** "Which customers owe us the most?" "Revenue by month this year." "What did we pay this supplier in 2025?" The answer comes from the live data, with the query shown, as a chart or a table. Kept answers become dashboards and scheduled reports: see [AI in ERP](/guides/ai-in-erp).
 
 **What stays with people**
 

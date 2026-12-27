@@ -35,6 +35,7 @@ export const WORKSPACE = [
   { label: "Workflows", icon: "workflow", href: "/app/workflows", staff: true, domain: "core" },
   { label: "Users & access", icon: "userCheck", href: "/app/users", admin: true },
   { label: "Assistant", icon: "sparkles", href: "/app/assistant" },
+  { label: "Insights", icon: "pulse", href: "/app/insights", staff: true, domain: "core" },
   { label: "AI usage", icon: "gauge", href: "/app/ai-usage" },
   { label: "Schema", icon: "database", href: "/app/schema" },
   { label: "API playground", icon: "code", href: "/app/api" },

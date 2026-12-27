@@ -13,6 +13,11 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 - `core/actions/custom_field_promote` — Turn a custom field into a real column of its table
 - `core/actions/event_topics` *(read)* — Every business event topic the system emits (sales.sales_order.confirmed, accounting.journal_entry.paid,…
 - `core/actions/format_address` *(read)* — Postal address of a party laid out in the format of its country (one line per row, empty lines removed)
+- `core/actions/insight_board_share` — Share a board without sign-in
+- `core/actions/insight_context` *(read)* — What the assistant is told before it writes SQL for a question
+- `core/actions/insight_question_unverify` — Withdraw the verification of a question (it is wrong, or the meaning changed)
+- `core/actions/insight_question_verify` — Mark a saved question as verified
+- `core/actions/insight_share_revoke` — Revoke a share
 - `core/actions/notification_mute` — Stop (or, with p_muted false, resume) notifications of one event topic or pattern for yourself only
 - `core/actions/notifications_since` *(read)* — The business events the current user is notified of, after an event id
 - `core/actions/ops_status` *(read)* — What an operator needs to know, for the companies of the request

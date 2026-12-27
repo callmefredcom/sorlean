@@ -579,6 +579,30 @@ begin
     elsif v_tbl = 'comms.activity' then
       v_read  := format('(%s) or owner_id = (select core.uid())', v_read);
     end if;
+    -- insights (the company's own people and agents: a portal reader's party scope is not enough): questions and boards
+    -- are their owner's until shared with the company, then kept by curators too; cards and
+    -- filters are changed by whoever may change their board; definitions are written by curators; subscriptions and
+    -- alerts belong to who set them up and who receives them; shares to who made them; deliveries are read by their recipient
+    if v_tbl in ('core.insight_question', 'core.insight_board') then
+      v_read  := format('%s and (select core.perm_scope(''core'', ''read'')) in (''all'', ''own'') and (owner_id = (select core.uid()) or is_shared)', v_company);
+      v_write := format('%s and (select core.perm_scope(''core'', ''write'')) is not null and (owner_id = (select core.uid()) or (is_shared and (select core.insight_is_curator())))', v_company);
+    elsif v_tbl in ('core.insight_board_card', 'core.insight_board_filter') then
+      v_write := format('(select core.perm_scope(''core'', ''write'')) is not null and core.can_change(''core.insight_board'', board_id)');
+    elsif v_tbl = 'core.insight_definition' then
+      v_read  := format('%s and (select core.perm_scope(''core'', ''read'')) in (''all'', ''own'')', v_company);
+      v_write := format('%s and (select core.perm_scope(''core'', ''write'')) is not null and (select core.insight_is_curator())', v_company);
+    elsif v_tbl in ('core.insight_subscription', 'core.insight_alert') then
+      v_read  := format('%s and (select core.perm_scope(''core'', ''read'')) in (''all'', ''own'') and (owner_id = (select core.uid()) or recipient_id = (select core.uid()) or (select core.perm_scope(''core'', ''admin'')) is not null)', v_company);
+      v_write := format('%s and (select core.perm_scope(''core'', ''write'')) is not null and (owner_id = (select core.uid()) or recipient_id = (select core.uid()) or (select core.perm_scope(''core'', ''admin'')) is not null)', v_company);
+    elsif v_tbl = 'core.insight_chat_destination' then
+      v_read  := format('%s and (select core.perm_scope(''core'', ''read'')) in (''all'', ''own'')', v_company);
+      v_write := format('%s and (select core.perm_scope(''core'', ''admin'')) is not null', v_company);
+    elsif v_tbl = 'core.insight_share' then
+      v_read  := format('%s and (select core.perm_scope(''core'', ''read'')) in (''all'', ''own'') and (owner_id = (select core.uid()) or (select core.perm_scope(''core'', ''admin'')) is not null)', v_company);
+      v_write := format('%s and (select core.perm_scope(''core'', ''write'')) is not null and (owner_id = (select core.uid()) or (select core.perm_scope(''core'', ''admin'')) is not null)', v_company);
+    elsif v_tbl = 'core.insight_delivery' then
+      v_read  := format('%s and (recipient_id = (select core.uid()) or (select core.perm_scope(''core'', ''admin'')) is not null)', v_company);
+    end if;
     insert into core.rls_rule (entity, domain, read_level, write_level, read_expr, write_expr, parent, parent_col)
     values (r.nspname || '.' || r.relname, v_dom, v_lr, v_lw, v_read, v_write, replace(v_parent.parent, '"', ''), v_parent.col)
     on conflict (entity) do update set domain = excluded.domain, read_level = excluded.read_level, write_level = excluded.write_level,

@@ -31315,6 +31315,301 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /core/actions/insight_board_share:
+    post:
+      operationId: core_insight_board_share
+      tags:
+      - core
+      summary: Share a board without sign-in
+      description: 'Share a board without sign-in. public: a link to a snapshot of the rows you see, stored by POST /insights/shares/{id}/snapshot.
+        embed: the board live in an iframe on allowed_origins, run as a read-only agent user (principal_id, core admin only)
+        with locked_params forced. Every card must be verified. Returns the token once: keep it, it is stored hashed.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.insight_board_share
+      x-emits:
+      - core.insight_share.created
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                board_id:
+                  type: integer
+                  format: int64
+                  description: Id of the board.
+                  x-references: core.insight_board
+                kind:
+                  type: string
+                  description: Kind.
+                locked_params:
+                  description: Locked params.
+                principal_id:
+                  type: integer
+                  format: int64
+                  description: Optional.
+                  x-references: core.app_user
+                allowed_origins:
+                  type: array
+                  items:
+                    type: string
+                  description: Allowed origins.
+                expires_at:
+                  type: string
+                  format: date-time
+                  description: Optional.
+              required:
+              - board_id
+              - kind
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/insight_context:
+    post:
+      operationId: core_insight_context
+      tags:
+      - core
+      summary: What the assistant is told before it writes SQL for a question
+      description: 'What the assistant is told before it writes SQL for a question: the business definitions that apply (all
+        with context always, the relevant ones that share its words) and up to three verified questions that resemble it,
+        with their SQL. Only what you may read. Read-only.
+
+
+        Safe to call repeatedly: it changes nothing.'
+      x-read-only: true
+      x-sql-function: core.insight_context
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question:
+                  type: string
+                  description: Question.
+              required:
+              - question
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/insight_question_unverify:
+    post:
+      operationId: core_insight_question_unverify
+      tags:
+      - core
+      summary: Withdraw the verification of a question (it is wrong, or the meaning changed)
+      description: 'Withdraw the verification of a question (it is wrong, or the meaning changed). Its verifier or anyone
+        who could verify it.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.insight_question_unverify
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question_id:
+                  type: integer
+                  format: int64
+                  description: Id of the question.
+                  x-references: core.insight_question
+              required:
+              - question_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/insight_question_verify:
+    post:
+      operationId: core_insight_question_verify
+      tags:
+      - core
+      summary: Mark a saved question as verified
+      description: 'Mark a saved question as verified: you checked that its SQL answers what its title says. Takes admin level
+        in every business domain it reads (or core admin). The assistant then uses it as an example for similar questions;
+        changing its SQL clears the mark.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.insight_question_verify
+      x-emits:
+      - core.insight_question.verified
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question_id:
+                  type: integer
+                  format: int64
+                  description: Id of the question.
+                  x-references: core.insight_question
+              required:
+              - question_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/insight_share_revoke:
+    post:
+      operationId: core_insight_share_revoke
+      tags:
+      - core
+      summary: Revoke a share
+      description: 'Revoke a share: its link stops working at once and a public snapshot is deleted.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.insight_share_revoke
+      x-emits:
+      - core.insight_share.revoked
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                share_id:
+                  type: integer
+                  format: int64
+                  description: Id of the share.
+                  x-references: core.insight_share
+              required:
+              - share_id
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /core/actions/notification_mute:
     post:
       operationId: core_notification_mute
@@ -35851,6 +36146,2445 @@ paths:
         required: true
         schema:
           type: string
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_alerts:
+    get:
+      operationId: core_insight_alert_list
+      tags:
+      - core
+      summary: List insight alerts
+      description: 'A watch on a number: the first row''s value in column_name of a question, checked every check_every as
+        the recipient; when it crosses the threshold (or changes, for op changed) the recipient is told once, until it is
+        back on the right side.
+
+
+        Returns a page of core.insight_alert rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: question_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where question_id equals this value.
+      - name: op
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - '>'
+          - '>='
+          - <
+          - <=
+          - '='
+          - '!='
+          - changed
+        description: Only rows where op equals this value.
+      - name: recipient_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where recipient_id equals this value.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+        description: Only rows where channel equals this value.
+      - name: chat_destination_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where chat_destination_id equals this value.
+      - name: last_state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ok
+          - triggered
+        description: Only rows where last_state equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightAlert'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_alert_create
+      tags:
+      - core
+      summary: Create a insight alert
+      description: Creates a core.insight_alert row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightAlertInput'
+              - type: object
+                required:
+                - question_id
+                - column_name
+                - op
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightAlert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_alerts/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_alert_get
+      tags:
+      - core
+      summary: Get a insight alert
+      description: Returns one core.insight_alert row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightAlert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_alert_update
+      tags:
+      - core
+      summary: Update a insight alert
+      description: Changes the given fields of a core.insight_alert row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightAlertInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightAlert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_alert_delete
+      tags:
+      - core
+      summary: Delete a insight alert
+      description: Deletes a core.insight_alert row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_board_cards:
+    get:
+      operationId: core_insight_board_card_list
+      tags:
+      - core
+      summary: List insight board cards
+      description: 'A question pinned to a board: where it sits, how wide it is, and where its parameters come from.
+
+
+        Returns a page of core.insight_board_card rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: board_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where board_id equals this value.
+      - name: question_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where question_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightBoardCard'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_board_card_create
+      tags:
+      - core
+      summary: Create a insight board card
+      description: Creates a core.insight_board_card row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightBoardCardInput'
+              - type: object
+                required:
+                - board_id
+                - question_id
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoardCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_board_cards/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_board_card_get
+      tags:
+      - core
+      summary: Get a insight board card
+      description: Returns one core.insight_board_card row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoardCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_board_card_update
+      tags:
+      - core
+      summary: Update a insight board card
+      description: Changes the given fields of a core.insight_board_card row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightBoardCardInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoardCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_board_card_delete
+      tags:
+      - core
+      summary: Delete a insight board card
+      description: Deletes a core.insight_board_card row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_board_filters:
+    get:
+      operationId: core_insight_board_filter_list
+      tags:
+      - core
+      summary: List insight board filters
+      description: 'A filter of a board (Period from, Customer): its value feeds the card parameters mapped to it, and the
+        viewer changes it once for every card.
+
+
+        Returns a page of core.insight_board_filter rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: board_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where board_id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - date
+          - number
+          - id
+          - text
+        description: Only rows where kind equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightBoardFilter'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_board_filter_create
+      tags:
+      - core
+      summary: Create a insight board filter
+      description: Creates a core.insight_board_filter row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightBoardFilterInput'
+              - type: object
+                required:
+                - board_id
+                - name
+                - kind
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoardFilter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_board_filters/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_board_filter_get
+      tags:
+      - core
+      summary: Get a insight board filter
+      description: Returns one core.insight_board_filter row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoardFilter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_board_filter_update
+      tags:
+      - core
+      summary: Update a insight board filter
+      description: Changes the given fields of a core.insight_board_filter row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightBoardFilterInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoardFilter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_board_filter_delete
+      tags:
+      - core
+      summary: Delete a insight board filter
+      description: Deletes a core.insight_board_filter row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_boards:
+    get:
+      operationId: core_insight_board_list
+      tags:
+      - core
+      summary: List insight boards
+      description: 'A dashboard: saved questions laid out as cards, with filters that feed their parameters. Each viewer runs
+        every card with their own permissions. Private to its owner until shared; a shared board shows shared questions only.
+
+
+        Returns a page of core.insight_board rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: is_shared
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_shared equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightBoard'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_board_create
+      tags:
+      - core
+      summary: Create a insight board
+      description: Creates a core.insight_board row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightBoardInput'
+              - type: object
+                required:
+                - title
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_boards/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_board_get
+      tags:
+      - core
+      summary: Get a insight board
+      description: Returns one core.insight_board row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_board_update
+      tags:
+      - core
+      summary: Update a insight board
+      description: Changes the given fields of a core.insight_board row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightBoardInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_board_delete
+      tags:
+      - core
+      summary: Delete a insight board
+      description: Moves a core.insight_board row to the trash (it keeps its messages and attachments and can be restored).
+        With permanent=true, deletes a row that is already in the trash for good; trashed rows are purged automatically after
+        the retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_boards/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: core_insight_board_restore
+      tags:
+      - core
+      summary: Restore a insight board from the trash
+      description: Takes a core.insight_board row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightBoard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_chat_destinations:
+    get:
+      operationId: core_insight_chat_destination_list
+      tags:
+      - core
+      summary: List insight chat destinations
+      description: 'A Slack or Discord channel digests and alerts can be posted to, through the channel''s incoming webhook.
+        Kept by core administrators.
+
+
+        Returns a page of core.insight_chat_destination rows (table), filtered by the query parameters, restricted to what
+        the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - slack
+          - discord
+        description: Only rows where kind equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightChatDestination'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_chat_destination_create
+      tags:
+      - core
+      summary: Create a insight chat destination
+      description: Creates a core.insight_chat_destination row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightChatDestinationInput'
+              - type: object
+                required:
+                - name
+                - kind
+                - webhook_url
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightChatDestination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_chat_destinations/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_chat_destination_get
+      tags:
+      - core
+      summary: Get a insight chat destination
+      description: Returns one core.insight_chat_destination row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightChatDestination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_chat_destination_update
+      tags:
+      - core
+      summary: Update a insight chat destination
+      description: Changes the given fields of a core.insight_chat_destination row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightChatDestinationInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightChatDestination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_chat_destination_delete
+      tags:
+      - core
+      summary: Delete a insight chat destination
+      description: Moves a core.insight_chat_destination row to the trash (it keeps its messages and attachments and can be
+        restored). With permanent=true, deletes a row that is already in the trash for good; trashed rows are purged automatically
+        after the retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_chat_destinations/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: core_insight_chat_destination_restore
+      tags:
+      - core
+      summary: Restore a insight chat destination from the trash
+      description: Takes a core.insight_chat_destination row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightChatDestination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_definitions:
+    get:
+      operationId: core_insight_definition_list
+      tags:
+      - core
+      summary: List insight definitions
+      description: 'A business definition the assistant follows when it writes SQL ("revenue is posted customer invoices net
+        of credit notes, by invoice date"): context always sends it with every question, relevant only with questions that
+        share its words. Written by curators (core.insight_is_curator).
+
+
+        Returns a page of core.insight_definition rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: context
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - always
+          - relevant
+        description: Only rows where context equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightDefinition'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_definition_create
+      tags:
+      - core
+      summary: Create a insight definition
+      description: Creates a core.insight_definition row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightDefinitionInput'
+              - type: object
+                required:
+                - title
+                - body
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightDefinition'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_definitions/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_definition_get
+      tags:
+      - core
+      summary: Get a insight definition
+      description: Returns one core.insight_definition row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightDefinition'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_definition_update
+      tags:
+      - core
+      summary: Update a insight definition
+      description: Changes the given fields of a core.insight_definition row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightDefinitionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightDefinition'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_definition_delete
+      tags:
+      - core
+      summary: Delete a insight definition
+      description: Moves a core.insight_definition row to the trash (it keeps its messages and attachments and can be restored).
+        With permanent=true, deletes a row that is already in the trash for good; trashed rows are purged automatically after
+        the retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_definitions/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: core_insight_definition_restore
+      tags:
+      - core
+      summary: Restore a insight definition from the trash
+      description: Takes a core.insight_definition row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightDefinition'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_deliveries:
+    get:
+      operationId: core_insight_delivery_list
+      tags:
+      - core
+      summary: List insight deliveries
+      description: 'One run of a subscription or an alert check by the worker: sent, quiet (an alert that did not trigger)
+        or failed with why. Written by the worker alone; each person reads their own, administrators everyone''s.
+
+
+        Returns a page of core.insight_delivery rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: subscription_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where subscription_id equals this value.
+      - name: alert_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where alert_id equals this value.
+      - name: recipient_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where recipient_id equals this value.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+        description: Only rows where channel equals this value.
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - running
+          - sent
+          - quiet
+          - failed
+        description: Only rows where status equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightDelivery'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_delivery_create
+      tags:
+      - core
+      summary: Create a insight delivery
+      description: Creates a core.insight_delivery row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightDeliveryInput'
+              - type: object
+                required:
+                - channel
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_deliveries/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_delivery_get
+      tags:
+      - core
+      summary: Get a insight delivery
+      description: Returns one core.insight_delivery row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_delivery_update
+      tags:
+      - core
+      summary: Update a insight delivery
+      description: Changes the given fields of a core.insight_delivery row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightDeliveryInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightDelivery'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_delivery_delete
+      tags:
+      - core
+      summary: Delete a insight delivery
+      description: Deletes a core.insight_delivery row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_questions:
+    get:
+      operationId: core_insight_question_list
+      tags:
+      - core
+      summary: List insight questions
+      description: 'A saved question: the SQL that answers it (one read-only SELECT, run as whoever looks at it), how to chart
+        it and its parameters, never its rows. Private to its owner until shared with the company; verified by a person who
+        designs the domains it reads, after which the assistant uses it as an example. Changing the SQL or parameters of a
+        verified question clears the verification.
+
+
+        Returns a page of core.insight_question rows (table), filtered by the query parameters, restricted to what the user
+        may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: is_shared
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_shared equals this value.
+      - name: verified_by
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where verified_by equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Search'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Trash'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightQuestion'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_question_create
+      tags:
+      - core
+      summary: Create a insight question
+      description: 'Creates a core.insight_question row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+
+
+        `verified_at` cannot be set here: When a person checked the SQL against what the question means (core.insight_question_verify);
+        NULL = not verified. `verified_by` cannot be set here: Who verified it.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightQuestionInput'
+              - type: object
+                required:
+                - title
+                - sql_text
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_questions/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_question_get
+      tags:
+      - core
+      summary: Get a insight question
+      description: Returns one core.insight_question row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_question_update
+      tags:
+      - core
+      summary: Update a insight question
+      description: Changes the given fields of a core.insight_question row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightQuestionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_question_delete
+      tags:
+      - core
+      summary: Delete a insight question
+      description: Moves a core.insight_question row to the trash (it keeps its messages and attachments and can be restored).
+        With permanent=true, deletes a row that is already in the trash for good; trashed rows are purged automatically after
+        the retention period.
+      parameters:
+      - $ref: '#/components/parameters/Permanent'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_questions/{id}/restore:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: core_insight_question_restore
+      tags:
+      - core
+      summary: Restore a insight question from the trash
+      description: Takes a core.insight_question row out of the trash.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The restored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_shares:
+    get:
+      operationId: core_insight_share_list
+      tags:
+      - core
+      summary: List insight shares
+      description: 'A board opened without signing in. public: a snapshot of the rows its owner saw, frozen when stored (/s/{token}).
+        embed: the board run live as a read-only agent (principal_id) with locked filter values, framed only by allowed_origins
+        (/embed/{token}). Every card must be verified. The token is shown once, when the share is created.
+
+
+        Returns a page of core.insight_share rows (table), filtered by the query parameters, restricted to what the user may
+        see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: board_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where board_id equals this value.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - public
+          - embed
+        description: Only rows where kind equals this value.
+      - name: principal_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where principal_id equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightShare'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_share_create
+      tags:
+      - core
+      summary: Create a insight share
+      description: 'Creates a core.insight_share row. Omitted fields take their defaults; read-only fields are computed by
+        the server.
+
+
+        `revoked_at` cannot be set here: When it was revoked (core.insight_share_revoke).'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightShareInput'
+              - type: object
+                required:
+                - board_id
+                - kind
+                - token_hash
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightShare'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_shares/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_share_get
+      tags:
+      - core
+      summary: Get a insight share
+      description: Returns one core.insight_share row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightShare'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_share_update
+      tags:
+      - core
+      summary: Update a insight share
+      description: Changes the given fields of a core.insight_share row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightShareInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightShare'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_share_delete
+      tags:
+      - core
+      summary: Delete a insight share
+      description: Deletes a core.insight_share row. Refused with 409 while other rows reference it; documents with history
+        (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_subscriptions:
+    get:
+      operationId: core_insight_subscription_list
+      tags:
+      - core
+      summary: List insight subscriptions
+      description: 'A board or a question sent to someone on a schedule: by e-mail, to a Slack or Discord channel, or as a
+        to-do in My work. Every run is made as the recipient, so each gets the rows their own roles allow.
+
+
+        Returns a page of core.insight_subscription rows (table), filtered by the query parameters, restricted to what the
+        user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: board_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where board_id equals this value.
+      - name: question_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where question_id equals this value.
+      - name: recipient_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where recipient_id equals this value.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+        description: Only rows where channel equals this value.
+      - name: chat_destination_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where chat_destination_id equals this value.
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where active equals this value.
+      - name: company_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where company_id equals this value.
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where owner_id equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreInsightSubscription'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_insight_subscription_create
+      tags:
+      - core
+      summary: Create a insight subscription
+      description: Creates a core.insight_subscription row. Omitted fields take their defaults; read-only fields are computed
+        by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreInsightSubscriptionInput'
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightSubscription'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/insight_subscriptions/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_insight_subscription_get
+      tags:
+      - core
+      summary: Get a insight subscription
+      description: Returns one core.insight_subscription row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Expand'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightSubscription'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_insight_subscription_update
+      tags:
+      - core
+      summary: Update a insight subscription
+      description: Changes the given fields of a core.insight_subscription row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreInsightSubscriptionInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreInsightSubscription'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_insight_subscription_delete
+      tags:
+      - core
+      summary: Delete a insight subscription
+      description: Deletes a core.insight_subscription row. Refused with 409 while other rows reference it; documents with
+        history (posted entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/Companies'
       responses:
         '204':
@@ -98856,6 +101590,1447 @@ components:
           type: boolean
           description: False makes the column read-only for holders of the role (they still read it when can_read is true).
           default: true
+    CoreInsightAlert:
+      type: object
+      description: 'A watch on a number: the first row''s value in column_name of a question, checked every check_every as
+        the recipient; when it crosses the threshold (or changes, for op changed) the recipient is told once, until it is
+        back on the right side.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        question_id:
+          type: integer
+          format: int64
+          x-references: core.insight_question
+          description: Question whose first row is checked. Id of a core.insight_question row.
+        column_name:
+          type: string
+          description: Column of the result that holds the number.
+        op:
+          type: string
+          enum:
+          - '>'
+          - '>='
+          - <
+          - <=
+          - '='
+          - '!='
+          - changed
+          description: 'Comparison that triggers the alert: >, >=, <, <=, =, != against threshold, or changed (any change
+            since the last check).'
+        threshold:
+          type:
+          - number
+          - 'null'
+          description: The line not to cross; NULL for op changed.
+        recipient_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: 'Who is told, and whose permissions the check uses (default: you). Id of a core.app_user row.'
+        channel:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+          description: email, slack or discord (chat_destination_id, of that kind) or in_app (a to-do in My work).
+          default: email
+        chat_destination_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_chat_destination
+          description: Slack or Discord channel, for channel slack or discord. Id of a core.insight_chat_destination row.
+        check_every:
+          type: string
+          format: duration
+          description: Time between two checks, from 5 minutes to 31 days.
+          default: 01:00:00
+        next_check_at:
+          type: string
+          format: date-time
+          description: When the next check is due (server kept).
+          readOnly: true
+        last_state:
+          type:
+          - string
+          - 'null'
+          enum:
+          - ok
+          - triggered
+          - null
+          description: ok or triggered at the last check (server set); NULL before the first.
+          readOnly: true
+        last_value:
+          type:
+          - number
+          - 'null'
+          description: Value seen at the last check (server set).
+          readOnly: true
+        last_checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was last checked (server set).
+          readOnly: true
+        active:
+          type: boolean
+          description: Whether it is checked.
+          default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company whose alert it is. Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who set it up. Id of a core.app_user row.
+      x-table: core.insight_alert
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightAlertInput:
+      type: object
+      description: Writable fields of core.insight_alert.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        question_id:
+          type: integer
+          format: int64
+          x-references: core.insight_question
+          description: Question whose first row is checked. Id of a core.insight_question row.
+        column_name:
+          type: string
+          description: Column of the result that holds the number.
+        op:
+          type: string
+          enum:
+          - '>'
+          - '>='
+          - <
+          - <=
+          - '='
+          - '!='
+          - changed
+          description: 'Comparison that triggers the alert: >, >=, <, <=, =, != against threshold, or changed (any change
+            since the last check).'
+        threshold:
+          type:
+          - number
+          - 'null'
+          description: The line not to cross; NULL for op changed.
+        recipient_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: 'Who is told, and whose permissions the check uses (default: you). Id of a core.app_user row.'
+        channel:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+          description: email, slack or discord (chat_destination_id, of that kind) or in_app (a to-do in My work).
+          default: email
+        chat_destination_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_chat_destination
+          description: Slack or Discord channel, for channel slack or discord. Id of a core.insight_chat_destination row.
+        check_every:
+          type: string
+          format: duration
+          description: Time between two checks, from 5 minutes to 31 days.
+          default: 01:00:00
+        active:
+          type: boolean
+          description: Whether it is checked.
+          default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company whose alert it is. Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who set it up. Id of a core.app_user row.
+    CoreInsightBoard:
+      type: object
+      description: 'A dashboard: saved questions laid out as cards, with filters that feed their parameters. Each viewer runs
+        every card with their own permissions. Private to its owner until shared; a shared board shows shared questions only.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        title:
+          type: string
+          description: Name of the board (Monday review).
+        description:
+          type:
+          - string
+          - 'null'
+          description: What the board is for, shown under its title.
+        is_shared:
+          type: boolean
+          description: Shared with the company; every card's question must then be shared too.
+          default: false
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose board it is (default: the request''s company). Id of a core.company row.'
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who made the board. Id of a core.app_user row.
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Moved to the trash.
+          readOnly: true
+      x-table: core.insight_board
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightBoardCard:
+      type: object
+      description: 'A question pinned to a board: where it sits, how wide it is, and where its parameters come from.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type: integer
+          format: int64
+          x-references: core.insight_board
+          description: Board the card is on. Id of a core.insight_board row.
+        question_id:
+          type: integer
+          format: int64
+          x-references: core.insight_question
+          description: Question the card shows. Id of a core.insight_question row.
+        position:
+          type: integer
+          description: Order of the card on the board.
+          default: 0
+        width:
+          type: integer
+          description: 'Columns the card spans on a wide screen: 1, 2 or 3 (cards stack on a phone).'
+          default: 1
+        param_map:
+          description: 'Where each parameter of the question takes its value: {"from_on": "filter:period_from"} for a board
+            filter, any other text for a fixed value; unmapped parameters use their default.'
+      x-table: core.insight_board_card
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightBoardCardInput:
+      type: object
+      description: Writable fields of core.insight_board_card.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type: integer
+          format: int64
+          x-references: core.insight_board
+          description: Board the card is on. Id of a core.insight_board row.
+        question_id:
+          type: integer
+          format: int64
+          x-references: core.insight_question
+          description: Question the card shows. Id of a core.insight_question row.
+        position:
+          type: integer
+          description: Order of the card on the board.
+          default: 0
+        width:
+          type: integer
+          description: 'Columns the card spans on a wide screen: 1, 2 or 3 (cards stack on a phone).'
+          default: 1
+        param_map:
+          description: 'Where each parameter of the question takes its value: {"from_on": "filter:period_from"} for a board
+            filter, any other text for a fixed value; unmapped parameters use their default.'
+    CoreInsightBoardFilter:
+      type: object
+      description: 'A filter of a board (Period from, Customer): its value feeds the card parameters mapped to it, and the
+        viewer changes it once for every card.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type: integer
+          format: int64
+          x-references: core.insight_board
+          description: Board the filter belongs to. Id of a core.insight_board row.
+        name:
+          type: string
+          description: Name cards map their parameters to (filter:<name>).
+        label:
+          type:
+          - string
+          - 'null'
+          description: Label shown in the filter bar; defaults to the name.
+        kind:
+          type: string
+          enum:
+          - date
+          - number
+          - id
+          - text
+          description: date, number, id or text, as for question parameters.
+        default_value:
+          type:
+          - string
+          - 'null'
+          description: Value when the viewer sets none; dates accept today, start_of_month, -30d and the like.
+        position:
+          type: integer
+          description: Order in the filter bar.
+          default: 0
+      x-table: core.insight_board_filter
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightBoardFilterInput:
+      type: object
+      description: Writable fields of core.insight_board_filter.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type: integer
+          format: int64
+          x-references: core.insight_board
+          description: Board the filter belongs to. Id of a core.insight_board row.
+        name:
+          type: string
+          description: Name cards map their parameters to (filter:<name>).
+        label:
+          type:
+          - string
+          - 'null'
+          description: Label shown in the filter bar; defaults to the name.
+        kind:
+          type: string
+          enum:
+          - date
+          - number
+          - id
+          - text
+          description: date, number, id or text, as for question parameters.
+        default_value:
+          type:
+          - string
+          - 'null'
+          description: Value when the viewer sets none; dates accept today, start_of_month, -30d and the like.
+        position:
+          type: integer
+          description: Order in the filter bar.
+          default: 0
+    CoreInsightBoardInput:
+      type: object
+      description: Writable fields of core.insight_board.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        title:
+          type: string
+          description: Name of the board (Monday review).
+        description:
+          type:
+          - string
+          - 'null'
+          description: What the board is for, shown under its title.
+        is_shared:
+          type: boolean
+          description: Shared with the company; every card's question must then be shared too.
+          default: false
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose board it is (default: the request''s company). Id of a core.company row.'
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who made the board. Id of a core.app_user row.
+    CoreInsightChatDestination:
+      type: object
+      description: A Slack or Discord channel digests and alerts can be posted to, through the channel's incoming webhook.
+        Kept by core administrators.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Name people pick it by (#sales-weekly).
+        kind:
+          type: string
+          enum:
+          - slack
+          - discord
+          description: 'slack or discord: which service the webhook belongs to, and so how messages are shaped.'
+        webhook_url:
+          type: string
+          description: The incoming webhook URL the service gave for the channel (https://hooks.slack.com/... or https://discord.com/api/webhooks/...);
+            write-only, never returned by the API.
+          writeOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company whose channel it is. Id of a core.company row.
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: 'Moved to the trash: nothing more is posted to it.'
+          readOnly: true
+      x-table: core.insight_chat_destination
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightChatDestinationInput:
+      type: object
+      description: Writable fields of core.insight_chat_destination.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        name:
+          type: string
+          description: Name people pick it by (#sales-weekly).
+        kind:
+          type: string
+          enum:
+          - slack
+          - discord
+          description: 'slack or discord: which service the webhook belongs to, and so how messages are shaped.'
+        webhook_url:
+          type: string
+          description: The incoming webhook URL the service gave for the channel (https://hooks.slack.com/... or https://discord.com/api/webhooks/...);
+            write-only, never returned by the API.
+          writeOnly: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company whose channel it is. Id of a core.company row.
+    CoreInsightDefinition:
+      type: object
+      description: 'A business definition the assistant follows when it writes SQL ("revenue is posted customer invoices net
+        of credit notes, by invoice date"): context always sends it with every question, relevant only with questions that
+        share its words. Written by curators (core.insight_is_curator).'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        title:
+          type: string
+          description: Short name of what is defined (Revenue, Active customer, Overdue).
+        body:
+          type: string
+          description: The definition, in words or with table and column names, as the assistant should apply it.
+        context:
+          type: string
+          enum:
+          - always
+          - relevant
+          description: always = sent with every question; relevant = sent when the question shares its words (the cheaper
+            default).
+          default: relevant
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose definition it is (default: the request''s company). Id of a core.company row.'
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who wrote the definition. Id of a core.app_user row.
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: 'Moved to the trash: no longer sent to the assistant.'
+          readOnly: true
+      x-table: core.insight_definition
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightDefinitionInput:
+      type: object
+      description: Writable fields of core.insight_definition.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        title:
+          type: string
+          description: Short name of what is defined (Revenue, Active customer, Overdue).
+        body:
+          type: string
+          description: The definition, in words or with table and column names, as the assistant should apply it.
+        context:
+          type: string
+          enum:
+          - always
+          - relevant
+          description: always = sent with every question; relevant = sent when the question shares its words (the cheaper
+            default).
+          default: relevant
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose definition it is (default: the request''s company). Id of a core.company row.'
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who wrote the definition. Id of a core.app_user row.
+    CoreInsightDelivery:
+      type: object
+      description: 'One run of a subscription or an alert check by the worker: sent, quiet (an alert that did not trigger)
+        or failed with why. Written by the worker alone; each person reads their own, administrators everyone''s.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        subscription_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_subscription
+          description: Subscription that was sent (or alert_id). Id of a core.insight_subscription row.
+        alert_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_alert
+          description: Alert that was checked (or subscription_id). Id of a core.insight_alert row.
+        recipient_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who received it; the run used their permissions. Id of a core.app_user row.
+        channel:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+          description: 'Where it went: email, slack, discord or in_app.'
+        status:
+          type: string
+          enum:
+          - running
+          - sent
+          - quiet
+          - failed
+          description: running, sent, quiet (alert checked, nothing to tell) or failed.
+          default: running
+        error:
+          type:
+          - string
+          - 'null'
+          description: Why it failed (a query error, an unreachable channel, no e-mail address).
+        rows_count:
+          type:
+          - integer
+          - 'null'
+          description: Rows the run returned (all cards of a board together).
+        value:
+          type:
+          - number
+          - 'null'
+          description: For an alert, the value checked.
+        started_at:
+          type: string
+          format: date-time
+          description: When the worker took it.
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent or failed.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company of the subscription or alert. Id of a core.company row.
+      x-table: core.insight_delivery
+      x-flags:
+      - append-only
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightDeliveryInput:
+      type: object
+      description: Writable fields of core.insight_delivery.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        subscription_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_subscription
+          description: Subscription that was sent (or alert_id). Id of a core.insight_subscription row.
+        alert_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_alert
+          description: Alert that was checked (or subscription_id). Id of a core.insight_alert row.
+        recipient_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who received it; the run used their permissions. Id of a core.app_user row.
+        channel:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+          description: 'Where it went: email, slack, discord or in_app.'
+        status:
+          type: string
+          enum:
+          - running
+          - sent
+          - quiet
+          - failed
+          description: running, sent, quiet (alert checked, nothing to tell) or failed.
+          default: running
+        error:
+          type:
+          - string
+          - 'null'
+          description: Why it failed (a query error, an unreachable channel, no e-mail address).
+        rows_count:
+          type:
+          - integer
+          - 'null'
+          description: Rows the run returned (all cards of a board together).
+        value:
+          type:
+          - number
+          - 'null'
+          description: For an alert, the value checked.
+        started_at:
+          type: string
+          format: date-time
+          description: When the worker took it.
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was sent or failed.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company of the subscription or alert. Id of a core.company row.
+    CoreInsightQuestion:
+      type: object
+      description: 'A saved question: the SQL that answers it (one read-only SELECT, run as whoever looks at it), how to chart
+        it and its parameters, never its rows. Private to its owner until shared with the company; verified by a person who
+        designs the domains it reads, after which the assistant uses it as an example. Changing the SQL or parameters of a
+        verified question clears the verification.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        title:
+          type: string
+          description: What the question answers, as shown on boards and in digests (Revenue by month).
+        prompt:
+          type:
+          - string
+          - 'null'
+          description: The question as it was asked in words, which the assistant matches new questions against.
+        sql_text:
+          type: string
+          description: One SELECT (or WITH ... SELECT), without a semicolon; :name marks a parameter declared in params. Runs
+            read-only with the viewer's permissions.
+        chart:
+          description: 'How to draw the rows: {"type": "table"|"bar"|"line"|"donut"|"value", "x": category column, "y": value
+            column}.'
+        params:
+          description: 'Parameters of the SQL: [{"name": "from_on", "kind": "date"|"number"|"id"|"text", "label": "From",
+            "default": "start_of_year"}]. Every :name in the SQL must be declared.'
+        is_shared:
+          type: boolean
+          description: 'Shared with the company: everyone who reads the core domain sees it (each with their own rows); kept
+            by its owner and by curators.'
+          default: false
+        verified_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When a person checked the SQL against what the question means (core.insight_question_verify); NULL
+            = not verified.
+          readOnly: true
+          x-changed-by: action
+        verified_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who verified it. Id of a core.app_user row.
+          readOnly: true
+          x-changed-by: action
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose question it is (default: the request''s company). Id of a core.company row.'
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who saved the question. Id of a core.app_user row.
+        deleted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Moved to the trash.
+          readOnly: true
+      x-table: core.insight_question
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightQuestionInput:
+      type: object
+      description: Writable fields of core.insight_question.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        title:
+          type: string
+          description: What the question answers, as shown on boards and in digests (Revenue by month).
+        prompt:
+          type:
+          - string
+          - 'null'
+          description: The question as it was asked in words, which the assistant matches new questions against.
+        sql_text:
+          type: string
+          description: One SELECT (or WITH ... SELECT), without a semicolon; :name marks a parameter declared in params. Runs
+            read-only with the viewer's permissions.
+        chart:
+          description: 'How to draw the rows: {"type": "table"|"bar"|"line"|"donut"|"value", "x": category column, "y": value
+            column}.'
+        params:
+          description: 'Parameters of the SQL: [{"name": "from_on", "kind": "date"|"number"|"id"|"text", "label": "From",
+            "default": "start_of_year"}]. Every :name in the SQL must be declared.'
+        is_shared:
+          type: boolean
+          description: 'Shared with the company: everyone who reads the core domain sees it (each with their own rows); kept
+            by its owner and by curators.'
+          default: false
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: 'Company whose question it is (default: the request''s company). Id of a core.company row.'
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who saved the question. Id of a core.app_user row.
+    CoreInsightShare:
+      type: object
+      description: 'A board opened without signing in. public: a snapshot of the rows its owner saw, frozen when stored (/s/{token}).
+        embed: the board run live as a read-only agent (principal_id) with locked filter values, framed only by allowed_origins
+        (/embed/{token}). Every card must be verified. The token is shown once, when the share is created.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type: integer
+          format: int64
+          x-references: core.insight_board
+          description: Board shared. Id of a core.insight_board row.
+        kind:
+          type: string
+          enum:
+          - public
+          - embed
+          description: public (snapshot link) or embed (live, in an iframe on allowed_origins).
+        token_hash:
+          type: string
+          description: SHA-256 of the share's token; never returned by the API.
+          writeOnly: true
+        locked_params:
+          description: 'Filter values the viewer cannot change ({"customer": "42"}): for an embed, how each customer sees
+            only their own rows.'
+        principal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: 'For an embed: the agent user the board runs as. It must hold read grants only. Id of a core.app_user
+            row.'
+        allowed_origins:
+          type: array
+          items:
+            type: string
+          description: 'For an embed: the sites allowed to frame it (https://portal.example.com).'
+        snapshot:
+          description: 'For a public share: the cards and rows as stored (server set).'
+          readOnly: true
+        snapshot_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the snapshot was stored (server set).
+          readOnly: true
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the link stops working; NULL = until revoked.
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was revoked (core.insight_share_revoke).
+          readOnly: true
+          x-changed-by: action
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company of the board. Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who shared it. Id of a core.app_user row.
+      x-table: core.insight_share
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightShareInput:
+      type: object
+      description: Writable fields of core.insight_share.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type: integer
+          format: int64
+          x-references: core.insight_board
+          description: Board shared. Id of a core.insight_board row.
+        kind:
+          type: string
+          enum:
+          - public
+          - embed
+          description: public (snapshot link) or embed (live, in an iframe on allowed_origins).
+        token_hash:
+          type: string
+          description: SHA-256 of the share's token; never returned by the API.
+          writeOnly: true
+        locked_params:
+          description: 'Filter values the viewer cannot change ({"customer": "42"}): for an embed, how each customer sees
+            only their own rows.'
+        principal_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: 'For an embed: the agent user the board runs as. It must hold read grants only. Id of a core.app_user
+            row.'
+        allowed_origins:
+          type: array
+          items:
+            type: string
+          description: 'For an embed: the sites allowed to frame it (https://portal.example.com).'
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the link stops working; NULL = until revoked.
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company of the board. Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who shared it. Id of a core.app_user row.
+    CoreInsightSubscription:
+      type: object
+      description: 'A board or a question sent to someone on a schedule: by e-mail, to a Slack or Discord channel, or as a
+        to-do in My work. Every run is made as the recipient, so each gets the rows their own roles allow.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_board
+          description: 'Board sent (or question_id: exactly one of the two). Id of a core.insight_board row.'
+        question_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_question
+          description: Question sent (or board_id). Id of a core.insight_question row.
+        recipient_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: 'Who receives it, and whose permissions the run uses (default: you). Subscribing someone else takes
+            a curator. Id of a core.app_user row.'
+        channel:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+          description: email (to the recipient's address), slack or discord (to chat_destination_id, of that kind) or in_app
+            (a to-do in My work).
+          default: email
+        chat_destination_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_chat_destination
+          description: Slack or Discord channel, for channel slack or discord. Id of a core.insight_chat_destination row.
+        schedule:
+          type: string
+          format: duration
+          description: Time between two sends, from 1 hour to 93 days (1 day, 7 days ...).
+          default: 7 days
+        next_run_at:
+          type: string
+          format: date-time
+          description: When it is next sent; set it to now to send at the next round of the worker.
+        last_run_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it was last sent (server set).
+          readOnly: true
+        active:
+          type: boolean
+          description: Whether it is sent; pause it by setting false.
+          default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company whose subscription it is. Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who set it up. Id of a core.app_user row.
+      x-table: core.insight_subscription
+      x-flags:
+      - audited
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreInsightSubscriptionInput:
+      type: object
+      description: Writable fields of core.insight_subscription.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        board_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_board
+          description: 'Board sent (or question_id: exactly one of the two). Id of a core.insight_board row.'
+        question_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_question
+          description: Question sent (or board_id). Id of a core.insight_question row.
+        recipient_id:
+          type: integer
+          format: int64
+          x-references: core.app_user
+          description: 'Who receives it, and whose permissions the run uses (default: you). Subscribing someone else takes
+            a curator. Id of a core.app_user row.'
+        channel:
+          type: string
+          enum:
+          - email
+          - slack
+          - discord
+          - in_app
+          description: email (to the recipient's address), slack or discord (to chat_destination_id, of that kind) or in_app
+            (a to-do in My work).
+          default: email
+        chat_destination_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.insight_chat_destination
+          description: Slack or Discord channel, for channel slack or discord. Id of a core.insight_chat_destination row.
+        schedule:
+          type: string
+          format: duration
+          description: Time between two sends, from 1 hour to 93 days (1 day, 7 days ...).
+          default: 7 days
+        next_run_at:
+          type: string
+          format: date-time
+          description: When it is next sent; set it to now to send at the next round of the worker.
+        active:
+          type: boolean
+          description: Whether it is sent; pause it by setting false.
+          default: true
+        company_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.company
+          description: Company whose subscription it is. Id of a core.company row.
+        owner_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: Who set it up. Id of a core.app_user row.
     CoreJob:
       type: object
       description: 'Scheduled SQL command (usually a function call), run by core.run_due_jobs() from pg_cron or any external

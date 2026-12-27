@@ -478,6 +478,53 @@ def main():
         st, err = raw_call(K, "POST", "/assistant/workflow_draft", {"text": "x", "entity": "sales.nonsense"})
         ok(st == 400 and err["field"] == "entity", "...and an unknown entity hint -> 400 naming the field")
 
+        # Insights: a saved question runs again as its viewer with bound, typed parameters; a board runs every card and
+        # survives a bad one; a public share serves a stored snapshot, an embed runs live as its read-only agent
+        st, q = call(K, "POST", "/core/insight_questions", {"title": "Orders since", "sql_text": "select count(*) as n from sales.sales_order where created_at >= :from_on",
+                                                            "params": [{"name": "from_on", "kind": "date", "default": "-30d"}], "chart": {"type": "value", "y": "n"}}, expect=201)
+        st, r = raw_call(K, "POST", f"/insights/questions/{q['id']}/run", {"params": {"from_on": "start_of_year"}})
+        ok(st == 200 and r["columns"] == ["n"] and r["rows"][0]["n"] >= 1 and r["params"]["from_on"].endswith("-01-01"),
+           "insights: a saved question runs again, its date parameter resolved (start_of_year) and bound")
+        st, r = raw_call(K, "POST", f"/insights/questions/{q['id']}/run", {"params": {"from_on": "2026-01-01'; drop table core.party; --"}})
+        ok(st == 200 and r["error"]["code"] == "param_invalid", "insights: a parameter value is checked by its kind, never pasted into the SQL")
+        st, bad = call(K, "POST", "/core/insight_questions", {"title": "Sneaky", "sql_text": "select set_config('app.user_id', '1', true) as x"}, expect=201)
+        st, r = raw_call(K, "POST", f"/insights/questions/{bad['id']}/run", {})
+        ok(st == 200 and r["error"]["code"] == "query_rejected", "insights: stored SQL goes through the assistant's guard every time it runs (set_config refused)")
+        st, board = call(K, "POST", "/core/insight_boards", {"title": "E2E review"}, expect=201)
+        call(K, "POST", "/core/insight_board_filters", {"board_id": board["id"], "name": "since", "kind": "date", "default_value": "-1y"}, expect=201)
+        call(K, "POST", "/core/insight_board_cards", {"board_id": board["id"], "question_id": q["id"], "position": 1, "param_map": {"from_on": "filter:since"}}, expect=201)
+        st, bad_card = call(K, "POST", "/core/insight_board_cards", {"board_id": board["id"], "question_id": bad["id"], "position": 2}, expect=201)
+        st, d = raw_call(K, "GET", f"/insights/boards/{board['id']}/data?since=start_of_month")
+        ok(st == 200 and len(d["cards"]) == 2 and d["filters"][0]["value"].endswith("-01") and "rows" in d["cards"][0] and d["cards"][1]["error"]["code"] == "query_rejected",
+           "insights: a board runs every card with its filter, and one refused card does not sink the others")
+        st, _ = raw_call(keys["portal"], "GET", f"/insights/boards/{board['id']}/data")
+        ok(st == 403, "insights: a portal customer has no Insights at all (403), whatever the board")
+        call(K, "DELETE", f"/core/insight_board_cards/{bad_card['id']}", expect=204)
+        st, err = call(K, "POST", "/core/actions/insight_board_share", {"board_id": board["id"], "kind": "public"}, expect=422)
+        ok(err["code"] == "question_not_verified_for_share", "insights: an unverified board is not shared outside SORlean")
+        call(K, "POST", "/core/actions/insight_question_verify", {"question_id": q["id"]}, expect=200)
+        st, share = call(K, "POST", "/core/actions/insight_board_share", {"board_id": board["id"], "kind": "public"}, expect=200)
+        tok = share["result"]["token"]
+        st, b, _ = http(BASE, "GET", share["result"]["path"])
+        ok(st == 200 and "No snapshot stored yet" in b, "insights: a public link before its snapshot says so")
+        st, snap = raw_call(K, "POST", f"/insights/shares/{share['result']['id']}/snapshot", {})
+        ok(st == 200 and snap["cards"] == 1, "insights: the owner stores the snapshot they see")
+        st, b, hd = http(BASE, "GET", f"/s/{tok}")
+        ok(st == 200 and "E2E review" in b and "Orders since" in b and "<script" not in b and "frame-ancestors 'none'" in hd.get("Content-Security-Policy", "")
+           and hd.get("X-Robots-Tag") == "noindex", "insights: /s/{token} serves the snapshot without sign-in: no script, not framed, not indexed")
+        call(K, "POST", "/core/actions/insight_share_revoke", {"share_id": share["result"]["id"]}, expect=200)
+        st, b, _ = http(BASE, "GET", f"/s/{tok}")
+        ok(st == 404, "insights: a revoked link is gone")
+        call(K, "PATCH", f"/core/insight_questions/{q['id']}", {"is_shared": True}, expect=200)
+        call(K, "PATCH", f"/core/insight_boards/{board['id']}", {"is_shared": True}, expect=200)   # an administrator embeds a shared board
+        st, emb = call(ADM, "POST", "/core/actions/insight_board_share", {"board_id": board["id"], "kind": "embed", "principal_id": 702,
+                                                                            "allowed_origins": ["https://portal.example.com"], "locked_params": {"since": "2000-01-01"}}, expect=200)
+        st, b, hd = http(BASE, "GET", emb["result"]["path"] + "?since=today")
+        ok(st == 200 and "Orders since" in b and 'name="since"' not in b and "frame-ancestors https://portal.example.com" in hd.get("Content-Security-Policy", "")
+           and hd.get("X-Frame-Options") is None, "insights: /embed/{token} runs live as its read-only agent, the locked filter not offered, framed by its origin only")
+        st, b, _ = http(BASE, "GET", "/embed/sis_" + "0" * 48)
+        ok(st == 404, "insights: an unknown embed token opens nothing")
+
         # browser sessions and rate limits (server/kv.py: Redis when REDIS_URL is set, else the gateway process)
         health = json.loads(urllib.request.urlopen(BASE + "/health").read())
         ok(health["kv"]["ok"] and health["kv"]["backend"] == ("redis" if env.get("REDIS_URL") else "memory"), f"/health reports the shared-state backend ({health['kv']['backend']})")

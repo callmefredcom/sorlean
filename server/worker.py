@@ -22,13 +22,18 @@ IPv6...) are refused unless SORLEAN_WEBHOOK_ALLOW_PRIVATE=1. The host name is re
 goes to the address that was checked, with the Host header and the TLS certificate check still on the name.
 
 E-mail (comms.delivery, channel email): through server/mailer.py (SORLEAN_EMAIL_PROVIDER). Not retried automatically.
+
+Insights (core.insight_subscription, core.insight_alert): digests and alert checks, each run as its recipient
+(server/insights.py deliver), sent by e-mail, to a Slack incoming webhook through deliver() below, or filed as a to-do.
 """
 import hashlib, hmac, html, http.client, ipaddress, json, os, socket, ssl, sys, threading, time, urllib.parse
 
 try:
     from . import mailer as mailer_mod
+    from . import insights as insights_mod
 except ImportError:
     import mailer as mailer_mod
+    import insights as insights_mod
 
 TIMEOUT = 10
 RESERVED = {"content-type", "user-agent", "x-sorlean-event", "x-sorlean-event-id", "x-sorlean-delivery", "x-sorlean-timestamp", "x-sorlean-signature"}
@@ -175,9 +180,10 @@ def run_once(conn, env=os.environ):
     """One round of every queue; each claim and each result is its own short transaction (autocommit)."""
     w = deliver_webhooks(conn, env=env)
     m = send_mail(conn, env=env)
-    if any(w) or any(m):
-        log(f"webhooks {w[0]} delivered, {w[1]} failed; e-mail {m[0]} sent, {m[1]} failed")
-    return {"webhooks": w, "mail": m}
+    i = insights_mod.deliver(conn, env=env, post=deliver, send_mail=mailer_mod.send)
+    if any(w) or any(m) or any(i):
+        log(f"webhooks {w[0]} delivered, {w[1]} failed; e-mail {m[0]} sent, {m[1]} failed; insights {i[0]} sent, {i[1]} quiet, {i[2]} failed")
+    return {"webhooks": w, "mail": m, "insights": i}
 
 
 def start(dsn, every):

@@ -172,9 +172,12 @@ export function resourceOf(schema, plural) {
   return spec.resources.get(`${schema}/${plural}`) || null;
 }
 
+const OWN_PAGES = { "core.insight_board": "/app/insights/boards/", "core.insight_question": "/app/insights/questions/" };
+
 export function recordHref(entityOrRes, id) {
   const r = typeof entityOrRes === "string" ? spec.byEntity.get(entityOrRes) : entityOrRes;
   if (!r || !r.canGet || !canRead(r.schema)) return null;   // a domain the user can't read would be a dead link
+  if (OWN_PAGES[r.entity]) return OWN_PAGES[r.entity] + id;   // records with a screen of their own (an in-app digest's to-do opens its board)
   return `/app/r/${r.schema}/${r.plural}/${id}`;
 }
 

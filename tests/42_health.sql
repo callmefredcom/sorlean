@@ -55,8 +55,8 @@ select pg_temp.eq((select count(*) from health_function where provolatile = 'v' 
 select pg_temp.eq((select string_agg(sig, ', ' order by sig) from health_function
                     where provolatile = 'v' and not is_action and not is_trigger and has_function_privilege('erp_api', oid, 'execute')
                       and split_part(sig, '(', 1) not in ('core.attachment_store', 'core.authenticate', 'core.begin_request', 'core.fail', 'core.hard_delete_mode',
-                                                           'core.idempotency_claim', 'core.idempotency_put', 'core.llm_log', 'core.signin_consume', 'core.signin_start',
-                                                           'web.enquiry_submit')),
+                                                           'core.idempotency_claim', 'core.idempotency_put', 'core.insight_share_snapshot', 'core.llm_log', 'core.signin_consume',
+                                                           'core.signin_start', 'web.enquiry_submit')),
                   null::text, 'the API role executes no writing function but the actions and the gateway''s plumbing');
 select pg_temp.eq((select count(*) from health_function where is_action and not has_function_privilege('erp_api', oid, 'execute')), 0::bigint, 'and every action');
 select pg_temp.eq((select count(*) from health_function where provolatile = 'v' and not is_trigger and not is_action and has_function_privilege('erp_api', oid, 'execute')

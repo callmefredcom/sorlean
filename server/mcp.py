@@ -6,7 +6,9 @@ to curl; nothing here decides anything.
 
     SORLEAN_API_URL=https://erp.example.com SORLEAN_API_KEY=sor_... python3 server/mcp.py
 
-Discovery and reads (whoami, domains, describe, list, get, search, events_since, docs) change nothing. create, update and
+Discovery and reads (whoami, domains, describe, list, get, search, events_since, docs) change nothing; nor do the
+analytics tools: ask (a question in words, answered by the assistant with SQL run under the key's permissions),
+question_run (a saved Insights question, with parameters) and board_get (every card of an Insights board, with filters). create, update and
 action change data unless dry_run is true, which sends Prefer: dry-run (the gateway rolls the request back) or the action
 is read-only. Every write carries an Idempotency-Key. Resources: sorlean://docs/<slug> and sorlean://openapi/<domain>.
 SORLEAN_COMPANY_IDS pins the companies (X-Company-Ids). Docs: client/public/docs/agents.md; test: tests/mcp_unit.py.
@@ -89,6 +91,12 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"after_id": I("Last event id seen (0 for all)"), "topic": J("One topic, optional"), "limit": I("Default 100")}}},
     {"name": "docs", "description": "A Help Docs page as Markdown (slug such as api, agents, choosing, limitations, extending), or the index when no slug is given.",
      "inputSchema": {"type": "object", "properties": {"slug": J("Page slug")}}},
+    {"name": "ask", "description": "Ask a question about the data in plain words (revenue by month, who owes the most): the assistant writes one read-only SQL query, runs it with this key's permissions, and returns the SQL, the rows, a chart suggestion and a short answer. Save a good one as an Insights question (create core/insight_questions).",
+     "inputSchema": {"type": "object", "properties": {"question": J("The question, in words")}, "required": ["question"]}},
+    {"name": "question_run", "description": "Run a saved Insights question (core/insight_questions) again, as this key: its rows now, its chart and whether a person verified it. params sets its :name parameters (dates accept today, start_of_month, -30d ...).",
+     "inputSchema": {"type": "object", "properties": {"id": I("Question id"), "params": {"type": "object"}}, "required": ["id"]}},
+    {"name": "board_get", "description": "Every card of an Insights board (core/insight_boards), each question run as this key, with the board's filters. filters sets filter values by name.",
+     "inputSchema": {"type": "object", "properties": {"id": I("Board id"), "filters": {"type": "object"}}, "required": ["id"]}},
     {"name": "create", "description": "Create a row. Enter facts; totals, numbers and statuses are derived by the database. dry_run answers as if created and rolls back.",
      "inputSchema": {"type": "object", "properties": {"resource": RESOURCE, "data": {"type": "object"}, "dry_run": {"type": "boolean"}}, "required": ["resource", "data"]}},
     {"name": "update", "description": "Change some fields of a row (PATCH: extra is merged key by key). States are refused: use an action. dry_run rolls back.",
@@ -192,6 +200,12 @@ def call_tool(gw, name, a):
         if slug and not re.fullmatch(r"[a-z0-9-]+", slug):
             raise ToolError("slug: lower-case letters, digits and dashes")
         return gw.request("GET", f"/app/docs/{slug}.md" if slug else "/llms.txt", headers={"Accept": "text/markdown, text/plain"})
+    if name == "ask":
+        return gw.request("POST", "/assistant/query", {"question": a.get("question", ""), "answer": True})
+    if name == "question_run":
+        return gw.request("POST", f"/insights/questions/{int(a['id'])}/run", {"params": a.get("params") or {}})
+    if name == "board_get":
+        return gw.request("GET", f"/insights/boards/{int(a['id'])}/data", query={str(k): str(v) for k, v in (a.get("filters") or {}).items()} or None)
     write = {"Idempotency-Key": str(uuid.uuid4()), **({"Prefer": "dry-run"} if a.get("dry_run") else {})}
     if name == "create":
         path, _, _ = resource_path(a.get("resource"))

@@ -14,7 +14,7 @@ SORlean place les règles au seul endroit par lequel toute application doit de t
 
 Trois conséquences comptent pour un dirigeant :
 
-- **Vous partez complet.** 285 tables et 257 actions métier couvrent les ventes, les achats, le stock, la production, la comptabilité avec les états légaux de cinq pays, le personnel, les projets, la caisse, une boutique en ligne et le marketing. Vous ne construisez que ce qui est propre à votre entreprise.
+- **Vous partez complet.** 295 tables et 262 actions métier couvrent les ventes, les achats, le stock, la production, la comptabilité avec les états légaux de cinq pays, le personnel, les projets, la caisse, une boutique en ligne et le marketing. Vous ne construisez que ce qui est propre à votre entreprise.
 - **Tout vous appartient.** Le logiciel est open source sous licence MIT. Vos données sont dans une base PostgreSQL standard que vous copiez en une commande. Changez d'intégrateur, d'application, d'hébergeur ou de pays : l'entreprise vous suit.
 - **Les applications sont interchangeables.** Le client web, la boutique en ligne, l'assistant IA et vos propres applications sont autant de têtes sur le même corps. Remplacez-en une et rien d'autre ne s'en aperçoit.
 

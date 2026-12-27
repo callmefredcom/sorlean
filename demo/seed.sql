@@ -71,6 +71,61 @@ insert into demo_result select 'gb', demo.seed_company(jsonb_build_object(
   'counts', '{"orders": 12, "leads": 8, "purchase_orders": 2, "stock_divisor": 3}'::jsonb,
   'warehouse', '{"name": "Birmingham Warehouse", "code": "BHM"}'::jsonb));
 
+-- Insights (sql/35_insights.sql): what the accountant and the sales manager keep, so a visitor finds a shared board, verified
+-- questions and the company's definitions; each is written as its author, so the rules hold as they do in the client
+do $$
+declare v_co bigint := (select (result ->> 'company_id')::bigint from demo_result where code = 'be');
+        v_alex bigint := (select id from core.app_user where login = 'alex'); v_maria bigint := (select id from core.app_user where login = 'maria');
+        q_revenue bigint; q_overdue bigint; q_owing bigint; q_orders bigint; q_open bigint; v_board bigint;
+begin
+  perform set_config('app.user_id', v_alex::text, true), set_config('app.company_ids', v_co::text, true);
+  insert into core.insight_definition (title, body, context) values
+    ('Revenue', 'Posted customer invoices minus posted customer credit notes (accounting.journal_entry, type customer_invoice or customer_credit_note, state posted), net of tax (net_total), by invoice date (invoiced_on).', 'always'),
+    ('Overdue', 'A posted customer invoice with something left to pay (balance_due > 0) whose due date (due_on) has passed.', 'relevant'),
+    ('Open order', 'A confirmed sales order (state confirmed) not yet fully delivered (delivery_status other than full) or not yet fully invoiced (invoicing_status other than invoiced).', 'relevant');
+  insert into core.insight_question (title, prompt, sql_text, chart, params, is_shared) values
+    ('Revenue by month', 'Revenue by month over the last twelve months',
+     'select to_char(date_trunc(''month'', invoiced_on), ''YYYY-MM'') as month, sum(case when type = ''customer_credit_note'' then -net_total else net_total end) as revenue'
+     || ' from accounting.journal_entry where type in (''customer_invoice'', ''customer_credit_note'') and state = ''posted'' and invoiced_on >= :from_on group by 1 order by 1',
+     '{"type": "line", "x": "month", "y": "revenue"}', '[{"name": "from_on", "kind": "date", "label": "Since", "default": "-12m"}]', true)
+  returning id into q_revenue;
+  insert into core.insight_question (title, prompt, sql_text, chart, is_shared) values
+    ('Overdue customer invoices', 'How much do customers owe us past the due date?',
+     'select coalesce(sum(balance_due), 0) as overdue, count(*) as invoices from accounting.journal_entry where type = ''customer_invoice'' and state = ''posted'' and balance_due > 0 and due_on < current_date',
+     '{"type": "value", "y": "overdue"}', true)
+  returning id into q_overdue;
+  insert into core.insight_question (title, prompt, sql_text, chart, is_shared) values
+    ('Who owes us the most', 'Which customers owe us the most?',
+     'select p.name as customer, sum(j.balance_due) as balance_due from accounting.journal_entry j join core.party p on p.id = j.party_id'
+     || ' where j.type = ''customer_invoice'' and j.state = ''posted'' and j.balance_due > 0 group by p.name order by 2 desc limit 10',
+     '{"type": "bar", "x": "customer", "y": "balance_due"}', true)
+  returning id into q_owing;
+  perform core.insight_question_verify(q_revenue), core.insight_question_verify(q_overdue), core.insight_question_verify(q_owing);
+
+  perform set_config('app.user_id', v_maria::text, true);
+  insert into core.insight_question (title, prompt, sql_text, chart, params, is_shared) values
+    ('Orders by month', 'Confirmed orders by month, with their value',
+     'select to_char(date_trunc(''month'', ordered_at), ''YYYY-MM'') as month, count(*) as orders, sum(net_total) as amount from sales.sales_order'
+     || ' where state = ''confirmed'' and ordered_at >= :from_on group by 1 order by 1',
+     '{"type": "bar", "x": "month", "y": "amount"}', '[{"name": "from_on", "kind": "date", "label": "Since", "default": "-12m"}]', true)
+  returning id into q_orders;
+  insert into core.insight_question (title, prompt, sql_text, chart, is_shared) values
+    ('Open orders by customer', 'Which customers have orders not yet delivered or invoiced?',
+     'select p.name as customer, count(*) as orders, sum(o.net_total) as amount from sales.sales_order o join core.party p on p.id = o.party_id'
+     || ' where o.state = ''confirmed'' and (o.delivery_status <> ''full'' or o.invoicing_status <> ''invoiced'') group by p.name order by 3 desc',
+     '{"type": "bar", "x": "customer", "y": "amount"}', true)
+  returning id into q_open;
+  perform core.insight_question_verify(q_orders), core.insight_question_verify(q_open);
+  insert into core.insight_board (title, description, is_shared) values
+    ('Monday review', 'Sales and cash at a glance. Each card runs with your own permissions: a salesperson sees their own orders.', true)
+  returning id into v_board;
+  insert into core.insight_board_filter (board_id, name, label, kind, default_value) values (v_board, 'since', 'Since', 'date', '-12m');
+  insert into core.insight_board_card (board_id, question_id, position, width, param_map) values
+    (v_board, q_revenue, 1, 2, '{"from_on": "filter:since"}'), (v_board, q_overdue, 2, 1, '{}'),
+    (v_board, q_orders, 3, 2, '{"from_on": "filter:since"}'), (v_board, q_open, 4, 1, '{}'), (v_board, q_owing, 5, 3, '{}');
+  perform set_config('app.user_id', '', true), set_config('app.company_ids', '', true);
+end $$;
+
 commit;
 
 -- ---------------------------------------------------------------------

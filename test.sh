@@ -39,7 +39,7 @@ else
   else FAILED="$FAILED stats"; fi
 fi
 fi
-if want units; then for u in assistant bank_feeds client_ip mailer mcp storage storefront vies webhook; do run "unit $u" "$PY" "tests/${u}_unit.py"; done; fi
+if want units; then for u in assistant bank_feeds client_ip insights mailer mcp storage storefront vies webhook; do run "unit $u" "$PY" "tests/${u}_unit.py"; done; fi
 want e2e && run "API end to end" "$PY" tests/e2e_api.py "${DB}_e2e"
 want upgrade && run "upgrade from the previous release" "$PY" tests/upgrade.py
 want concurrency && run "contention and failure" "$PY" tests/concurrency.py "${DB}_conc"

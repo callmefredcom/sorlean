@@ -207,6 +207,42 @@
       ]
     },
     {
+      "slug": "insights",
+      "section": "Using SORlean",
+      "title": "AI dashboards and automated reports",
+      "summary": "Ask in plain language, get one read-only SQL query run with your permissions, verify it, pin it to a board, and send it by e-mail or Slack on a schedule.",
+      "keywords": [
+        "ai dashboard",
+        "ai dashboard builder",
+        "business intelligence dashboard",
+        "ai business intelligence",
+        "automated reports",
+        "scheduled reports",
+        "conversational analytics",
+        "text to sql",
+        "kpi alerts",
+        "insights"
+      ],
+      "updated": "2026-12-27"
+    },
+    {
+      "slug": "insights-embed",
+      "section": "Using SORlean",
+      "title": "Embedded analytics with row-level security",
+      "summary": "Embed live dashboards in a customer portal with a signed link, locked filters and a read-only agent. Multi-tenant by PostgreSQL row-level security.",
+      "keywords": [
+        "embedded analytics",
+        "embedded dashboards",
+        "row level security",
+        "multi-tenant analytics",
+        "white label analytics",
+        "customer facing analytics",
+        "iframe dashboard",
+        "public dashboard link"
+      ],
+      "updated": "2026-12-27"
+    },
+    {
       "slug": "website-marketing",
       "section": "Using SORlean",
       "title": "Website and marketing",
