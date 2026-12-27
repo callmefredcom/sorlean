@@ -980,7 +980,7 @@
       "section": "Extension prompts",
       "group": "Finance",
       "framework": "IFRS 15 Revenue from Contracts with Customers",
-      "title": "IFRS 15 revenue recognition",
+      "title": "IFRS 15 revenue recognition software",
       "summary": "IFRS 15's five steps in PostgreSQL: contracts, performance obligations, price allocation, recognition schedules and disclosures.",
       "keywords": [
         "ifrs 15",
@@ -989,9 +989,11 @@
         "performance obligations",
         "contract assets",
         "deferred revenue",
-        "ssp"
+        "ssp",
+        "ifrs 15 software",
+        "revenue recognition software"
       ],
-      "updated": "2026-12-20"
+      "updated": "2026-12-27"
     },
     {
       "slug": "ext-peppol",
@@ -1012,7 +1014,7 @@
         "b2b mandate",
         "vendor bills"
       ],
-      "updated": "2026-12-20"
+      "updated": "2026-12-27"
     },
     {
       "slug": "whats-new",

@@ -1,4 +1,4 @@
-# Wees eigenaar van het systeem waarop uw bedrijf draait
+# Wees eigenaar van uw bedrijfssysteem en uw gegevens
 
 Uw klanten, uw bestellingen, uw voorraad, uw facturen, uw mensen: die informatie en de regels die erover gaan, zijn het blijvende kapitaal van uw bedrijf. De toepassingen waarmee u ernaar kijkt, zijn dat niet. SORlean is op dat onderscheid gebouwd. Het geeft een bedrijf van 20 tot 50 mensen één volledig bedrijfssysteem dat het helemaal zelf bezit, en laat elke toepassing, en elke AI-agent, erop werken zonder dat ze een regel kunnen omzeilen.
 

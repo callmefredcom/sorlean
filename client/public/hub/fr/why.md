@@ -1,4 +1,4 @@
-# Possédez votre système de référence
+# Possédez votre système de gestion et vos données
 
 Vos clients, vos commandes, votre stock, vos factures, vos collaborateurs : ces informations et les règles qui les gouvernent sont les actifs durables de votre entreprise. Les applications qui servent à les consulter ne le sont pas. SORlean repose sur cette distinction. Il donne à une PME de 20 à 50 personnes un système de référence complet, qui lui appartient entièrement, et laisse chaque application, et chaque agent IA, y travailler sans pouvoir contourner une règle.
 

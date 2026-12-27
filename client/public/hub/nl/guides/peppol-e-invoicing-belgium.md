@@ -76,6 +76,24 @@ Het maakt het conforme document aan en houdt er een spoor van bij, wat de helft 
 
 ### Is de aftrek van 120 procent de moeite om rond te plannen?
 Voor een bedrijf dat enkele duizenden euro uitgeeft aan e-facturatiesoftware en begeleiding, verlaagt ze de nettokost merkbaar, en ze eindigt met het belastbaar tijdperk 2027. Vraag uw boekhouder om te bevestigen wat voor u in aanmerking komt; de regels zijn aan hem om te lezen, niet aan een softwareleverancier.
+
+### Welk boekhoudprogramma ondersteunt Peppol in België?
+De meeste Belgische boekhoud- en facturatiepakketten versturen en ontvangen intussen Peppol-facturen, via een ingebouwd toegangspunt of dat van een partner. De overheidssite einvoice.belgium.be houdt een lijst bij van conforme softwareoplossingen. Toets elk pakket aan de zeven vragen hierboven, te beginnen met of het ook ontvangt. SORlean maakt Peppol BIS Billing 3.0-facturen en -creditnota's aan en koppelt aan het toegangspunt dat u kiest.
+
+### Kan ik gratis Peppol-facturen versturen?
+Soms. Verschillende gecertificeerde toegangspunten zijn gratis bij lage volumes, en sommige boekhoudpakketten nemen het versturen op in hun abonnement. Hermes, het gratis overheidsplatform waarop sommige kleine bedrijven rekenden, is eind 2025 gesloten, en de overheid biedt geen gratis tool aan voor facturen tussen bedrijven. Voor facturen aan overheden kunt u een factuur met de hand invoeren in het Mercurius-portaal.
+
+### Hoe werken creditnota's via Peppol?
+In Peppol BIS Billing 3.0 is een creditnota een apart documenttype, geen negatieve factuur, en ze reist op dezelfde manier over het netwerk, meestal met een verwijzing naar de factuur die ze corrigeert. De verplichting geldt voor creditnota's zoals voor facturen. SORlean maakt van een geboekte creditnota hetzelfde gestructureerde bestand aan als van een factuur.
+
+### Wat is Mercurius, en wat heeft het met Peppol te maken?
+Mercurius is de elektronische postkamer van de Belgische overheden: het platform waarlangs ze hun facturen ontvangen. Het is aangesloten op Peppol, dus een factuur die via om het even welk toegangspunt over Peppol vertrekt, komt aan bij de overheidsinstantie aan wie ze gericht is. Via het webportaal kan een leverancier ook een factuur of creditnota met de hand invoeren zolang zijn software er nog geen kan aanmaken.
+
+### Wij hebben een winkel met een kassasysteem. Wat moeten we doen?
+Verkopen aan consumenten aan de kassa vallen buiten de verplichting. Vraagt een zakelijke klant een factuur, dan moet dat een gestructureerde Peppol-factuur zijn: de kassasoftware of het boekhoudpakket erachter maakt er een aan, of u maakt de factuur in uw facturatiesoftware in plaats van aan de kassa. Zoals elk bedrijf moet de winkel ook de Peppol-facturen van zijn leveranciers kunnen ontvangen.
+
+### Wat is een Peppol-platform?
+Meestal een toegangspunt, of software met een ingebouwd toegangspunt. Peppol zelf is een netwerk met gemeenschappelijke regels, geen platform waarop u inlogt; u sluit erop aan via een gecertificeerde dienstverlener, zoals het deel over toegangspunten beschrijft.
 :::
 
 ## Bronnen
@@ -83,3 +101,4 @@ Voor een bedrijf dat enkele duizenden euro uitgeeft aan e-facturatiesoftware en 
 - FOD Financiën / einvoice.belgium.be, "Structured electronic invoices between companies are compulsory since 2026", https://einvoice.belgium.be/en/article/structured-electronic-invoices-between-companies-are-compulsory-2026, geraadpleegd in december 2026
 - ADEBO, "ERP PME : le guide complet pour choisir le bon logiciel en Belgique" (november 2026), https://www.adebo.be/blog/les-conseils-adebo-1/erp-pme-le-guide-complet-pour-choisir-le-bon-logiciel-en-belgique-10, geraadpleegd in december 2026
 - OpenPeppol, "Peppol certified service providers", https://peppol.org/members/peppol-certified-service-providers/, geraadpleegd in december 2026
+- FOD BOSA / einvoice.belgium.be, "Mercurius: the electronic mail room for our public entities", https://einvoice.belgium.be/en/article/mercurius-electronic-mail-room-our-public-entities, geraadpleegd in december 2026

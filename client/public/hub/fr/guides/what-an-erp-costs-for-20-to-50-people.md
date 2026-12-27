@@ -59,7 +59,7 @@ Trois choses que le graphique ne montre pas. La ligne logiciel de la voie abonne
 
 ## Ce qui n'est pas dans le chiffre
 
-Le temps de vos propres collaborateurs, sur l'une ou l'autre voie. La relecture du pack de localisation par votre comptable ou votre fiduciaire avant d'y tenir une comptabilité légale. Les services extérieurs que vous choisissez de connecter, comme un point d'accès Peppol pour la facturation électronique ou un prestataire de paiement pour la boutique, qui vous facturent directement. Et le coût d'un mauvais périmètre : la façon la plus courante de voir un projet déraper est de décider ce qu'il doit faire une fois le travail commencé, et c'est pourquoi la mise en place est délimitée avant d'être chiffrée.
+Le temps de vos propres collaborateurs, sur l'une ou l'autre voie. La relecture du pack de localisation par votre comptable ou votre fiduciaire avant d'y tenir une comptabilité légale. Les services extérieurs que vous choisissez de connecter, comme un [point d'accès Peppol pour la facturation électronique](/fr/guides/peppol-e-invoicing-belgium) ou un prestataire de paiement pour la boutique, qui vous facturent directement. Et le coût d'un mauvais périmètre : la façon la plus courante de voir un projet déraper est de décider ce qu'il doit faire une fois le travail commencé, et c'est pourquoi la mise en place est délimitée avant d'être chiffrée.
 
 ## Ce que ce guide ne couvre pas
 

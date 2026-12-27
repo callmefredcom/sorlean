@@ -1,4 +1,4 @@
-# Peppol et facturation électronique en Belgique : ce qu'une petite entreprise doit faire
+# Factures Peppol en Belgique : ce que doit faire une PME
 
 Depuis le 1er janvier 2026, une entreprise belge qui envoie une facture à une autre entreprise belge doit l'envoyer sous forme de facture électronique structurée, via le réseau Peppol. Un PDF par e-mail ne compte plus. Ce guide dit en quoi consiste l'obligation et qui elle concerne, ce qu'est un point d'accès et pourquoi il vous en faut un, à quoi ressemble la déduction fiscale sur le coût, ce que SORlean produit aujourd'hui et ce qu'il ne fait pas, et les questions à poser à tout éditeur de logiciel avant de vous reposer sur lui pour cela.
 
@@ -76,6 +76,24 @@ Il produit le document conforme et en garde la trace, ce qui est la moitié de l
 
 ### La déduction de 120 % vaut-elle la peine d'être planifiée ?
 Pour une entreprise qui dépense quelques milliers d'euros en logiciel et en conseil pour la facturation électronique, elle réduit sensiblement le coût net, et elle s'arrête avec la période imposable 2027. Demandez à votre comptable de confirmer ce qui est admissible chez vous ; les règles, c'est à lui de les lire, pas à un éditeur de logiciel.
+
+### Quel logiciel comptable prend en charge Peppol en Belgique ?
+La plupart des logiciels de comptabilité et de facturation belges envoient et reçoivent désormais des factures Peppol, via un point d'accès intégré ou celui d'un partenaire. Le site officiel einvoice.belgium.be tient une liste de solutions logicielles conformes. Passez chaque candidat au crible des sept questions ci-dessus, en commençant par la réception. SORlean produit des factures et des notes de crédit Peppol BIS Billing 3.0 et se connecte au point d'accès de votre choix.
+
+### Peut-on envoyer des factures Peppol gratuitement ?
+Parfois. Plusieurs points d'accès certifiés sont gratuits à faible volume, et certains logiciels comptables incluent l'envoi dans leur abonnement. Hermes, la plateforme publique gratuite sur laquelle comptaient certaines petites entreprises, a fermé fin 2025, et l'État ne propose aucun outil gratuit pour les factures entre entreprises. Pour les factures aux pouvoirs publics, le portail Mercurius permet de saisir une facture à la main.
+
+### Comment fonctionnent les notes de crédit sur Peppol ?
+Dans Peppol BIS Billing 3.0, la note de crédit est un type de document à part, pas une facture négative, et elle circule sur le réseau de la même façon, en général avec une référence à la facture qu'elle corrige. L'obligation couvre les notes de crédit comme les factures. SORlean produit pour une note de crédit comptabilisée le même fichier structuré que pour une facture.
+
+### Qu'est-ce que Mercurius, et quel est son lien avec Peppol ?
+Mercurius est le service courrier électronique des pouvoirs publics belges : la plateforme par laquelle ils reçoivent leurs factures. Elle est connectée à Peppol, si bien qu'une facture envoyée sur Peppol par n'importe quel point d'accès arrive à l'entité publique à laquelle elle est adressée. Son portail web permet aussi à un fournisseur de saisir une facture ou une note de crédit à la main tant que son logiciel ne sait pas encore en produire.
+
+### Comment un commerçant équipé d'un logiciel de caisse gère-t-il la facturation électronique Peppol ?
+Les ventes aux particuliers à la caisse sont hors du champ de l'obligation. Quand un client professionnel demande une facture, celle-ci doit être une facture Peppol structurée : soit le logiciel de caisse ou le logiciel comptable qui le prolonge l'émet, soit vous établissez la facture dans votre logiciel de facturation plutôt qu'à la caisse. Comme toute entreprise, le commerce doit aussi pouvoir recevoir les factures Peppol de ses fournisseurs.
+
+### Qu'est-ce qu'une plateforme Peppol ?
+En général, un point d'accès, ou un logiciel qui en intègre un. Peppol lui-même est un réseau aux règles communes, pas une plateforme sur laquelle on se connecte ; on s'y raccorde par un prestataire certifié, comme le décrit la partie sur le point d'accès.
 :::
 
 ## Sources
@@ -83,3 +101,4 @@ Pour une entreprise qui dépense quelques milliers d'euros en logiciel et en con
 - SPF Finances / einvoice.belgium.be, « Structured electronic invoices between companies are compulsory since 2026 », https://einvoice.belgium.be/en/article/structured-electronic-invoices-between-companies-are-compulsory-2026, consulté en décembre 2026
 - ADEBO, « ERP PME : le guide complet pour choisir le bon logiciel en Belgique » (novembre 2026), https://www.adebo.be/blog/les-conseils-adebo-1/erp-pme-le-guide-complet-pour-choisir-le-bon-logiciel-en-belgique-10, consulté en décembre 2026
 - OpenPeppol, « Peppol certified service providers », https://peppol.org/members/peppol-certified-service-providers/, consulté en décembre 2026
+- SPF BOSA / einvoice.belgium.be, « Mercurius: the electronic mail room for our public entities », https://einvoice.belgium.be/en/article/mercurius-electronic-mail-room-our-public-entities, consulté en décembre 2026

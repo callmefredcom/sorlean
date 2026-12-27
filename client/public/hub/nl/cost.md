@@ -62,7 +62,7 @@ Vier dingen die de tabel niet toont. De softwarelijn van de abonnementsroute gro
 
 ## Wat niet in het cijfer zit
 
-De tijd van uw eigen mensen, die elke route kost. Het nazicht door uw boekhouder van het lokalisatiepakket voor u er wettelijke boeken op bijhoudt. Externe diensten die u kiest te koppelen, zoals een toegangspunt voor e-facturatie of een betaalprovider, die u rechtstreeks factureren. En, op elke route, de kost van een slechte afbakening: de meest voorkomende manier waarop een systeemproject uit de hand loopt, is pas beslissen wat het moet doen nadat het werk begonnen is, en daarom wordt de implementatie afgebakend voor ze geprijsd wordt.
+De tijd van uw eigen mensen, die elke route kost. Het nazicht door uw boekhouder van het lokalisatiepakket voor u er wettelijke boeken op bijhoudt. Externe diensten die u kiest te koppelen, zoals een [toegangspunt voor e-facturatie](/nl/guides/peppol-e-invoicing-belgium) of een betaalprovider, die u rechtstreeks factureren. En, op elke route, de kost van een slechte afbakening: de meest voorkomende manier waarop een systeemproject uit de hand loopt, is pas beslissen wat het moet doen nadat het werk begonnen is, en daarom wordt de implementatie afgebakend voor ze geprijsd wordt.
 
 :::faq
 ### Waarom is de software gratis?

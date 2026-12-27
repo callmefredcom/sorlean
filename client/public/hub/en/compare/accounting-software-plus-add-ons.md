@@ -93,7 +93,7 @@ To set up, yes: an implementation is a project, and a few apps are not. To run, 
 No. SORlean's inventory covers warehouses, locations, transfers, lots, reorder rules, barcodes and landed costs, and whatever your niche app does beyond that is an extension prompt on the same schema, inside the monthly plan. If you prefer to keep the app, it connects through SORlean's REST API and webhooks.
 
 ### What about mandatory e-invoicing? Our accounting tool sends them.
-In Belgium, structured e-invoices between VAT-registered companies have been compulsory since 1 January 2026, and other countries are introducing the same obligation on their own calendars. SORlean produces the Peppol BIS 3 file and your access point transmits it; the [Peppol extension](/docs/ext-peppol) adds a certified access point as implementation work, in the kickoff when you invoice on Peppol from day one. Transmission from inside the tool is not a reason to keep the rules of your business in five places.
+In Belgium, structured e-invoices between VAT-registered companies have been compulsory since 1 January 2026 (the [Peppol guide](/guides/peppol-e-invoicing-belgium) explains what that asks of you), and other countries are introducing the same obligation on their own calendars. SORlean produces the Peppol BIS 3 file and your access point transmits it; the [Peppol extension](/docs/ext-peppol) adds a certified access point as implementation work, in the kickoff when you invoice on Peppol from day one. Transmission from inside the tool is not a reason to keep the rules of your business in five places.
 :::
 
 ## Sources

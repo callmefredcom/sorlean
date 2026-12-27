@@ -59,7 +59,7 @@ Three things the chart does not show. The subscription route's software line gro
 
 ## What is not in the number
 
-Your own people's time, on either route. An accountant's review of the localisation pack before the company keeps statutory books on it. Outside services you choose to connect, such as a Peppol access point for e-invoicing or a payment provider for the shop, which bill you directly. And the cost of a bad scope: the most common way a system project overruns is deciding what it must do after the work has started, which is why the implementation is scoped before it is priced.
+Your own people's time, on either route. An accountant's review of the localisation pack before the company keeps statutory books on it. Outside services you choose to connect, such as a [Peppol access point for e-invoicing](/guides/peppol-e-invoicing-belgium) or a payment provider for the shop, which bill you directly. And the cost of a bad scope: the most common way a system project overruns is deciding what it must do after the work has started, which is why the implementation is scoped before it is priced.
 
 ## What this does not cover
 

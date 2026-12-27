@@ -62,7 +62,7 @@ Quatre choses que le tableau ne montre pas. La ligne logiciel de la voie abonnem
 
 ## Ce qui n'est pas dans le chiffre
 
-Le temps de vos propres collaborateurs, que toute voie coûte. La relecture du pack de localisation par votre comptable ou votre fiduciaire avant d'y tenir une comptabilité légale. Les services extérieurs que vous choisissez de connecter, comme un point d'accès de facturation électronique ou un prestataire de paiement, qui vous facturent directement. Et, quelle que soit la voie, le coût d'un mauvais périmètre : la façon la plus courante de voir un projet déraper est de décider ce qu'il doit faire une fois le travail commencé, et c'est pourquoi la mise en place est délimitée avant d'être chiffrée.
+Le temps de vos propres collaborateurs, que toute voie coûte. La relecture du pack de localisation par votre comptable ou votre fiduciaire avant d'y tenir une comptabilité légale. Les services extérieurs que vous choisissez de connecter, comme un [point d'accès de facturation électronique](/fr/guides/peppol-e-invoicing-belgium) ou un prestataire de paiement, qui vous facturent directement. Et, quelle que soit la voie, le coût d'un mauvais périmètre : la façon la plus courante de voir un projet déraper est de décider ce qu'il doit faire une fois le travail commencé, et c'est pourquoi la mise en place est délimitée avant d'être chiffrée.
 
 :::faq
 ### Pourquoi le logiciel est-il gratuit ?

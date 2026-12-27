@@ -62,7 +62,7 @@ Four things the table does not show. The subscription route's software line grow
 
 ## What is not in the number
 
-Your own people's time, which every route costs. An accountant's review of the localisation pack before you keep statutory books on it. Outside services you choose to connect, such as an e-invoicing access point or a payment provider, which bill you directly. And, on either route, the cost of a bad scope: the single most common way a system project overruns is deciding what it must do after the work has started, which is why the implementation is scoped before it is priced.
+Your own people's time, which every route costs. An accountant's review of the localisation pack before you keep statutory books on it. Outside services you choose to connect, such as an [e-invoicing access point](/guides/peppol-e-invoicing-belgium) or a payment provider, which bill you directly. And, on either route, the cost of a bad scope: the single most common way a system project overruns is deciding what it must do after the work has started, which is why the implementation is scoped before it is priced.
 
 :::faq
 ### Why is the software free?

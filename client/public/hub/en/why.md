@@ -1,4 +1,4 @@
-# Own your system of record
+# Own your business system and its data
 
 Your customers, your orders, your stock, your invoices, your people: that information and the rules that govern it are the lasting assets of your company. The applications you use to look at them are not. SORlean is built on that distinction. It gives a 20-to-50-person company a complete system of record that it owns outright, and lets every application, and every AI agent, work on it without being able to bend a rule.
 

@@ -1,6 +1,6 @@
 # Peppol e-invoicing in PostgreSQL
 
-For companies that must send and receive structured e-invoices over the Peppol network, such as every Belgian VAT-registered business since 1 January 2026. SORlean already writes Peppol BIS Billing 3.0 invoices and queues them. This extension connects that queue to a certified Peppol access point, receives supplier invoices into draft bills, and keeps every document sent or received as evidence. The database enforces the rules, so the web client, the API, scripts and AI agents all obey them.
+For companies that must send and receive structured e-invoices over the Peppol network, such as every Belgian VAT-registered business since 1 January 2026 (the [guide to Peppol e-invoicing in Belgium](/guides/peppol-e-invoicing-belgium) explains the obligation). SORlean already writes Peppol BIS Billing 3.0 invoices and queues them. This extension connects that queue to a certified Peppol access point, receives supplier invoices into draft bills, and keeps every document sent or received as evidence. The database enforces the rules, so the web client, the API, scripts and AI agents all obey them.
 
 ## What Peppol e-invoicing requires
 

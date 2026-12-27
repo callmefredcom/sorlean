@@ -1,4 +1,4 @@
-# IFRS 15 revenue recognition in PostgreSQL
+# IFRS 15 revenue recognition software in PostgreSQL
 
 For companies that report under IFRS 15 Revenue from Contracts with Customers, or under US GAAP ASC 606, which is converged with it in most respects. This extension turns each confirmed sales order into an IFRS 15 contract and splits it into performance obligations. It allocates the transaction price by standalone selling price, and recognises revenue when each obligation is satisfied, not when it is invoiced. It shows contract assets and liabilities per contract, and produces the disaggregation and remaining performance obligation disclosures. The database enforces every rule, so the web client, the API, scripts and AI agents all obey them.
 

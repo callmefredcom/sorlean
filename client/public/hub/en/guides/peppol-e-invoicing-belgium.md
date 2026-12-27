@@ -1,4 +1,4 @@
-# Peppol and e-invoicing in Belgium: what a small company must do
+# Peppol e-invoicing in Belgium: what a small company must do
 
 Since 1 January 2026, a Belgian company that sends an invoice to another Belgian company must send it as a structured electronic invoice over the Peppol network. A PDF by e-mail no longer counts. This guide says what the obligation is and whom it covers, what an access point is and why you need one, what the tax deduction for the cost looks like, what SORlean produces today and what it does not, and the questions to ask any software vendor before you rely on them for it.
 
@@ -76,6 +76,24 @@ It produces the compliant document and keeps a record of it, which is half of th
 
 ### Is the 120 per cent deduction worth planning around?
 For a company spending a few thousand euros on e-invoicing software and consultancy, it reduces the net cost noticeably, and it ends with the 2027 taxable period. Ask your accountant to confirm what qualifies for you; the rules are theirs to read, not a software vendor's.
+
+### Which accounting software supports Peppol in Belgium?
+Most Belgian accounting and invoicing packages now send and receive Peppol invoices, through a built-in access point or a partner's. The government site einvoice.belgium.be keeps a list of compliant software solutions. Test any candidate against the seven questions above, starting with whether it receives as well as sends. SORlean produces Peppol BIS Billing 3.0 invoices and credit notes and connects to the access point you choose.
+
+### Can I send Peppol invoices for free?
+Sometimes. Several certified access points are free at low volumes, and some accounting packages include sending in their subscription. Hermes, the free government platform some small companies relied on, closed at the end of 2025, and the government offers no free tool for invoices between companies. For invoices to public authorities, the Mercurius portal lets you key an invoice in by hand.
+
+### How do credit notes work on Peppol?
+In Peppol BIS Billing 3.0 a credit note is its own document type, not a negative invoice, and it travels over the network the same way, usually referring to the invoice it corrects. The obligation covers credit notes just as it covers invoices. SORlean turns a posted credit note into the same structured file as an invoice.
+
+### What is Mercurius, and how does it relate to Peppol?
+Mercurius is the electronic mail room of the Belgian public authorities: the platform through which they receive invoices. It is connected to Peppol, so an invoice sent over Peppol through any access point reaches the public body it is addressed to. Its web portal also lets a supplier key in an invoice or credit note by hand while its software cannot produce one yet.
+
+### We run a shop with a till system. What do we have to do?
+Sales to consumers at the till are outside the obligation. When a business customer asks for an invoice, that invoice must be a structured Peppol invoice, so either the till software or the accounting package behind it issues one, or you make the invoice in your invoicing software rather than at the till. Like every company, the shop must also be able to receive its suppliers' Peppol invoices.
+
+### What is a Peppol platform?
+Usually an access point, or software with one built in. Peppol itself is a network with shared rules, not a platform you log into; you join it through a certified service provider, as the section on access points describes.
 :::
 
 ## Sources
@@ -83,3 +101,4 @@ For a company spending a few thousand euros on e-invoicing software and consulta
 - FPS Finance / einvoice.belgium.be, "Structured electronic invoices between companies are compulsory since 2026", https://einvoice.belgium.be/en/article/structured-electronic-invoices-between-companies-are-compulsory-2026, checked December 2026
 - ADEBO, "ERP PME : le guide complet pour choisir le bon logiciel en Belgique" (November 2026), https://www.adebo.be/blog/les-conseils-adebo-1/erp-pme-le-guide-complet-pour-choisir-le-bon-logiciel-en-belgique-10, checked December 2026
 - OpenPeppol, "Peppol certified service providers", https://peppol.org/members/peppol-certified-service-providers/, checked December 2026
+- FPS BOSA / einvoice.belgium.be, "Mercurius: the electronic mail room for our public entities", https://einvoice.belgium.be/en/article/mercurius-electronic-mail-room-our-public-entities, checked December 2026

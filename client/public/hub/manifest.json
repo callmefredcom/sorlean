@@ -209,7 +209,7 @@
       "path": "en/why.md",
       "section": "why",
       "lang": "en",
-      "title": "Own your system of record",
+      "title": "Own your business system and its data",
       "summary": "Why a 20-to-50-person company should build on a system of record it owns, in plain words, with five claims you can check in the demo.",
       "keywords": [
         "why sorlean",
@@ -218,7 +218,7 @@
         "software for small business",
         "run my business in one place"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "wholesaler"
       }
@@ -278,7 +278,7 @@
       "section": "why",
       "lang": "fr",
       "translation_of": "why",
-      "title": "Possédez votre système de référence",
+      "title": "Possédez votre système de gestion et vos données",
       "summary": "Pourquoi une PME de 20 à 50 personnes devrait bâtir sur un système de référence qui lui appartient, en mots simples, avec cinq affirmations à vérifier dans la d",
       "keywords": [
         "pourquoi SORlean",
@@ -288,7 +288,7 @@
         "ERP open source PME",
         "gérer son entreprise au même endroit"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "wholesaler"
       }
@@ -352,7 +352,7 @@
       "section": "why",
       "lang": "nl",
       "translation_of": "why",
-      "title": "Wees eigenaar van het systeem waarop uw bedrijf draait",
+      "title": "Wees eigenaar van uw bedrijfssysteem en uw gegevens",
       "summary": "Waarom een bedrijf van 20 tot 50 mensen beter bouwt op een bedrijfssysteem dat het zelf bezit, in gewone woorden, met vijf beweringen die u in de demo nagaat.",
       "keywords": [
         "waarom sorlean",
@@ -362,7 +362,7 @@
         "heel mijn bedrijf in één systeem",
         "erp zonder abonnement"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "wholesaler"
       }
@@ -512,8 +512,8 @@
       "path": "en/guides/peppol-e-invoicing-belgium.md",
       "section": "guides",
       "lang": "en",
-      "title": "Peppol and e-invoicing in Belgium: what a small company must do",
-      "summary": "The Belgian B2B e-invoicing obligation since 1 January 2026, what an access point is, the 120% deduction, what SORlean produces, and what to ask a vendor.",
+      "title": "Peppol e-invoicing in Belgium: what a small company must do",
+      "summary": "Sending and receiving Peppol invoices in Belgium since 2026: access points, free options, credit notes, the 120% deduction and what to ask a vendor.",
       "keywords": [
         "Peppol Belgium",
         "e-invoicing Belgium 2026",
@@ -521,9 +521,15 @@
         "Peppol access point",
         "120% deduction e-invoicing",
         "Peppol BIS 3",
-        "Factur-X"
+        "Factur-X",
+        "Peppol invoices",
+        "free Peppol invoicing",
+        "Peppol credit note",
+        "Mercurius Peppol",
+        "Peppol platform",
+        "accounting software Peppol Belgium"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "wholesaler"
       },
@@ -689,7 +695,7 @@
         "odoo vs sorlean",
         "ERP for small business"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "full"
       }
@@ -729,7 +735,7 @@
         "business central vs sorlean",
         "open source alternative to business central"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "manufacturer"
       }
@@ -749,7 +755,7 @@
         "boekhouding en voorraad in een systeem",
         "Exact Online alternative"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "wholesaler"
       }
@@ -769,7 +775,7 @@
         "agency software",
         "teamleader boosters"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "agency"
       }
@@ -789,7 +795,7 @@
         "integration costs small business",
         "system of record vs apps"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "shop"
       }
@@ -929,8 +935,8 @@
       "section": "guides",
       "lang": "fr",
       "translation_of": "peppol-e-invoicing-belgium",
-      "title": "Peppol et facturation électronique en Belgique : ce qu'une petite entreprise doit faire",
-      "summary": "L'obligation belge de facturation électronique B2B depuis 2026, le point d'accès, la déduction de 120 %, ce que SORlean produit, et quoi demander à un éditeur.",
+      "title": "Factures Peppol en Belgique : ce que doit faire une PME",
+      "summary": "Envoyer et recevoir des factures Peppol depuis 2026 : le point d'accès, les options gratuites, les notes de crédit, la déduction de 120 % et quoi demander.",
       "keywords": [
         "Peppol Belgique",
         "facturation électronique Belgique 2026",
@@ -938,9 +944,15 @@
         "point d'accès Peppol",
         "déduction 120 % facturation électronique",
         "Peppol BIS 3",
-        "Factur-X"
+        "Factur-X",
+        "factures Peppol",
+        "Peppol gratuit",
+        "note de crédit Peppol",
+        "Mercurius Peppol",
+        "plateforme Peppol",
+        "logiciel de caisse Peppol"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "wholesaler"
       },
@@ -1062,7 +1074,7 @@
       "lang": "nl",
       "translation_of": "peppol-e-invoicing-belgium",
       "title": "Peppol en e-facturatie in België: wat een kmo moet doen",
-      "summary": "De Belgische e-facturatieplicht sinds 1 januari 2026, wat een toegangspunt is, de aftrek van 120 procent, wat SORlean aanmaakt en wat u een leverancier vraagt.",
+      "summary": "Peppol-facturen versturen en ontvangen sinds 2026: wat een toegangspunt is, gratis opties, creditnota's, de aftrek van 120 procent en vragen aan uw leverancier.",
       "keywords": [
         "peppol België",
         "e-facturatie verplicht 2026",
@@ -1070,9 +1082,15 @@
         "peppol toegangspunt",
         "aftrek 120 procent e-facturatie",
         "peppol bis 3",
-        "elektronisch factureren kmo"
+        "elektronisch factureren kmo",
+        "peppol facturen",
+        "gratis peppol facturen",
+        "peppol creditnota",
+        "mercurius peppol",
+        "peppol platform",
+        "boekhoudprogramma peppol"
       ],
-      "updated": "2026-12-23",
+      "updated": "2026-12-27",
       "cta": {
         "preset": "wholesaler"
       },
