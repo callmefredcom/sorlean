@@ -11,6 +11,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **Shared outside SORlean.** A public snapshot link (`/s/{token}`) or a live embed (`/embed/{token}`) run as a read-only agent with locked filters and framed only by named origins; every card must be verified. See [Embedded analytics](/docs/insights-embed).
 - **On the demo.** Northwind holds definitions, five verified questions and a shared board, *Monday review*: open it as Maria, then as Sam ([Run the demo](/docs/demo)).
 - **For agents.** The MCP server gains `ask`, `question_run` and `board_get` ([Connect an MCP client](/docs/mcp)). New tables `core.insight_*`, migration `0031`; tests in `tests/43_insights.sql` and the end-to-end suite.
+- The API contract moves to 0.5.0 with release 0.5.0; nothing breaks for a client written against 0.4.0 (`tools/contract_check.py --base v0.4.0`).
 
 ## 24 December 2026 — an agent's first minute
 
