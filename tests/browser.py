@@ -296,6 +296,12 @@ def run(page):
     ok('class="btn btn-primary">Confirm order</button>' in page.locator("#buttons pre").inner_text(), "design system: a component's snippet is its preview's HTML")
     page.locator("#buttons").get_by_role("button", name="Copy").click()
     ok("btn-primary" in page.evaluate("navigator.clipboard.readText()"), "design system: Copy puts the snippet on the clipboard")
+    page.locator("#copy-agents").click()
+    page.locator("#toasts").get_by_text("Design system copied as Markdown").wait_for()
+    doc = page.evaluate("navigator.clipboard.readText()")
+    ok(doc.startswith("# SORlean design system") and "Never use alert()" in doc and "| --accent | Primary actions, links, focus rings | bg-accent | #4f46e5 | #818cf8 |" in doc
+       and "| text-sm | 13px / 20px |" in doc and 'class="btn btn-primary">Confirm order</button>' in doc and "### Modals and confirmations" in doc and "chevronDown" in doc,
+       "design system: Copy for agents hands over the rules, the tokens, the measured sizes, every component and the icons as one Markdown document")
     page.locator("#toast").get_by_role("button", name="Success").click()
     page.locator("#toasts").get_by_text("Order confirmed").wait_for()
     ok(True, "design system: the toast example shows a toast")

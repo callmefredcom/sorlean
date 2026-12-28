@@ -112,7 +112,10 @@ function section(id, title, lead, ...body) {
 }
 
 /** A component: its name and use, the live preview, and the code that draws it (serialised from the preview unless given). */
+const SPECIMENS = [];   // {title, use, code, lang} of each component, as shown: what "Copy for agents" hands over
 function specimen({ id, title, use, preview, code, lang }) {
+  code = code || [].concat(preview).map((n) => serialise(n)).join("\n");
+  SPECIMENS.push({ title, use, code, lang: lang || "HTML" });
   const stage = h("div", { class: "flex flex-wrap items-center content-center gap-3 p-5 rounded-lg border border-line bg-bg min-w-0" }, preview);
   return h("article", { id, class: "card p-4 sm:p-5 scroll-mt-20 min-w-0" },
     h("div", { class: "flex items-baseline justify-between gap-3 flex-wrap" },
@@ -120,7 +123,7 @@ function specimen({ id, title, use, preview, code, lang }) {
       h("a", { href: "#" + id, class: "text-2xs text-ink-3 hover:text-accent font-mono" }, "#" + id)),
     h("p", { class: "mt-1 text-sm text-ink-2" }, use),
     h("div", { class: "mt-4 grid gap-3 lg:grid-cols-2 min-w-0" }, stage,
-      snippet(code || [].concat(preview).map((n) => serialise(n)).join("\n"), lang)));
+      snippet(code, lang)));
 }
 
 // ------------------------------------------------------------------ sections
@@ -187,6 +190,9 @@ function colours(tok) {
       copyButton(`:root {\n${asCss(light)}\n}\n.dark {\n${asCss(dark)}\n}\n`, { label: "Copy all tokens as CSS", title: "Copy the :root and .dark blocks" }),
       copyButton(TAILWIND_COLORS, { label: "Copy the Tailwind colours", title: "Copy the colours block of tailwind.config.js" })));
 }
+
+const PAGE_HTML = `<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <link rel="stylesheet" href="/app/assets/app.css">\n  <script src="/app/js/theme-boot.js"></script>\n  <script type="module" src="/app/js/my-screen.js"></script>\n</head>\n<body class="min-h-screen bg-bg">\n  <main id="main" class="mx-auto max-w-5xl px-4 sm:px-6 py-8"></main>\n  <div id="modals"></div>\n  <div id="toasts" class="fixed z-[90] bottom-4 right-4 left-4 sm:left-auto flex flex-col items-end gap-2 pointer-events-none" aria-live="polite"></div>\n</body>\n</html>`;
+const SCREEN_JS = `// js/my-screen.js: no framework, no build step\nimport { h, icon, toast } from "/app/js/ui.js";\n\nconst main = document.getElementById("main");\nmain.append(\n  h("h1", { class: "text-2xl font-semibold tracking-tight" }, "Deliveries"),\n  h("button", { class: "btn btn-primary mt-4", onclick: () => toast("Saved") },\n    icon("check"), "Save"),\n);`;
 
 const TAILWIND_COLORS = `// tailwind.config.js: each token becomes a colour that takes an opacity (bg-accent/90)
 const v = (name) => \`rgb(var(--\${name}) / <alpha-value>)\`;
@@ -338,8 +344,7 @@ function use() {
   return section("use", "Use it in your own head",
     "A SORlean installation serves this stylesheet and these modules at /app/. A new screen is an HTML page and one module: the same tokens, the same components, dark mode for free.",
     h("div", { class: "grid gap-3 lg:grid-cols-2" },
-      snippet(`<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <link rel="stylesheet" href="/app/assets/app.css">\n  <script src="/app/js/theme-boot.js"></script>\n  <script type="module" src="/app/js/my-screen.js"></script>\n</head>\n<body class="min-h-screen bg-bg">\n  <main id="main" class="mx-auto max-w-5xl px-4 sm:px-6 py-8"></main>\n  <div id="modals"></div>\n  <div id="toasts" class="fixed z-[90] bottom-4 right-4 left-4 sm:left-auto flex flex-col items-end gap-2 pointer-events-none" aria-live="polite"></div>\n</body>\n</html>`),
-      snippet(`// js/my-screen.js: no framework, no build step\nimport { h, icon, toast } from "/app/js/ui.js";\n\nconst main = document.getElementById("main");\nmain.append(\n  h("h1", { class: "text-2xl font-semibold tracking-tight" }, "Deliveries"),\n  h("button", { class: "btn btn-primary mt-4", onclick: () => toast("Saved") },\n    icon("check"), "Save"),\n);`, "JavaScript")),
+      snippet(PAGE_HTML), snippet(SCREEN_JS, "JavaScript")),
     h("ul", { class: "mt-4 space-y-2 text-sm text-ink-2 list-disc pl-5 max-w-3xl" },
       h("li", {}, "Using a class the client has not used before? Add the page to content in client/tailwind.config.js and run ./build.sh from client/: the pinned binary rebuilds assets/app.css."),
       h("li", {}, "Dark mode is the dark class on <html>, set before first paint by theme-boot.js. Use the tokens and nothing else changes."),
@@ -347,5 +352,87 @@ function use() {
       h("li", {}, h("a", { href: "/docs/architecture", class: "text-accent hover:underline" }, "How it is built"), " explains how a screen reads the generated contract, and ", h("a", { href: "/docs/extending", class: "text-accent hover:underline" }, "Extending SORlean"), " where the business rules go: the database, never the screen.")));
 }
 
-fill(main, intro(), toc(), h("div", { class: "mt-4" }, colours(readTokens()), typography(), shape(), components(), icons(), use()));
+// ------------------------------------------------------------------ the whole system, for a coding agent
+/** The page as one Markdown document: the rules, the tokens as the stylesheet declares them, the sizes as measured,
+    and every component's code as shown. Built when copied, from what is on the page. */
+function agentDoc(tok) {
+  const light = tok[":root"], dark = tok[".dark"];
+  const fence = (code, lang) => "```" + lang + "\n" + code + "\n```";
+  const measuredSize = (cls) => document.querySelector(`[data-type="${cls}"] .tabular-nums`)?.textContent || "";
+  return [
+    "# SORlean design system",
+    "",
+    `Source: ${location.origin}/design-system. The design system of the SORlean web client, for a coding agent building a screen or a new head on SORlean.`,
+    "",
+    "## Rules",
+    "- Stack: plain HTML pages, Tailwind CSS compiled by the standalone binary (client/build.sh), vanilla JavaScript ES modules. No React, Vue, Svelte or other framework, no bundler, no npm, no node_modules, no Tailwind CDN.",
+    "- Build the DOM with h(tag, attrs, ...children) from /app/js/ui.js. Children are text, never HTML; never set innerHTML from data.",
+    "- Use only the colour tokens below (bg-surface, text-ink-2, border-line …), never raw hex or Tailwind palette colours, except the status tones the badge classes already carry. Dark mode is the dark class on <html>: the tokens swap, the markup does not change.",
+    "- Never use alert(), confirm() or prompt(). Feedback is toast(), decisions are modal() or confirmDialog(), validation errors are inline under the field (.input-error on the input, .field-error below it).",
+    "- Every screen works at 390 px wide with no sideways scroll, in light and dark mode, reachable by keyboard with visible focus.",
+    "- One primary button per screen. A record's state is a badge. Loading shows skeletons. An empty list shows emptyState().",
+    "- New Tailwind classes: make sure client/tailwind.config.js content covers the file, then run ./build.sh from client/.",
+    "- No business rule in the screen: rules live in the database (see /docs/extending).",
+    "",
+    "## Page skeleton",
+    fence(PAGE_HTML, "html"),
+    "",
+    fence(SCREEN_JS, "js"),
+    "",
+    "## Colour tokens",
+    "Each token is an RGB triplet in a CSS variable; Tailwind classes take an opacity (bg-accent/90, ring-accent/25).",
+    "",
+    "| Token | Use | Class | Light | Dark |",
+    "| --- | --- | --- | --- | --- |",
+    ...TOKENS.map(([n, cls, role]) => `| --${n} | ${role} | ${cls} | ${hex(light["--" + n])} | ${hex(dark["--" + n])} |`),
+    "",
+    "### Status badges",
+    "badge(value) from ui.js picks the tone from the value. The classes:",
+    "",
+    ...STATUS.map(([cls, value, use]) => `- ${cls}: ${use} (e.g. ${value})`),
+    "",
+    "### Chart series",
+    "In this order, as var(--series-n): " + Object.keys(light).filter((k) => k.startsWith("--series-")).sort()
+      .map((k) => `${k} ${hex(light[k])} / ${hex(dark[k])}`).join(", ") + ".",
+    "",
+    "### All tokens as CSS",
+    fence(`:root {\n${asCss(light)}\n}\n.dark {\n${asCss(dark)}\n}`, "css"),
+    "",
+    fence(TAILWIND_COLORS, "js"),
+    "",
+    "## Typography",
+    "Inter (InterVariable, self-hosted) via font-sans; the system monospace via font-mono. font-feature-settings: \"cv11\", \"ss01\", \"ss03\". Numbers in tables: tabular-nums. Titles: tracking-tight.",
+    "",
+    "| Class | Size / line height | Use |",
+    "| --- | --- | --- |",
+    ...SIZES.map(([cls, use]) => `| ${cls} | ${measuredSize(cls)} | ${use} |`),
+    "",
+    "Weights: " + WEIGHTS.map(([cls, use]) => `${cls} (${use})`).join(", ") + ".",
+    "",
+    "## Shape, depth and motion",
+    "- Radius: " + RADII.map(([cls, use]) => `${cls} (${use})`).join(", ") + ".",
+    "- Shadow: " + SHADOWS.map(([cls, use]) => `${cls} (${use})`).join(", ") + ".",
+    "- Controls are h-8 (h-7 with btn-sm); the top bar is h-14.",
+    "- Motion: animate-pop-in, animate-slide-in, animate-fade-in, all under 200 ms; nothing moves under prefers-reduced-motion.",
+    "",
+    "## Components",
+    "The classes are in client/src/input.css (@layer components), the helpers in /app/js/ui.js.",
+    ...SPECIMENS.flatMap(({ title, use, code, lang }) => ["", `### ${title}`, use, "", fence(code, lang === "HTML" ? "html" : "js")]),
+    "",
+    "## Icons",
+    "icon(name, cls = \"w-4 h-4\") from ui.js draws a 24 px stroke icon as inline SVG. The names:",
+    "",
+    iconNames().join(", "),
+    "",
+  ].join("\n");
+}
+
+const TOK = readTokens();
+fill(main, intro(), toc(), h("div", { class: "mt-4" }, colours(TOK), typography(), shape(), components(), icons(), use()));
+document.getElementById("copy-agents")?.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(agentDoc(TOK));
+    toast("Design system copied as Markdown", { hint: "Paste it into Claude Code, Codex or any coding agent." });
+  } catch { toast("Copy failed: your browser blocked the clipboard", { kind: "error" }); }
+});
 if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
