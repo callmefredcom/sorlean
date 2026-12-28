@@ -285,6 +285,32 @@ def run(page):
     step(page, "maria assistant answer saved")
     ok(psql("select count(*) from core.insight_question where title = 'Orders per state' and prompt = 'Orders per state'") == "1",
        "insights: Save under an answer keeps it as a question, with the words it was asked in")
+    # the design system page: tokens read from the shipped stylesheet, snippets that match their previews, copy, toast, modal
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.goto(f"{BASE}/design-system")
+    page.wait_for_selector("[data-token]")
+    step(page, "design system")
+    ok(page.locator("[data-token]").count() == 12 and page.locator("[data-token] .font-mono.text-2xs").first.inner_text().startswith("#"),
+       "design system: all twelve colour tokens are read from app.css, light and dark")
+    ok(page.locator("[data-type='text-sm'] .tabular-nums").inner_text() == "13px / 20px", "design system: a type size shows what the stylesheet measures")
+    ok('class="btn btn-primary">Confirm order</button>' in page.locator("#buttons pre").inner_text(), "design system: a component's snippet is its preview's HTML")
+    page.locator("#buttons").get_by_role("button", name="Copy").click()
+    ok("btn-primary" in page.evaluate("navigator.clipboard.readText()"), "design system: Copy puts the snippet on the clipboard")
+    page.locator("#toast").get_by_role("button", name="Success").click()
+    page.locator("#toasts").get_by_text("Order confirmed").wait_for()
+    ok(True, "design system: the toast example shows a toast")
+    page.get_by_role("button", name="Delete draft…").click()
+    page.wait_for_selector("[role=dialog]")
+    step(page, "design system confirm")
+    page.keyboard.press("Escape")
+    ok(page.locator("[role=dialog]").count() == 0, "design system: the confirmation is a modal that Escape closes")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('dark')")
+    page.wait_for_timeout(200)
+    step(page, "design system phone dark")
+    ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "design system: the page fits a 390 px screen in dark mode, nothing scrolls sideways")
+    page.evaluate("document.documentElement.classList.remove('dark')")
+    page.set_viewport_size({"width": 1280, "height": 900})
 
 
 def main():

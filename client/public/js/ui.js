@@ -135,6 +135,8 @@ export function icon(name, cls = "w-4 h-4") {
   svg.append(path);
   return svg;
 }
+/** The names icon() draws, in the order they are declared (the design system page shows them all). */
+export const iconNames = () => Object.keys(P);
 
 /** A small "copy to clipboard" button; the icon turns into a tick once copied. opts: {label (visible text), title, class}. */
 export function copyButton(text, opts = {}) {

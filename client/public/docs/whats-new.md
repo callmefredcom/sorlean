@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 28 December 2026 — the design system, on one page
+
+- **The web client's design system.** [sorlean.com/design-system](/design-system) shows every colour token in light and dark mode, the Inter type scale, corners, shadows and motion, the components (buttons, fields with inline errors, badges, cards, tabs, tables, stepper, empty states, toasts, modals) and the icon set, each with a copy button. The colours are read from the shipped stylesheet and each snippet from the preview beside it, so the page follows the client. It also says what the client is made of: HTML, compiled Tailwind CSS and vanilla JavaScript, with no React, no framework and no bundler ([How it is built](/docs/architecture#the-generated-contract-and-the-generic-client)).
+
 ## 27 December 2026 — Insights: AI dashboards and automated reports
 
 - **Keep what the assistant answers.** *Save* and *Pin to board* under every answer turn it into a saved question: its SQL, chart and parameters, never its rows. Every later run happens as whoever looks or receives, so one board shows each person the rows their roles allow. See [AI dashboards and automated reports](/docs/insights).

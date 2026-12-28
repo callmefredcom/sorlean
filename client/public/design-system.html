@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Design system — SORlean</title>
+  <meta name="description" content="The SORlean web client's design system: colour tokens for light and dark mode, Inter type scale, buttons, forms, badges, tables, toasts and modals, with copy buttons. Plain HTML, compiled Tailwind CSS and vanilla JS.">
+  <meta name="theme-color" content="#4F46E5">
+  <meta property="og:title" content="SORlean design system: HTML, Tailwind CSS and vanilla JS">
+  <meta property="og:description" content="Every token and component of the SORlean web client, live in light and dark mode, each one a click away from your clipboard. No React, no bundler, no node_modules.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/app/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="SORlean">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/app/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/app/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app/assets/app.css">
+  <script src="/app/js/theme-boot.js"></script>
+  <script type="module" src="/app/js/design-system.js"></script>
+</head>
+<body class="min-h-screen bg-bg">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn">Skip to content</a>
+  <header class="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 h-14 flex items-center gap-3">
+      <a href="/" class="shrink-0" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="28" height="28"></a>
+      <span class="font-semibold text-ink text-sm whitespace-nowrap">Design system</span>
+      <div class="ml-auto flex items-center gap-2">
+        <a href="https://github.com/callmefredcom/sorlean/tree/main/client" class="btn btn-ghost hidden sm:inline-flex">Source</a>
+        <button type="button" id="theme" class="btn btn-ghost btn-icon" aria-label="Toggle dark mode">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <a href="/app/start" class="btn btn-primary">Start here</a>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10">
+    <div class="skeleton h-8 w-72 mb-4"></div><div class="skeleton h-4 w-full max-w-xl mb-2"></div><div class="skeleton h-4 w-full max-w-lg"></div>
+  </main>
+  <footer class="border-t border-line bg-surface">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row gap-6 sm:items-center justify-between text-sm text-ink-3">
+      <a href="/" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="24" height="24"></a>
+      <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="More">
+        <a href="/" class="hover:text-ink">Product</a>
+        <a href="/docs" class="hover:text-ink">Help</a>
+        <a href="/app/setup" class="hover:text-ink">Demo</a>
+        <a href="/api-spec" class="hover:text-ink">API specification</a>
+        <a href="https://www.flaskvibe.com/" class="hover:text-ink">Flask Vibe</a>
+      </nav>
+    </div>
+  </footer>
+  <div id="modals"></div>
+  <div id="toasts" class="fixed z-[90] bottom-4 right-4 left-4 sm:left-auto flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="false"></div>
+  <noscript><p style="padding:2rem;font-family:system-ui">This page needs JavaScript: it reads the tokens from the stylesheet it documents.</p></noscript>
+</body>
+</html>

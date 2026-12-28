@@ -1,5 +1,5 @@
 """What search engines, link previews and AI crawlers see of the public pages (/, /docs, /docs/<slug>,
-/prompt-builder, /api-spec, /3d-immersive), the buyers' hub (/why, /guides, /compare, /for, /cost, /contact, and their
+/prompt-builder, /api-spec, /3d-immersive, /design-system), the buyers' hub (/why, /guides, /compare, /for, /cost, /contact, and their
 /fr and /nl translations, from client/public/hub), plus /robots.txt, /sitemap.xml, /llms.txt and /llms-full.txt.
 
 The pages are drawn in the browser, so without this a crawler sees one title, one description and an empty
@@ -30,6 +30,7 @@ PUBLIC = {   # the other public pages: their title, description and structured d
     "prompt-builder.html": ("/prompt-builder", "Prompt builder", "WebApplication"),
     "api-spec.html": ("/api-spec", "API specification", "TechArticle"),
     "3d-immersive.html": ("/3d-immersive", "Schema world", "WebApplication"),
+    "design-system.html": ("/design-system", "Design system", "TechArticle"),
 }
 
 
@@ -777,7 +778,7 @@ class Seo:
 
     def sitemap(self):
         man = self.manifest()
-        rows = [("/", None), ("/docs", None), ("/prompt-builder", None), ("/api-spec", None), ("/3d-immersive", None)]
+        rows = [("/", None), ("/docs", None), ("/prompt-builder", None), ("/api-spec", None), ("/3d-immersive", None), ("/design-system", None)]
         rows += [(self.docs_path(p["slug"]), p.get("updated")) for p in man.get("pages", []) if p.get("slug") != "start"]
         rows += [("/docs/schema", None)] + [(f"/docs/schema/{d}", None) for d in self.domains()]
         rows += [(self.hub_url(p), p.get("updated")) for p in self.hub_manifest().get("pages", [])]
@@ -828,7 +829,8 @@ class Seo:
         out += [f"- [OpenAPI, {d} domain]({self.url('/openapi/domains/' + d + '.json')}) (also .yaml)" for d in self.domains()]
         out += ["", "## Optional", f"- [API specification]({self.url('/api-spec')}): the OpenAPI 3.1 contract, readable",
                 f"- [Prompt builder]({self.url('/prompt-builder')}): a build prompt for Claude Code or Codex",
-                f"- [Schema world]({self.url('/3d-immersive')}): every table and relation of the schema in 3D, with its main flows", ""]
+                f"- [Schema world]({self.url('/3d-immersive')}): every table and relation of the schema in 3D, with its main flows",
+                f"- [Design system]({self.url('/design-system')}): the web client's colour tokens, type and components (HTML, compiled Tailwind CSS, vanilla JS)", ""]
         return "\n".join(out).encode()
 
     def llms_full(self):

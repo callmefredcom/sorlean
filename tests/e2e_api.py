@@ -699,7 +699,7 @@ def private_instance(env, K):
         ok(st == 302 and hd.get("Location") == "/app/", "private: / sends the visitor to the client")
         st, b, _ = raw(base, "GET", "/app/")
         ok(st == 200 and "<html" in b, "private: the client is served")
-        for path in ("/why", "/for-companies", "/prompts", "/deploy/claude", "/fr/cost", "/contact", "/sitemap.xml", "/llms.txt", "/prompt-builder"):
+        for path in ("/why", "/for-companies", "/prompts", "/deploy/claude", "/fr/cost", "/contact", "/sitemap.xml", "/llms.txt", "/prompt-builder", "/design-system"):
             st, b, _ = raw(base, "GET", path, headers={"Accept": "text/html"})
             ok(st == 404 and 'content="noindex"' in b and "data-cta-card" not in b, f"private: {path} does not exist")
         st, b, _ = raw(base, "GET", "/robots.txt")
@@ -773,6 +773,9 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 200 and "<title>Prompt builder" in b, "public demo: the prompt builder page is served")
         st, b, _ = raw(base, "GET", "/3d-immersive")
         ok(st == 200 and "<title>Schema world" in b and "/app/js/immersive.js" in b and b.count("<h1") == 1, "public demo: the 3D schema world page is served, with one h1 for crawlers")
+        st, b, _ = raw(base, "GET", "/design-system")
+        ok(st == 200 and "<title>Design system" in b and "/app/js/design-system.js" in b and b.count("<h1") == 1 and '"TechArticle"' in b,
+           "public demo: the design system page is served, with one h1 and structured data for crawlers")
         st, _, _ = raw(base, "POST", "/prompt-builder/built", {"modules": ["sales", "not_a_module"], "country": "BE", "agent": "claude", "options": ["r2"], "description": "never kept"})
         ok(st == 204, "public demo: a built prompt is acknowledged (modules, country, agent and options only)")
         st, _, _ = raw(base, "POST", "/prompt-builder/built", ["not", "an", "object"])
@@ -804,7 +807,7 @@ def public_demo(env, showroom_key, other_key):
         st, b, hd = raw(base, "GET", "/sitemap.xml")
         ok(st == 200 and "xml" in hd.get("Content-Type", "") and all(f"<loc>https://e2e.test/docs/{p['slug']}</loc>" in b for p in man["pages"] if p["slug"] != "start"),
            "sitemap.xml lists every docs page")
-        ok("<loc>https://e2e.test/3d-immersive</loc>" in b, "sitemap.xml lists the 3D schema world")
+        ok("<loc>https://e2e.test/3d-immersive</loc>" in b and "<loc>https://e2e.test/design-system</loc>" in b, "sitemap.xml lists the 3D schema world and the design system")
         st, b, _ = raw(base, "GET", "/robots.txt")
         ok(st == 200 and "Sitemap: https://e2e.test/sitemap.xml" in b and "Disallow: /app/" in b, "robots.txt points to the sitemap and keeps the app out")
         st, b, _ = raw(base, "GET", "/llms.txt")

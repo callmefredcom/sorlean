@@ -128,7 +128,7 @@ The gateway logs in as `erp_gateway`, a role with no privileges of its own. List
 
 `tools/gen_openapi.py` reads the live catalog and writes `openapi/sorlean.yaml` (every domain), `openapi/domains/<domain>.yaml` (one self-contained spec per domain) and `openapi/ACTIONS.md` (a one-line index of the actions). Tables become resources, views become read-only resources, `CHECK` lists become enums, comments become descriptions, foreign keys become `x-references`, action-only columns are marked `x-changed-by: action`, and each `@action` becomes `POST /{domain}/actions/{name}` with `x-sql-function`.
 
-The browser client fetches `/openapi.json` once and builds its whole model from it: resources, labels, field kinds, references to expand, which columns are locked, which actions exist. It is vanilla JavaScript modules with no build step, styled with Tailwind compiled by a pinned standalone binary (`client/build.sh`).
+The browser client fetches `/openapi.json` once and builds its whole model from it: resources, labels, field kinds, references to expand, which columns are locked, which actions exist. It is vanilla JavaScript modules with no build step, styled with Tailwind compiled by a pinned standalone binary (`client/build.sh`). Its colour tokens, type scale and components are shown live, with their code, on the [design system](/design-system) page.
 
 ## PDF documents
 
