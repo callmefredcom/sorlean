@@ -14,7 +14,7 @@ Des réponses claires aux questions que se posent les dirigeants avant de change
 
 ## Comparer
 
-SORlean face aux produits et aux approches qu'une entreprise de cette taille envisage, sur des faits documentés et sourcés, en disant clairement quand l'autre choix est le meilleur. [Toutes les comparaisons](/compare) (en anglais).
+SORlean face aux produits et aux approches qu'une entreprise de cette taille envisage, sur des faits documentés et sourcés, en disant clairement quand l'autre choix est le meilleur. Deux existent en français : [Teamleader Focus](/fr/compare/teamleader) et [Exact Online](/fr/compare/exact-online). [Toutes les comparaisons](/compare) (en anglais).
 
 ## Pour votre métier
 

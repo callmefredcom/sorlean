@@ -14,7 +14,7 @@ Gewone antwoorden op de vragen die zaakvoerders stellen voor ze veranderen hoe h
 
 ## Vergelijk
 
-SORlean naast de producten en aanpakken die een bedrijf van deze grootte overweegt, op gedocumenteerde feiten met hun bronnen, en met een duidelijke uitspraak over wanneer de andere keuze de betere is. [Alle vergelijkingen](/compare) (in het Engels).
+SORlean naast de producten en aanpakken die een bedrijf van deze grootte overweegt, op gedocumenteerde feiten met hun bronnen, en met een duidelijke uitspraak over wanneer de andere keuze de betere is. Twee bestaan in het Nederlands: [Teamleader Focus](/nl/compare/teamleader) en [Exact Online](/nl/compare/exact-online). [Alle vergelijkingen](/compare) (in het Engels).
 
 ## Voor uw zaak
 

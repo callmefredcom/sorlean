@@ -1,0 +1,88 @@
+# SORlean et Teamleader Focus
+
+Cette page s'adresse au dirigeant d'une entreprise de 20 à 50 personnes, souvent une société de services ou une agence, qui gère ses devis, ses projets et ses factures dans Teamleader Focus ou s'apprête à le faire, et qui se demande ce qui se passe quand le stock, les achats, plusieurs sociétés ou une vraie comptabilité entrent en jeu. À la fin, vous saurez ce qu'est Teamleader Focus et ce qu'il coûte, où il s'arrête, où vivent ses règles, et ce que demande sur SORlean chaque chose qu'il fait. Chaque fait sur Teamleader vient des pages de prix, des pages développeurs et des pages d'entreprise de Teamleader lui-même, avec le mois où nous l'avons vérifié.
+
+## En bref
+
+Teamleader Focus est un produit cloud belge de CRM, de devis, de suivi du temps, de projets et de facturation, vendu par utilisateur et par mois en trois formules avec des modules payants appelés Boosters, et qui confie la comptabilité à un outil comptable séparé par un connecteur. SORlean est un système de référence gratuit dont les règles vivent dans une base de données PostgreSQL qui vous appartient ; il couvre le même front-office plus les achats, le stock, la production, le personnel, la caisse et la comptabilité en partie double, et ce que vous payez, c'est du travail de mise en place, pas des licences par utilisateur. Teamleader est un outil de front-office acheté tel quel ; SORlean est tout le back-office, façonné pour l'entreprise. Pour une entreprise de 20 à 50 personnes, nous pensons que SORlean est le meilleur choix, et cette page dit pourquoi : tout ce que Teamleader livre et que SORlean ne livre pas est du travail sur le même schéma, inscrit dans le périmètre du forfait, alors que ce que SORlean vous donne, des règles que la base de données impose à tous les programmes, aucune licence par utilisateur et un système qui vous appartient, ne s'ajoute à Teamleader à aucun prix.
+
+## Quand Teamleader Focus reste le choix raisonnable
+
+- Vous êtes indépendant, ou une équipe de trois ou quatre personnes, qui a besoin de devis, de temps et de factures et de rien d'autre, et cela pour des années ; à cette taille, un abonnement par utilisateur est plus simple que n'importe quel système de référence.
+- Vous êtes déjà sur Teamleader, avec le connecteur comptable et quelques applications de la marketplace qui fonctionnent, et l'entreprise n'a pas changé de forme ; dans ce cas la question est quand, pas si, et la première question de la FAQ ci-dessous traite du passage.
+
+La liste s'arrête là. Les autres raisons habituellement avancées pour Teamleader, rien à mettre en place, Peppol depuis le produit, une marketplace d'intégrations, l'hébergement par l'éditeur, un support local, sont reprises plus bas avec ce que chacune demande sur SORlean, parce qu'aucune n'est une raison de louer les règles de votre entreprise.
+
+## Choisissez SORlean si
+
+- Le front-office plus un outil comptable ne vous suffit plus, et vous voulez les commandes, le stock, les achats, les projets, le personnel et la comptabilité au même endroit.
+- Vous voulez que les règles de l'entreprise soient imposées dans une seule base de données, pour chaque application et chaque agent IA.
+- Vous ne voulez pas que la facture logicielle grandisse avec chaque nouveau collègue.
+- Vous avez, ou vous aurez, des sociétés dans plus d'un de ces pays : la Belgique, la France, le Royaume-Uni, le Luxembourg et les Pays-Bas.
+- Vous voulez des écrans façonnés pour vos collaborateurs et un intégrateur dont le coût annuel est plafonné.
+- Vous acceptez de faire tourner une base de données PostgreSQL, ou de la confier à votre intégrateur, et de transmettre vous-même les fichiers légaux.
+
+## Les faits côte à côte
+
+:::matrix Teamleader Focus et SORlean sur les neuf questions qu'un acheteur devrait poser, vérifié en décembre 2026
+Critère | Teamleader Focus | SORlean
+Licence | Propriétaire ; abonnement | MIT, pour tout le produit
+Modèle de prix | Par utilisateur et par mois en trois formules (Smart, Grow, Flow), la page de prix annonce un prix à partir de 37,5 € ; 17 % de réduction en facturation annuelle, 50 % à partir du sixième utilisateur ; Boosters facturés par compte, de 5 € à 50 € par mois chacun | Logiciel gratuit ; vous payez la mise en place, les itérations et la maintenance, selon un périmètre propre à l'entreprise
+Où il tourne | Hébergé par l'éditeur (cloud uniquement) | Hébergé par vous ou par votre intégrateur ; ce n'est pas un service hébergé
+Où vivent les règles | Dans l'application de l'éditeur | Dans la base de données PostgreSQL : contraintes, déclencheurs, politiques par ligne, actions
+Accès aux données et export | API REST avec OAuth et webhooks ; une catégorie d'export dans la marketplace | Accès direct à PostgreSQL ; un pg_dump, c'est toute l'entreprise ; API REST générée depuis le schéma
+Personnalisation | Modèles, Boosters et applications de la marketplace ; intégrations construites sur l'API publique | En SQL : une table, une contrainte, une action, avec une migration et des tests ; champs personnalisés sans changer le schéma
+Qui met en place | Inscription en libre-service ; accompagnement en ligne ou partenaire de services qui configure le compte | Votre intégrateur (ADSYME ou un autre) ou votre propre technicien
+API et agents IA | API REST publique avec portail développeurs, webhooks et marketplace ; assistant Focus AI avec des crédits gratuits par formule et un niveau Pro payant | REST avec un contrat OpenAPI ; les agents sont des utilisateurs avec une clé limitée et une personne responsable nommée ; serveur MCP
+Pays et facturation électronique | Société belge avec des sites en néerlandais, français, allemand, italien et espagnol ; envoi Peppol dans chaque formule, réception à partir de Grow ; plusieurs entités dans Flow ; comptabilité par un connecteur vers un outil séparé | Packs de localisation pour BE, FR, GB, LU, NL ; comptabilité en partie double avec les états légaux ; Peppol BIS 3 et Factur-X exportés, transmission par votre point d'accès
+:::
+
+Précisions sur les cases. La page de prix présente Smart (CRM, suivi du temps, documents, facturation électronique, envoi Peppol, rapports), Grow (qui ajoute la réception Peppol, les rappels de paiement automatiques, les abonnements, le calcul de marge) et Flow (qui ajoute la gestion des congés, plusieurs pipelines, les prévisions, plusieurs entités, le support par chat). Son calculateur affichait 24,75 € par utilisateur et par mois pour Grow avec deux utilisateurs en paiement annuel, réductions comprises, et tous les prix s'entendent hors TVA. Les Boosters sont Gestion de projets (35 € par mois), Planning (35 €), Capture de leads (20 €), Bons de travail (20 €), Boîte de réception partagée (50 €), Analyses avancées (25 €) et un Connecteur comptable (5 €), chacun par compte. La liste des fonctionnalités comprend la gestion du stock au moment de facturer et la gestion des produits avec prix de vente et prix d'achat. La page d'entreprise indique que Teamleader a été fondé à Gand en 2012 et compte plus de 34 000 clients.
+
+## Ce que Teamleader Focus livre et que SORlean ne livre pas, et ce qu'il faut pour l'ajouter
+
+Chaque formule et chaque Booster de Teamleader est un ensemble de tables, de règles et d'écrans. Le schéma de SORlean est construit pour qu'un intégrateur, ou un agent de programmation qui travaille depuis un prompt soigneusement rédigé, ajoute exactement cela : des tables qui suivent les conventions, des règles que la base de données impose, des écrans générés depuis le contrat, avec une migration et des tests. La [bibliothèque de prompts](/prompts) (en anglais) en contient de tout prêts, et [Extending SORlean](/docs/extending) (en anglais) donne les règles. Rien n'empêche un intégrateur de façonner SORlean aux exigences exactes d'une entreprise ; la liste ci-dessous est le périmètre de ce travail, pas une liste de raisons de choisir Teamleader.
+
+- **Rien à mettre en place.** Sur SORlean, le démarrage coûte 5 000 £ avec une première version en deux semaines, selon un périmètre fixé avant le prix, et le [préréglage agence](/app/setup?preset=agency) montre à quoi ressemble le point de départ avant que quiconque soit payé. Au bout des deux semaines, les devis, les projets et les factures sont façonnés à la manière dont votre entreprise les fait, pas à une formule.
+- **Les Boosters : planning, boîte de réception partagée, capture de leads, bons de travail, abonnements.** Chacun est un prompt d'extension sur le schéma que vous avez déjà, écrit et testé par l'intégrateur dans le forfait mensuel. Les projets, les tâches, les feuilles de temps, les prospects et un formulaire de contact public qui arrive dans le CRM existent déjà ; un tableau de planning et la facturation d'abonnements sont en général les deux premiers ajouts, et une fois construits ils obéissent aux mêmes règles que tout le reste. La paie est la seule chose que SORlean laisse volontairement au secrétariat social ou au prestataire de paie, comme le font la plupart des entreprises de cette taille.
+- **Peppol depuis le produit.** L'[extension Peppol](/docs/ext-peppol) (en anglais) ajoute un point d'accès certifié pour l'envoi et la réception ; si vous facturez sur Peppol dès le premier jour, elle entre dans le périmètre du démarrage. D'ici là, SORlean exporte le fichier BIS 3 et le point d'accès de votre comptable l'envoie. Le [guide Peppol](/fr/guides/peppol-e-invoicing-belgium) explique ce que l'obligation belge demande à une PME.
+- **Une marketplace d'intégrations prêtes à l'emploi.** L'API REST générée expose chaque table et chaque action sous les mêmes permissions, avec des webhooks pour ce qui change, et le serveur MCP permet à un agent IA de les découvrir et de les utiliser. Une intégration est un prompt contre ce contrat, pas un produit que l'on choisit dans une boutique, et elle ne peut contourner aucune règle.
+- **Un connecteur comptable.** SORlean n'en a pas besoin : la facture, l'écriture comptable, le paiement et la déclaration de TVA sont un seul domaine de la même base de données. Ce qu'un connecteur pousse vers un outil séparé, SORlean le détient déjà, et votre comptable reçoit un accès en lecture seule à la comptabilité en direct.
+- **Un service hébergé par l'éditeur.** Votre intégrateur fait tourner SORlean sur un compte qui vous appartient, pour environ 20 £ d'hébergement par mois, sauvegardes et mises à jour comprises dans le forfait. Vous avez le même service sans l'éditeur entre vous et vos données.
+- **Un support local dans votre langue.** Le support de SORlean vient de l'intégrateur qui a construit votre système et qui le connaît, dans le forfait mensuel, plutôt que de l'équipe de support d'un éditeur qui connaît le produit. Le coût annuel de l'intégrateur est plafonné au coût chargé d'un employé junior, comme l'explique la [page des coûts](/fr/cost).
+- **Un autre pays.** Un [pack de localisation](/docs/localisation) (en anglais) est un plan comptable, des régimes de taxe et des grilles de déclaration de TVA construits depuis les sources officielles, relus par un comptable du pays. Cinq sont livrés aujourd'hui ; Teamleader confie la comptabilité à un autre outil dans tous les pays, SORlean la garde, et le pays suivant est un travail borné, inscrit dans le périmètre.
+
+## Là où SORlean est le meilleur choix
+
+- **La comptabilité est dans le même système que les commandes.** Teamleader pousse les factures et les dépenses vers un outil comptable séparé, par un connecteur à 5 € par mois. Dans SORlean, la facture, l'écriture comptable, le paiement et la déclaration de TVA sont un seul domaine de la même base de données, si bien qu'il n'y a rien à rapprocher entre deux outils.
+- **Le stock, les achats et la production sont des domaines à part entière.** Teamleader présente la gestion du stock comme une fonctionnalité de la facturation. SORlean a des entrepôts, des transferts, des lots, des règles de réapprovisionnement, des commandes fournisseurs, des factures fournisseurs, des nomenclatures et des ordres de fabrication, chacun mouvementant la comptabilité dans la même transaction.
+- **Aucun coût par collègue.** Teamleader se paie par utilisateur et par mois, avec 50 % de réduction à partir du sixième utilisateur. SORlean n'a pas de licence par utilisateur : la vingtième et la cinquantième personne ne coûtent rien en logiciel. La [page des coûts](/fr/cost) fait le calcul.
+- **Des règles imposées à tout appelant.** Dans SORlean, un commercial ne voit que ses lignes, un client ne voit jamais un prix de revient et une commande confirmée est verrouillée, parce que la base de données refuse, quel que soit l'écran, l'intégration ou l'agent qui demande. Les droits d'accès de Teamleader vivent dans son application, et rien de ce que vous ajoutez depuis la marketplace ne change l'endroit où ils vivent.
+- **Plusieurs pays, chacun avec sa comptabilité.** La formule Flow de Teamleader gère plusieurs entités ; SORlean fait tourner côte à côte des sociétés de cinq pays, chacune avec son plan comptable, ses taux de TVA et ses états légaux, comme le montre la démo avec des sociétés belge, française et britannique.
+
+## Les limites de SORlean à connaître
+
+SORlean n'est pas un service hébergé, ne fait pas la paie et n'a pas de marketplace d'intégrations. Les déclarations de TVA, les fichiers SEPA et les factures électroniques sont exportés, pas transmis. La localisation couvre la Belgique, la France, le Royaume-Uni, le Luxembourg et les Pays-Bas, et un comptable doit relire le pack avant d'y tenir une comptabilité légale. La boutique en ligne est livrée avec un parcours de paiement de test plutôt qu'avec un prestataire de paiement, il n'y a ni signature électronique, ni helpdesk, ni facturation d'abonnements, et les traductions sont enregistrées mais ne s'affichent pas dans les listes. Les projets ont des jalons, des tâches, des dépendances et des feuilles de temps, mais pas de tableau de planification des ressources. La liste complète est sur la [page des limites](/docs/limitations) (en anglais).
+
+:::faq
+### Nous sommes une agence de 25 personnes sur Teamleader. Pourquoi changer ?
+Parce qu'à 25 personnes vous payez chaque mois des licences, des Boosters et un outil comptable séparé, et que les règles de votre entreprise vivent dans l'application d'un éditeur que vous ne pouvez pas modifier. Le passage est un projet au périmètre défini : vos clients, vos devis, vos projets et vos feuilles de temps sont repris par l'API ou par un export, la comptabilité démarre dans SORlean au bilan d'ouverture que donne votre comptable, et les règles sur lesquelles vous comptiez dans Teamleader sont réécrites en SQL, ce qui est aussi le moment de décider lesquelles vous voulez encore. Le [préréglage agence](/app/setup?preset=agency) montre le résultat avant que vous vous engagiez à quoi que ce soit.
+
+### SORlean fait-il les devis, le suivi du temps et les projets comme Teamleader ?
+Oui : devis et commandes, projets avec jalons, tâches et feuilles de temps, et facturation depuis le temps ou depuis les commandes. Il ne livre pas le tableau de planning, la boîte de réception partagée ni la signature électronique de Teamleader ; chacun est un prompt d'extension sur le même schéma, inscrit dans le périmètre du forfait et façonné à la manière dont votre entreprise travaille. Ce qu'il ajoute d'emblée, c'est tout ce qui vient après : le stock, les achats, le personnel et la comptabilité en partie double dans la même base de données.
+
+### Teamleader est bon marché pour une petite équipe. Et SORlean ?
+Pour une équipe de trois, non : un abonnement par utilisateur aux prix de Teamleader coûte moins cher que n'importe quelle mise en place. Pour une entreprise de 20 à 50 personnes, oui. Dans l'exemple chiffré de la [page des coûts](/fr/cost), 25 personnes sur deux ans coûtent 86 000 £ sur une voie à licence par utilisateur avec la mise en place d'un intégrateur, et 51 480 £ sur SORlean aux conditions standard d'ADSYME : un démarrage à 5 000 £ avec une première version en deux semaines, 2 000 £ par mois pendant 24 mois à partir du deuxième mois, puis, à partir de la troisième année et sans engagement, 1 000 £ par mois en option, avec environ 20 £ d'hébergement par mois, et une année la plus chère inférieure au coût chargé d'un employé junior. Mettez vos propres chiffres dans le comparateur, avec les Boosters et l'outil comptable dans la colonne de l'abonnement.
+
+### Peut-on garder Teamleader pour la vente et mettre SORlean derrière ?
+Techniquement oui : les deux ont une API, et SORlean peut recevoir les affaires gagnées par son API REST et ses webhooks. Nous le déconseillons : vous auriez deux systèmes de référence pour les clients et les devis, ce qui est précisément le coût de rapprochement contre lequel cette comparaison plaide, et les règles de Teamleader resteraient hors de votre base de données. Déplacez aussi le front-office ; c'est la partie que SORlean couvre déjà.
+:::
+
+## Sources
+
+- Teamleader, « Choose the package that suits you | Flexible & clear », https://www.teamleader.eu/pricing, vérifié en décembre 2026
+- Teamleader, « Our story », https://www.teamleader.eu/about/our-story, vérifié en décembre 2026
+- Teamleader, « Home | Teamleader Developers », https://developer.focus.teamleader.eu/, vérifié en décembre 2026
+- SORlean, [Known limitations](/docs/limitations) et [Is SORlean the right foundation?](/docs/choosing) (en anglais), chiffres mesurés sur [Pourquoi posséder votre système de référence](/fr/why)
+
+Vous avez repéré une erreur ? Dites-le-nous sur la [page de contact](/fr/contact) : nous corrigerons et mettrons la date à jour.

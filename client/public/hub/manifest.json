@@ -44,8 +44,8 @@
         "nl": "Vergelijken"
       },
       "intros": {
-        "fr": "SORlean face aux produits et aux approches qu'une entreprise de 20 à 50 personnes envisage, sur des faits documentés : licence, modèle de prix, hébergement, accès aux données, personnalisation, qui implémente. Chaque page dit quand l'autre choix est le meilleur. Pages en anglais.",
-        "nl": "SORlean naast de producten en aanpakken die een bedrijf van 20 tot 50 mensen overweegt, op gedocumenteerde feiten: licentie, prijsmodel, hosting, toegang tot gegevens, maatwerk, wie implementeert. Elke pagina zegt wanneer de andere keuze de betere is. Pagina's in het Engels."
+        "fr": "SORlean face aux produits et aux approches qu'une entreprise de 20 à 50 personnes envisage, sur des faits documentés : licence, modèle de prix, hébergement, accès aux données, personnalisation, qui implémente. Chaque page dit quand l'autre choix est le meilleur. Les autres comparaisons sont en anglais.",
+        "nl": "SORlean naast de producten en aanpakken die een bedrijf van 20 tot 50 mensen overweegt, op gedocumenteerde feiten: licentie, prijsmodel, hosting, toegang tot gegevens, maatwerk, wie implementeert. Elke pagina zegt wanneer de andere keuze de betere is. De andere vergelijkingen zijn in het Engels."
       }
     },
     {
@@ -1426,6 +1426,94 @@
       "updated": "2026-12-23",
       "cta": {
         "preset": "full"
+      }
+    },
+    {
+      "slug": "teamleader",
+      "path": "fr/compare/teamleader.md",
+      "section": "compare",
+      "lang": "fr",
+      "translation_of": "teamleader",
+      "title": "SORlean et Teamleader Focus",
+      "summary": "Les formules, les Boosters et le connecteur comptable de Teamleader Focus face au back-office de SORlean, comptabilité, stock et projets dans une seule base.",
+      "keywords": [
+        "alternative à Teamleader",
+        "prix Teamleader Focus",
+        "Teamleader ou SORlean",
+        "Teamleader marketplace",
+        "Boosters Teamleader",
+        "CRM devis facturation dans un seul système",
+        "logiciel pour agence"
+      ],
+      "updated": "2026-12-29",
+      "cta": {
+        "preset": "agency"
+      }
+    },
+    {
+      "slug": "teamleader",
+      "path": "nl/compare/teamleader.md",
+      "section": "compare",
+      "lang": "nl",
+      "translation_of": "teamleader",
+      "title": "SORlean en Teamleader Focus",
+      "summary": "De pakketten, Boosters en boekhoudkoppeling van Teamleader Focus naast de backoffice van SORlean, met boeken, voorraad en projecten in één databank.",
+      "keywords": [
+        "teamleader alternatief",
+        "teamleader prijzen",
+        "teamleader focus prijs",
+        "teamleader marketplace",
+        "teamleader boosters",
+        "teamleader boekhoudkoppeling",
+        "crm offertes facturatie in één systeem",
+        "software voor bureaus"
+      ],
+      "updated": "2026-12-29",
+      "cta": {
+        "preset": "agency"
+      }
+    },
+    {
+      "slug": "exact-online",
+      "path": "fr/compare/exact-online.md",
+      "section": "compare",
+      "lang": "fr",
+      "translation_of": "exact-online",
+      "title": "SORlean et Exact Online",
+      "summary": "Les paliers comptabilité et commerce d'Exact Online en Belgique, avec leurs limites d'utilisateurs et de volumes, face au système de référence de SORlean.",
+      "keywords": [
+        "alternative à Exact Online",
+        "prix Exact Online",
+        "Exact Online Belgique",
+        "Exact Online comptabilité",
+        "Exact Online ou SORlean",
+        "comptabilité et stock dans un seul système"
+      ],
+      "updated": "2026-12-29",
+      "cta": {
+        "preset": "wholesaler"
+      }
+    },
+    {
+      "slug": "exact-online",
+      "path": "nl/compare/exact-online.md",
+      "section": "compare",
+      "lang": "nl",
+      "translation_of": "exact-online",
+      "title": "SORlean en Exact Online",
+      "summary": "De niveaus Boekhouden en Handel van Exact Online in België, met hun grenzen op gebruikers en volumes, naast het ene bedrijfssysteem van SORlean.",
+      "keywords": [
+        "exact online alternatief",
+        "exact online prijzen",
+        "exact online handel",
+        "exact online boekhouden",
+        "exact online kosten per gebruiker",
+        "exact online boekhouder",
+        "boekhouding en voorraad in één systeem"
+      ],
+      "updated": "2026-12-29",
+      "cta": {
+        "preset": "wholesaler"
       }
     }
   ]
