@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 30 December 2026 — the deploy steps, followed from an empty folder
+
+- **Every command is named.** The prompt on [Deploy with your agent](/deploy) and the steps of [Deploy on Railway](/docs/deploy) include `npm install --no-save railway` (the package `.railway/railway.ts` imports) and `railway domain -s sorlean`, and the browser route asks for your go-ahead before the template deploys. Followed from an empty folder against a new Railway project, the steps end with the company created and its administrator signed in.
+- **Docker Compose.** `compose.yaml` names the database its PostgreSQL service creates (`POSTGRES_DB`).
+
 ## 28 December 2026 — the design system, on one page
 
 - **The web client's design system.** [sorlean.com/design-system](/design-system) shows every colour token in light and dark mode, the Inter type scale, corners, shadows and motion, the components (buttons, fields with inline errors, badges, cards, tabs, tables, stepper, empty states, toasts, modals) and the icon set, each with a copy button. The colours are read from the shipped stylesheet and each snippet from the preview beside it, so the page follows the client. **Copy for agents**, top right, puts the whole system on the clipboard as one Markdown document (rules, tokens with their light and dark values, the measured type scale, every component's code, the icon names) to paste into a coding agent. It also says what the client is made of: HTML, compiled Tailwind CSS and vanilla JavaScript, with no React, no framework and no bundler ([How it is built](/docs/architecture#the-generated-contract-and-the-generic-client)).

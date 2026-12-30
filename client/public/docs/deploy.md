@@ -31,10 +31,10 @@ Railway's managed Postgres and Redis come with their own volumes and backups. Th
 
 1. **Install the Railway CLI and sign in.** `npm i -g @railway/cli`, then `railway login`.
 2. **Point the file at your copy of the code.** Fork the repository, then change `github("callmefredcom/sorlean", ...)` in `.railway/railway.ts` to your fork. Set `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY` (BE, FR, GB, LU or NL) in the same file. They are only read on the first start.
-3. **Create the project.** From the repository root, run `railway init --name sorlean`.
+3. **Create the project.** From the repository root, run `npm install --no-save railway` (the package the file imports; it stays out of git), then `railway init --name sorlean`.
 4. **Check the plan.** `railway config plan` lists the three services and the variables it will create. Nothing changes yet.
 5. **Apply.** `railway config apply --yes` creates Postgres, Redis and the service, then deploys it. The first start takes a minute or two while the schema loads. The health check at `/health` waits for it.
-6. **Give it an address.** In the dashboard, open the `sorlean` service, then **Settings → Networking → Generate Domain**, or add your own domain.
+6. **Give it an address.** `railway domain -s sorlean`, or in the dashboard open the `sorlean` service, then **Settings → Networking → Generate Domain**, or add your own domain.
 7. **Sign in.** Copy `SORLEAN_ADMIN_KEY` from the service's **Variables** tab. Open `https://<your-domain>/app/` and paste it. You are the administrator of your company. Next steps are in [Get started](/docs/start).
 
 > [!NOTE]

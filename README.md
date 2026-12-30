@@ -162,9 +162,11 @@ To manage the same setup as code instead, `.railway/railway.ts` declares the who
 with the gateway password, the session secret and the first administrator's key generated for you.
 
 ```bash
+npm install --no-save railway  # the package .railway/railway.ts imports; it stays out of git
 railway init --name sorlean
 railway config plan            # review: three services, their variables
 railway config apply --yes     # create and deploy
+railway domain -s sorlean      # give the service a public address
 ```
 
 On its first start, `server/bootstrap.py` does the setup:
