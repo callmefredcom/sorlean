@@ -8,6 +8,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **A secured extension is a domain.** Its tables are resources (`/workshop/jobs` with filters, create, change, trash and restore) and its actions are actions. A deployment generates its own contract at start, so `/openapi.json`, the web client's list and record screens and the [MCP tools](/docs/mcp) cover it; the contract in the repository stays SORlean's.
 - **Who may use it, on the Custom screen.** Administrators give each role no access, read, or read and write per extension; each table opens as a list to create and change rows.
 - A table without a company and without a parent row is refused until it is flagged `shared`, and a schema named like one of the gateway's paths is refused: the call says how to fix either.
+- The API contract moves to 0.7.0 with release 0.7.0; nothing breaks for a client written against 0.6.0 (`tools/contract_check.py --base v0.6.0`).
 
 ## 31 December 2026 — a repository of your own, from the first deployment
 
