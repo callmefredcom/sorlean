@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SORlean: deploy an ERP with one prompt, then change it by talking</title>
+<meta name="description" content="Hand one prompt to your own AI agent and get a running SORlean with a private repository. Every later request becomes a tested, secured change. Tested end to end on 31 December 2026.">
+<meta property="og:title" content="Deploy an ERP with one prompt. Then change it by talking.">
+<meta property="og:description" content="SORlean is an open-source system of record whose rules live in PostgreSQL. Your own agent deploys it and keeps adapting it, one tested change at a time.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sorlean.com/app/agentic-flow.html">
+<meta property="og:image" content="https://sorlean.com/app/assets/og.png">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/app/assets/favicon.svg">
+<style>
+@font-face{font-family:"InterVariable";font-style:normal;font-display:swap;font-weight:100 900;src:url("/app/assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--bg:250 250 251;--surface:255 255 255;--subtle:244 244 246;--muted:236 236 240;--line:229 229 234;--line-strong:210 210 218;--ink:24 24 32;--ink-2:82 82 96;--ink-3:128 128 142;--accent:79 70 229;--accent-ink:255 255 255;--accent-soft:238 240 255;--ok:5 150 105;--warn:217 119 6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:14 14 18;--surface:22 22 28;--subtle:28 28 35;--muted:38 38 47;--line:42 42 52;--line-strong:60 60 74;--ink:236 236 242;--ink-2:172 172 186;--ink-3:120 120 136;--accent:129 140 248;--accent-ink:14 14 24;--accent-soft:34 36 68;--ok:52 211 153;--warn:251 191 36;color-scheme:dark}}
+*{box-sizing:border-box}
+html{font-feature-settings:"cv11","ss01","ss03";-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+body{margin:0;background:rgb(var(--bg));color:rgb(var(--ink));font:16px/1.6 InterVariable,Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:rgb(var(--accent));text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid rgb(var(--accent)/.7);outline-offset:2px;border-radius:6px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:5;background:rgb(var(--bg)/.85);backdrop-filter:blur(10px);border-bottom:1px solid rgb(var(--line))}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
+nav .links{display:flex;gap:20px;font-size:14px}
+nav .links a{color:rgb(var(--ink-2))}
+.btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid rgb(var(--line-strong));color:rgb(var(--ink));background:rgb(var(--surface))}
+.btn:hover{text-decoration:none;border-color:rgb(var(--ink-3))}
+.btn.primary{background:rgb(var(--accent));border-color:rgb(var(--accent));color:rgb(var(--accent-ink))}
+.btn.primary:hover{filter:brightness(1.08)}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:rgb(var(--ink-2));background:rgb(var(--surface));border:1px solid rgb(var(--line));border-radius:999px;padding:5px 12px}
+.dot{width:7px;height:7px;border-radius:50%;background:rgb(var(--ok))}
+header.hero{padding:72px 0 56px;position:relative;overflow:hidden}
+header.hero::before{content:"";position:absolute;inset:-40% 30% auto -10%;height:520px;background:radial-gradient(closest-side,rgb(var(--accent)/.13),transparent);pointer-events:none}
+h1{font-size:clamp(2.2rem,5.6vw,3.75rem);line-height:1.05;letter-spacing:-.03em;font-weight:600;margin:22px 0 0;max-width:15ch}
+h1 em{font-style:normal;color:rgb(var(--accent))}
+.lead{font-size:clamp(1.05rem,1.6vw,1.25rem);color:rgb(var(--ink-2));max-width:60ch;margin:22px 0 30px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+section{padding:56px 0;border-top:1px solid rgb(var(--line))}
+h2{font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+.sub{color:rgb(var(--ink-2));max-width:64ch;margin:0 0 32px}
+.kicker{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgb(var(--accent));margin-bottom:10px}
+
+/* the conversation */
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.steps button{font:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid rgb(var(--line));background:rgb(var(--surface));color:rgb(var(--ink-2));cursor:pointer}
+.steps button b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgb(var(--muted));font-size:11px;font-weight:600;color:rgb(var(--ink-2))}
+.steps button[aria-selected=true]{background:rgb(var(--accent));border-color:rgb(var(--accent));color:rgb(var(--accent-ink))}
+.steps button[aria-selected=true] b{background:rgb(255 255 255/.22);color:inherit}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid rgb(var(--line));border-radius:16px;background:rgb(var(--surface));overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.06),0 8px 24px -4px rgb(0 0 0/.12)}
+.pane{padding:22px;min-height:380px}
+.pane + .pane{border-left:1px solid rgb(var(--line));background:rgb(var(--subtle)/.6)}
+.pane h3{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:rgb(var(--ink-3));margin:0 0 16px}
+.msg{max-width:92%;padding:12px 14px;border-radius:14px;font-size:14.5px;line-height:1.5;margin-bottom:12px;animation:rise .28s ease-out both}
+.msg small{display:block;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px;opacity:.75}
+.you{margin-left:auto;background:rgb(var(--accent));color:rgb(var(--accent-ink));border-bottom-right-radius:4px}
+.agent{background:rgb(var(--subtle));border:1px solid rgb(var(--line));border-bottom-left-radius:4px;animation-delay:.12s}
+.agent ul{margin:6px 0 0;padding-left:18px}
+.agent li{margin:2px 0}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.msg{animation:none}}
+.card{background:rgb(var(--surface));border:1px solid rgb(var(--line));border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.card .t{font-weight:600;font-size:14.5px}
+.card .d{font-size:13px;color:rgb(var(--ink-2))}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tick{color:rgb(var(--ok));font-weight:700;margin-right:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font-size:12px;font-weight:500;padding:4px 10px;border-radius:999px;background:rgb(var(--accent-soft));color:rgb(var(--accent))}
+.mini{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.mini th{text-align:left;font-weight:500;color:rgb(var(--ink-3));font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid rgb(var(--line))}
+.mini td{padding:8px;border-bottom:1px solid rgb(var(--line))}
+.mini tr:last-child td{border-bottom:0}
+.tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgb(var(--muted));color:rgb(var(--ink-2))}
+.tag.ok{background:rgb(var(--ok)/.14);color:rgb(var(--ok))}
+.tag.no{background:rgb(var(--muted));color:rgb(var(--ink-3))}
+.tag.acc{background:rgb(var(--accent-soft));color:rgb(var(--accent))}
+.ghost{font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid rgb(var(--line-strong));color:rgb(var(--ink))}
+.diff{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;border-radius:10px;overflow:hidden;border:1px solid rgb(var(--line));margin-top:8px}
+.diff div{padding:6px 12px}
+.diff .h{background:rgb(var(--muted));color:rgb(var(--ink-2))}
+.diff .m{background:rgb(225 29 72/.1);color:rgb(225 29 72)}
+.diff .p{background:rgb(var(--ok)/.12);color:rgb(var(--ok))}
+.refusal{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:rgb(var(--warn)/.1);border:1px solid rgb(var(--warn)/.35);border-radius:10px;padding:10px 12px;margin-top:10px;color:rgb(var(--ink))}
+.note{font-size:12.5px;color:rgb(var(--ink-3));margin-top:14px}
+[hidden]{display:none!important}
+
+/* one sentence becomes */
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:p}
+.pipe .box{position:relative;background:rgb(var(--surface));border:1px solid rgb(var(--line));border-radius:14px;padding:18px}
+.pipe .box::before{counter-increment:p;content:counter(p);display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgb(var(--accent-soft));color:rgb(var(--accent));font-weight:600;font-size:13px;margin-bottom:12px}
+.pipe .box:not(:last-child)::after{content:"";position:absolute;right:-11px;top:50%;width:8px;height:8px;border-top:2px solid rgb(var(--line-strong));border-right:2px solid rgb(var(--line-strong));transform:translateY(-50%) rotate(45deg)}
+.pipe h4{margin:0 0 6px;font-size:15.5px;font-weight:600}
+.pipe p{margin:0;font-size:14px;color:rgb(var(--ink-2))}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.feature{background:rgb(var(--surface));border:1px solid rgb(var(--line));border-radius:14px;padding:20px}
+.feature h4{margin:0 0 6px;font-size:15.5px;font-weight:600}
+.feature p{margin:0;font-size:14.5px;color:rgb(var(--ink-2))}
+.figs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fig{background:rgb(var(--surface));border:1px solid rgb(var(--line));border-radius:14px;padding:20px}
+.fig b{display:block;font-size:2.1rem;line-height:1;letter-spacing:-.03em;font-weight:600;font-variant-numeric:tabular-nums}
+.fig span{font-size:13.5px;color:rgb(var(--ink-2))}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.two ul{margin:8px 0 0;padding-left:18px;color:rgb(var(--ink-2));font-size:14.5px}
+.two li{margin:5px 0}
+.prompt{position:relative;background:rgb(14 14 18);color:rgb(236 236 242);border-radius:14px;padding:52px 22px 20px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;line-height:1.6;white-space:pre-wrap;margin-top:18px}
+.copy{position:absolute;top:12px;right:12px;font:600 12px InterVariable,Inter,sans-serif;color:rgb(236 236 242);background:rgb(255 255 255/.1);border:1px solid rgb(255 255 255/.18);border-radius:8px;padding:6px 12px;cursor:pointer}
+.copy:hover{background:rgb(255 255 255/.18)}
+.final{text-align:center;padding:72px 0}
+.final h2{max-width:28ch;margin:0 auto 14px}
+.final .cta{justify-content:center;margin-top:24px}
+footer{border-top:1px solid rgb(var(--line));padding:26px 0;font-size:13px;color:rgb(var(--ink-3))}
+footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:rgb(var(--ink));color:rgb(var(--bg));font-size:14px;font-weight:500;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;box-shadow:0 24px 64px -12px rgb(0 0 0/.35)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:820px){.stage{grid-template-columns:1fr}.pane + .pane{border-left:0;border-top:1px solid rgb(var(--line))}.pane{min-height:0}.pipe,.figs{grid-template-columns:1fr 1fr}.pipe .box::after{display:none}.grid3,.two{grid-template-columns:1fr}header.hero{padding:48px 0 40px}nav .links a.hide{display:none}}
+@media (max-width:460px){.pipe,.figs{grid-template-columns:1fr}.wrap{padding:0 16px}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a href="/" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="28" height="28"></a>
+  <div class="links"><a class="hide" href="#conversation">The conversation</a><a class="hide" href="#safe">Why it is safe</a><a href="/deploy">Get the prompt</a></div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="eyebrow"><span class="dot"></span>Tested end to end on 31 December 2026</span>
+  <h1>Deploy an ERP with one prompt. <em>Then change it by talking.</em></h1>
+  <p class="lead">SORlean is an open-source system of record whose every rule lives in PostgreSQL. Hand its deploy prompt to the AI agent you already use: you get a running installation and a private repository of your own. From then on, each thing you ask for becomes a tested, secured change to it.</p>
+  <div class="cta"><a class="btn primary" href="/deploy">Get the deploy prompt</a><a class="btn" href="https://github.com/callmefredcom/sorlean">View the source</a></div>
+</div></header>
+
+<section id="conversation"><div class="wrap">
+  <div class="kicker">The conversation</div>
+  <h2>Five requests, from nothing to an ERP shaped around you</h2>
+  <p class="sub">Step through what a person asks, what their agent does, and what exists afterwards.</p>
+
+  <div class="steps" role="tablist" aria-label="Steps of the conversation">
+    <button role="tab" aria-selected="true" data-step="0"><b>1</b>Deploy</button>
+    <button role="tab" aria-selected="false" data-step="1"><b>2</b>Add a table</button>
+    <button role="tab" aria-selected="false" data-step="2"><b>3</b>Decide who uses it</button>
+    <button role="tab" aria-selected="false" data-step="3"><b>4</b>Add an action</button>
+    <button role="tab" aria-selected="false" data-step="4"><b>5</b>Upgrade</button>
+  </div>
+
+  <div class="stage">
+    <div class="pane" aria-live="polite">
+      <h3>You and your agent</h3>
+
+      <div data-panel="0">
+        <div class="msg you"><small>You</small>Deploy SORlean for me on Railway and get me signed in as its administrator. My company is "Your Company Ltd" and its country is GB.</div>
+        <div class="msg agent"><small>Agent</small>Done. Here is what I set up:
+          <ul><li>a private GitHub repository of yours, made from the SORlean starter</li><li>a Railway project with PostgreSQL and SORlean</li><li>your first company, with its chart of accounts and taxes</li></ul>
+          You are signed in as administrator.</div>
+      </div>
+
+      <div data-panel="1" hidden>
+        <div class="msg you"><small>You</small>We inspect equipment at customer sites. I want to record each inspection: the customer, the equipment, the date, the inspector and the result.</div>
+        <div class="msg agent"><small>Agent</small>I added an Equipment inspection table as one migration, with tests for a user without permission and for another company. The tests passed and the pull request is ready for your approval.<br><br>Once merged: administrators can use it; every other role sees nothing until you grant it.</div>
+      </div>
+
+      <div data-panel="2" hidden>
+        <div class="msg you"><small>You</small>Who can see the inspections right now?</div>
+        <div class="msg agent"><small>Agent</small>Administrators only. I suggest read access for sales managers and write access on their own rows for inspectors. That is your decision: set it on the Custom screen, under "Who may use it".</div>
+      </div>
+
+      <div data-panel="3" hidden>
+        <div class="msg you"><small>You</small>Add a way to close an inspection. A closed one can no longer be edited.</div>
+        <div class="msg agent"><small>Agent</small>Added a "close" action. It checks the caller's permission on the row first, and refuses a second close with a code and a hint. It shows on each inspection under More actions, over the API, and to agents through MCP.</div>
+      </div>
+
+      <div data-panel="4" hidden>
+        <div class="msg you"><small>You</small>Upgrade my SORlean to the new release.</div>
+        <div class="msg agent"><small>Agent</small>I rehearsed it first: started the release you run with your add-ons, upgraded that copy, then ran every test. All passed. The change is one line. Take a backup, approve the merge, and the deployment applies it.</div>
+      </div>
+    </div>
+
+    <div class="pane">
+      <h3>What now exists</h3>
+
+      <div data-panel="0">
+        <div class="card"><div class="t"><span class="tick">✓</span>Your private repository</div><div class="d">Names the SORlean release you run and holds what you add to it. Nothing of yours is public.</div></div>
+        <div class="card"><div class="t"><span class="tick">✓</span>Your hosting project</div><div class="d">PostgreSQL, the API gateway and the web client, deployed on every approved merge.</div></div>
+        <div class="card"><div class="t"><span class="tick">✓</span>A complete ERP from minute one</div><div class="d">295 tables across 14 domains, 262 business actions, 1,152 row-level security policies.</div></div>
+      </div>
+
+      <div data-panel="1" hidden>
+        <div class="card">
+          <div class="row"><div><div class="t">Equipment inspection</div><div class="d">custom · your own table</div></div><span class="ghost">Open</span></div>
+          <table class="mini"><thead><tr><th>Customer</th><th>Equipment</th><th>Result</th></tr></thead>
+          <tbody><tr><td>Harbour Foods</td><td>Chiller C-2</td><td><span class="tag ok">Pass</span></td></tr><tr><td>Avon Print</td><td>Press 4</td><td><span class="tag">Follow-up</span></td></tr><tr><td>Kestrel Labs</td><td>Autoclave</td><td><span class="tag ok">Pass</span></td></tr></tbody></table>
+        </div>
+        <div class="chips"><span class="chip">List and record screens</span><span class="chip">REST endpoint</span><span class="chip">MCP for agents</span><span class="chip">Row-level security</span><span class="chip">Company isolation</span><span class="chip">Change history</span></div>
+        <p class="note">None of that was written by the agent. One call applies SORlean's conventions to the new table.</p>
+      </div>
+
+      <div data-panel="2" hidden>
+        <div class="card">
+          <div class="t" style="margin-bottom:10px">Who may use it</div>
+          <div class="row" style="padding:7px 0"><span>Administrator</span><span class="tag acc">Full access</span></div>
+          <div class="row" style="padding:7px 0;border-top:1px solid rgb(var(--line))"><span>Sales manager</span><span class="tag ok">Read</span></div>
+          <div class="row" style="padding:7px 0;border-top:1px solid rgb(var(--line))"><span>Inspector</span><span class="tag ok">Write, own rows</span></div>
+          <div class="row" style="padding:7px 0;border-top:1px solid rgb(var(--line))"><span>Accountant</span><span class="tag no">No access</span></div>
+          <div class="row" style="padding:7px 0;border-top:1px solid rgb(var(--line))"><span>Warehouse user</span><span class="tag no">No access</span></div>
+        </div>
+        <p class="note">The default is no access. The agent proposes; a person grants. The database enforces it for every screen, API call and agent alike.</p>
+      </div>
+
+      <div data-panel="3" hidden>
+        <div class="card">
+          <div class="row"><div><div class="t">Inspection · Chiller C-2</div><div class="d">Harbour Foods · open</div></div><span class="ghost">⋯ More actions</span></div>
+          <div style="margin-top:10px;border:1px solid rgb(var(--line));border-radius:10px;padding:8px 12px;font-size:14px;width:max-content;margin-left:auto;box-shadow:0 1px 2px rgb(0 0 0/.06),0 8px 24px -4px rgb(0 0 0/.12)">Close inspection</div>
+        </div>
+        <div class="refusal">409 · inspection_already_closed<br>hint: this inspection was closed; reopen it to change it</div>
+        <p class="note">A refusal carries a stable code and a hint that says how to recover, so a person or an agent knows what to do next.</p>
+      </div>
+
+      <div data-panel="4" hidden>
+        <div class="diff"><div class="h">SORLEAN_VERSION</div><div class="m">- v0.7.1</div><div class="p">+ v0.7.2</div></div>
+        <div class="card" style="margin-top:12px"><div class="t"><span class="tick">✓</span>Rehearsed before it ships</div><div class="d">The old release plus your add-ons, upgraded on a scratch database, then every test.</div></div>
+        <div class="card"><div class="t"><span class="tick">✓</span>A failed start changes nothing</div><div class="d">If a migration fails, none of it is kept and the version that was running keeps serving.</div></div>
+        <p class="note">Your repository also checks for new releases daily and proposes the upgrade by itself.</p>
+      </div>
+    </div>
+  </div>
+  <p class="note">Wording abridged from the test session of 31 December 2026 with ChatGPT's coding agent. Screens redrawn for illustration, with sample data.</p>
+</div></section>
+
+<section><div class="wrap">
+  <div class="kicker">Under the hood</div>
+  <h2>What one sentence turns into</h2>
+  <p class="sub">The agent writes very little. SORlean's schema does the rest, the same way it does for its own tables.</p>
+  <div class="pipe">
+    <div class="box"><h4>A migration</h4><p>One numbered SQL file in your repository, with the rule stated at the top and its tests beside it.</p></div>
+    <div class="box"><h4>The conventions</h4><p>One call adds row-level security, company isolation, change history, grants and indexes.</p></div>
+    <div class="box"><h4>Every interface</h4><p>The table gets its REST endpoint, its list and record screens, and its tools for agents over MCP.</p></div>
+    <div class="box"><h4>Your approval</h4><p>Tests run on the pull request. You approve the merge, and the merge is the deployment.</p></div>
+  </div>
+</div></section>
+
+<section id="safe"><div class="wrap">
+  <div class="kicker">Guardrails</div>
+  <h2>Why it is safe to let an agent do this</h2>
+  <p class="sub">An agent with a free hand on a business system is a risk. Here the agent works inside rules it cannot bend.</p>
+  <div class="grid3">
+    <div class="feature"><h4>Rules live in the database</h4><p>Permissions, state machines and derived values are enforced by PostgreSQL. A screen, a script or an agent that skips a rule is refused all the same.</p></div>
+    <div class="feature"><h4>The core stays intact</h4><p>Your changes live in your own schema. An upgrade compares SORlean's schema with a fresh install and refuses to start if anything in it was altered.</p></div>
+    <div class="feature"><h4>Nothing ships untested</h4><p>Every rule has assertions for what it does, each refusal, a user without the permission and a user of another company.</p></div>
+    <div class="feature"><h4>No access by default</h4><p>A new table is visible to administrators only. Every other role gets nothing until a person grants read or write.</p></div>
+    <div class="feature"><h4>A person approves</h4><p>The merge, access grants, backups and anything touching production data wait for you. The agent proposes and reports.</p></div>
+    <div class="feature"><h4>Secrets stay put</h4><p>Keys live only in your hosting platform's variables: never in the repository, a log or the conversation.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="kicker">Measured on the current release</div>
+  <h2>A full system of record, not a starter kit</h2>
+  <p class="sub">Accounting, sales, purchasing, inventory, manufacturing, HR, CRM, projects, point of sale and more, there before your first request.</p>
+  <div class="figs">
+    <div class="fig"><b>295</b><span>tables in 14 domains</span></div>
+    <div class="fig"><b>262</b><span>business actions</span></div>
+    <div class="fig"><b>1,152</b><span>row-level security policies</span></div>
+    <div class="fig"><b>2,017</b><span>SQL assertions run on every change</span></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="kicker">Straight talk</div>
+  <h2>What you own, and what we have tested</h2>
+  <div class="two" style="margin-top:22px">
+    <div class="feature"><h4>Yours</h4><ul><li>A private GitHub repository with every change you ever asked for, as readable SQL.</li><li>Your own hosting project and your own PostgreSQL database.</li><li>The software itself: SORlean is open source under the MIT licence.</li><li>The choice of agent. Switch tomorrow; the repository carries the rules for the next one.</li></ul></div>
+    <div class="feature"><h4>Tested so far</h4><ul><li>Run end to end with ChatGPT's coding agent: deploy, a custom table, access, an action and an upgrade.</li><li>Deploy prompts are published for Claude Code, Codex, Gemini and other agents. They share one route; each still deserves its own full run.</li><li>The route with a private repository needs an agent with a terminal, a GitHub account and a hosting account.</li></ul></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="kicker">Try it</div>
+  <h2>Start with this</h2>
+  <p class="sub">Paste the full prompt from <a href="/deploy">sorlean.com/deploy</a> into your agent. It opens like this:</p>
+  <div class="prompt"><button class="copy" type="button">Copy</button><span id="p">Deploy SORlean for me on Railway and get me signed in as its administrator. SORlean is the open-source system of record at https://github.com/callmefredcom/sorlean. The deployment guide at https://sorlean.com/docs/deploy is authoritative: read it first and follow it.</span></div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <img src="/app/assets/logo.svg" alt="SORlean" width="56" height="56">
+  <h2 style="margin-top:18px">Schema first. Interface optional.</h2>
+  <p class="sub" style="margin:0 auto">Your agent is one more interface. The rules stay where they belong.</p>
+  <div class="cta"><a class="btn primary" href="/deploy">Get the deploy prompt</a><a class="btn" href="/docs/extending">Read how extending works</a></div>
+</div></section>
+
+<footer><div class="wrap">
+  <a href="/" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="24" height="24"></a>
+  <span>Open source, MIT licence · <a href="/">sorlean.com</a></span>
+</div></footer>
+
+<div class="toast" role="status" aria-live="polite">Copied to clipboard</div>
+<script type="module" src="/app/js/agentic-flow.js"></script>
+</body>
+</html>

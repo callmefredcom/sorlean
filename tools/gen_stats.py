@@ -183,6 +183,11 @@ PLACES = [
     ("client/public/hub/nl/why.md", "{tables} tabellen en {actions} bedrijfsacties dekken"),
     ("client/public/docs/manifesto.md", "about {gateway_lines} lines of generic Python"),
     ("client/public/docs/manifesto.md", "The result is {operations} operations over {tables} tables, {views} views and {actions} actions"),
+    ("client/public/agentic-flow.html", "{tables} tables across {domains} domains, {actions} business actions, {policies} row-level security policies"),
+    ("client/public/agentic-flow.html", "<b>{tables}</b><span>tables in {domains} domains</span>"),
+    ("client/public/agentic-flow.html", "<b>{actions}</b><span>business actions</span>"),
+    ("client/public/agentic-flow.html", "<b>{policies}</b><span>row-level security policies</span>"),
+    ("client/public/agentic-flow.html", "<b>{sql_assertions}</b><span>SQL assertions"),
 ]
 
 
