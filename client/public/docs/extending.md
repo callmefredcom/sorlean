@@ -189,7 +189,7 @@ The table flags are SORlean's: `audited`, `append-only` (written by the database
 |---|---|
 | API | `/workshop/jobs` and `/workshop/jobs/{id}` with filters, `fields`, `order`, `expand`, create, change, trash and restore; `POST /workshop/actions/job_close` |
 | Contract | A deployment generates its own contract at start: SORlean's, plus the extension as a domain. `/openapi.json` and `/openapi/domains/workshop.json` describe it; the contract in this repository stays SORlean's alone |
-| Web client | The **Custom** screen lists it with an **Open** button on each table: the list, the record with its related rows, messages, files and history, and the actions that apply in the record's state |
+| Web client | On **Custom**, click a row or focus it and press **Enter** to open its record when available. Choose **Open** for the full list. The record shows related rows, messages, files, history and available actions. |
 | MCP | `describe`, `list`, `get`, `create`, `update` and `action` take it like any domain |
 
 Field permissions (`core.field_permission`) apply to SORlean's own tables; an extension hides a column with "never returned by the API" in its comment. `tests/44_extensions.sql` shows every rule above with its refusals.

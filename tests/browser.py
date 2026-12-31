@@ -344,6 +344,8 @@ def run(page):
     page.click('[role="dialog"] button:has-text("Close")')
     page.wait_for_selector('[data-extension-table="custom.note"] td:has-text("A note from the browser")')
     ok(True, "and the extension's table shows the new row")
+    ok(page.locator('[data-extension-table="custom.note"] tbody tr[tabindex]').count() == 0,
+       "rows without a record screen stay out of the tab order")
     page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("document.documentElement.classList.add('dark')")
     page.wait_for_timeout(200)
@@ -379,6 +381,7 @@ def run(page):
     page.wait_for_url(re.compile(r"/app/r/workshop/jobs/\d+"))
     page.wait_for_selector('input[id^="f-title-"]')
     page.wait_for_timeout(800)
+    job_url = page.url
     step(page, "admin workshop job record")
     ok(page.locator('input[id^="f-title-"]').first.input_value() == "Fit the new blade", "a row of the extension is created from the list's form and opens as a record")
     page.get_by_role("button", name="More actions").click()
@@ -402,6 +405,14 @@ def run(page):
     page.wait_for_selector('[data-extension-table="workshop.job"] td:has-text("Fit the new blade")')
     step(page, "maria workshop read")
     ok(page.locator('[data-extension-access-card]').count() == 0, "with read access the role sees the extension's rows, and not who may use it")
+    job = page.locator('[data-extension-table="workshop.job"] tbody tr').filter(has_text="Fit the new blade")
+    job.locator("td").first.click()
+    page.wait_for_url(job_url)
+    ok(page.url == job_url, "clicking a Custom table cell opens that record for a reader")
+    page.go_back()
+    job.press("Enter")
+    page.wait_for_url(job_url)
+    ok(page.url == job_url, "Enter on the Custom row opens the same record")
 
 
 def main():
