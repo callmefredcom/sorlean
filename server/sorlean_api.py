@@ -172,7 +172,15 @@ def problem_from_db(e):
 # ------------------------------------------------------------------ catalog
 class Catalog:
     def __init__(self, conn):
-        inlist = S.SQL(",").join(S.Literal(s) for s in SCHEMAS)
+        # extensions: the schemas an installation's add-ons keep beside SORlean's own, which the API role may use
+        self.extensions = [x[0] for x in conn.execute("""
+            select n.nspname from pg_namespace n
+             where n.nspname !~ '^pg_' and n.nspname not in ('information_schema', 'public') and n.nspname <> all(%s)
+               and has_schema_privilege('erp_api', n.oid, 'usage') order by 1""", (SCHEMAS,)).fetchall()]
+        # those core.apply_extension_conventions secured are domains like SORlean's own: resources and actions at /<schema>/...
+        self.managed = [s for s in conn.execute("select core.extension_schemas()").fetchone()[0]
+                        if s in self.extensions and s not in App.API_ROOTS and s not in ("app", "docs", "s", "embed")]
+        inlist = S.SQL(",").join(S.Literal(s) for s in SCHEMAS + self.managed)
         rels = conn.execute(S.SQL("""
             select n.nspname, c.relname, c.relkind,
                    (select json_agg(json_build_object('name', a.attname, 'type', format_type(a.atttypid, a.atttypmod),
@@ -187,11 +195,6 @@ class Catalog:
               from pg_class c join pg_namespace n on n.oid = c.relnamespace
              where c.relkind in ('r', 'v') and n.nspname in ({})
                and coalesce(obj_description(c.oid), '') !~ '\\| flags:.*\\minternal\\M'""").format(inlist)).fetchall()
-        # extensions: the schemas an installation's add-ons keep beside SORlean's own, which the API role may use
-        self.extensions = [x[0] for x in conn.execute("""
-            select n.nspname from pg_namespace n
-             where n.nspname !~ '^pg_' and n.nspname not in ('information_schema', 'public') and n.nspname <> all(%s)
-               and has_schema_privilege('erp_api', n.oid, 'usage') order by 1""", (SCHEMAS,)).fetchall()]
         self.resources, self.by_entity = {}, {}
         for schema, name, kind, cols, pk, fks in rels:
             full = f"{schema}.{name}"
@@ -211,7 +214,8 @@ class Catalog:
         fns = conn.execute(S.SQL("""
             select n.nspname, p.proname, pg_get_function_arguments(p.oid), pg_get_function_result(p.oid), p.provolatile
               from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where n.nspname in ({}) and obj_description(p.oid) like '@action%%'""").format(inlist)).fetchall()
+             where n.nspname in ({}) and obj_description(p.oid) like '@action%%'
+               and has_function_privilege('erp_api', p.oid, 'execute')""").format(inlist)).fetchall()
         self.actions = {}
         for schema, name, args, result, vol in fns:
             params = []
@@ -1145,7 +1149,7 @@ class App:
         base = os.path.dirname(self.spec_path)
         if parts == ["actions.md"]:
             path, ctype, as_json = os.path.join(base, "ACTIONS.md"), "text/markdown; charset=utf-8", False
-        elif len(parts) == 2 and parts[0] == "domains" and re.fullmatch(r"[a-z]+\.(yaml|json)", parts[1]):
+        elif len(parts) == 2 and parts[0] == "domains" and re.fullmatch(r"[a-z][a-z0-9_]*\.(yaml|json)", parts[1]):
             name, ext = parts[1].rsplit(".", 1)
             path, as_json = os.path.join(base, "domains", name + ".yaml"), ext == "json"
             ctype = "application/json" if as_json else "application/yaml"
@@ -1296,7 +1300,7 @@ class App:
         elif parts == ["accounting", "bank_feeds", "institutions"] and req.method == "GET":
             status, body = feeds_mod.institutions(cur, req.query, kv=self.kv)
         elif parts[:1] == ["extensions"]:   # the actions and tables of the installation's add-ons, as the caller
-            status, body = self.extension(cur, req, parts[1:])
+            status, body = self.extension(cur, req, parts[1:], ident)
         elif len(parts) == 3 and parts[1] == "actions" and req.method == "POST":
             status, body = self.action(cur, req, parts[0], parts[2])
             reload_after = (parts[0], parts[2]) == ("core", "custom_field_promote")
@@ -1615,13 +1619,13 @@ class App:
         arguments, is left out: the JSON body names every argument."""
         rows = cur.execute(self.EXT_ACTIONS, (schema, name, name)).fetchall()
         seen = [r[0] for r in rows]
-        return [{"name": fn, "set": is_set, "result": result, "read_only": read_only, "summary": comment[len("@action"):].strip(),
+        return [{"name": fn, "set": is_set, "result": result, "read_only": read_only, "summary": re.sub(r"\s*\[when [^\]]*\]\s*$", "", comment[len("@action"):].strip()),
                  "params": [{"key": a[2:] if a.startswith("p_") else a, "sql": a, "type": t, "required": i < len(names) - defaults}
                             for i, (a, t) in enumerate(zip(names, types))]}
                 for fn, is_set, result, names, types, defaults, read_only, comment in rows
                 if seen.count(fn) == 1 and len(names) == len(types) and all(names)]
 
-    def extension(self, cur, req, parts):
+    def extension(self, cur, req, parts, ident):
         """GET  /extensions                                 each extension with its actions and tables, as the caller sees them
            POST /extensions/{extension}/actions/{name}      run one of its actions (the arguments as the JSON body)
            GET  /extensions/{extension}/tables/{table}      the rows of one of its tables or views (?limit=, ?offset=)
@@ -1629,13 +1633,19 @@ class App:
         its caller itself (core.require), and rows pass the table's own row-level security."""
         known = self.catalog.extensions
         if not parts and req.method == "GET":
+            # an extension the conventions secured is listed for the roles granted its name, like any domain
+            domains = {p["domain"] for p in ident["permissions"]}
+            listed = [s for s in known if s not in self.catalog.managed or ident["kind"] == "system" or domains & {s, "*"}]
             return 200, {"data": [{
                 "name": s,
+                "managed": s in self.catalog.managed,   # secured by core.apply_extension_conventions: a domain like SORlean's own
                 "actions": [{"name": a["name"], "summary": a["summary"], "read_only": a["read_only"], "returns": ("setof " if a["set"] else "") + a["result"],
                              "arguments": [{"name": p["key"], "type": p["type"], "required": p["required"]} for p in a["params"]]}
                             for a in self.extension_actions(cur, s)],
-                "tables": [{"name": t, "is_view": view, "summary": comment, "columns": cols}
-                           for t, view, comment, cols in cur.execute(self.EXT_TABLES, (s, None, None)).fetchall()]} for s in known]}
+                "tables": [{"name": t, "is_view": view, "summary": re.sub(r"\s*\|\s*flags:.*$", "", comment or ""), "columns": cols,
+                            # a table the conventions secured is a resource like SORlean's own: filters, create, change, delete
+                            **({"path": f"/{s}/{plural(t)}"} if s in self.catalog.managed and f"{s}.{t}" in self.catalog.by_entity else {})}
+                           for t, view, comment, cols in cur.execute(self.EXT_TABLES, (s, None, None)).fetchall()]} for s in listed]}
         if len(parts) == 3 and parts[0] in known and parts[1] == "actions" and req.method == "POST":
             found = self.extension_actions(cur, parts[0], parts[2])
             if not found:

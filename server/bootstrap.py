@@ -633,6 +633,13 @@ def prepare():
                     say(f"add-on {addon}: migrations {', '.join(f'{v:04d}' for v in done)} applied")
             for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "prepare.sql"))):   # add-ons' own tables, run on every start
                 conn.execute(open(path, encoding="utf-8").read())
+            # the add-on schemas SORlean secures follow its conventions as they are in this version
+            for schema in conn.execute("select unnest(core.extension_schemas())").fetchall():
+                try:
+                    conn.execute("select core.apply_extension_conventions(%s)", (schema[0],))
+                except psycopg.Error as e:
+                    say(f"add-on schema {schema[0]}: its conventions were not applied again ({str(e).splitlines()[0]}); "
+                        f"end its next migration with select core.apply_extension_conventions('{schema[0]}')")
             if demo:
                 attach_demo_media(conn)
             if not demo and not conn.execute("select exists (select 1 from core.company)").fetchone()[0]:
@@ -668,6 +675,33 @@ if _GunicornLogger:
             super().access(resp, req, environ, request_time)
 
 
+def instance_spec(owner):
+    """The contract this installation serves: SORlean's own (openapi/), or, when add-ons keep schemas secured by
+    core.apply_extension_conventions, one generated now with those schemas as domains, so /openapi.json, the web
+    client's screens and the MCP tools cover them. Returns the path of the spec to serve, or None for SORlean's own."""
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict
+    if os.environ.get("SORLEAN_SPEC"):
+        return None
+    with psycopg.connect(owner, autocommit=True) as conn:
+        schemas = conn.execute("select core.extension_schemas()").fetchone()[0]
+    if not schemas:
+        return None
+    out = os.environ.get("SORLEAN_SPEC_DIR") or os.path.join(os.environ.get("TMPDIR", "/tmp"), "sorlean-openapi")
+    info = conninfo_to_dict(owner)
+    env = dict(os.environ, SORLEAN_SPEC_EXTENSIONS="1")   # psql reads the connection from the environment
+    env.update({k: str(info[v]) for k, v in (("PGHOST", "host"), ("PGPORT", "port"), ("PGUSER", "user"), ("PGPASSWORD", "password"),
+                                             ("PGSSLMODE", "sslmode")) if info.get(v)})
+    res = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_openapi.py"), info.get("dbname") or info.get("user") or "postgres", out],
+                         env=env, capture_output=True, text=True)
+    if res.returncode:
+        say(f"the contract with the extensions {', '.join(schemas)} could not be generated, serving SORlean's own: "
+            + ((res.stderr or res.stdout).strip().splitlines() or ["no output"])[-1][:300])
+        return None
+    say(f"the contract covers the extensions {', '.join(schemas)}: {res.stdout.strip().splitlines()[0]}")
+    return os.path.join(out, "sorlean.yaml")
+
+
 def serve():
     ensure_typst()
     fetch_addons()
@@ -678,6 +712,9 @@ def serve():
     trust_proxy = os.environ.get("SORLEAN_TRUST_PROXY") or ("1" if os.environ.get("RAILWAY_ENVIRONMENT_ID") else "0")
     env = dict(os.environ, SORLEAN_DSN=gateway_dsn, SORLEAN_TRUST_PROXY=trust_proxy,
                SORLEAN_JOBS_DSN=owner)   # the job ticker (scheduled work) runs on the owner connection, nothing else does
+    spec = instance_spec(owner)
+    if spec:
+        env["SORLEAN_SPEC"] = spec
     workers = os.environ.get("WEB_CONCURRENCY", "2")
     if site_key:
         env["SORLEAN_SITE_KEY"] = site_key

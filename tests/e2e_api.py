@@ -633,7 +633,7 @@ def main():
         # extensions: an add-on's schema beside SORlean's own, served as the caller
         st, ext = call(K, "GET", "/extensions", expect=200)
         custom = next(e for e in ext["data"] if e["name"] == "custom")
-        ok({a["name"] for a in custom["actions"]} == {"note_add", "note_count"} and [t["name"] for t in custom["tables"]] == ["note"],
+        ok({a["name"] for a in custom["actions"]} == {"note_add", "note_count"} and [t["name"] for t in custom["tables"]] == ["note"] and custom["managed"] is False,
            "GET /extensions lists the extension's actions and the table under row-level security, and neither the function without @action nor the table without it")
         add = next(a for a in custom["actions"] if a["name"] == "note_add")
         ok(add["arguments"] == [{"name": "body", "type": "text", "required": True}, {"name": "pinned", "type": "boolean", "required": False}]
@@ -665,7 +665,7 @@ def main():
         rpc = lambda n, name, args: json.loads(http(BASE, "POST", "/mcp", {"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": name, "arguments": args}},
                                                    key=K, headers={"Accept": "application/json, text/event-stream"})[1])["result"]
         d = json.loads(rpc(1, "domains", {})["content"][0]["text"])
-        ok(d["extensions"] == {"custom": {"actions": 2, "tables": 1}}, "MCP: the domains tool names the extension")
+        ok(d["extensions"] == {"custom": {"actions": 2, "tables": 1}}, "MCP: the domains tool names the extension the caller can use")
         d = json.loads(rpc(2, "describe", {"name": "custom.note_add"})["content"][0]["text"])
         ok(d["action"] == "custom/actions/note_add" and d["arguments"][0]["name"] == "body", "MCP: describe gives an extension's action with its arguments")
         r = rpc(3, "action", {"domain": "custom", "name": "note_add", "arguments": {"body": "from an agent"}})
@@ -675,8 +675,76 @@ def main():
         r = rpc(5, "action", {"domain": "nowhere", "name": "x"})
         ok(r.get("isError") is True and "unknown domain" in r["content"][0]["text"], "MCP: an unknown domain is refused")
 
+        # an extension core.apply_extension_conventions secured is a domain like SORlean's own: its tables are resources and
+        # its actions are actions, for the roles granted its name (this server serves SORlean's contract, so these calls
+        # are made beside the contract check; private_instance below serves the installation's own)
+        def ws(key, method, path, body=None, headers=None):
+            st, b, _ = http(BASE, method, path, body, key=key, headers=headers)
+            return st, (json.loads(b) if b else None)
+        st, ext = call(ADM, "GET", "/extensions", expect=200)
+        shop = next(e for e in ext["data"] if e["name"] == "workshop")
+        ok(shop["managed"] is True and {t["name"]: t.get("path") for t in shop["tables"]} == {"job": "/workshop/jobs", "job_part": "/workshop/job_parts"}
+           and [a["name"] for a in shop["actions"]] == ["job_close"], "GET /extensions marks the secured extension and gives each table's resource path")
+        st, job = ws(ADM, "POST", "/workshop/jobs", {"title": "Replace the belt", "customer_id": cust["id"], "hours": 1.5})
+        ok(st == 201 and job["company_id"] == 1 and job["owner_id"] == 704 and job["state"] == "open", "a row is created in the caller's company, theirs, in its first state")
+        st, err = ws(ADM, "POST", "/workshop/jobs", {"title": "x", "state": "done"})
+        ok(st == 422 and err["code"] == "action_only", "an [action-only] column is refused on create")
+        st, err = ws(ADM, "POST", "/workshop/jobs", {"title": "x", "hours": -1})
+        ok(st in (400, 409, 422) and err.get("code"), "a CHECK constraint is a problem with a code")
+        st, part = ws(ADM, "POST", "/workshop/job_parts", {"job_id": job["id"], "name": "Belt", "part_qty": 2})
+        ok(st == 201 and part["job_id"] == job["id"], "a child row is created under its parent")
+        st, got = ws(ADM, "GET", f"/workshop/jobs/{job['id']}?expand=customer_id")
+        ok(st == 200 and got["customer"]["name"] == "Wayne Enterprises", "a reference into SORlean's own tables expands")
+        st, page = ws(ADM, "GET", "/workshop/jobs?" + urllib.parse.urlencode({"filter": json.dumps({"hours": {"gte": 1}}), "order": "-id", "count": "true"}))
+        ok(st == 200 and [x["id"] for x in page["data"]] == [job["id"]], "the list takes filters and an order")
+        st, upd = ws(ADM, "PATCH", f"/workshop/jobs/{job['id']}", {"hours": 3})
+        ok(st == 200 and upd["hours"] in (3, "3.00", 3.0), "a row is changed")
+        st, err = ws(K, "GET", "/workshop/jobs")
+        ok(st == 403 and err["code"] == "permission_denied", "a user whose roles have no grant on the extension reads none of it")
+        st, err = ws(K, "POST", "/workshop/jobs", {"title": "Not mine to add"})
+        ok(st in (403, 404) , "nor writes to it")
+        st, err = ws(K, "POST", "/workshop/actions/job_close", {"job_id": job["id"]})
+        ok(st == 404 and err["code"] == "not_found", "nor runs its actions on a row they cannot see")
+        st, page = ws(A, "GET", "/workshop/jobs")
+        ok(st == 200 and len(page["data"]) == 1, "a role that reads every domain reads the extension")
+        st, err = ws(A, "PATCH", f"/workshop/jobs/{job['id']}", {"hours": 9})
+        ok(st in (403, 404), "and does not write it")
+        st, page = ws(ADM, "GET", "/workshop/jobs", headers={"X-Company-Ids": str(fr)})
+        ok(st == 200 and page["data"] == [], "another company's request sees none of the first company's rows")
+        st, frjob = ws(ADM, "POST", "/workshop/jobs", {"title": "French job"}, headers={"X-Company-Ids": str(fr)})
+        st, page = ws(ADM, "GET", "/workshop/jobs", headers={"X-Company-Ids": "1"})
+        ok(frjob["company_id"] == fr and [x["id"] for x in page["data"]] == [job["id"]], "and its own rows stay its own")
+        st, err = ws(ADM, "POST", "/workshop/job_parts", {"job_id": frjob["id"], "name": "Across"}, headers={"X-Company-Ids": "1"})
+        ok(st in (403, 404), "a child row cannot be attached to a parent of another company")
+        # the administrator grants the sales role read on the extension: a grant on its name as a domain
+        role_id = int(psql("select id from core.role where code = 'sales_manager'"))
+        st, err = call(ADM, "POST", "/core/role_grants", {"role_id": role_id, "domain": "workshop", "level": "read", "scope": "all"})
+        ok(st == 403, "roles are every company's: an administrator of some companies only does not change their grants")
+        psql("insert into core.user_company (user_id, company_id) select 704, id from core.company where active on conflict do nothing")
+        call(ADM, "POST", "/core/role_grants", {"role_id": role_id, "domain": "workshop", "level": "read", "scope": "all"}, expect=201)
+        st, page = ws(K, "GET", "/workshop/jobs")
+        ok(st == 200 and len(page["data"]) == 1, "an administrator grants a role read on the extension, and its people read it")
+        st, err = ws(K, "PATCH", f"/workshop/jobs/{job['id']}", {"hours": 9})
+        ok(st in (403, 404), "read is not write")
+        st, _ = call(ADM, "DELETE", "/core/role_grants", query={"role_id": role_id, "domain": "workshop", "level": "read"})
+        call(ADM, "POST", "/core/role_grants", {"role_id": role_id, "domain": "workshop", "level": "write", "scope": "all"}, expect=201)
+        st, r = ws(K, "POST", "/workshop/actions/job_close", {"job_id": job["id"]}, headers={"Prefer": "dry-run"})
+        st, got = ws(K, "GET", f"/workshop/jobs/{job['id']}")
+        ok(r["result"] == "done" and got["state"] == "open", "Prefer: dry-run on its action answers and keeps nothing")
+        st, r = ws(K, "POST", "/workshop/actions/job_close", {"job_id": job["id"]})
+        st, got = ws(K, "GET", f"/workshop/jobs/{job['id']}")
+        ok(st == 200 and got["state"] == "done", "with write, the action runs and moves the state")
+        st, err = ws(K, "POST", "/workshop/actions/job_close", {"job_id": job["id"]})
+        ok(st == 422 and err["code"] == "job_already_done" and err.get("hint"), "its refusal is a problem with the action's own code and hint")
+        st, _ = ws(K, "DELETE", f"/workshop/jobs/{job['id']}")
+        st2, gone = ws(K, "GET", "/workshop/jobs")
+        st3, back = ws(K, "POST", f"/workshop/jobs/{job['id']}/restore")
+        ok(st == 204 and gone["data"] == [] and st3 == 200 and back["deleted_at"] is None, "a row goes to the trash and comes back")
+        ok(int(psql(f"select count(*) from core.audit_log where entity = 'workshop.job' and entity_id = {job['id']}")) >= 4, "an audited table keeps its history")
+        call(ADM, "DELETE", "/core/role_grants", query={"role_id": role_id, "domain": "workshop", "level": "write"})
+
         public_demo(env, K, A)
-        private_instance(env, K)
+        private_instance(env, K, keys["admin"])
 
         print(f"\n{passed} API checks passed; every response matched the OpenAPI spec.")
     finally:
@@ -727,12 +795,25 @@ def raw(base, method, path, body=None, key=None, host=None, headers=None, follow
 http = raw   # main() has a local named raw; the dry-run checks reach the helper through this name
 
 
-def private_instance(env, K):
+def private_instance(env, K, ADM):
     """A company's own installation (SORLEAN_PUBLIC_SITE unset, no public demo): the client, the API and the Help Docs, and none of
     sorlean.com's pages."""
     base = f"http://127.0.0.1:{PORT + 2}"
     env3 = {k: v for k, v in env.items() if k not in ("SORLEAN_PUBLIC_SITE", "SORLEAN_PUBLIC_DEMO", "SORLEAN_DEMO_KEYS")}
     env3 = dict(env3, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e", SORLEAN_SECRET_KEY="e2e-private")
+    # the contract an installation with a secured extension serves, as a deployment generates it when it starts
+    sys.path.insert(0, os.path.join(ROOT, "server"))
+    import bootstrap, tempfile
+    spec_dir = tempfile.mkdtemp(prefix="sorlean-e2e-spec-")
+    os.environ["SORLEAN_SPEC_DIR"] = spec_dir
+    spec_path = bootstrap.instance_spec(f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}")
+    ok(spec_path is not None and os.path.isfile(spec_path), "private: a deployment with a secured extension generates its own contract")
+    own = yaml.safe_load(open(spec_path))
+    extra = sorted(p for p in own["paths"] if p not in SPEC["paths"])
+    ok(extra == ["/workshop/actions/job_close", "/workshop/job_parts", "/workshop/job_parts/{id}", "/workshop/jobs", "/workshop/jobs/{id}", "/workshop/jobs/{id}/restore"]
+       and all(own["paths"][p] == SPEC["paths"][p] for p in SPEC["paths"]) and [t["name"] for t in own["tags"]][-1] == "workshop",
+       "private: it is SORlean's contract plus the extension's resources and action, under a domain of its name")
+    env3["SORLEAN_SPEC"] = spec_path
     code = (f"import sys; sys.path.insert(0, {os.path.join(ROOT, 'server')!r}); import sorlean_api as g; from wsgiref.simple_server import make_server; "
             f"make_server('127.0.0.1', {PORT + 2}, g.create_app(), server_class=g.ThreadingWSGIServer, handler_class=g.QuietHandler).serve_forever()")
     srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env3)
@@ -757,12 +838,47 @@ def private_instance(env, K):
         ok(st == 200 and "<h1" in b and "data-deploy" not in b and "co-menu" not in b, "private: the Help Docs are served without the marketing card")
         st, b, _ = raw(base, "GET", "/api-spec")
         ok(st == 200, "private: the API specification page is served")
+        # the extension through the contract and through the MCP tools
+        reg = Registry().with_resource("urn:spec", Resource(contents=own, specification=DRAFT202012))
+        def conforms(path_tpl, method, status, body):
+            schema = own["paths"][path_tpl][method]["responses"][str(status)]
+            schema = own["components"]["responses"][schema["$ref"].split("/")[-1]] if "$ref" in schema else schema
+            schema = json.loads(json.dumps(next(iter(schema["content"].values()))["schema"]).replace('"#/', '"urn:spec#/'))
+            return not list(Draft202012Validator(schema, registry=reg).iter_errors(body))
+        st, b, _ = raw(base, "GET", "/openapi.json")
+        ok(st == 200 and "/workshop/jobs" in json.loads(b)["paths"], "private: /openapi.json describes the extension's resources")
+        st, b, _ = raw(base, "POST", "/workshop/jobs", {"title": "Sharpen the blades", "hours": 0.5}, key=ADM)
+        made = json.loads(b)
+        ok(st == 201 and conforms("/workshop/jobs", "post", 201, made), "private: a created row matches the generated contract")
+        st, b, _ = raw(base, "GET", "/workshop/jobs", key=ADM)
+        ok(st == 200 and conforms("/workshop/jobs", "get", 200, json.loads(b)), "private: and so does the list")
+        st, b, _ = raw(base, "POST", "/workshop/actions/job_close", {"job_id": 0}, key=ADM)
+        ok(st == 404 and conforms("/workshop/actions/job_close", "post", 404, json.loads(b)), "private: and a refusal of its action")
+        rpc = lambda n, name, args: json.loads(raw(base, "POST", "/mcp", {"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": name, "arguments": args}},
+                                                   key=ADM, headers={"Accept": "application/json, text/event-stream"})[1])["result"]
+        d = json.loads(rpc(1, "describe", {"name": "workshop.job"})["content"][0]["text"])
+        ok(d["resource"] == "workshop/jobs" and "title" in d["writable"] and "state" not in d["writable"] and d["access"]["domain"] == "workshop"
+           and d["actions_taking_its_id"] == ["job_close"], "MCP: describe gives the extension's table as a resource, with what is writable and its actions")
+        d = json.loads(rpc(2, "describe", {"name": "workshop.job_close"})["content"][0]["text"])
+        ok(d["action"] == "workshop/actions/job_close" and d["applies_when"] == {"state": ["open"]}, "MCP: and its action, with the states it applies in")
+        r = rpc(3, "create", {"resource": "workshop/jobs", "data": {"title": "From an agent"}})
+        new = json.loads(r["content"][0]["text"])
+        ok(not r.get("isError") and new["title"] == "From an agent", "MCP: the create tool writes a row")
+        r = json.loads(rpc(4, "update", {"resource": "workshop/job", "id": new["id"], "data": {"hours": 2}})["content"][0]["text"])
+        ok(r["hours"] in (2, 2.0, "2.00"), "MCP: the update tool changes it, by the table's name too")
+        r = json.loads(rpc(5, "list", {"resource": "workshop/jobs", "filter": {"title": "From an agent"}})["content"][0]["text"])
+        ok([x["id"] for x in r["data"]] == [new["id"]], "MCP: the list tool filters it")
+        r = json.loads(rpc(6, "action", {"domain": "workshop", "name": "job_close", "arguments": {"job_id": new["id"]}})["content"][0]["text"])
+        ok(r["result"] == "done", "MCP: the action tool runs its action")
         st, b, hd = raw(base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "whoami"}})
         ok(st == 401 and hd.get("WWW-Authenticate") == "Bearer" and json.loads(b)["code"] == "unauthorized", "private: /mcp without a key is 401, there is no anonymous seat")
         st, b, _ = raw(base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "whoami"}}, key=K)
         ok(st == 200 and json.loads(json.loads(b)["result"]["content"][0]["text"])["user"]["login"] == "agent.sales", "private: /mcp with a key works as that user")
     finally:
         srv.terminate()
+        import shutil
+        shutil.rmtree(spec_dir, ignore_errors=True)
+        os.environ.pop("SORLEAN_SPEC_DIR", None)
 
 
 def public_demo(env, showroom_key, other_key):

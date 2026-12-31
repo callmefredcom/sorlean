@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 31 December 2026 — tables of your own, secured like SORlean's
+
+- **One call secures an add-on's schema.** `select core.apply_extension_conventions('<schema>')` at the end of an add-on's migration gives its tables what SORlean's own have: row-level security by company, audit, the trash, `[action-only]` guards, custom fields, indexes and grants. The schema's name is a permission domain: a role sees its rows once an administrator grants it read or write, and a new extension starts as the administrators' alone. See [Tables of your own, secured like SORlean's](/docs/extending#tables-of-your-own-secured-like-sorlean-s).
+- **A secured extension is a domain.** Its tables are resources (`/workshop/jobs` with filters, create, change, trash and restore) and its actions are actions. A deployment generates its own contract at start, so `/openapi.json`, the web client's list and record screens and the [MCP tools](/docs/mcp) cover it; the contract in the repository stays SORlean's.
+- **Who may use it, on the Custom screen.** Administrators give each role no access, read, or read and write per extension; each table opens as a list to create and change rows.
+- A table without a company and without a parent row is refused until it is flagged `shared`, and a schema named like one of the gateway's paths is refused: the call says how to fix either.
+
 ## 31 December 2026 — a repository of your own, from the first deployment
 
 - **The starter.** [sorlean-starter](https://github.com/callmefredcom/sorlean-starter) is a template repository for one company's SORlean: it names the release to run, holds the company's add-ons, and deploys to Railway from its own `Dockerfile`. A push is deployed once its tests have passed on GitHub, a migration that fails leaves the running version serving, and a daily workflow rehearses the upgrade when a new release is out. See [A repository of your own](/docs/deploy#a-repository-of-your-own).

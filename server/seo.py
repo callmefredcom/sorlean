@@ -246,7 +246,7 @@ class Seo:
     # ------------------------------------------------------------------ the schema reference, from the per-domain specs
     def spec(self, domain):
         """openapi/domains/<domain>.yaml parsed, cached on the file's version; None when there is no such domain."""
-        if not self.spec_path or not re.fullmatch(r"[a-z]+", domain or ""):
+        if not self.spec_path or not re.fullmatch(r"[a-z][a-z0-9_]*", domain or ""):
             return None
         path = os.path.join(os.path.dirname(self.spec_path), "domains", domain + ".yaml")
         stamp = self._stamp_abs(path)

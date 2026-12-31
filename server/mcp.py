@@ -48,8 +48,13 @@ class Gateway:
         return status, out
 
     def spec(self, domain):
-        if domain not in DOMAINS:
+        if domain not in DOMAINS and domain not in managed(self):
             raise ToolError(f"unknown domain {domain}: one of {', '.join(DOMAINS)}")
+        if domain not in DOMAINS:   # an extension's spec is this installation's own: never shared between gateways
+            status, out = self.request("GET", f"/openapi/domains/{domain}.json")
+            if status != 200 or not isinstance(out, dict):
+                raise ToolError(f"the gateway did not serve /openapi/domains/{domain}.json ({status})")
+            return out
         if domain not in self._specs:
             status, out = self.request("GET", f"/openapi/domains/{domain}.json")
             if status != 200 or not isinstance(out, dict):
@@ -113,9 +118,20 @@ def extensions(gw):
     return {e["name"]: e for e in out.get("data", [])} if status == 200 and isinstance(out, dict) else {}
 
 
-def resource_path(name):
-    m = re.fullmatch(r"([a-z]+)[/.]([a-z_]+)", name or "")
-    if not m or m.group(1) not in DOMAINS:
+def managed(gw):
+    """The extensions core.apply_extension_conventions secured: domains like SORlean's own, with resources and a spec."""
+    return {n for n, e in extensions(gw).items() if e.get("managed")}
+
+
+def resource_path(gw, name):
+    m = re.fullmatch(r"([a-z_0-9]+)[/.]([a-z_0-9]+)", name or "")
+    if m and m.group(1) not in DOMAINS:   # an extension's table, by its plural or by the name GET /extensions gives
+        ext = extensions(gw).get(m.group(1))
+        if ext and ext.get("managed"):
+            path = next((t["path"] for t in ext["tables"] if t["name"] == m.group(2) and t.get("path")), f"/{m.group(1)}/{m.group(2)}")
+            return path, m.group(1), path.rsplit("/", 1)[1]
+        m = None
+    if not m:
         raise ToolError(f"resource must be domain/plural, e.g. sales/sales_orders (got {name!r})")
     return f"/{m.group(1)}/{m.group(2)}", m.group(1), m.group(2)
 
@@ -141,14 +157,24 @@ def describe(gw, name):
         rest = re.sub(r"^(?:/actions/|/tables/|[./])", "", (name or "")[first.end():])
         if not rest:
             return {"extension": ext["name"], "actions": ext["actions"], "tables": ext["tables"],
-                    "use": "the action tool with domain set to the extension; the list tool with resource <extension>/<table>"}
+                    "use": "the action tool with domain set to the extension; the list tool with resource <extension>/<table>"
+                           + ("; a table with a path is a resource: list with filters, get, create and update work on it" if ext.get("managed") else "")}
+        if ext.get("managed"):   # a domain like SORlean's own: its spec describes the action or the table in full
+            try:
+                return describe_domain(gw, f"{ext['name']}/actions/{rest}" if any(x["name"] == rest for x in ext["actions"]) else f"{ext['name']}/{rest}")
+            except ToolError:
+                pass
         for kind in ("actions", "tables"):
             for item in ext[kind]:
                 if item["name"] == rest:
                     return {kind[:-1]: f"{ext['name']}/{kind}/{rest}", **item}
         raise ToolError(f"the extension {ext['name']} has no action or table {rest}: describe {ext['name']} lists them")
-    m = re.fullmatch(r"([a-z]+)(?:/actions/|\.)([a-z_]+)", name or "")
-    if m and m.group(1) in DOMAINS:
+    return describe_domain(gw, name)
+
+
+def describe_domain(gw, name):
+    m = re.fullmatch(r"([a-z_0-9]+)(?:/actions/|\.)([a-z_0-9]+)", name or "")
+    if m:
         spec = gw.spec(m.group(1))
         op = (spec["paths"].get(f"/{m.group(1)}/actions/{m.group(2)}") or {}).get("post")
         if op:
@@ -156,7 +182,7 @@ def describe(gw, name):
             return {"action": f"{m.group(1)}/actions/{m.group(2)}", "summary": op.get("summary"), "description": op.get("description"),
                     "read_only": op.get("x-read-only", False), "applies_when": op.get("x-when"), "emits": op.get("x-emits"),
                     "arguments": {k: compact(v) for k, v in (body.get("properties") or {}).items()}, "required": body.get("required", [])}
-    path, domain, plural = resource_path(name.replace(".", "/") if m else name)
+    path, domain, plural = resource_path(gw, name.replace(".", "/") if m else name)
     spec = gw.spec(domain)
     item = spec["paths"].get(path, {}).get("get")
     if item is None:   # a table name (sales.sales_order): the resource whose rows are that component
@@ -209,9 +235,9 @@ def call_tool(gw, name, a):
         return 200, describe(gw, a.get("name"))
     if name == "list":
         m = re.fullmatch(r"([a-z_0-9]+)[/.]([a-z_0-9]+)", a.get("resource") or "")
-        if m and m.group(1) not in DOMAINS and m.group(1) in extensions(gw):   # an extension's table: pages by offset, newest id first
+        if m and m.group(1) not in DOMAINS and m.group(1) in extensions(gw) and m.group(1) not in managed(gw):   # an extension's table: pages by offset, newest id first
             return gw.request("GET", f"/extensions/{m.group(1)}/tables/{m.group(2)}", query={"limit": a.get("limit"), "offset": a.get("cursor")})
-        path, _, _ = resource_path(a.get("resource"))
+        path, _, _ = resource_path(gw, a.get("resource"))
         q = {k: a.get(k) for k in ("fields", "order", "limit", "cursor", "expand", "q")}
         if a.get("filter") is not None:
             q["filter"] = json.dumps(a["filter"])
@@ -219,7 +245,7 @@ def call_tool(gw, name, a):
             q["count"] = "true"
         return gw.request("GET", path, query=q)
     if name == "get":
-        path, _, _ = resource_path(a.get("resource"))
+        path, _, _ = resource_path(gw, a.get("resource"))
         return gw.request("GET", f"{path}/{int(a['id'])}", query={"expand": a.get("expand")} if a.get("expand") else None)
     if name == "search":
         return gw.request("POST", "/core/actions/search", {"query": a.get("query", "")})
@@ -239,10 +265,10 @@ def call_tool(gw, name, a):
         return gw.request("GET", f"/insights/boards/{int(a['id'])}/data", query={str(k): str(v) for k, v in (a.get("filters") or {}).items()} or None)
     write = {"Idempotency-Key": str(uuid.uuid4()), **({"Prefer": "dry-run"} if a.get("dry_run") else {})}
     if name == "create":
-        path, _, _ = resource_path(a.get("resource"))
+        path, _, _ = resource_path(gw, a.get("resource"))
         return gw.request("POST", path, a.get("data") or {}, headers=write)
     if name == "update":
-        path, _, _ = resource_path(a.get("resource"))
+        path, _, _ = resource_path(gw, a.get("resource"))
         return gw.request("PATCH", f"{path}/{int(a['id'])}", a.get("data") or {}, headers=write)
     if name == "action":
         if not re.fullmatch(r"[a-z_0-9]+", a.get("domain") or "") or not re.fullmatch(r"[a-z_0-9]+", a.get("name") or ""):

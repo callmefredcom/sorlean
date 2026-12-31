@@ -1,11 +1,14 @@
 // What this installation adds to SORlean (/app/extensions): the actions and tables its add-ons keep in schemas of
 // their own, as GET /extensions lists them for the signed-in person. An action opens as a form built from its
-// arguments and runs as that person; a table shows the rows they may see. The rules are in the add-on's SQL.
-import { get, post } from "../api.js";
-import { state } from "../state.js";
+// arguments and runs as that person; a table shows the rows they may see, and opens as a list to create and change
+// them when SORlean's conventions secure it. Administrators say which roles read or write each such extension. The
+// rules are in the add-on's SQL.
+import { get, post, del } from "../api.js";
+import { state, permission, isShowroom } from "../state.js";
+import { resourceOf } from "../spec.js";
 import { buildForm, problemBox } from "../forms.js";
 import { jsonView } from "../fields.js";
-import { h, icon, fill, modal, toast, words, emptyState, fmtDateTime, fmtDate } from "../ui.js";
+import { h, icon, fill, modal, toast, words, emptyState, fmtDateTime, fmtDate, reportError } from "../ui.js";
 
 /** A PostgreSQL type as the form's inputs know it. */
 function inputType(name, type) {
@@ -90,9 +93,56 @@ function tableCard(ext, t) {
   load(true);
   return { reload: () => load(true),
     el: h("section", { class: "card p-4", "data-extension-table": `${ext.name}.${t.name}` },
-      h("h3", { class: "font-medium text-ink" }, words(t.name)),
+      h("div", { class: "flex items-center justify-between gap-3" },
+        h("h3", { class: "font-medium text-ink" }, words(t.name)),
+        listHref(t) ? h("a", { class: "btn btn-sm", href: listHref(t), "data-extension-open": `${ext.name}.${t.name}` }, icon("external", "w-3.5 h-3.5"), "Open") : null),
       t.summary ? h("p", { class: "text-sm text-ink-3 mt-0.5 mb-3" }, t.summary) : h("div", { class: "mb-3" }),
       body, more) };
+}
+
+/** The list screen of a table the contract describes (/app/r/<schema>/<plural>): filters, create, change, delete. */
+function listHref(t) {
+  const [schema, plural] = (t.path || "").split("/").filter(Boolean);
+  return schema && resourceOf(schema, plural) ? `/app/r/${schema}/${plural}` : null;
+}
+
+const ACCESS = [["", "No access"], ["read", "Read"], ["write", "Read and write"]];
+
+/** Roles x one extension: who reads and who writes its rows (core.role_grant on the extension's name as a domain). */
+function accessCard(ext) {
+  const body = h("div", {}, h("div", { class: "skeleton h-24" }));
+  async function load() {
+    let roles, grants;
+    try {
+      [roles, grants] = await Promise.all([get("/core/roles", { order: "name", limit: 200 }).then((p) => p.data),
+        get("/core/role_grants", { limit: 5000 }).then((p) => p.data)]);
+    } catch (e) { return fill(body, problemBox(e)); }
+    const rank = { read: 1, write: 2, admin: 3 };
+    const best = (roleId, domain) => grants.filter((g) => g.role_id === roleId && g.domain === domain).sort((a, b) => rank[b.level] - rank[a.level])[0];
+    const row = (role) => {
+      const every = best(role.id, "*"), own = best(role.id, ext.name);
+      const sel = h("select", { class: "input h-8 py-0 text-sm w-44", "aria-label": `${role.name}: access to ${words(ext.name)}`, "data-extension-access": `${ext.name}.${role.code}` },
+        ACCESS.map(([v, label]) => h("option", { value: v, selected: (own ? (own.level === "read" ? "read" : "write") : "") === v }, label)));
+      sel.addEventListener("change", async () => {
+        sel.disabled = true;
+        try {
+          for (const g of grants.filter((x) => x.role_id === role.id && x.domain === ext.name)) await del("/core/role_grants", { role_id: g.role_id, domain: g.domain, level: g.level });
+          if (sel.value) await post("/core/role_grants", { role_id: role.id, domain: ext.name, level: sel.value, scope: "all" });
+          toast(`${role.name}: ${ACCESS.find(([v]) => v === sel.value)[1].toLowerCase()}`);
+        } catch (e) { reportError(e, "Saving the access"); }
+        load();
+      });
+      return h("tr", {},
+        h("th", { class: "text-left px-2 py-1.5 font-medium text-ink whitespace-nowrap", title: role.description || "" }, role.name),
+        h("td", { class: "px-2 py-1.5" }, every ? h("span", { class: "text-sm text-ink-3" }, `${every.level === "read" ? "Reads" : "Reads and writes"} every domain`) : sel));
+    };
+    fill(body, h("table", { class: "text-sm" }, h("tbody", { class: "divide-y divide-line" }, roles.filter((r) => r.code !== "public").map(row))));
+  }
+  load();
+  return h("section", { class: "card p-4", "data-extension-access-card": ext.name },
+    h("h3", { class: "font-medium text-ink" }, "Who may use it"),
+    h("p", { class: "text-sm text-ink-3 mt-0.5 mb-3" }, "A role without access sees none of these rows. People see the rows of their own companies."),
+    h("div", { class: "overflow-x-auto scroll-thin" }, body));
 }
 
 export async function renderExtensions(main) {
@@ -125,6 +175,7 @@ export async function renderExtensions(main) {
             a.summary ? h("p", { class: "text-sm text-ink-3 mt-0.5" }, a.summary) : null),
           h("div", {}, h("button", { type: "button", class: "btn btn-sm", "data-extension-action": `${ext.name}.${a.name}`,
             onclick: () => runExtensionAction(ext, a, reload) }, icon(a.read_only ? "info" : "bolt", "w-3.5 h-3.5"), a.read_only ? "Look up" : "Run"))))) : null,
-      tables.length ? h("div", { class: "mt-4 space-y-4" }, tables.map((t) => t.el)) : null);
+      tables.length ? h("div", { class: "mt-4 space-y-4" }, tables.map((t) => t.el)) : null,
+      ext.managed && permission("core")?.level === "admin" && !isShowroom() ? h("div", { class: "mt-4" }, accessCard(ext)) : null);
   }));
 }

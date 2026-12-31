@@ -270,7 +270,7 @@ The key is shown once. Your installation serves `/mcp` too: `https://erp.example
 | `whoami` | `GET /me`: roles, permissions, companies, key scope, hidden fields | no |
 | `domains` | The domains with their resource and action counts, from `/capabilities.json`, and the installation's own [extensions](/docs/extending#what-the-gateway-serves-for-it) when it has any | no |
 | `describe` | One resource (fields, enums, references, read-only fields) or one action (arguments, the states it applies to, read-only or not, the events it emits) | no |
-| `list` | Rows of a resource with `filter`, `fields`, `order`, `limit`, `cursor`, `expand`, `q`; of an extension's table (`custom/note`) with `limit`, and the offset as `cursor` | no |
+| `list` | Rows of a resource with `filter`, `fields`, `order`, `limit`, `cursor`, `expand`, `q`; of an extension's table (`custom/note`) with `limit`, and the offset as `cursor`. An extension [secured by SORlean's conventions](/docs/extending#tables-of-your-own-secured-like-sorlean-s) is a domain like the others for `describe`, `list`, `get`, `create` and `update` | no |
 | `get` | One row by id, with `expand` | no |
 | `search` | Every searchable entity at once, by name or reference | no |
 | `events_since` | Events after an id, optionally one topic | no |

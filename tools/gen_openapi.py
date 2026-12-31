@@ -7,6 +7,8 @@ schemas and operations. Nothing in the spec is written by hand except the
 shared components below.
 
 Usage:  PGHOST=/tmp PGUSER=postgres python3 tools/gen_openapi.py sorlean openapi/
+        SORLEAN_SPEC_EXTENSIONS=1 adds the installation's own extensions (the schemas core.apply_extension_conventions
+        secured) as domains: the contract a deployment serves (server/bootstrap.py), never the one committed in openapi/.
 Output: openapi/sorlean.yaml          every domain
         openapi/domains/<domain>.yaml one self-contained spec per domain
         openapi/ACTIONS.md            one-line index of every action
@@ -74,6 +76,11 @@ def pascal(s):
     return "".join(p.capitalize() for p in re.split(r"[._]", s))
 
 
+if os.environ.get("SORLEAN_SPEC_EXTENSIONS") == "1":
+    for e in sql("select json_agg(json_build_object('name', n.nspname, 'comment', obj_description(n.oid, 'pg_namespace')) order by n.nspname) "
+                 "from pg_namespace n where n.nspname = any(core.extension_schemas())"):
+        SCHEMAS.append(e["name"])
+        DOMAIN_DOC[e["name"]] = e["comment"] or "An extension of this installation."
 IN = "(" + ",".join(f"'{s}'" for s in SCHEMAS) + ")"
 
 RELS = sql(f"""

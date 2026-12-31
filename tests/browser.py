@@ -11,7 +11,7 @@ with one company selected. Every console error, every response of 400 or above a
     needs: pip install playwright && python -m playwright install chromium
     SORLEAN_SHOTS=<dir> keeps a screenshot of every step there.
 """
-import json, os, subprocess, sys, tempfile, time, urllib.request
+import json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 
 from playwright.sync_api import sync_playwright
 
@@ -31,6 +31,9 @@ def ok(cond, msg):
         sys.exit(f"FAIL {msg}")
     passed += 1
     print(f"ok  {msg}")
+
+
+SPEC_DIR = tempfile.mkdtemp(prefix="sorlean_browser_spec_")
 
 
 def psql(sql):
@@ -61,7 +64,12 @@ def setup():
 
 def start_server(owner, keys):
     env = {**os.environ, "SORLEAN_PROVISION_DSN": owner, "SORLEAN_PUBLIC_SITE": "1"}   # the landing page's links are part of the click-through
-    srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "sorlean_api.py"), "--port", str(PORT),
+    # the contract with the secured extension of the fixture, as a deployment generates it when it starts
+    sys.path.insert(0, os.path.join(ROOT, "server"))
+    import bootstrap
+    os.environ["SORLEAN_SPEC_DIR"] = SPEC_DIR
+    spec = bootstrap.instance_spec(owner)
+    srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "sorlean_api.py"), "--port", str(PORT), "--spec", spec,
                             "--dsn", f"host=127.0.0.1 dbname={DB} user=erp_gateway password=browser", "--demo", keys],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     for _ in range(100):
@@ -343,6 +351,52 @@ def run(page):
     ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "the Custom screen fits a 390 px screen in dark mode, nothing scrolls sideways")
     page.evaluate("document.documentElement.classList.remove('dark')")
     page.set_viewport_size({"width": 1280, "height": 900})
+    ok(page.locator('[data-extension="workshop"]').count() == 0, "an extension SORlean secures is not shown to a role without a grant on it")
+
+    # --- admin: the extension SORlean's conventions secure (workshop): who may use it, then its table as a list to create and change rows
+    sign_in(page, "admin", "/app/extensions")
+    page.wait_for_selector('[data-extension-access="workshop.sales_manager"]')
+    step(page, "admin custom access")
+    ok(page.locator('[data-extension-open="workshop.job"]').get_attribute("href") == "/app/r/workshop/jobs", "a secured table opens as a list")
+    with page.expect_response(lambda r: r.request.method == "POST" and "/core/role_grants" in r.url and r.status == 201, timeout=10000):
+        page.select_option('[data-extension-access="workshop.sales_manager"]', "read")
+    page.wait_for_selector('[data-extension-access="workshop.sales_manager"]:enabled')
+    ok(psql("select level from core.role_grant g join core.role r on r.id = g.role_id where r.code = 'sales_manager' and g.domain = 'workshop'") == "read",
+       "an administrator gives a role read access to the extension from the Custom screen")
+    page.click('[data-extension-open="workshop.job"]')
+    page.wait_for_url(f"{BASE}/app/r/workshop/jobs**")
+    page.get_by_role("button", name=re.compile("^New")).first.click()
+    page.wait_for_selector('[role="dialog"] [id^="f-title-"]')
+    page.fill('[role="dialog"] [id^="f-title-"]', "Fit the new blade")
+    step(page, "admin workshop new job")
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/workshop/jobs") and r.status == 201, timeout=10000):
+        page.locator('[role="dialog"] button.btn-primary').click()
+    page.wait_for_url(re.compile(r"/app/r/workshop/jobs/\d+"))
+    page.wait_for_selector('input[id^="f-title-"]')
+    page.wait_for_timeout(800)
+    step(page, "admin workshop job record")
+    ok(page.locator('input[id^="f-title-"]').first.input_value() == "Fit the new blade", "a row of the extension is created from the list's form and opens as a record")
+    page.get_by_role("button", name="More actions").click()
+    item = page.locator('[role="menu"] >> text=/close/i').first
+    item.wait_for()
+    step(page, "admin workshop job actions")
+    item.click()
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/workshop/actions/job_close") and r.status == 200, timeout=10000):
+        page.locator('[role="dialog"] button.btn-primary').click()
+    page.wait_for_selector('main :text("Done")')
+    ok(psql("select state from workshop.job where title = 'Fit the new blade'") == "done", "the record's menu runs the extension's action, which moves its state")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('dark')")
+    page.wait_for_timeout(200)
+    step(page, "admin workshop job phone dark")
+    ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "the extension's record fits a 390 px screen in dark mode")
+    page.evaluate("document.documentElement.classList.remove('dark')")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    # --- maria, a sales manager, now reads it
+    sign_in(page, "maria", "/app/extensions")
+    page.wait_for_selector('[data-extension-table="workshop.job"] td:has-text("Fit the new blade")')
+    step(page, "maria workshop read")
+    ok(page.locator('[data-extension-access-card]').count() == 0, "with read access the role sees the extension's rows, and not who may use it")
 
 
 def main():
@@ -363,6 +417,7 @@ def main():
     finally:
         srv.terminate()
         os.unlink(keys)
+        shutil.rmtree(SPEC_DIR, ignore_errors=True)
     if problems:
         print("\n".join(problems))
         sys.exit(f"FAIL {len(problems)} console errors or failed responses")

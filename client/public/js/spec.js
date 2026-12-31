@@ -133,7 +133,7 @@ export async function loadSpec() {
     const schemaName = ref ? ref.split("/").pop() : null;
     const schema = schemaName ? schemas[schemaName] : null;
     if (!schema) continue;
-    const m = /of ([a-z_]+\.[a-z_0-9]+) rows/.exec(item.get.description || "");
+    const m = /of ([a-z_0-9]+\.[a-z_0-9]+) rows/.exec(item.get.description || "");
     const entity = m ? m[1] : `${parts[0]}.${parts[1]}`;
     const one = doc.paths[`${path}/{id}`] || null;
     const inputSchema = schemas[schemaName + "Input"];

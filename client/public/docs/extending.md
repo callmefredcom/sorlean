@@ -147,6 +147,53 @@ An add-on that altered a SORlean table or function would make the next upgrade r
 
 `examples/addons/order_approval/` is a complete example: an order above its company's threshold cannot be confirmed until a sales manager approves it (`approval_required`, then `POST /approval/orders/{id}/approve`). `tests/upgrade.py` installs it on the previous release, uses it through that release's gateway, upgrades SORlean, and uses it again through the new one.
 
+### Tables of your own, secured like SORlean's
+
+An add-on's tables are written like SORlean's own, and one call at the end of the migration secures them:
+
+```sql
+create schema workshop;
+comment on schema workshop is 'Jobs on customers'' machines.';
+
+create table workshop.job (
+  like core._base including all,
+  company_id  bigint not null default core.company_id() references core.company,
+  owner_id    bigint default core.uid() references core.app_user,
+  customer_id bigint references core.party,
+  title       text not null,
+  state       text not null default 'open' check (state in ('open', 'done')),
+  deleted_at  timestamptz
+);
+comment on table workshop.job is 'A job on a customer''s machine. | flags: audited';
+comment on column workshop.job.state is 'open, then done (workshop.job_close). [action-only]';
+
+select core.apply_extension_conventions('workshop');
+```
+
+`core.apply_extension_conventions('<schema>')` does for that schema what `core.apply_conventions()` does for SORlean's: the `updated_at` and audit triggers, the trash for a table with `deleted_at`, the guard on `[action-only]` columns, custom fields in `extra`, foreign-key indexes, row-level security with its four policies, and the grants. It is idempotent: end every migration of the add-on with it. A deployment runs it again at each start, so the tables follow the conventions of the SORlean version it runs.
+
+**Who reads and writes the rows.** The schema's name is a permission domain of its own:
+
+- A row belongs to the company in `company_id`, and a request sees the rows of its own companies only.
+- A role reads or writes the rows once it holds a grant on that domain (`core.role_grant`, domain `workshop`, level `read` or `write`, scope `all`, `own` or `party` as for any domain). Without a grant a role sees nothing: a new extension is the administrators' until they share it.
+- A role with a grant on every domain (`*`) has it here too: administrators read and write, the read-only agent role reads.
+- Administrators give a role access on the **Custom** screen ("Who may use it") or with `POST /core/role_grants`. Roles are every company's, so this takes an administrator who works in all of them.
+- A child table (a `NOT NULL` foreign key with `ON DELETE CASCADE` to a parent, and no `company_id` of its own) is read with its parent row and written by whoever may change it.
+- A table without `company_id` and without such a parent is refused, since every company would read it; the flag `shared` says that is intended.
+
+The table flags are SORlean's: `audited`, `append-only` (written by the database alone), `private` (reading takes `write`), `internal` (no API access), plus `shared`, and `manual` for a table whose add-on writes its policies and grants itself (the call leaves it as it is). A column whose comment says "never returned by the API" is not readable. A view is made `security_invoker`, so it shows a caller the rows they may see. A function that changes data runs with definer rights; only those whose comment starts with `@action` are callable, and each checks its caller first with `core.require_row('workshop.job', p_job_id, 'write')`, which applies the same rule as the policies. The name cannot be one of the gateway's own paths (`api`, `app`, `docs` and the like): the call says so.
+
+**What it becomes.** A schema secured this way is a domain like SORlean's own:
+
+| Where | What you get |
+|---|---|
+| API | `/workshop/jobs` and `/workshop/jobs/{id}` with filters, `fields`, `order`, `expand`, create, change, trash and restore; `POST /workshop/actions/job_close` |
+| Contract | A deployment generates its own contract at start: SORlean's, plus the extension as a domain. `/openapi.json` and `/openapi/domains/workshop.json` describe it; the contract in this repository stays SORlean's alone |
+| Web client | The **Custom** screen lists it with an **Open** button on each table: the list, the record with its related rows, messages, files and history, and the actions that apply in the record's state |
+| MCP | `describe`, `list`, `get`, `create`, `update` and `action` take it like any domain |
+
+Field permissions (`core.field_permission`) apply to SORlean's own tables; an extension hides a column with "never returned by the API" in its comment. `tests/44_extensions.sql` shows every rule above with its refusals.
+
 ### What the gateway serves for it
 
 A schema the API role may use beside SORlean's own is an **extension**, and the gateway serves it without any Python in the add-on:
@@ -161,9 +208,9 @@ So the migration is the whole add-on:
 
 - `grant usage on schema <name> to erp_api` makes the schema an extension.
 - A function whose comment starts with `@action`, executable by `erp_api`, is one of its actions. It checks its caller first (`core.require`, `core.require_row`), as SORlean's own do.
-- A table is served once row-level security is on, with its policy and a `select` grant; a view once it is `security_invoker`. `core.apply_conventions()` covers SORlean's own schemas, so the add-on's migration writes these itself. Rows are written through the add-on's actions.
+- A table is served once row-level security is on, with its policy and a `select` grant; a view once it is `security_invoker`. `core.apply_extension_conventions` writes all of that (the section above); an add-on that writes its own policies instead is served here read-only, and its rows are written through its actions.
 
-The same routes are behind the [MCP server](/docs/mcp)'s tools (`domains` names the extensions, `describe`, `action` and `list` take them) and the web client's **Custom** screen, which appears in the sidebar when the installation has an extension: each action opens as a form built from its arguments, each table shows its rows. The generated contract at `/openapi.json` describes SORlean itself; an installation's extensions describe themselves at `GET /extensions`.
+The same routes are behind the [MCP server](/docs/mcp)'s tools (`domains` names the extensions, `describe`, `action` and `list` take them) and the web client's **Custom** screen, which appears in the sidebar when the installation has an extension: each action opens as a form built from its arguments, each table shows its rows. `GET /extensions` lists an extension the conventions secured for the roles granted it, with `managed: true` and each table's resource `path`.
 
 ## Custom fields without DDL
 
