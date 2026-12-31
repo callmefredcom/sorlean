@@ -4,8 +4,8 @@
 // them when SORlean's conventions secure it. Administrators say which roles read or write each such extension. The
 // rules are in the add-on's SQL.
 import { get, post, del } from "../api.js";
-import { state, permission, isShowroom } from "../state.js";
-import { resourceOf } from "../spec.js";
+import { state, permission, isShowroom, canRead } from "../state.js";
+import { spec, resourceOf } from "../spec.js";
 import { buildForm, problemBox } from "../forms.js";
 import { jsonView } from "../fields.js";
 import { h, icon, fill, modal, toast, words, emptyState, fmtDateTime, fmtDate, reportError } from "../ui.js";
@@ -31,8 +31,16 @@ function cell(col, v) {
   return String(v);
 }
 
+/** An argument as the contract describes it, when it does: a reference to a readable table gets the record picker. */
+function described(ext, a, arg) {
+  const p = spec.actions.find((x) => x.domain === ext.name && x.name === a.name)?.params[arg.name];
+  if (!p) return inputType(arg.name, arg.type);
+  const target = p.ref ? spec.byEntity.get(p.ref) : null;
+  return { ...p, ref: target?.props.id && canRead(target.schema) ? p.ref : null };
+}
+
 function runExtensionAction(ext, a, onDone) {
-  const form = buildForm(a.arguments.map((arg) => ({ p: inputType(arg.name, arg.type), value: null, required: arg.required })), { primaryCount: 8 });
+  const form = buildForm(a.arguments.map((arg) => ({ p: described(ext, a, arg), value: null, required: arg.required })), { primaryCount: 8 });
   const alertBox = h("div", { role: "alert", hidden: true });
   const resultBox = h("div", { hidden: true, class: "rounded-lg border border-line bg-subtle px-3 py-2 text-sm text-ink break-words", "data-extension-result": "" });
   modal({

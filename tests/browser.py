@@ -363,6 +363,11 @@ def run(page):
     page.wait_for_selector('[data-extension-access="workshop.sales_manager"]:enabled')
     ok(psql("select level from core.role_grant g join core.role r on r.id = g.role_id where r.code = 'sales_manager' and g.domain = 'workshop'") == "read",
        "an administrator gives a role read access to the extension from the Custom screen")
+    page.click('[data-extension-action="workshop.job_close"]')
+    page.wait_for_selector('[role="dialog"] [id^="f-job_id-"]')
+    step(page, "admin custom action picker")
+    ok(page.locator('[role="dialog"] input[type="number"]').count() == 0, "an action's argument that names a record is a record picker, not a number to type")
+    page.click('[role="dialog"] button:has-text("Close")')
     page.click('[data-extension-open="workshop.job"]')
     page.wait_for_url(f"{BASE}/app/r/workshop/jobs**")
     page.get_by_role("button", name=re.compile("^New")).first.click()
