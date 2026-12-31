@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## Unreleased
+
+- On [Custom](/docs/extending#what-the-gateway-serves-for-it), click a table row or focus it and press **Enter** to go straight to its record. **Open** still shows the full list.
+
 ## 31 December 2026 — tables of your own, secured like SORlean's
 
 - **One call secures an add-on's schema.** `select core.apply_extension_conventions('<schema>')` at the end of an add-on's migration gives its tables what SORlean's own have: row-level security by company, audit, the trash, `[action-only]` guards, custom fields, indexes and grants. The schema's name is a permission domain: a role sees its rows once an administrator grants it read or write, and a new extension starts as the administrators' alone. See [Tables of your own, secured like SORlean's](/docs/extending#tables-of-your-own-secured-like-sorlean-s).

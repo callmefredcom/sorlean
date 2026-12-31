@@ -5,7 +5,8 @@
 // rules are in the add-on's SQL.
 import { get, post, del } from "../api.js";
 import { state, permission, isShowroom, canRead } from "../state.js";
-import { spec, resourceOf } from "../spec.js";
+import { spec, resourceOf, recordHref } from "../spec.js";
+import { navigate } from "../router.js";
 import { buildForm, problemBox } from "../forms.js";
 import { jsonView } from "../fields.js";
 import { h, icon, fill, modal, toast, words, emptyState, fmtDateTime, fmtDate, reportError } from "../ui.js";
@@ -79,6 +80,7 @@ function runExtensionAction(ext, a, onDone) {
 }
 
 function tableCard(ext, t) {
+  const list = listHref(t);
   const body = h("div", { class: "overflow-x-auto scroll-thin" });
   const more = h("button", { type: "button", class: "btn btn-ghost btn-sm mt-2", hidden: true }, "Load more");
   let offset = 0;
@@ -89,7 +91,15 @@ function tableCard(ext, t) {
     if (reset) { offset = 0; tbody.replaceChildren(); }
     try {
       const page = await get(`/extensions/${ext.name}/tables/${t.name}`, { limit: 50, offset });
-      for (const row of page.data) tbody.append(h("tr", {}, t.columns.map((c) => h("td", { class: "align-top" }, cell(c, row[c.name])))));
+      for (const row of page.data) {
+        const href = list && row.id != null && recordHref(`${ext.name}.${t.name}`, row.id);
+        tbody.append(h("tr", href ? {
+          tabindex: "0", "data-id": row.id, "aria-label": `Open ${words(t.name)} #${row.id}`,
+          onclick: () => navigate(href),
+          onkeydown: (e) => { if (e.key === "Enter") navigate(href); },
+        } : { style: { cursor: "default" } },
+        t.columns.map((c) => h("td", { class: "align-top" }, cell(c, row[c.name])))));
+      }
       offset = page.next_offset ?? offset;
       more.hidden = page.next_offset === null;
       fill(body, tbody.children.length ? table : h("p", { class: "text-sm text-ink-3 py-3" }, "No rows yet."));
@@ -103,7 +113,7 @@ function tableCard(ext, t) {
     el: h("section", { class: "card p-4", "data-extension-table": `${ext.name}.${t.name}` },
       h("div", { class: "flex items-center justify-between gap-3" },
         h("h3", { class: "font-medium text-ink" }, words(t.name)),
-        listHref(t) ? h("a", { class: "btn btn-sm", href: listHref(t), "data-extension-open": `${ext.name}.${t.name}` }, icon("external", "w-3.5 h-3.5"), "Open") : null),
+        list ? h("a", { class: "btn btn-sm", href: list, "data-extension-open": `${ext.name}.${t.name}` }, icon("external", "w-3.5 h-3.5"), "Open") : null),
       t.summary ? h("p", { class: "text-sm text-ink-3 mt-0.5 mb-3" }, t.summary) : h("div", { class: "mb-3" }),
       body, more) };
 }
