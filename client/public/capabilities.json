@@ -50,7 +50,7 @@
   "views": 28,
   "columns": 4475,
   "actions": 262,
-  "api_operations": 1662,
+  "api_operations": 1665,
   "rls_policies": 1152,
   "audited_tables": 49,
   "event_topics": 112,
@@ -214,7 +214,7 @@
  ],
  "tests": {
   "sql_assertions": 1965,
-  "api_checks": 252,
+  "api_checks": 269,
   "suites": [
    "sql",
    "docs",

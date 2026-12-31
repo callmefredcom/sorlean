@@ -187,6 +187,11 @@ class Catalog:
               from pg_class c join pg_namespace n on n.oid = c.relnamespace
              where c.relkind in ('r', 'v') and n.nspname in ({})
                and coalesce(obj_description(c.oid), '') !~ '\\| flags:.*\\minternal\\M'""").format(inlist)).fetchall()
+        # extensions: the schemas an installation's add-ons keep beside SORlean's own, which the API role may use
+        self.extensions = [x[0] for x in conn.execute("""
+            select n.nspname from pg_namespace n
+             where n.nspname !~ '^pg_' and n.nspname not in ('information_schema', 'public') and n.nspname <> all(%s)
+               and has_schema_privilege('erp_api', n.oid, 'usage') order by 1""", (SCHEMAS,)).fetchall()]
         self.resources, self.by_entity = {}, {}
         for schema, name, kind, cols, pk, fks in rels:
             full = f"{schema}.{name}"
@@ -897,7 +902,7 @@ class App:
             return self.session_create(req)
         return self.authenticated(req, parts, self.dispatch)
 
-    API_ROOTS = {"me", "auth", "assistant", "insights", "demo", "prompt-builder", "openapi", "openapi.yaml", "openapi.json", "api", "media", "health", "contact", "mcp"}
+    API_ROOTS = {"me", "auth", "assistant", "insights", "demo", "prompt-builder", "openapi", "openapi.yaml", "openapi.json", "api", "media", "health", "contact", "mcp", "extensions"}
 
     def mcp_route(self, req):
         """/mcp: the Model Context Protocol over Streamable HTTP, served by the same server as server/mcp.py, run in-process:
@@ -1231,7 +1236,8 @@ class App:
         if showroom and req.method != "GET":   # the database refuses every write of this request (25006 -> demo_showroom)
             cur.execute("set transaction read only")
         if req.method != "GET":   # why what this request changes happened: the action, or the direct write (core.event.cause, core.audit_log.cause)
-            cause = f"{parts[0]}.{parts[2]}" if len(parts) == 3 and parts[1] == "actions" else f"{req.method} /{'/'.join(parts)}"
+            cause = (f"{parts[0]}.{parts[2]}" if len(parts) == 3 and parts[1] == "actions"
+                     else f"{parts[1]}.{parts[3]}" if len(parts) == 4 and parts[0] == "extensions" and parts[2] == "actions" else f"{req.method} /{'/'.join(parts)}")
             cur.execute(S.SQL("set local app.cause = {}").format(S.Literal(cause[:200])))
         return cur, ident, showroom, wanted
 
@@ -1289,6 +1295,8 @@ class App:
             status, body = feeds_mod.handle(cur, parts[2], parts[3], req.json())   # bank feeds over PSD2 (server/bank_feeds.py)
         elif parts == ["accounting", "bank_feeds", "institutions"] and req.method == "GET":
             status, body = feeds_mod.institutions(cur, req.query, kv=self.kv)
+        elif parts[:1] == ["extensions"]:   # the actions and tables of the installation's add-ons, as the caller
+            status, body = self.extension(cur, req, parts[1:])
         elif len(parts) == 3 and parts[1] == "actions" and req.method == "POST":
             status, body = self.action(cur, req, parts[0], parts[2])
             reload_after = (parts[0], parts[2]) == ("core", "custom_field_promote")
@@ -1543,8 +1551,8 @@ class App:
         return 200, Raw(out + (', "total": ' + str(total) if total is not None else "") + "}")
 
     # --- actions
-    def action(self, cur, req, schema, name):
-        a = self.catalog.actions.get((schema, name))
+    def action(self, cur, req, schema, name, a=None):
+        a = a or self.catalog.actions.get((schema, name))
         if not a:
             raise Problem(404, "no_such_action", f"no action {schema}.{name}", "See openapi/ACTIONS.md or /openapi.yaml.")
         body = req.json()
@@ -1577,6 +1585,77 @@ class App:
         else:
             res = cur.execute(S.SQL("select coalesce(to_jsonb({}), 'null')::text").format(call)).fetchone()[0]
         return 200, Raw('{"result": ' + res + "}")
+
+    # --- extensions
+    EXT_ACTIONS = """
+        select p.proname, p.proretset, p.prorettype::regtype::text,
+               coalesce(p.proargnames[1:p.pronargs], '{}'::text[]),   -- the input arguments come first; the columns of "returns table" follow
+               array(select format_type(t.oid, null) from unnest(p.proargtypes::oid[]) with ordinality as t(oid, i) order by t.i),
+               p.pronargdefaults, p.provolatile <> 'v', coalesce(obj_description(p.oid, 'pg_proc'), '')
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = %s and p.prokind = 'f' and (p.proargmodes is null or p.proargmodes <@ array['i', 't']::"char"[])
+           and obj_description(p.oid, 'pg_proc') like '@action%%' and has_function_privilege(p.oid, 'execute')
+           and (%s::text is null or p.proname = %s)
+         order by p.proname"""
+    EXT_TABLES = """
+        select c.relname, c.relkind = 'v', coalesce(obj_description(c.oid, 'pg_class'), ''),
+               (select coalesce(json_agg(json_build_object('name', a.attname, 'type', format_type(a.atttypid, a.atttypmod),
+                                 'description', coalesce(col_description(c.oid, a.attnum), '')) order by a.attnum), '[]'::json)
+                  from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and has_column_privilege(c.oid, a.attnum, 'select'))
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = %s and has_any_column_privilege(c.oid, 'select')
+           -- rows are read as the caller: a table is served once row-level security is on, a view once it runs as its caller
+           and ((c.relkind = 'r' and c.relrowsecurity)
+                or (c.relkind = 'v' and coalesce(c.reloptions, '{}') && array['security_invoker=true', 'security_invoker=on']))
+           and (%s::text is null or c.relname = %s)
+         order by c.relname"""
+
+    def extension_actions(self, cur, schema, name=None):
+        """An extension's actions the caller may run, in the catalog's shape. A name declared twice, or with unnamed
+        arguments, is left out: the JSON body names every argument."""
+        rows = cur.execute(self.EXT_ACTIONS, (schema, name, name)).fetchall()
+        seen = [r[0] for r in rows]
+        return [{"name": fn, "set": is_set, "result": result, "read_only": read_only, "summary": comment[len("@action"):].strip(),
+                 "params": [{"key": a[2:] if a.startswith("p_") else a, "sql": a, "type": t, "required": i < len(names) - defaults}
+                            for i, (a, t) in enumerate(zip(names, types))]}
+                for fn, is_set, result, names, types, defaults, read_only, comment in rows
+                if seen.count(fn) == 1 and len(names) == len(types) and all(names)]
+
+    def extension(self, cur, req, parts):
+        """GET  /extensions                                 each extension with its actions and tables, as the caller sees them
+           POST /extensions/{extension}/actions/{name}      run one of its actions (the arguments as the JSON body)
+           GET  /extensions/{extension}/tables/{table}      the rows of one of its tables or views (?limit=, ?offset=)
+        An extension is a schema an add-on keeps beside SORlean's own. Everything runs as the caller: an action checks
+        its caller itself (core.require), and rows pass the table's own row-level security."""
+        known = self.catalog.extensions
+        if not parts and req.method == "GET":
+            return 200, {"data": [{
+                "name": s,
+                "actions": [{"name": a["name"], "summary": a["summary"], "read_only": a["read_only"], "returns": ("setof " if a["set"] else "") + a["result"],
+                             "arguments": [{"name": p["key"], "type": p["type"], "required": p["required"]} for p in a["params"]]}
+                            for a in self.extension_actions(cur, s)],
+                "tables": [{"name": t, "is_view": view, "summary": comment, "columns": cols}
+                           for t, view, comment, cols in cur.execute(self.EXT_TABLES, (s, None, None)).fetchall()]} for s in known]}
+        if len(parts) == 3 and parts[0] in known and parts[1] == "actions" and req.method == "POST":
+            found = self.extension_actions(cur, parts[0], parts[2])
+            if not found:
+                raise Problem(404, "no_such_action", f"no action {parts[0]}.{parts[2]}", "GET /extensions lists each extension's actions.")
+            return self.action(cur, req, parts[0], parts[2], found[0])
+        if len(parts) == 3 and parts[0] in known and parts[1] == "tables" and req.method == "GET":
+            row = cur.execute(self.EXT_TABLES, (parts[0], parts[2], parts[2])).fetchone()
+            if not row or not row[3]:
+                raise Problem(404, "not_found", f"no table {parts[0]}.{parts[2]} served to you", "GET /extensions lists each extension's tables.")
+            try:
+                q = dict(req.query)
+                limit, offset = min(max(int(q.get("limit", 50)), 1), 200), max(int(q.get("offset", 0)), 0)
+            except (TypeError, ValueError):
+                raise Problem(400, "bad_request", "limit and offset must be integers")
+            names = [c["name"] for c in row[3]]
+            rows = json.loads(cur.execute(S.SQL("select coalesce(jsonb_agg(to_jsonb(x)), '[]')::text from (select {} from {} order by {} desc limit %s offset %s) x").format(
+                S.SQL(", ").join(S.Identifier(n) for n in names), S.Identifier(parts[0], parts[2]), S.Identifier("id" if "id" in names else names[0])),
+                (limit + 1, offset)).fetchone()[0])
+            return 200, {"data": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
+        raise Problem(404, "no_such_route", f"no route {req.method} /extensions/{'/'.join(parts)}", "GET /extensions lists the extensions with their actions and tables.")
 
     def attachment(self, cur, req, rid):
         """GET/PUT /core/attachments/{id}/content. The row is read and written as the caller (row-level security and the

@@ -268,9 +268,9 @@ The key is shown once. Your installation serves `/mcp` too: `https://erp.example
 | Tool | Does | Changes data |
 |---|---|---|
 | `whoami` | `GET /me`: roles, permissions, companies, key scope, hidden fields | no |
-| `domains` | The domains with their resource and action counts, from `/capabilities.json` | no |
+| `domains` | The domains with their resource and action counts, from `/capabilities.json`, and the installation's own [extensions](/docs/extending#what-the-gateway-serves-for-it) when it has any | no |
 | `describe` | One resource (fields, enums, references, read-only fields) or one action (arguments, the states it applies to, read-only or not, the events it emits) | no |
-| `list` | Rows of a resource with `filter`, `fields`, `order`, `limit`, `cursor`, `expand`, `q` | no |
+| `list` | Rows of a resource with `filter`, `fields`, `order`, `limit`, `cursor`, `expand`, `q`; of an extension's table (`custom/note`) with `limit`, and the offset as `cursor` | no |
 | `get` | One row by id, with `expand` | no |
 | `search` | Every searchable entity at once, by name or reference | no |
 | `events_since` | Events after an id, optionally one topic | no |
@@ -279,7 +279,7 @@ The key is shown once. Your installation serves `/mcp` too: `https://erp.example
 | `question_run` | A saved [Insights](/docs/insights) question run again as the key, with its parameters | no |
 | `board_get` | Every card of an Insights board run as the key, with filter values | no |
 | `create`, `update` | A row of a resource (`PATCH` merges) | yes, unless `dry_run` |
-| `action` | `POST /{domain}/actions/{name}` with arguments | yes, unless `dry_run` or the action is read-only |
+| `action` | `POST /{domain}/actions/{name}` with arguments; with an extension as the domain, `POST /extensions/{extension}/actions/{name}` | yes, unless `dry_run` or the action is read-only |
 
 Resources, for clients that read them: `sorlean://docs/<slug>` (a page) and `sorlean://openapi/<domain>` (a domain's spec). Every write carries an `Idempotency-Key`; `dry_run: true` sends `Prefer: dry-run`. The code is [server/mcp.py](https://github.com/callmefredcom/sorlean/blob/main/server/mcp.py), run by the gateway in-process for `/mcp` and by you for stdio; `tests/mcp_unit.py` drives it against a fake gateway.
 

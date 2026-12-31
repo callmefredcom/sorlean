@@ -25,7 +25,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-295 tables · 28 views · 4,475 columns · 262 business actions · 1,152 row-level security policies · 1,662 API operations
+295 tables · 28 views · 4,475 columns · 262 business actions · 1,152 row-level security policies · 1,665 API operations
 
 ---
 
@@ -293,7 +293,7 @@ server/bootstrap.py                start on a hosted platform: schema or migrati
 server/worker.py                   sends what the database queued: webhooks (signed, retried) and e-mail
 server/mcp.py                      the Model Context Protocol server, served at /mcp and runnable over stdio: tool calls become API requests with the caller's key
 server/assistant.py, pdf.py, ...   the assistant, PDF rendering, VIES and bank-feed transports (thin, no rules)
-openapi/sorlean.yaml               the whole API (864 paths, 1,662 operations), generated
+openapi/sorlean.yaml               the whole API (867 paths, 1,665 operations), generated
 openapi/domains/<domain>.yaml      one self-contained spec per domain, so an agent loads only what it needs
 openapi/ACTIONS.md                 one-line index of the 262 business actions
 client/                            the web client: HTML, vanilla JS modules, compiled Tailwind, served at /app/
@@ -313,7 +313,7 @@ tests/01 … 42_*.sql                SQL suites: accounting, supply chain, manuf
                                    the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes,
                                    the build's health
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
-tests/e2e_api.py                   252 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   269 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker

@@ -710,6 +710,207 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /extensions:
+    get:
+      operationId: core_extensions
+      tags:
+      - core
+      summary: List the installation's extensions
+      description: An extension is a schema an add-on keeps beside SORlean's own (see the Help Docs, Extending). Each one
+        is listed with the actions the caller may run and the tables and views the caller may read. This contract describes
+        SORlean itself; an installation's extensions describe themselves here.
+      responses:
+        '200':
+          description: The extensions; an empty list on an installation without add-ons.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                          description: The schema, used in the two routes below.
+                        actions:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              summary:
+                                type: string
+                              read_only:
+                                type: boolean
+                                description: The action changes nothing.
+                              returns:
+                                type: string
+                                description: The PostgreSQL type of the result.
+                              arguments:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    type:
+                                      type: string
+                                    required:
+                                      type: boolean
+                        tables:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              is_view:
+                                type: boolean
+                              summary:
+                                type: string
+                              columns:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    type:
+                                      type: string
+                                    description:
+                                      type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /extensions/{extension}/actions/{name}:
+    parameters:
+    - name: extension
+      in: path
+      required: true
+      schema:
+        type: string
+      description: The extension's schema, as GET /extensions names it, e.g. custom.
+    - name: name
+      in: path
+      required: true
+      schema:
+        type: string
+      description: The action, as GET /extensions names it.
+    post:
+      operationId: core_extension_action
+      tags:
+      - core
+      summary: Run an extension's action
+      description: 'Runs the action in one transaction as the caller, like SORlean''s own actions: the action checks its caller''s
+        rights, a refusal is a problem with a stable code, and `Prefer: dry-run` answers and rolls back. 404 `no_such_action`
+        when the extension has no such action or the caller may not run it.'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: The arguments by name, as GET /extensions lists them.
+      responses:
+        '200':
+          description: The action's result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+                required:
+                - result
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /extensions/{extension}/tables/{table}:
+    parameters:
+    - name: extension
+      in: path
+      required: true
+      schema:
+        type: string
+      description: The extension's schema, as GET /extensions names it, e.g. custom.
+    - name: table
+      in: path
+      required: true
+      schema:
+        type: string
+      description: The table or view, as GET /extensions names it.
+    get:
+      operationId: core_extension_rows
+      tags:
+      - core
+      summary: Read the rows of an extension's table
+      description: 'The rows the caller may see, newest id first, read as the caller: a table is served once row-level security
+        is on, a view once it is `security_invoker`. Rows are written through the extension''s actions.'
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  next_offset:
+                    type:
+                    - integer
+                    - 'null'
+                    description: The offset of the next page, or null on the last one.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /auth/invitations:
     post:
       operationId: auth_invite

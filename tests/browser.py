@@ -47,6 +47,8 @@ def setup():
     owner = f"host={os.environ.get('PGHOST', '/tmp')} dbname={DB} user={os.environ.get('PGUSER', 'postgres')}"
     subprocess.run([sys.executable, os.path.join(ROOT, "server", "bootstrap.py"), "demo-media"], check=True, env={**os.environ, "DATABASE_URL": owner}, stdout=subprocess.DEVNULL)
     psql("alter role erp_gateway password 'browser'")
+    # an extension, as an installation's add-on adds one: the Custom screen shows it
+    subprocess.run(["psql", "-q", "-d", DB, "-v", "ON_ERROR_STOP=1", "-f", os.path.join(ROOT, "tests", "extension_fixture.sql")], check=True, stdout=subprocess.DEVNULL)
     seats = psql("""
       select json_agg(json_build_object('login', u.login, 'name', p.name, 'kind', u.kind, 'description', '', 'key', core.api_key_create(u.id, 'browser test'),
                'roles', (select json_agg(r.code order by r.code) from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id)))
@@ -315,6 +317,30 @@ def run(page):
     page.wait_for_timeout(200)
     step(page, "design system phone dark")
     ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "design system: the page fits a 390 px screen in dark mode, nothing scrolls sideways")
+    page.evaluate("document.documentElement.classList.remove('dark')")
+    page.set_viewport_size({"width": 1280, "height": 900})
+
+    # --- maria: what the installation adds to SORlean (the extension of tests/extension_fixture.sql)
+    sign_in(page, "maria", "/app/extensions")
+    page.wait_for_selector('[data-extension="custom"]')
+    step(page, "maria custom")
+    ok(page.locator('nav a[href="/app/extensions"]').count() == 1, "the sidebar offers Custom on an installation with an extension")
+    ok(page.locator('[data-extension-action]').count() == 2 and page.locator('[data-extension-table="custom.note"]').count() == 1,
+       "the screen lists the extension's two actions and its table")
+    page.click('[data-extension-action="custom.note_add"]')
+    page.fill('[role="dialog"] [id^="f-body-"]', "A note from the browser")
+    page.click('[role="dialog"] button:has-text("Run")')
+    page.wait_for_selector('[data-extension-result]:not([hidden])')
+    step(page, "maria custom action result")
+    ok(page.locator('[data-extension-result]').inner_text().split()[-1].isdigit(), "an extension's action runs from a form built from its arguments and shows its result")
+    page.click('[role="dialog"] button:has-text("Close")')
+    page.wait_for_selector('[data-extension-table="custom.note"] td:has-text("A note from the browser")')
+    ok(True, "and the extension's table shows the new row")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('dark')")
+    page.wait_for_timeout(200)
+    step(page, "maria custom phone dark")
+    ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "the Custom screen fits a 390 px screen in dark mode, nothing scrolls sideways")
     page.evaluate("document.documentElement.classList.remove('dark')")
     page.set_viewport_size({"width": 1280, "height": 900})
 

@@ -75,10 +75,10 @@ RESOURCE = J("A resource as domain/plural, e.g. sales/sales_orders (domain.plura
 TOOLS = [
     {"name": "whoami", "description": "Who the key is: user, roles, permissions per domain (level and scope), companies, key scope and hidden fields. Call it first.",
      "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "domains", "description": "The business domains with their table and action counts, and where to read each one's spec.",
+    {"name": "domains", "description": "The business domains with their table and action counts, where to read each one's spec, and the installation's own extensions when it has any.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "describe", "description": "One resource (its fields, enums, references, read-only fields, who may read and write) or one action (arguments, the states it applies to, whether it is read-only, the events it emits), from the domain's OpenAPI spec.",
-     "inputSchema": {"type": "object", "properties": {"name": J("sales/sales_orders, sales.sales_order, sales/actions/order_confirm or sales.order_confirm")}, "required": ["name"]}},
+     "inputSchema": {"type": "object", "properties": {"name": J("sales/sales_orders, sales.sales_order, sales/actions/order_confirm or sales.order_confirm; for an extension: custom, custom.note_add or custom/tables/note")}, "required": ["name"]}},
     {"name": "list", "description": "Rows of a resource, paginated. filter is the API's JSON filter ({\"state\": {\"in\": [...]}, \"gross_total\": {\"gte\": 1000}}); q is full-text search.",
      "inputSchema": {"type": "object", "properties": {"resource": RESOURCE, "filter": {"type": "object"}, "fields": J("Comma-separated columns to return"),
                                                       "order": J("e.g. -gross_total,id"), "limit": I("1-500, default 50"), "cursor": J("next_cursor of the previous page"),
@@ -102,8 +102,15 @@ TOOLS = [
     {"name": "update", "description": "Change some fields of a row (PATCH: extra is merged key by key). States are refused: use an action. dry_run rolls back.",
      "inputSchema": {"type": "object", "properties": {"resource": RESOURCE, "id": I("Row id"), "data": {"type": "object"}, "dry_run": {"type": "boolean"}}, "required": ["resource", "id", "data"]}},
     {"name": "action", "description": "Run a business action (confirm an order, post an invoice, validate a transfer ...) in one transaction. Read-only actions change nothing; dry_run rolls a write back.",
-     "inputSchema": {"type": "object", "properties": {"domain": J("e.g. sales"), "name": J("e.g. order_confirm"), "arguments": {"type": "object"}, "dry_run": {"type": "boolean"}}, "required": ["domain", "name"]}},
+     "inputSchema": {"type": "object", "properties": {"domain": J("e.g. sales, or an extension such as custom"), "name": J("e.g. order_confirm"), "arguments": {"type": "object"}, "dry_run": {"type": "boolean"}}, "required": ["domain", "name"]}},
 ]
+
+
+def extensions(gw):
+    """The installation's extensions (GET /extensions): the schemas its add-ons keep beside SORlean's own domains, each
+    with the actions and tables the caller may use. Empty on a gateway that serves none."""
+    status, out = gw.request("GET", "/extensions")
+    return {e["name"]: e for e in out.get("data", [])} if status == 200 and isinstance(out, dict) else {}
 
 
 def resource_path(name):
@@ -126,6 +133,20 @@ def compact(schema):
 
 
 def describe(gw, name):
+    first = re.match(r"[a-z_0-9]+", name or "")
+    if first and first.group(0) not in DOMAINS:   # an extension, one of its actions or one of its tables
+        ext = extensions(gw).get(first.group(0))
+        if ext is None:
+            raise ToolError(f"unknown domain or extension {first.group(0)}: see the domains tool")
+        rest = re.sub(r"^(?:/actions/|/tables/|[./])", "", (name or "")[first.end():])
+        if not rest:
+            return {"extension": ext["name"], "actions": ext["actions"], "tables": ext["tables"],
+                    "use": "the action tool with domain set to the extension; the list tool with resource <extension>/<table>"}
+        for kind in ("actions", "tables"):
+            for item in ext[kind]:
+                if item["name"] == rest:
+                    return {kind[:-1]: f"{ext['name']}/{kind}/{rest}", **item}
+        raise ToolError(f"the extension {ext['name']} has no action or table {rest}: describe {ext['name']} lists them")
     m = re.fullmatch(r"([a-z]+)(?:/actions/|\.)([a-z_]+)", name or "")
     if m and m.group(1) in DOMAINS:
         spec = gw.spec(m.group(1))
@@ -158,6 +179,13 @@ def describe(gw, name):
             "fields": fields, "writable": [k for k, v in fields.items() if not v.get("read_only")], "actions_taking_its_id": actions}
 
 
+def extension_counts(gw):
+    """What the domains tool adds on an installation with add-ons: each extension with its action and table counts."""
+    ext = extensions(gw)
+    return {"extensions": {n: {"actions": len(e["actions"]), "tables": len(e["tables"])} for n, e in ext.items()},
+            "extensions_note": "This installation's own additions: describe <extension> lists its actions and tables."} if ext else {}
+
+
 def call_tool(gw, name, a):
     a = a or {}
     if name == "whoami":
@@ -165,7 +193,7 @@ def call_tool(gw, name, a):
     if name == "domains":
         status, caps = gw.request("GET", "/capabilities.json")
         if status == 200 and isinstance(caps, dict):
-            return 200, {"version": caps.get("version"), "domains": caps["schema"]["domains"], "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md"}
+            return 200, {"version": caps.get("version"), "domains": caps["schema"]["domains"], "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md", **extension_counts(gw)}
         status, md = gw.request("GET", "/openapi/actions.md")
         if status != 200 or not isinstance(md, str):
             raise ToolError(f"the gateway served neither /capabilities.json nor /openapi/actions.md ({status}): check SORLEAN_API_URL and the key")
@@ -176,10 +204,13 @@ def call_tool(gw, name, a):
                 counts[cur] = {"actions": 0}
             elif line.startswith("- `"):
                 counts[cur]["actions"] += 1
-        return 200, {"domains": counts, "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md"}
+        return 200, {"domains": counts, "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md", **extension_counts(gw)}
     if name == "describe":
         return 200, describe(gw, a.get("name"))
     if name == "list":
+        m = re.fullmatch(r"([a-z_0-9]+)[/.]([a-z_0-9]+)", a.get("resource") or "")
+        if m and m.group(1) not in DOMAINS and m.group(1) in extensions(gw):   # an extension's table: pages by offset, newest id first
+            return gw.request("GET", f"/extensions/{m.group(1)}/tables/{m.group(2)}", query={"limit": a.get("limit"), "offset": a.get("cursor")})
         path, _, _ = resource_path(a.get("resource"))
         q = {k: a.get(k) for k in ("fields", "order", "limit", "cursor", "expand", "q")}
         if a.get("filter") is not None:
@@ -214,8 +245,12 @@ def call_tool(gw, name, a):
         path, _, _ = resource_path(a.get("resource"))
         return gw.request("PATCH", f"{path}/{int(a['id'])}", a.get("data") or {}, headers=write)
     if name == "action":
-        if a.get("domain") not in DOMAINS or not re.fullmatch(r"[a-z_]+", a.get("name") or ""):
+        if not re.fullmatch(r"[a-z_0-9]+", a.get("domain") or "") or not re.fullmatch(r"[a-z_0-9]+", a.get("name") or ""):
             raise ToolError("action needs a domain and a name, e.g. sales and order_confirm")
+        if a["domain"] not in DOMAINS:
+            if a["domain"] not in extensions(gw):
+                raise ToolError(f"unknown domain {a['domain']}: one of {', '.join(DOMAINS)}, or an extension the domains tool lists")
+            return gw.request("POST", f"/extensions/{a['domain']}/actions/{a['name']}", a.get("arguments") or {}, headers=write)
         return gw.request("POST", f"/{a['domain']}/actions/{a['name']}", a.get("arguments") or {}, headers=write)
     raise ToolError(f"unknown tool {name}")
 

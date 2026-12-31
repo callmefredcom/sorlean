@@ -52,6 +52,28 @@ To keep changing your SORlean after it runs, deploy it from a repository of your
 
 A change is then a migration and its tests in `addons/`, checked by `./test.sh` and pushed; the starter's `AGENTS.md` gives an agent the rules. A migration that fails leaves the database as it was and the running version serving. A daily workflow rehearses the upgrade when SORlean has a newer release and proposes the one-line change. The prompt on [Deploy with your agent](/deploy) takes this route when the agent has a terminal.
 
+### An installation that already runs
+
+An installation made with the one-click template, or from this repository, moves onto a repository of its own in place: the database, the variables, the administrator's key and the address stay as they are.
+
+1. **Back up the database.** Railway's Postgres service has a **Backups** tab.
+2. **Create the repository** from the starter, as in step 1 above.
+3. **Pin what runs now.** Put the full commit id the `sorlean` service runs in `SORLEAN_VERSION`: it is on the service's active deployment in the dashboard, and in `railway deployment list -s sorlean --json` as `commitHash`. The image is then built from the same code, so the database is neither upgraded nor refused.
+4. **Name the repository** in `.railway/railway.ts` (`REPO`). Commit and push.
+5. **Plan against the existing project.** `railway link`, `npm install --no-save railway`, then `railway config plan`. It lists nothing to add: the three services are matched by name. It changes the `sorlean` service's source, builder and start command, keeps the generated secrets, and removes the template's group on the canvas, which holds no data.
+6. **Apply.** `railway config apply --yes --confirm-destructive`, once the group is the only removal the plan lists. The service is rebuilt from your repository; the health check keeps the running version serving until the new one answers. Waiting for the tests is on from this apply.
+
+The starter's daily workflow proposes the next SORlean release once that release contains the pinned commit.
+
+```text
+My SORlean already runs on Railway. Give it a repository of its own, following "An installation that already runs" at
+https://sorlean.com/docs/deploy. Ask me for the name of the Railway project and of the repository to create. Before
+anything changes, tell me to take a backup of the database and wait until I confirm it is done. Show me the output of
+`railway config plan` and wait for my go-ahead before you apply it; stop if it lists anything to add, or any removal
+other than the group named sorlean. Never print or paste a secret. When the new deployment is healthy, check that I can
+still sign in, tell me the repository's address, and from then on make the changes I ask for there, as its AGENTS.md says.
+```
+
 ## The variables
 
 The file declares these on the `sorlean` service. Generated values are created on the first apply, kept on later ones, and never appear in the file.

@@ -7,6 +7,7 @@ export const state = {
   companies: [],     // [{id, name}] the user may switch between
   setup: null,       // {company_id, name, domains, country, currency, expires_at, blueprint, description, rationale} when the user's company came from the setup wizard
   aliveRunning: undefined,   // the server runs a living company (GET /demo/alive), once known
+  extensions: [],    // GET /extensions: what the installation's add-ons add, as this user may use it
 };
 
 // which API domains each wizard module brings into the workspace (core and comms are always there)
@@ -56,6 +57,9 @@ export async function loadMe() {
       }
     }
   } catch { /* settings not visible: the full workspace */ }
+  try {
+    state.extensions = (await get("/extensions")).data.filter((e) => e.actions.length || e.tables.length);
+  } catch { state.extensions = []; }
   return state.me;
 }
 

@@ -147,6 +147,24 @@ An add-on that altered a SORlean table or function would make the next upgrade r
 
 `examples/addons/order_approval/` is a complete example: an order above its company's threshold cannot be confirmed until a sales manager approves it (`approval_required`, then `POST /approval/orders/{id}/approve`). `tests/upgrade.py` installs it on the previous release, uses it through that release's gateway, upgrades SORlean, and uses it again through the new one.
 
+### What the gateway serves for it
+
+A schema the API role may use beside SORlean's own is an **extension**, and the gateway serves it without any Python in the add-on:
+
+| Request | What it does |
+|---|---|
+| `GET /extensions` | Each extension with the actions the caller may run (arguments, which are required, read-only or not) and the tables and views the caller may read (columns with their comments) |
+| `POST /extensions/{extension}/actions/{name}` | Runs the action as the caller, in one transaction, with the arguments as the JSON body. Refusals are problems with the action's own code, and `Prefer: dry-run` answers and rolls back |
+| `GET /extensions/{extension}/tables/{table}` | The rows the caller may see, newest id first, with `limit` and `offset` |
+
+So the migration is the whole add-on:
+
+- `grant usage on schema <name> to erp_api` makes the schema an extension.
+- A function whose comment starts with `@action`, executable by `erp_api`, is one of its actions. It checks its caller first (`core.require`, `core.require_row`), as SORlean's own do.
+- A table is served once row-level security is on, with its policy and a `select` grant; a view once it is `security_invoker`. `core.apply_conventions()` covers SORlean's own schemas, so the add-on's migration writes these itself. Rows are written through the add-on's actions.
+
+The same routes are behind the [MCP server](/docs/mcp)'s tools (`domains` names the extensions, `describe`, `action` and `list` take them) and the web client's **Custom** screen, which appears in the sidebar when the installation has an extension: each action opens as a form built from its arguments, each table shows its rows. The generated contract at `/openapi.json` describes SORlean itself; an installation's extensions describe themselves at `GET /extensions`.
+
 ## Custom fields without DDL
 
 Every row has an `extra` object. An administrator declares a key in `core.custom_field`, and it is accepted and type-checked on every write; undeclared keys are refused with 422 `unknown_custom_field`, and wrong values with 422 `invalid_custom_value`.

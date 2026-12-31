@@ -33,6 +33,7 @@ export const WORKSPACE = [
   { label: "Projects", icon: "folder", res: "project/projects", module: "project" },
   { label: "Tasks", icon: "checkSquare", res: "project/tasks", module: "project" },
   { label: "Workflows", icon: "workflow", href: "/app/workflows", staff: true, domain: "core" },
+  { label: "Custom", icon: "grid", href: "/app/extensions", extensions: true },
   { label: "Users & access", icon: "userCheck", href: "/app/users", admin: true },
   { label: "Assistant", icon: "sparkles", href: "/app/assistant" },
   { label: "Insights", icon: "pulse", href: "/app/insights", staff: true, domain: "core" },
@@ -234,7 +235,7 @@ function hrefOf(item) {
 
 function renderNav() {
   const { nav } = els;
-  const items = WORKSPACE.filter((it) => (!it.alive || state.aliveRunning) && (!it.staff || isStaff()) && (!it.domain || canRead(it.domain)) && (!it.admin || permission("core")?.level === "admin")
+  const items = WORKSPACE.filter((it) => (!it.alive || state.aliveRunning) && (!it.extensions || state.extensions.length) && (!it.staff || isStaff()) && (!it.domain || canRead(it.domain)) && (!it.admin || permission("core")?.level === "admin")
     && (!it.res || (spec.resources.get(it.res) && canRead(it.res.split("/")[0])))
     && (!state.setup || !it.module || state.setup.domains.includes(it.module)));   // a visitor's sidebar follows their setup
   const filter = h("input", { class: "input h-7 text-xs", placeholder: "Filter resources…", "aria-label": "Filter resources" });

@@ -96,6 +96,8 @@ def main():
       select json_build_object('sales', core.api_key_create(701, 'e2e'), 'audit', core.api_key_create(702, 'e2e'), 'portal', core.api_key_create(703, 'e2e'), 'admin', core.api_key_create(704, 'e2e'));
     """).splitlines()[-1])
     psql("alter role erp_gateway password 'e2e'")
+    # an extension, as an installation's add-on adds one (tests/extension_fixture.sql): the gateway finds it when it starts
+    subprocess.run(["psql", "-q", "-d", DB, "-v", "ON_ERROR_STOP=1", "-f", os.path.join(ROOT, "tests", "extension_fixture.sql")], check=True, stdout=subprocess.DEVNULL)
     # --demo (with an empty key list) switches the setup wizard on; it provisions on its own connection as the database owner
     demo_keys = os.path.join(ROOT, "tests", ".e2e_keys.json")
     with open(demo_keys, "w") as f:
@@ -627,6 +629,51 @@ def main():
         ok(psql(f"select a.user_id || ',' || a.principal_id || ',' || (a.credential_id = c.id) from core.audit_log a join core.credential c on c.user_id = 701 and c.name = 'e2e' "
                 f"where a.entity = 'crm.lead' and a.entity_id = {lead['id']} and a.operation = 'insert'") == f"701,{pid},true",
            "the agent's change records the agent, its principal and the key it used")
+
+        # extensions: an add-on's schema beside SORlean's own, served as the caller
+        st, ext = call(K, "GET", "/extensions", expect=200)
+        custom = next(e for e in ext["data"] if e["name"] == "custom")
+        ok({a["name"] for a in custom["actions"]} == {"note_add", "note_count"} and [t["name"] for t in custom["tables"]] == ["note"],
+           "GET /extensions lists the extension's actions and the table under row-level security, and neither the function without @action nor the table without it")
+        add = next(a for a in custom["actions"] if a["name"] == "note_add")
+        ok(add["arguments"] == [{"name": "body", "type": "text", "required": True}, {"name": "pinned", "type": "boolean", "required": False}]
+           and add["read_only"] is False and next(a for a in custom["actions"] if a["name"] == "note_count")["read_only"] is True,
+           "with each action's arguments, which are required, and whether it only reads")
+        st, r = call(K, "POST", "/extensions/custom/actions/note_add", {"body": "dry"}, headers={"Prefer": "dry-run"}, expect=200)
+        st, n0 = call(K, "POST", "/extensions/custom/actions/note_count", {}, expect=200)
+        ok(n0["result"] == 0, "Prefer: dry-run on an extension's action answers and keeps nothing")
+        st, r = call(K, "POST", "/extensions/custom/actions/note_add", {"body": "first note"}, expect=200)
+        st, rows = call(K, "GET", "/extensions/custom/tables/note", expect=200)
+        ok(len(rows["data"]) == 1 and rows["data"][0]["id"] == r["result"] and rows["data"][0]["body"] == "first note" and rows["next_offset"] is None,
+           "an extension's action runs as the caller and its rows are read back from the table")
+        st, err = call(K, "POST", "/extensions/custom/actions/note_add", {"body": " "})
+        ok(st == 422 and err["code"] == "note_empty" and err.get("field") == "body", "its refusal is a problem with the action's own code and field")
+        st, err = call(K, "POST", "/extensions/custom/actions/note_add", {})
+        ok(st == 400 and err["code"] == "missing_argument", "a missing argument is refused before the call")
+        st, err = call(K, "POST", "/extensions/custom/actions/note_add", {"body": "x", "colour": "red"})
+        ok(st == 400 and err["code"] == "unknown_field", "and so is an unknown one")
+        st, err = call(A, "POST", "/extensions/custom/actions/note_add", {"body": "from a reader"})
+        ok(st == 403, "a user without the permission the action requires is refused")
+        st, err = call(K, "POST", "/extensions/custom/actions/note_purge", {})
+        ok(st == 404 and err["code"] == "no_such_action", "a function without @action is not an action")
+        st, err = call(K, "GET", "/extensions/custom/tables/draft")
+        ok(st == 404, "a table without row-level security is not served")
+        st, err = call(K, "POST", "/extensions/sales/actions/order_confirm", {})
+        ok(st == 404, "SORlean's own domains are not extensions")
+        st, rows = call(ADM, "GET", "/extensions/custom/tables/note", headers={"X-Company-Ids": str(fr)}, expect=200)
+        ok(rows["data"] == [], "another company's request sees none of the first company's rows")
+        rpc = lambda n, name, args: json.loads(http(BASE, "POST", "/mcp", {"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": name, "arguments": args}},
+                                                   key=K, headers={"Accept": "application/json, text/event-stream"})[1])["result"]
+        d = json.loads(rpc(1, "domains", {})["content"][0]["text"])
+        ok(d["extensions"] == {"custom": {"actions": 2, "tables": 1}}, "MCP: the domains tool names the extension")
+        d = json.loads(rpc(2, "describe", {"name": "custom.note_add"})["content"][0]["text"])
+        ok(d["action"] == "custom/actions/note_add" and d["arguments"][0]["name"] == "body", "MCP: describe gives an extension's action with its arguments")
+        r = rpc(3, "action", {"domain": "custom", "name": "note_add", "arguments": {"body": "from an agent"}})
+        ok(not r.get("isError") and isinstance(json.loads(r["content"][0]["text"])["result"], int), "MCP: the action tool runs it")
+        r = json.loads(rpc(4, "list", {"resource": "custom/note"})["content"][0]["text"])
+        ok([x["body"] for x in r["data"]] == ["from an agent", "first note"], "MCP: the list tool reads the extension's table, newest first")
+        r = rpc(5, "action", {"domain": "nowhere", "name": "x"})
+        ok(r.get("isError") is True and "unknown domain" in r["content"][0]["text"], "MCP: an unknown domain is refused")
 
         public_demo(env, K, A)
         private_instance(env, K)
