@@ -6,7 +6,7 @@ By the end of this page you will have SORlean running on your own Railway accoun
 
 Instinct is "a personal assistant that understands what's important to you", made by Instinct (legal name Spear Street Technology, Inc.). You text it or call it, like a friend; it also works on Signal, Telegram and RCS, and as an iOS and Android app. It can use a phone and a computer to get things done the way you do, it connects to your email, calendar, docs and the apps you shop from, it checks with you before making purchases, and you can remove its access at any time.
 
-Instinct works through a computer and a browser, as a person would, not in a terminal on your machine. The prompt below therefore leads with the browser route: the Railway template page, which is a few clicks. It keeps the command-line route as the alternative, for an agent that has a terminal. Instinct's own site does not mention one, so expect it to take the browser route.
+Instinct works through a computer and a browser, as a person would, not in a terminal on your machine. The prompt below therefore leads with the browser route: the Railway template page, which is a few clicks. It keeps the command-line route as the alternative, for an agent that has a terminal. Instinct's own site does not mention one, so expect it to take the browser route. The command-line route is also the one that gives you a GitHub repository of your own, where an agent can later change your SORlean with each change tested before it is deployed; the browser route gives you a running SORlean to start with.
 
 ## What it will do for you
 

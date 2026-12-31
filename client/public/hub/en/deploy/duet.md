@@ -16,7 +16,7 @@ The prompt follows SORlean's [deployment guide](/docs/deploy). In plain words, C
 4. Open the sorlean service and give it a public address, so you can reach it from any browser.
 5. Message you with how to sign in, and list your next three steps.
 
-The prompt also contains the guide's terminal route, which Claude Duet does not need.
+The prompt also contains the guide's terminal route, which Claude Duet does not need. That route is the one that gives you a GitHub repository of your own, where an agent can later change your SORlean with each change tested before it is deployed; the browser route gives you a running SORlean to start with.
 
 It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 3. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan, and ADSYME's standard terms assume the Pro plan at about $20 a month. Claude Duet is included in the Claude plans named above, with the same usage limits as the rest of Claude.
 

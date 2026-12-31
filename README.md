@@ -169,6 +169,10 @@ railway config apply --yes     # create and deploy
 railway domain -s sorlean      # give the service a public address
 ```
 
+To keep changing your SORlean after it runs, deploy it from a repository of your own made from the
+[starter](https://github.com/callmefredcom/sorlean-starter): it pins a SORlean release, holds your add-ons, tests every
+push before Railway deploys it, and proposes the upgrade when a new release is out.
+
 On its first start, `server/bootstrap.py` does the setup:
 
 1. loads the schema into the empty database;

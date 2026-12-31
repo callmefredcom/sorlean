@@ -11,13 +11,13 @@ Gemini CLI is Google's open-source agent for the terminal. It brings the Gemini 
 The prompt follows SORlean's [deployment guide](/docs/deploy). In plain words, Gemini CLI will:
 
 1. Install Railway's command-line tool and ask you to sign in to Railway. You do that yourself, in your browser, with your own account. Gemini CLI never sees your Railway password.
-2. Download a copy of SORlean. One file in it describes the whole installation: the application, a PostgreSQL database for your data and a Redis cache. It writes your company name and country into that file.
+2. Create a private repository of your own on GitHub from SORlean's starter, and download it. It names the SORlean release you run and holds what your company adds to it. One file in it describes the whole installation: the application, a PostgreSQL database for your data and a Redis cache. It writes your company name and country into that file.
 3. Create a Railway project named sorlean and show you the plan: three services and the settings they need. Nothing is created yet. It waits for your go-ahead.
 4. Apply the plan once you say yes. Railway creates the database, the cache and the application and starts them. The first start loads SORlean's rules and tables, creates your company with the chart of accounts and taxes of your country, and creates your administrator account. It takes a minute or two.
-5. Give the application a public address, so you can reach it from any browser.
+5. Apply once more, which makes Railway wait for the tests before it deploys a later change, and give the application a public address, so you can reach it from any browser.
 6. Tell you how to sign in, and list your next three steps.
 
-It will ask you for two things: your Railway sign-in, which you complete yourself, and a go-ahead before step 4, because that is when Railway's billing starts. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan, and ADSYME's standard terms assume the Pro plan at about $20 a month. Gemini CLI is open source; what you pay for the Gemini models depends on the Google licence or API key you sign in with.
+It will ask you for three things: your Railway sign-in and your GitHub sign-in, which you complete yourself, and a go-ahead before step 4, because that is when Railway's billing starts. SORlean itself is free, with no seats and no subscription. Railway charges for the three services; a small install fits its Hobby plan, and ADSYME's standard terms assume the Pro plan at about $20 a month. Gemini CLI is open source; what you pay for the Gemini models depends on the Google licence or API key you sign in with.
 
 ## The prompt
 
@@ -38,6 +38,10 @@ Three steps follow, and the agent lists them for you:
 - Invite your team from Users & access, with their roles. See [Invite your team and manage access](/docs/users-access).
 
 Then open [/app/start](/app/start) for the tour of the first screens. If you would rather someone did the whole thing, including the mail setup and the first users, [ADSYME](/contact) does it on its standard terms, described on the [cost page](/cost).
+
+## Changing it later
+
+Your repository on GitHub is where your SORlean changes from then on. Ask your agent for a change in plain words, for example that orders above an amount wait for a manager's approval. It writes the rule and its tests in the repository, runs them, and pushes; Railway deploys the push once its tests have passed on GitHub, and the running version keeps serving if a new one fails to start. A rule added this way is enforced by the database and answered by the API. The repository's README explains each step, and a daily check proposes the upgrade when SORlean has a new release.
 
 ## If it gets stuck
 

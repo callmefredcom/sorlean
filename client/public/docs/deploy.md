@@ -40,6 +40,18 @@ Railway's managed Postgres and Redis come with their own volumes and backups. Th
 > [!NOTE]
 > Creating the project starts Railway billing for three services. A small install fits Railway's Hobby plan; the Pro plan, at about $20 a month, is what a company's own installation usually runs on.
 
+## A repository of your own
+
+To keep changing your SORlean after it runs, deploy it from a repository of your own made from the [starter](https://github.com/callmefredcom/sorlean-starter). The repository names the SORlean release you run (`SORLEAN_VERSION`) and holds what your company adds to it (`addons/`, see [Extending](/docs/extending)); its `Dockerfile` builds the two into one image.
+
+1. **Create the repository.** `gh repo create <name> --template callmefredcom/sorlean-starter --private --clone`, or **Use this template** on the starter's page.
+2. **Name it in the file.** In `.railway/railway.ts` set `REPO` to `<your account>/<name>`, and `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY`. Commit and push.
+3. **Create and apply.** `npm install --no-save railway`, `railway init --name sorlean`, `railway config plan`, then `railway config apply --yes`. Railway's GitHub app needs access to the repository.
+4. **Apply once more.** A second `railway config apply --yes` turns on waiting for the tests: from then on a push is deployed once its tests have passed on GitHub, and a push whose tests fail is skipped. `railway config plan` then lists no change to `source.checkSuites`.
+5. **Give it an address and sign in**, as in steps 6 and 7 above.
+
+A change is then a migration and its tests in `addons/`, checked by `./test.sh` and pushed; the starter's `AGENTS.md` gives an agent the rules. A migration that fails leaves the database as it was and the running version serving. A daily workflow rehearses the upgrade when SORlean has a newer release and proposes the one-line change. The prompt on [Deploy with your agent](/deploy) takes this route when the agent has a terminal.
+
 ## The variables
 
 The file declares these on the `sorlean` service. Generated values are created on the first apply, kept on later ones, and never appear in the file.

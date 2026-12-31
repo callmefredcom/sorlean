@@ -6,7 +6,7 @@ By the end of this page you will have SORlean running on your own Railway accoun
 
 Grok Bot is "your team of always-on agents" from SpaceXSI, the company behind Grok. Each Bot has its own computer in the cloud, signs into the tools you already use, works across apps and websites, finishes jobs end to end and comes back when something needs your approval. You message a Bot like a colleague, from your phone or desktop, and it remembers and learns how you like things done. It launched on 11 August 2026, in beta for SuperGrok, SuperGrok Plus and SuperGrok Heavy subscribers, and for Cursor Pro, Pro+, Ultra and Teams subscribers, on desktop and iOS, with its own usage counted separately from the Grok and Cursor plans.
 
-A Bot works in the browser of its own computer, not in a terminal on your machine. The prompt below therefore leads with the browser route: the Railway template page, which is a few clicks. It keeps the command-line route as the alternative, because a Bot can hand coding to a cloud agent when a terminal helps.
+A Bot works in the browser of its own computer, not in a terminal on your machine. The prompt below therefore leads with the browser route: the Railway template page, which is a few clicks. It keeps the command-line route as the alternative, because a Bot can hand coding to a cloud agent when a terminal helps. The command-line route is also the one that gives you a GitHub repository of your own, where an agent can later change your SORlean with each change tested before it is deployed; the browser route gives you a running SORlean to start with.
 
 ## What it will do for you
 

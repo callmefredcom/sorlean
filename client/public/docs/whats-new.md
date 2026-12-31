@@ -2,6 +2,11 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 31 December 2026 — a repository of your own, from the first deployment
+
+- **The starter.** [sorlean-starter](https://github.com/callmefredcom/sorlean-starter) is a template repository for one company's SORlean: it names the release to run, holds the company's add-ons, and deploys to Railway from its own `Dockerfile`. A push is deployed once its tests have passed on GitHub, a migration that fails leaves the running version serving, and a daily workflow rehearses the upgrade when a new release is out. See [A repository of your own](/docs/deploy#a-repository-of-your-own).
+- **The deploy prompt takes that route.** With a terminal, the prompt on [Deploy with your agent](/deploy) creates your private repository from the starter and deploys it, so the same agent can change your SORlean later, each change tested first. The browser route still gives a running SORlean in a few clicks.
+
 ## 30 December 2026 — the deploy steps, followed from an empty folder
 
 - **Every command is named.** The prompt on [Deploy with your agent](/deploy) and the steps of [Deploy on Railway](/docs/deploy) include `npm install --no-save railway` (the package `.railway/railway.ts` imports) and `railway domain -s sorlean`, and the browser route asks for your go-ahead before the template deploys. Followed from an empty folder against a new Railway project, the steps end with the company created and its administrator signed in.

@@ -6,7 +6,7 @@ By the end of this page you will have SORlean running on your own Railway accoun
 
 Dots is OpenAI's always-on agent, powered by the GPT-6 family (GPT-6 Astra, with GPT-6.1 Terra added on 3 November 2026). A dot has its own cloud computer and browser, learns from your feedback over time and can work towards your goals around the clock. You reach it through ChatGPT, Slack or Teams, or on a voice call, and you can open its computer at any time to inspect its work. Since 14 December 2026 it is available globally on ChatGPT Plus, Pro and all Business plans, including the EEA, the UK and Switzerland, and it is on by default in Enterprise workspaces.
 
-A dot works in its own browser, not in a terminal on your machine. The prompt below therefore leads with the browser route: the Railway template page, which is a few clicks. It keeps the command-line route as the alternative, because a dot can use Codex on its computer when a terminal helps.
+A dot works in its own browser, not in a terminal on your machine. The prompt below therefore leads with the browser route: the Railway template page, which is a few clicks. It keeps the command-line route as the alternative, because a dot can use Codex on its computer when a terminal helps. The command-line route is also the one that gives you a GitHub repository of your own, where an agent can later change your SORlean with each change tested before it is deployed; the browser route gives you a running SORlean to start with.
 
 ## What it will do for you
 
