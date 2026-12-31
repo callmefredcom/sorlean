@@ -936,6 +936,9 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 200 and "<title>Prompt builder" in b, "public demo: the prompt builder page is served")
         st, b, _ = raw(base, "GET", "/3d-immersive")
         ok(st == 200 and "<title>Schema world" in b and "/app/js/immersive.js" in b and b.count("<h1") == 1, "public demo: the 3D schema world page is served, with one h1 for crawlers")
+        st, b, _ = raw(base, "GET", "/app/agentic-flow")
+        ok(st == 200 and "<title>SORlean: deploy an ERP with one prompt" in b and "/app/js/agentic-flow.js" in b and 'content="noindex"' in b,
+           "public demo: the agentic flow page is served at /app/agentic-flow, kept out of search")
         st, b, _ = raw(base, "GET", "/design-system")
         ok(st == 200 and "<title>Design system" in b and "/app/js/design-system.js" in b and b.count("<h1") == 1 and '"TechArticle"' in b,
            "public demo: the design system page is served, with one h1 and structured data for crawlers")

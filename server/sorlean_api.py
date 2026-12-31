@@ -887,6 +887,8 @@ class App:
                 if not os.path.isfile(os.path.join(self.client_dir, "capabilities.json")):
                     raise Problem(404, "not_found", "this build has no capability description", "Run ./test.sh: tools/gen_stats.py writes client/public/capabilities.json.")
                 return self.static(["capabilities.json"], req)
+            if self.client_dir and self.site and parts == ["app", "agentic-flow"]:
+                return self.static(["agentic-flow.html"], req)   # deploying and customising by agent, step by step: shared by link
             if self.client_dir and (not parts or parts[0] == "app"):
                 return self.static(parts[1:] if parts else [], req)
         if parts == ["prompt-builder", "built"] and req.method == "POST" and self.site:
