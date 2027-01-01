@@ -1052,6 +1052,7 @@ def public_demo(env, showroom_key, other_key):
            and all(f'href="/prompts#prompt-{e["slug"]}"' in b for e in plib if e["category"] == "Compliance")
            and '"SoftwareApplication"' in b and 'content="https://e2e.test/app/assets/og.png"' in b,
            f"landing: the Extensions menu links all {len(exts)} compliance extensions into the prompt library, with structured data and an absolute preview image")
+        ok('<section id="showcase"' in b and b.count('href="/showcase"') >= 3, "landing: a section of the page opens the showcase, besides the links in the navigation and the footer")
         st, b, hd = raw(base, "GET", "/sitemap.xml")
         ok(st == 200 and "xml" in hd.get("Content-Type", "") and all(f"<loc>https://e2e.test/docs/{p['slug']}</loc>" in b for p in man["pages"] if p["slug"] != "start"),
            "sitemap.xml lists every docs page")

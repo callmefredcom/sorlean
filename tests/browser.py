@@ -470,7 +470,12 @@ def run(page):
     ok(page.url == job_url, "Enter on the Custom row opens the same record")
 
     # --- a visitor: the showcase page lists the add-on's front end, which opens and rehearses an action
-    page.goto(f"{BASE}/showcase")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{BASE}/")
+    page.locator('#showcase a[href="/showcase"]').click()
+    page.wait_for_url(f"{BASE}/showcase")
+    ok(True, "on a phone, the landing page's showcase section opens the showcase")
+    page.set_viewport_size({"width": 1280, "height": 900})
     page.wait_for_selector('#cards .card')
     step(page, "showcase")
     card = page.locator('#cards .card').filter(has_text="Browser Head")
