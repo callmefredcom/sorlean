@@ -1056,6 +1056,7 @@ def public_demo(env, showroom_key, other_key):
         ok(st == 200 and "xml" in hd.get("Content-Type", "") and all(f"<loc>https://e2e.test/docs/{p['slug']}</loc>" in b for p in man["pages"] if p["slug"] != "start"),
            "sitemap.xml lists every docs page")
         ok("<loc>https://e2e.test/3d-immersive</loc>" in b and "<loc>https://e2e.test/design-system</loc>" in b, "sitemap.xml lists the 3D schema world and the design system")
+        ok("<loc>https://e2e.test/showcase</loc>" in b, "sitemap.xml lists the showcase")
         st, b, _ = raw(base, "GET", "/robots.txt")
         ok(st == 200 and "Sitemap: https://e2e.test/sitemap.xml" in b and "Disallow: /app/" in b, "robots.txt points to the sitemap and keeps the app out")
         st, b, _ = raw(base, "GET", "/llms.txt")

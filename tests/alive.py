@@ -55,16 +55,18 @@ def main():
         with psycopg.connect(owner) as c:
             ok(c.execute("select count(*) from comms.template where company_id = %s and code = 'sales.quotation'", (cid,)).fetchone()[0] == 1,
                f"generation {gen}: the company has a quotation e-mail template of its own")
-        done, refused = collections.Counter(), collections.Counter()
+        done, refused, why = collections.Counter(), collections.Counter(), {}
         for kind in [s["kind"] for s in a.steps]:   # every kind once, then at random
             r = a.step(kind)
             if r:
                 (done if r["ok"] else refused)[kind] += 1
+                r["ok"] or why.setdefault(kind, r.get("text"))
         for _ in range(200):
             r = a.step()
             if r:
                 (done if r["ok"] else refused)[r["kind"]] += 1
-        ok(not refused, f"generation {gen}: no step refused ({dict(refused)})")
+                r["ok"] or why.setdefault(r["kind"], r.get("text"))
+        ok(not refused, f"generation {gen}: no step refused ({dict(refused)}: {why})")
         # losing a lead is a coin toss; a new stoppage waits for a station to be up, and at zero delay none has been down four minutes yet
         missing = {s["kind"] for s in a.steps} - set(done) - {"lost", "report_stop"}
         ok(not missing, f"generation {gen}: every kind of step happened ({sum(done.values())} steps{', missing: ' + ', '.join(sorted(missing)) if missing else ''})")

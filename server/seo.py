@@ -778,7 +778,7 @@ class Seo:
 
     def sitemap(self):
         man = self.manifest()
-        rows = [("/", None), ("/docs", None), ("/prompt-builder", None), ("/api-spec", None), ("/3d-immersive", None), ("/design-system", None)]
+        rows = [("/", None), ("/docs", None), ("/prompt-builder", None), ("/api-spec", None), ("/3d-immersive", None), ("/design-system", None), ("/showcase", None)]
         rows += [(self.docs_path(p["slug"]), p.get("updated")) for p in man.get("pages", []) if p.get("slug") != "start"]
         rows += [("/docs/schema", None)] + [(f"/docs/schema/{d}", None) for d in self.domains()]
         rows += [(self.hub_url(p), p.get("updated")) for p in self.hub_manifest().get("pages", [])]
@@ -827,7 +827,8 @@ class Seo:
                 f"- [MCP server]({self.url('/mcp')}): the Model Context Protocol over Streamable HTTP (POST), the same tools as server/mcp.py; "
                 f"without a key, a public demo answers as its read-only agent ({self.url('/docs/mcp')})"]
         out += [f"- [OpenAPI, {d} domain]({self.url('/openapi/domains/' + d + '.json')}) (also .yaml)" for d in self.domains()]
-        out += ["", "## Optional", f"- [API specification]({self.url('/api-spec')}): the OpenAPI 3.1 contract, readable",
+        out += ["", "## Optional", f"- [Showcase]({self.url('/showcase')}): example businesses, each with rules of its own in SQL and a front end of its own",
+                f"- [API specification]({self.url('/api-spec')}): the OpenAPI 3.1 contract, readable",
                 f"- [Prompt builder]({self.url('/prompt-builder')}): a build prompt for Claude Code or Codex",
                 f"- [Schema world]({self.url('/3d-immersive')}): every table and relation of the schema in 3D, with its main flows",
                 f"- [Design system]({self.url('/design-system')}): the web client's colour tokens, type and components (HTML, compiled Tailwind CSS, vanilla JS)", ""]
