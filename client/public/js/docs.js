@@ -323,7 +323,7 @@ function flowBlock(lines, caption, ctx) {
   const items = [];
   nodes.forEach((n, idx) => {
     const [ic, cls, tip] = FLOW_KINDS[n.kind];
-    items.push(h("div", { class: `flex-1 min-w-[11rem] max-w-xs rounded-lg border px-3 py-2.5 ${cls}`, title: tip, role: "listitem" },
+    items.push(h("div", { class: `flex-1 min-w-[9rem] max-w-xs rounded-lg border px-3 py-2.5 ${cls}`, title: tip, role: "listitem" },
       h("div", { class: "flex items-center gap-1.5 text-sm font-medium text-ink" }, icon(ic, "w-3.5 h-3.5 shrink-0 opacity-70"), n.title),
       n.note ? h("p", { class: "text-xs text-ink-2 leading-5 mt-1" }, inline(n.note, ctx)) : null));
     if (idx < nodes.length - 1) items.push(h("div", { class: "flex md:flex-col items-center gap-1 text-ink-3 self-center px-1", "aria-hidden": "true" },
