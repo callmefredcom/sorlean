@@ -92,7 +92,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 
 Variables the file leaves alone are yours to set in the dashboard:
 
-- **Mail** (steps in [Set up e-mail](#set-up-e-mail)): `SORLEAN_EMAIL_PROVIDER` (`resend` or `brevo`), the matching `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM`, and `SORLEAN_BASE_URL` set to the service's public address — magic links refuse to guess it from request headers. Without these, people sign in with `SORLEAN_ADMIN_KEY`-style API keys only.
+- **Mail** (steps in [Set up e-mail](#set-up-e-mail)): `SORLEAN_EMAIL_PROVIDER` (`resend`, `brevo` or `smtp`), the matching `RESEND_API_KEY`, `BREVO_API_KEY` or `SORLEAN_SMTP_*`, `SORLEAN_MAIL_FROM`, and `SORLEAN_BASE_URL` set to the service's public address — magic links refuse to guess it from request headers. Without these, people sign in with `SORLEAN_ADMIN_KEY`-style API keys only.
 - **AI providers:** `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `HF_API_KEY`, `HF_VISION_MODEL`. See [Run and configure the demo](/docs/demo#environment-variables).
 - **Bank feeds:** `ENABLEBANKING_*`. See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
 - **Tuning:** `SORLEAN_RATE_*`, `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `SORLEAN_THREADS` (default 8), `SORLEAN_POOL_SIZE`, `SORLEAN_JOBS_EVERY` (seconds between scheduled-job runs, default 600, `0` turns them off), `SORLEAN_WORKER_EVERY` (seconds between webhook and e-mail rounds, default 5, `0` turns the worker off). See [Run it in production](/docs/operations).
@@ -104,18 +104,29 @@ Variables the file leaves alone are yours to set in the dashboard:
 
 ## Set up e-mail
 
-SORlean sends three kinds of mail: the sign-in links and invitations, the messages people send from a record, and the mail its actions queue (payment reminders, mailings, your own add-on's notices). All of it goes out through one provider account, [Resend](https://resend.com) or [Brevo](https://www.brevo.com), from an address on a domain you own.
+SORlean sends three kinds of mail: the sign-in links and invitations, the messages people send from a record, and the mail its actions queue (payment reminders, mailings, your own add-on's notices). All of it goes out through one account, from an address on a domain you own: [Resend](https://resend.com) or [Brevo](https://www.brevo.com) over their API, or any other mail service over SMTP.
 
-1. **Open an account** with one of the two providers.
+1. **Open an account** with Resend or Brevo, or take the SMTP details of the mail service you already use.
 2. **Add your domain there.** A subdomain kept for this, such as `mail.example.com`, leaves your everyday mailbox untouched. The provider shows a few DNS records (they sign your mail and name the provider as an allowed sender).
 3. **Create those records** where your domain's DNS is managed, then press the provider's verify button. Until the domain shows as verified, the provider refuses to send from it.
 4. **Create an API key** at the provider, limited to sending where it offers that.
-5. **Set the variables** on the `sorlean` service in the Railway dashboard (**Variables**), and nowhere else: `SORLEAN_EMAIL_PROVIDER` (`resend` or `brevo`), the key in `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM` with an address on the verified domain (`Acme <erp@mail.example.com>`), and `SORLEAN_BASE_URL` with the installation's public address. Paste the key into that tab only, never into a conversation with an agent or into the repository.
+5. **Set the variables** on the `sorlean` service in the Railway dashboard (**Variables**), and nowhere else: `SORLEAN_EMAIL_PROVIDER` (`resend`, `brevo` or `smtp`), the key in `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM` with an address on the verified domain (`Acme <erp@mail.example.com>`), and `SORLEAN_BASE_URL` with the installation's public address. Paste the key into that tab only, never into a conversation with an agent or into the repository.
 6. **Try it.** Open **Users & access**, invite yourself and check the link arrives. See [Invite your team and manage access](/docs/users-access).
+
+Over SMTP, step 5 takes `SORLEAN_EMAIL_PROVIDER=smtp`, `SORLEAN_SMTP_HOST`, `SORLEAN_SMTP_USER` and `SORLEAN_SMTP_PASSWORD` in place of the key, with `SORLEAN_SMTP_PORT` (default 587) and `SORLEAN_SMTP_SECURITY` (`starttls`, the default, or `ssl` on port 465) when the service asks for them. The connection is always encrypted and the server's certificate is verified. Some hosting plans block outgoing SMTP ports: when a delivery fails with "smtp could not be reached", check that with your host, or use Resend or Brevo, which go over HTTPS.
+
+### A mail server for a mailing
+
+A mailing can leave through an SMTP account of its own, a newsletter service for instance, while sign-in links and everything else keep using the installation's account. Two places are involved, and the password is only ever in the second:
+
+1. **The record.** Under `/comms/mail_servers`, add an outgoing `smtp` server with its `host`, `username`, `encryption` (`starttls` or `ssl`) and a `secret_variable` such as `SORLEAN_SMTP_PASSWORD_NEWS`. Choose it on the mailing (`mail_server_id`); the mailing's `email_from` is the sender.
+2. **The environment.** On the `sorlean` service, set `SORLEAN_SMTP_PASSWORD_NEWS` to the password and `SORLEAN_SMTP_HOST_NEWS` to the same host as the record.
+
+The second variable is what keeps the password safe: the worker sends a password only to the host the environment names for it, so a record that points the variable at another host gets a failed delivery whose `failure_reason` names the variable to check, and no connection is opened. A server without `secret_variable`, or switched off, sends nothing: its mailings go through the installation's account. The older `secret` field is deprecated and is not used to send.
 
 When a mail does not arrive, `POST /core/actions/ops_status` lists the failed deliveries, each `comms.delivery` row carries the provider's answer in `failure_reason`, and `comms.delivery_retry` queues them again once the cause is fixed. See [Run it in production](/docs/operations).
 
-To send mail from a rule of your own, queue it and let the worker send it: write a row in `comms.template` (its `entity`, a `code`, a subject and a body with `{{column}}` placeholders) and call `comms.send_template` with the code and the row's id, or call `comms.post_message` with the kind `email_out`. The provider key stays with the server; no rule or add-on calls the provider itself.
+To send mail from a rule of your own, queue it and let the worker send it: write a row in `comms.template` (its `entity`, a `code`, a subject and a body with `{{column}}` placeholders) and call `comms.send_template` with the code and the row's id, or call `comms.post_message` with the kind `email_out`. The provider key or SMTP password stays with the server; no rule or add-on calls the provider itself.
 
 ## Every variable in one block
 
@@ -137,9 +148,16 @@ SORLEAN_TRUST_PROXY=1                                       # behind a proxy tha
 
 # ── Magic-link sign-in (recommended; without it, people sign in with API keys) ─
 SORLEAN_BASE_URL=https://erp.example.com                    # public address the links point at (never taken from headers)
-SORLEAN_EMAIL_PROVIDER=resend                               # resend | brevo | console (console = link in the server log)
+SORLEAN_EMAIL_PROVIDER=resend                               # resend | brevo | smtp | console (console = link in the server log)
 RESEND_API_KEY=                                             # when the provider is resend
 BREVO_API_KEY=                                              # when the provider is brevo
+# SORLEAN_SMTP_HOST=smtp.example.com                        # when the provider is smtp: any SMTP server
+# SORLEAN_SMTP_PORT=587                                     # default 587, or 465 with SORLEAN_SMTP_SECURITY=ssl
+# SORLEAN_SMTP_SECURITY=starttls                            # starttls | ssl; always encrypted, certificate verified
+# SORLEAN_SMTP_USER=
+# SORLEAN_SMTP_PASSWORD=
+# SORLEAN_SMTP_PASSWORD_NEWS=                              # a mail server of a mailing (comms.mail_server.secret_variable): its password
+# SORLEAN_SMTP_HOST_NEWS=smtp.news.example.com              # and the one host that password may be sent to
 SORLEAN_MAIL_FROM=SORlean <signin@erp.example.com>          # From header, a sender your provider has verified
 
 # ── AI assistant and setup wizard (optional; 503 assistant_not_configured without) ─

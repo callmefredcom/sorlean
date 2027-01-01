@@ -97,7 +97,7 @@ comment on column marketing.mailing.medium is 'Traffic medium attributed to the 
 comment on column marketing.mailing.scheduled_at is 'When to send: marketing.mailing_send queues the deliveries for that time (state scheduled); NULL = at once.';
 comment on column marketing.mailing.sent_at is 'When it went, or is due to go, out; set by marketing.mailing_send.';
 comment on column marketing.mailing.owner_id is 'User responsible for the mailing.';
-comment on column marketing.mailing.mail_server_id is 'Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform''s default provider.';
+comment on column marketing.mailing.mail_server_id is 'Outgoing mail server the deliveries go through, with the mailing''s email_from as the sender; NULL, or a server without secret_variable = the installation''s own account.';
 
 create table marketing.mailing_delivery (
   like core._base including all,

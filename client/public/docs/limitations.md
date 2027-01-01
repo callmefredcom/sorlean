@@ -7,7 +7,7 @@ Each item says whether it is **simplified** (works, with a known simplification)
 ## Platform
 
 - **Upgrades reach back to the baseline** (commit 685159a), the last release before the migration ledger. A database loaded before that release can't be migrated: rebuild it, or, after reviewing the differences the refusal lists, adopt it by hand with `SORLEAN_ADOPT_BASELINE=1`. Demo databases are always rebuilt rather than migrated. See [Upgrade safely](/docs/upgrades).
-- **Background work covers webhooks and e-mail.** E-mail goes out through Resend or Brevo; there is no SMTP transport, and a mail server recorded in `comms.mail_server` or chosen on a mailing is kept for reference while the mail still leaves through that provider. SMS, push and postal deliveries stay queued (simplified). Exchange rates are entered by hand or by your own feed through `core.set_rates`.
+- **Background work covers webhooks and e-mail.** E-mail goes out through one account for the whole installation (Resend, Brevo or an SMTP server, set in the environment); a mailing can go out through an SMTP server of its own (`comms.mail_server`), whose password stays in the environment. Incoming mail servers (IMAP, POP3) are recorded and not read. SMS, push and postal deliveries stay queued (simplified). Exchange rates are entered by hand or by your own feed through `core.set_rates`.
 - **Translations** are stored but not substituted in lists (simplified).
 - **Load** has been measured on one laptop with the demo grown to a few thousand orders ([capacity](/docs/operations#capacity)), not on production hardware.
 - **Deterministic demo data** is seeded per company name, but its dates are relative to the day it is loaded: two loads on different days differ in dates, not in content.

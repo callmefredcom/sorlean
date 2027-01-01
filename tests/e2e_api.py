@@ -775,6 +775,13 @@ def main():
         st, page = call(ADM, "GET", "/mfg/work_centers")
         ok(on["result"]["activated"] == ["mfg"] and st == 200, "switched on again, it answers as it did")
 
+        # a mail server names the variable that holds its password; the password itself is not a field to read
+        st, msrv = call(ADM, "POST", "/comms/mail_servers", {"name": "Newsletters", "direction": "outgoing", "protocol": "smtp",
+                                                            "host": "smtp.news.example", "secret_variable": "SORLEAN_SMTP_PASSWORD_NEWS"})
+        ok(st == 201 and msrv["secret_variable"] == "SORLEAN_SMTP_PASSWORD_NEWS" and "secret" not in msrv, "a mail server is recorded with the name of its password variable")
+        st, err = call(ADM, "POST", "/comms/mail_servers", {"name": "x", "direction": "outgoing", "protocol": "smtp", "host": "h.example", "secret_variable": "SORLEAN_ADMIN_KEY"})
+        ok(st in (400, 409, 422) and err.get("code"), "any other variable name is refused")
+
         public_demo(env, K, A)
         private_instance(env, K, keys["admin"])
 

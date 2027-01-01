@@ -3,13 +3,26 @@
 Transport only: what may be sent and to whom is decided in SQL before this module
 is called (sql/28_signin.sql). The provider is picked by environment:
 
-    SORLEAN_EMAIL_PROVIDER   resend | brevo | console. Default: resend when
+    SORLEAN_EMAIL_PROVIDER   resend | brevo | smtp | console. Default: resend when
                              RESEND_API_KEY is set, else brevo when BREVO_API_KEY
-                             is set, else console.
+                             is set, else smtp when SORLEAN_SMTP_HOST is set, else
+                             console.
     RESEND_API_KEY           key for https://resend.com (POST /emails)
     BREVO_API_KEY            key for https://brevo.com  (POST /v3/smtp/email)
+    SORLEAN_SMTP_HOST        any SMTP server: the host name
+    SORLEAN_SMTP_PORT        default 587, or 465 with SORLEAN_SMTP_SECURITY=ssl
+    SORLEAN_SMTP_SECURITY    starttls (default) | ssl. The connection is always
+                             encrypted and the certificate verified.
+    SORLEAN_SMTP_USER        the account's user name
+    SORLEAN_SMTP_PASSWORD    its password or token
     SORLEAN_MAIL_FROM        the From header, e.g. "SORlean <signin@sorlean.com>".
-                             Required for resend and brevo.
+                             Required for resend, brevo and smtp.
+
+A mail server recorded in the database (comms.mail_server) sends the deliveries
+that name it. Its password stays here, in a pair of variables:
+
+    SORLEAN_SMTP_PASSWORD_<NAME>   the password; the record names this variable
+    SORLEAN_SMTP_HOST_<NAME>       the host that password may be sent to
 
 `console` prints the message (link included) to the server log and reports
 success — the development flow: run locally, copy the link from the terminal.
@@ -17,7 +30,9 @@ A provider error raises; the caller decides what the HTTP answer looks like
 (for sign-in it stays an identical 200, so failures never leak who exists).
 """
 import html as _html
-import json, os, re, sys, urllib.error, urllib.request
+import json, os, re, smtplib, ssl, sys, urllib.error, urllib.request
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 
 TIMEOUT = 10
 
@@ -25,13 +40,113 @@ TIMEOUT = 10
 def provider(env=None):
     env = env if env is not None else os.environ
     p = (env.get("SORLEAN_EMAIL_PROVIDER") or "").strip().lower()
-    if p in ("resend", "brevo", "console"):
+    if p in ("resend", "brevo", "smtp", "console"):
         return p
     if env.get("RESEND_API_KEY"):
         return "resend"
     if env.get("BREVO_API_KEY"):
         return "brevo"
+    if env.get("SORLEAN_SMTP_HOST"):
+        return "smtp"
     return "console"
+
+
+def smtp_settings(env):
+    """(host, port, security) from SORLEAN_SMTP_*; raises RuntimeError naming the variable that is wrong."""
+    host = (env.get("SORLEAN_SMTP_HOST") or "").strip()
+    if not host:
+        raise RuntimeError("SORLEAN_SMTP_HOST is not set")
+    raw = (env.get("SORLEAN_SMTP_SECURITY") or "").strip().lower()
+    port = (env.get("SORLEAN_SMTP_PORT") or "").strip()
+    if port and not port.isdigit():
+        raise RuntimeError("SORLEAN_SMTP_PORT is not a number")
+    security = raw or ("ssl" if port == "465" else "starttls")
+    if security not in ("starttls", "ssl"):
+        raise RuntimeError("SORLEAN_SMTP_SECURITY is neither starttls nor ssl")
+    return host, int(port or (465 if security == "ssl" else 587)), security
+
+
+def smtp_connect(host, port, security):
+    """An encrypted SMTP connection with the certificate verified."""
+    context = ssl.create_default_context()
+    if security == "ssl":
+        return smtplib.SMTP_SSL(host, port, timeout=TIMEOUT, context=context)
+    server = smtplib.SMTP(host, port, timeout=TIMEOUT)
+    try:
+        server.starttls(context=context)
+    except Exception:
+        server.close()
+        raise
+    return server
+
+
+SERVER_VARIABLE = re.compile(r"SORLEAN_SMTP_PASSWORD_([A-Z0-9_]+)")
+
+
+def server_password(host, variable, env):
+    """The password of a mail server recorded in the database (comms.mail_server.secret_variable names the variable).
+    The environment decides where a password may go: SORLEAN_SMTP_HOST_<NAME> must name the very host the record
+    asks for, so a record pointing a known variable at another host gets nothing. Raises RuntimeError otherwise."""
+    m = SERVER_VARIABLE.fullmatch(variable or "")
+    if not m:
+        raise RuntimeError("the mail server's secret_variable is not a SORLEAN_SMTP_PASSWORD_<NAME>")
+    password = env.get(variable) or ""
+    if not password:
+        raise RuntimeError(f"{variable} is not set")
+    allowed = (env.get("SORLEAN_SMTP_HOST_" + m.group(1)) or "").strip().lower()
+    if not allowed or allowed != (host or "").strip().lower():
+        raise RuntimeError(f"SORLEAN_SMTP_HOST_{m.group(1)} does not name this mail server's host")
+    return password
+
+
+def send_through(server, to, subject, html_body, env=None, connect=None):
+    """Deliver one message through a mail server of the database: `server` carries host, port, security, user,
+    variable and sender (None = SORLEAN_MAIL_FROM). Returns the Message-ID. Raises RuntimeError like send()."""
+    env = env if env is not None else os.environ
+    if server.get("security") not in ("starttls", "ssl"):
+        raise RuntimeError("the mail server asks for an unencrypted connection")
+    password = server_password(server.get("host"), server.get("variable"), env)
+    name, addr = _from_parts({"SORLEAN_MAIL_FROM": server.get("sender")} if server.get("sender") else env)
+    if not addr:
+        raise RuntimeError("SORLEAN_MAIL_FROM is not set")
+    return _smtp(to, subject, html_body, name, addr, server["host"], int(server["port"]), server["security"],
+                 server.get("user") or "", password, connect)
+
+
+def _send_smtp(to, subject, html_body, name, addr, env, connect):
+    host, port, security = smtp_settings(env)
+    return _smtp(to, subject, html_body, name, addr, host, port, security,
+                 env.get("SORLEAN_SMTP_USER") or "", env.get("SORLEAN_SMTP_PASSWORD") or "", connect)
+
+
+def _smtp(to, subject, html_body, name, addr, host, port, security, user, password, connect):
+    msg = EmailMessage()
+    msg["From"] = f"{name} <{addr}>" if name else addr
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=addr.rsplit("@", 1)[-1] or None)
+    msg.set_content(html_body, subtype="html")
+    try:
+        server = (connect or smtp_connect)(host, port, security)
+        try:
+            if user:
+                server.login(user, password)
+            server.send_message(msg, from_addr=addr, to_addrs=[to])
+        finally:
+            try:
+                server.quit()
+            except Exception:
+                pass
+    except smtplib.SMTPAuthenticationError:
+        raise RuntimeError("smtp refused the user name or password") from None
+    except smtplib.SMTPResponseException as e:
+        raise RuntimeError(f"smtp refused the message (code {e.smtp_code})") from None
+    except smtplib.SMTPRecipientsRefused:
+        raise RuntimeError("smtp refused the recipient") from None
+    except Exception as e:
+        raise RuntimeError(f"smtp could not be reached ({type(e).__name__})") from None
+    return msg["Message-ID"]
 
 
 def _from_parts(env):
@@ -43,8 +158,8 @@ def _from_parts(env):
     return "", raw
 
 
-def send(to, subject, html_body, env=None, opener=None):
-    """Deliver one message. Returns the provider's message id (or 'console').
+def send(to, subject, html_body, env=None, opener=None, connect=None):
+    """Deliver one message. Returns the provider's message id (or 'console'; the Message-ID header over SMTP).
     Raises RuntimeError on configuration or transport failure — with no
     recipient or secret in the message."""
     env = env if env is not None else os.environ
@@ -57,6 +172,8 @@ def send(to, subject, html_body, env=None, opener=None):
     name, addr = _from_parts(env)
     if not addr:
         raise RuntimeError("SORLEAN_MAIL_FROM is not set")
+    if p == "smtp":
+        return _send_smtp(to, subject, html_body, name, addr, env, connect)
     if p == "resend":
         url, headers = "https://api.resend.com/emails", {"Authorization": "Bearer " + env.get("RESEND_API_KEY", "")}
         body = {"from": f"{name} <{addr}>" if name else addr, "to": [to], "subject": subject, "html": html_body}

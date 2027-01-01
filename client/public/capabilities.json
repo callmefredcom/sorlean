@@ -48,7 +48,7 @@
  "schema": {
   "tables": 296,
   "views": 28,
-  "columns": 4487,
+  "columns": 4488,
   "actions": 265,
   "api_operations": 1673,
   "rls_policies": 1156,
@@ -290,8 +290,8 @@
   "Railway template (.railway/railway.ts)"
  ],
  "tests": {
-  "sql_assertions": 2057,
-  "api_checks": 318,
+  "sql_assertions": 2064,
+  "api_checks": 320,
   "suites": [
    "sql",
    "docs",

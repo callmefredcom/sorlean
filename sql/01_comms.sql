@@ -132,7 +132,7 @@ comment on column comms.delivery.party_id is 'Recipient party; NULL for a bare a
 comment on column comms.delivery.address is 'E-mail address or phone number sent to; NULL = the party''s primary address at send time.';
 comment on column comms.delivery.failure_reason is 'Why it bounced, failed or was cancelled, as reported by the provider or the worker (up to 500 characters).';
 comment on column comms.delivery.provider_ref is 'Message id the e-mail or SMS provider returned when it accepted the delivery (comms.mail_result).';
-comment on column comms.delivery.server_id is 'Mail server or gateway account it goes out through (comms.mail_server, from the mailing); NULL = the platform''s default provider.';
+comment on column comms.delivery.server_id is 'Mail server it goes out through (comms.mail_server, from the mailing); NULL, or a server without secret_variable = the installation''s own account.';
 comment on column comms.delivery.scheduled_at is 'Not before this time: the worker picks the delivery up once it is due (a scheduled mailing).';
 comment on column comms.delivery.sent_at is 'When the provider accepted it.';
 comment on column comms.delivery.read_at is 'When the recipient opened it (read in the inbox, or the e-mail open tracked); also marks a mailing recipient as opened.';
@@ -153,18 +153,21 @@ create table comms.mail_server (
   sender_filter text,
   sequence  int not null default 10,
   company_id bigint references core.company default core.company_id(),
-  active    boolean not null default true
+  active    boolean not null default true,
+  secret_variable text check (secret_variable ~ '^SORLEAN_SMTP_PASSWORD_[A-Z0-9_]+$'),
+  constraint mail_server_secret_variable_encrypted check (secret_variable is null or encryption <> 'none')
 );
-comment on table comms.mail_server is 'SMTP / IMAP / SMS gateway account.';
+comment on table comms.mail_server is 'An outgoing or incoming mail or SMS account. E-mail goes out through an outgoing smtp server whose secret_variable is set, for the deliveries that name it (a mailing''s mail_server_id); every other e-mail goes out through the installation''s own account.';
 comment on column comms.mail_server.company_id is 'Company whose mail server it is (default: the request''s company); NULL = shared by every company, kept by platform administrators.';
-comment on column comms.mail_server.secret is 'Password or token; never returned by the API.';
+comment on column comms.mail_server.secret is 'Password or token; never returned by the API. Kept and not used to send. [deprecated: secret_variable, the password stays in the environment; removed after 2027-07-31]';
+comment on column comms.mail_server.secret_variable is 'Name of the environment variable that holds the account''s password, as SORLEAN_SMTP_PASSWORD_<NAME>. The password itself never enters the database. The worker signs in with it only when the environment also names this server''s host in SORLEAN_SMTP_HOST_<NAME>; NULL = the server is not used to send.';
 comment on column comms.mail_server.name is 'Label shown when choosing the account.';
 comment on column comms.mail_server.direction is 'outgoing = sends mail or SMS (smtp, api, sms_gateway); incoming = fetches mail into message threads (imap, pop3).';
 comment on column comms.mail_server.protocol is 'smtp = outgoing e-mail; imap / pop3 = incoming mailbox; api = provider HTTP API; sms_gateway = SMS provider.';
 comment on column comms.mail_server.host is 'Host name of the server or API endpoint.';
 comment on column comms.mail_server.port is 'TCP port; NULL = the protocol''s default.';
-comment on column comms.mail_server.username is 'Login of the account; the password or token is in secret.';
-comment on column comms.mail_server.encryption is 'none = plain connection; starttls = upgraded to TLS after connecting (default); ssl = TLS from the start.';
+comment on column comms.mail_server.username is 'Login of the account; its password is in the environment variable named by secret_variable.';
+comment on column comms.mail_server.encryption is 'none = plain connection (refused for a server with a secret_variable); starttls = upgraded to TLS after connecting (default); ssl = TLS from the start.';
 comment on column comms.mail_server.sender_filter is 'Outgoing: only used for messages whose From address matches it (an address or a domain); NULL = any sender.';
 comment on column comms.mail_server.sequence is 'Order of preference among the accounts of a direction: the lowest is tried first.';
 comment on column comms.mail_server.active is 'False = account kept but not used.';

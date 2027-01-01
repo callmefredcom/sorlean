@@ -54,7 +54,7 @@ People sign in without a password or key. `POST /auth/signin {"email": ...}` mai
 - A link is only issued when the address belongs to **exactly one active internal or portal user** (agents authenticate with API keys).
 - Caps live in the database and survive restarts: one link per address per 60 seconds (the live link stays valid, so a stranger cannot invalidate it), 5 per address and 20 per requesting IP per hour; the gateway adds its own per-IP limit on top.
 - Only the SHA-256 of the token is stored, like API keys. Behind the session, consuming the link mints an ordinary 7-day API key that is kept encrypted on the server and never shown.
-- Delivery goes through Resend or Brevo (`SORLEAN_EMAIL_PROVIDER`); without a provider key the link is printed to the server log — the development flow. See [Run and configure the demo](/docs/demo#environment-variables).
+- Delivery goes through Resend, Brevo or any SMTP server (`SORLEAN_EMAIL_PROVIDER`); without a provider key the link is printed to the server log — the development flow. See [Run and configure the demo](/docs/demo#environment-variables).
 
 ### Invitations
 

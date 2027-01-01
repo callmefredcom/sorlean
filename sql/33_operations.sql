@@ -298,7 +298,8 @@ comment on function core.webhook_delivery_retry(bigint) is '@action Try one deli
 -- E-mail delivery: the worker claims queued e-mails (state sending), hands them to the provider and records the
 -- outcome. Not retried by itself: an e-mail left in sending may have reached the provider, so an operator decides.
 -- =====================================================================
-create function comms.mail_claim(p_limit int default 20) returns table (delivery_id bigint, address text, subject text, body text, body_format text)
+create function comms.mail_claim(p_limit int default 20) returns table (delivery_id bigint, address text, subject text, body text, body_format text,
+  mail_from text, smtp_host text, smtp_port int, smtp_user text, smtp_security text, smtp_variable text)
 language plpgsql as $$
 begin
   -- reserved domains (RFC 2606: .example, .test, .invalid, .localhost; the demo's addresses) have no mailbox: cancelled
@@ -310,11 +311,18 @@ begin
     select d.id from comms.delivery d
      where d.channel = 'email' and d.state = 'queued' and d.scheduled_at <= now()
      order by d.scheduled_at, d.id limit p_limit for update skip locked),
-  taken as (update comms.delivery d set state = 'sending' from due where d.id = due.id returning d.id, d.message_id, d.party_id, d.address)
-  select t.id, coalesce(t.address, p.email::text), m.subject, m.body, m.body_format
-    from taken t left join comms.message m on m.id = t.message_id left join core.party p on p.id = t.party_id order by t.id;
+  taken as (update comms.delivery d set state = 'sending' from due where d.id = due.id returning d.id, d.message_id, d.party_id, d.address, d.server_id)
+  -- the delivery's own mail server when it is one that sends (outgoing smtp, active, password variable named);
+  -- the smtp columns stay NULL for the installation's own account
+  select t.id, coalesce(t.address, p.email::text), m.subject, m.body, m.body_format,
+         case when s.id is not null then m.author_email::text end, s.host, case when s.id is not null then coalesce(s.port, case s.encryption when 'ssl' then 465 else 587 end) end,
+         s.username, s.encryption, s.secret_variable
+    from taken t left join comms.message m on m.id = t.message_id left join core.party p on p.id = t.party_id
+    left join comms.mail_server s on s.id = t.server_id and s.active and s.direction = 'outgoing' and s.protocol = 'smtp'
+                                 and s.secret_variable is not null and s.host is not null
+   order by t.id;
 end $$;
-comment on function comms.mail_claim(integer) is 'Worker use: take up to p_limit queued e-mails (state sending) with their address and content. E-mails to reserved domains (.example, .test, .invalid, .localhost) are cancelled instead: they have no mailbox.';
+comment on function comms.mail_claim(integer) is 'Worker use: take up to p_limit queued e-mails (state sending) with their address and content, and the mail server to send through when the delivery names one that sends (smtp_* and mail_from; NULL = the installation''s own account). E-mails to reserved domains (.example, .test, .invalid, .localhost) are cancelled instead: they have no mailbox.';
 
 create function comms.mail_result(p_delivery_id bigint, p_provider_ref text, p_error text default null) returns void language sql as $$
   update comms.delivery set state = case when p_error is null then 'sent' else 'failed' end,

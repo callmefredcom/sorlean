@@ -6087,8 +6087,8 @@ components:
           - 'null'
           format: int64
           x-references: comms.mail_server
-          description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
-            Id of a comms.mail_server row.
+          description: Outgoing mail server the deliveries go through, with the mailing's email_from as the sender; NULL,
+            or a server without secret_variable = the installation's own account. Id of a comms.mail_server row.
       x-table: marketing.mailing
       x-access:
         domain: marketing
@@ -6419,8 +6419,8 @@ components:
           - 'null'
           format: int64
           x-references: comms.mail_server
-          description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
-            Id of a comms.mail_server row.
+          description: Outgoing mail server the deliveries go through, with the mailing's email_from as the sender; NULL,
+            or a server without secret_variable = the installation's own account. Id of a comms.mail_server row.
     MarketingMailingList:
       type: object
       description: A list people subscribe to.

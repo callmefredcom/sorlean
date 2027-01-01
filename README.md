@@ -25,7 +25,7 @@ The name says what it is: a lean **system of record** (SoR + lean).
 Multi-company, multi-currency and multi-country from the start. No ORM, no query builder, no rules engine outside the
 database.
 
-296 tables · 28 views · 4,487 columns · 265 business actions · 1,156 row-level security policies · 1,673 API operations
+296 tables · 28 views · 4,488 columns · 265 business actions · 1,156 row-level security policies · 1,673 API operations
 
 ---
 
@@ -213,9 +213,16 @@ SORLEAN_TRUST_PROXY=1                                       # behind a proxy tha
 
 # ── Magic-link sign-in (recommended; without it, people sign in with API keys) ─
 SORLEAN_BASE_URL=https://erp.example.com                    # public address the links point at (never taken from headers)
-SORLEAN_EMAIL_PROVIDER=resend                               # resend | brevo | console (console = link in the server log)
+SORLEAN_EMAIL_PROVIDER=resend                               # resend | brevo | smtp | console (console = link in the server log)
 RESEND_API_KEY=                                             # when the provider is resend
 BREVO_API_KEY=                                              # when the provider is brevo
+# SORLEAN_SMTP_HOST=smtp.example.com                        # when the provider is smtp: any SMTP server
+# SORLEAN_SMTP_PORT=587                                     # default 587, or 465 with SORLEAN_SMTP_SECURITY=ssl
+# SORLEAN_SMTP_SECURITY=starttls                            # starttls | ssl; always encrypted, certificate verified
+# SORLEAN_SMTP_USER=
+# SORLEAN_SMTP_PASSWORD=
+# SORLEAN_SMTP_PASSWORD_NEWS=                              # a mail server of a mailing (comms.mail_server.secret_variable): its password
+# SORLEAN_SMTP_HOST_NEWS=smtp.news.example.com              # and the one host that password may be sent to
 SORLEAN_MAIL_FROM=SORlean <signin@erp.example.com>          # From header, a sender your provider has verified
 
 # ── AI assistant and setup wizard (optional; 503 assistant_not_configured without) ─
@@ -314,7 +321,7 @@ tests/01 … 42_*.sql                SQL suites: accounting, supply chain, manuf
                                    the Inventory to GL acceptance test, ledgers, hash chains, agents, supply routes,
                                    the build's health
 tests/*_unit.py                    the transports without a network: assistant guard, bank feeds, mailer, storage, ...
-tests/e2e_api.py                   318 checks over HTTP as AI agents; every response validated against the spec
+tests/e2e_api.py                   320 checks over HTTP as AI agents; every response validated against the spec
 tests/upgrade.py                   the previous release, populated, migrated to this one and compared with a fresh install
 tests/concurrency.py               contention, retries, failing actions, company isolation, escalation, then invariants
 tests/integration.py               the example client and webhook receiver against a gateway and the worker
@@ -419,7 +426,7 @@ with a chart, the data and the SQL. A photographed receipt or bill becomes a dra
 ordinary API with your key. Every provider call is logged with its tokens and cost.
 
 **Security.** Row-level security on every table and column privileges per permission profile. People sign in by
-magic link (single-use, 15-minute, hash-at-rest tokens mailed through Resend or Brevo); agents use API keys, and
+magic link (single-use, 15-minute, hash-at-rest tokens mailed through Resend, Brevo or any SMTP server); agents use API keys, and
 browsers keep a session token, never a key. Rate limits per user and per address, durable caps on sign-in mail in
 the database, a strict Content-Security-Policy on every response, an audit log, and a trash with restore. CSRF is
 not applicable: the API takes bearer tokens, never cookies.

@@ -21,7 +21,8 @@ that resolve to any address not on the public internet (private, loopback, link-
 IPv6...) are refused unless SORLEAN_WEBHOOK_ALLOW_PRIVATE=1. The host name is resolved once per delivery and the request
 goes to the address that was checked, with the Host header and the TLS certificate check still on the name.
 
-E-mail (comms.delivery, channel email): through server/mailer.py (SORLEAN_EMAIL_PROVIDER). Not retried automatically.
+E-mail (comms.delivery, channel email): through server/mailer.py (SORLEAN_EMAIL_PROVIDER), or through the delivery's own
+mail server when comms.mail_claim names one (its password in SORLEAN_SMTP_PASSWORD_<NAME>). Not retried automatically.
 
 Insights (core.insight_subscription, core.insight_alert): digests and alert checks, each run as its recipient
 (server/insights.py deliver), sent by e-mail, to a Slack incoming webhook through deliver() below, or filed as a to-do.
@@ -156,18 +157,23 @@ def as_html(body, fmt):
     return body if fmt == "html" else "<div style=\"white-space:pre-wrap\">" + html.escape(body or "") + "</div>"
 
 
-def send_mail(conn, limit=20, env=os.environ, opener=None):
+def send_mail(conn, limit=20, env=os.environ, opener=None, connect=None):
     """One round of e-mail. Returns (sent, failed). A message is marked sending before it goes to the provider, so a
     crash in between leaves it visible as an unknown outcome (core.ops_status), never silently sent twice."""
-    rows = conn.execute("select delivery_id, address, subject, body, body_format from comms.mail_claim(%s)", (limit,)).fetchall()
+    rows = conn.execute("select delivery_id, address, subject, body, body_format, mail_from, smtp_host, smtp_port, smtp_user,"
+                        " smtp_security, smtp_variable from comms.mail_claim(%s)", (limit,)).fetchall()
     sent = failed = 0
-    for delivery_id, address, subject, body, fmt in rows:
+    for delivery_id, address, subject, body, fmt, sender, host, port, user, security, variable in rows:
         if not address:
             conn.execute("select comms.mail_result(%s, null, %s)", (delivery_id, "no e-mail address for this recipient"))
             failed += 1
             continue
         try:
-            ref = mailer_mod.send(address, subject or "", as_html(body, fmt), env=env, opener=opener)
+            if host:   # the delivery's own mail server (comms.mail_server); its password stays in the environment
+                ref = mailer_mod.send_through({"host": host, "port": port, "user": user, "security": security, "variable": variable,
+                                               "sender": sender}, address, subject or "", as_html(body, fmt), env=env, connect=connect)
+            else:
+                ref = mailer_mod.send(address, subject or "", as_html(body, fmt), env=env, opener=opener)
             conn.execute("select comms.mail_result(%s, %s, null)", (delivery_id, ref))
             sent += 1
         except RuntimeError as e:   # the provider refused it or could not be reached: nothing was sent

@@ -4,6 +4,9 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 
 ## 1 January 2027 — set up e-mail, step by step
 
+- **A mail server for a mailing.** An outgoing SMTP server in `comms.mail_server` now sends the mailings that choose it. The record names the environment variable that holds its password (`secret_variable`, a `SORLEAN_SMTP_PASSWORD_<NAME>`), and the worker sends that password only to the host set in `SORLEAN_SMTP_HOST_<NAME>`. See [A mail server for a mailing](/docs/deploy#a-mail-server-for-a-mailing).
+- **Deprecated:** `comms.mail_server.secret`. It was never used to send; passwords stay in the environment. It keeps accepting values until it is removed, after 31 July 2027.
+- **Any SMTP server.** `SORLEAN_EMAIL_PROVIDER=smtp` with `SORLEAN_SMTP_HOST`, `SORLEAN_SMTP_USER` and `SORLEAN_SMTP_PASSWORD` sends every mail through the service you already use, over an encrypted connection with the certificate verified. See [Set up e-mail](/docs/deploy#set-up-e-mail).
 - **A guide from provider account to first mail.** Verifying your sending domain, the key, the four variables, what to read when a mail does not arrive, and how a rule of your own queues mail. See [Set up e-mail](/docs/deploy#set-up-e-mail).
 - The API contract moves to 0.8.1 with release 0.8.1, which carries this guide to every installation; nothing changes for a client written against 0.8.0 (`tools/contract_check.py --base v0.8.0`).
 

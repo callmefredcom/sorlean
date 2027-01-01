@@ -30129,7 +30129,9 @@ paths:
       tags:
       - comms
       summary: List mail servers
-      description: 'SMTP / IMAP / SMS gateway account.
+      description: 'An outgoing or incoming mail or SMS account. E-mail goes out through an outgoing smtp server whose secret_variable
+        is set, for the deliveries that name it (a mailing''s mail_server_id); every other e-mail goes out through the installation''s
+        own account.
 
 
         Returns a page of comms.mail_server rows (table), filtered by the query parameters, restricted to what the user may
@@ -99298,8 +99300,8 @@ components:
           - integer
           - 'null'
           format: int64
-          description: Mail server or gateway account it goes out through (comms.mail_server, from the mailing); NULL = the
-            platform's default provider.
+          description: Mail server it goes out through (comms.mail_server, from the mailing); NULL, or a server without secret_variable
+            = the installation's own account.
         scheduled_at:
           type: string
           format: date-time
@@ -99394,8 +99396,8 @@ components:
           - integer
           - 'null'
           format: int64
-          description: Mail server or gateway account it goes out through (comms.mail_server, from the mailing); NULL = the
-            platform's default provider.
+          description: Mail server it goes out through (comms.mail_server, from the mailing); NULL, or a server without secret_variable
+            = the installation's own account.
         scheduled_at:
           type: string
           format: date-time
@@ -99469,7 +99471,9 @@ components:
           description: Kinds of message the party wants to be told about, comment by default.
     CommsMailServer:
       type: object
-      description: SMTP / IMAP / SMS gateway account.
+      description: An outgoing or incoming mail or SMS account. E-mail goes out through an outgoing smtp server whose secret_variable
+        is set, for the deliveries that name it (a mailing's mail_server_id); every other e-mail goes out through the installation's
+        own account.
       properties:
         id:
           type: integer
@@ -99538,12 +99542,14 @@ components:
           type:
           - string
           - 'null'
-          description: Login of the account; the password or token is in secret.
+          description: Login of the account; its password is in the environment variable named by secret_variable.
         secret:
           type:
           - string
           - 'null'
-          description: Password or token; never returned by the API.
+          deprecated: true
+          x-deprecation: secret_variable, the password stays in the environment; removed after 2027-07-31
+          description: Password or token; never returned by the API. Kept and not used to send.
           writeOnly: true
         encryption:
           type: string
@@ -99551,8 +99557,8 @@ components:
           - none
           - starttls
           - ssl
-          description: none = plain connection; starttls = upgraded to TLS after connecting (default); ssl = TLS from the
-            start.
+          description: none = plain connection (refused for a server with a secret_variable); starttls = upgraded to TLS after
+            connecting (default); ssl = TLS from the start.
           default: starttls
         sender_filter:
           type:
@@ -99576,6 +99582,13 @@ components:
           type: boolean
           description: False = account kept but not used.
           default: true
+        secret_variable:
+          type:
+          - string
+          - 'null'
+          description: Name of the environment variable that holds the account's password, as SORLEAN_SMTP_PASSWORD_<NAME>.
+            The password itself never enters the database. The worker signs in with it only when the environment also names
+            this server's host in SORLEAN_SMTP_HOST_<NAME>; NULL = the server is not used to send.
       x-table: comms.mail_server
       x-access:
         domain: comms
@@ -99621,12 +99634,14 @@ components:
           type:
           - string
           - 'null'
-          description: Login of the account; the password or token is in secret.
+          description: Login of the account; its password is in the environment variable named by secret_variable.
         secret:
           type:
           - string
           - 'null'
-          description: Password or token; never returned by the API.
+          deprecated: true
+          x-deprecation: secret_variable, the password stays in the environment; removed after 2027-07-31
+          description: Password or token; never returned by the API. Kept and not used to send.
           writeOnly: true
         encryption:
           type: string
@@ -99634,8 +99649,8 @@ components:
           - none
           - starttls
           - ssl
-          description: none = plain connection; starttls = upgraded to TLS after connecting (default); ssl = TLS from the
-            start.
+          description: none = plain connection (refused for a server with a secret_variable); starttls = upgraded to TLS after
+            connecting (default); ssl = TLS from the start.
           default: starttls
         sender_filter:
           type:
@@ -99659,6 +99674,13 @@ components:
           type: boolean
           description: False = account kept but not used.
           default: true
+        secret_variable:
+          type:
+          - string
+          - 'null'
+          description: Name of the environment variable that holds the account's password, as SORLEAN_SMTP_PASSWORD_<NAME>.
+            The password itself never enters the database. The worker signs in with it only when the environment also names
+            this server's host in SORLEAN_SMTP_HOST_<NAME>; NULL = the server is not used to send.
     CommsMessage:
       type: object
       description: One entry in the discussion thread of any row (entity/entity_id) or of a channel (entity = comms.channel).
@@ -119100,8 +119122,8 @@ components:
           - 'null'
           format: int64
           x-references: comms.mail_server
-          description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
-            Id of a comms.mail_server row.
+          description: Outgoing mail server the deliveries go through, with the mailing's email_from as the sender; NULL,
+            or a server without secret_variable = the installation's own account. Id of a comms.mail_server row.
       x-table: marketing.mailing
       x-access:
         domain: marketing
@@ -119432,8 +119454,8 @@ components:
           - 'null'
           format: int64
           x-references: comms.mail_server
-          description: Outgoing mail server or SMS gateway the deliveries go through; NULL = the platform's default provider.
-            Id of a comms.mail_server row.
+          description: Outgoing mail server the deliveries go through, with the mailing's email_from as the sender; NULL,
+            or a server without secret_variable = the installation's own account. Id of a comms.mail_server row.
     MarketingMailingList:
       type: object
       description: A list people subscribe to.

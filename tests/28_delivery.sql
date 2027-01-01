@@ -118,3 +118,30 @@ select pg_temp.eq(comms.delivery_retry(array(select id from comms.delivery where
                   'the operator queues them again once checked');
 reset role;
 select set_config('app.user_id', '1', false), set_config('app.company_ids', '1', false) \g /dev/null
+
+-- a mail server that sends: its password is named, never stored, and the worker is told to use it for its deliveries
+select set_config('app.user_id', :'hadm', false), set_config('app.company_ids', '1', false) \g /dev/null
+set role erp_api;
+insert into comms.mail_server (name, direction, protocol, host, username, secret_variable) values ('Newsletters', 'outgoing', 'smtp', 'smtp.news.example', 'news', 'SORLEAN_SMTP_PASSWORD_NEWS') returning id as srv \gset
+insert into comms.mail_server (name, direction, protocol, host, encryption) values ('Old relay', 'outgoing', 'smtp', 'relay.example', 'ssl') returning id as srv_plain \gset
+select pg_temp.denied($$insert into comms.mail_server (name, direction, protocol, host, secret_variable) values ('x', 'outgoing', 'smtp', 'h.example', 'SORLEAN_ADMIN_KEY')$$,
+                      '23514', 'a mail server can only name a SORLEAN_SMTP_PASSWORD_<NAME> variable');
+select pg_temp.denied($$insert into comms.mail_server (name, direction, protocol, host, secret_variable) values ('x', 'outgoing', 'smtp', 'h.example', 'sorlean_smtp_password_news')$$,
+                      '23514', 'in capitals, as environment variables are written');
+select pg_temp.denied(format($$update comms.mail_server set encryption = 'none' where id = %s$$, :srv), '23514', 'a server that signs in never does so over a plain connection');
+select pg_temp.denied($$select * from comms.mail_claim(1)$$, '42501', 'the worker''s e-mail claim is not callable through the API');
+reset role;
+select set_config('app.user_id', :'clerk', false), set_config('app.company_ids', :'co2', false) \g /dev/null
+set role erp_api;
+select pg_temp.eq((select count(*) from comms.mail_server where id = :srv), 0::bigint, 'another company does not see the mail server');
+reset role;
+select set_config('app.user_id', '', false), set_config('app.company_ids', '', false) \g /dev/null
+insert into comms.message (entity, entity_id, kind, subject, body, author_email, company_id) values ('core.party', 10, 'email_out', 'News', '<p>News</p>', 'news@acme.be', 1) returning id as msg2 \gset
+insert into comms.delivery (message_id, channel, address, server_id) values (:msg2, 'email', 'a@globex.be', :srv), (:msg2, 'email', 'b@globex.be', :srv_plain), (:msg2, 'email', 'c@globex.be', null);
+select pg_temp.eq((select string_agg(concat_ws('|', address, mail_from, smtp_host, smtp_port, smtp_user, smtp_security, smtp_variable), ',' order by address)
+                     from comms.mail_claim(100000) where delivery_id in (select id from comms.delivery where message_id = :msg2)),
+                  'a@globex.be|news@acme.be|smtp.news.example|587|news|starttls|SORLEAN_SMTP_PASSWORD_NEWS,b@globex.be,c@globex.be',
+                  'the worker gets the server and the sender for the delivery that names a sending server; the others go through the installation''s account');
+update comms.mail_server set active = false where id = :srv;
+insert into comms.delivery (message_id, channel, address, server_id) values (:msg2, 'email', 'd@globex.be', :srv);
+select pg_temp.eq((select smtp_host from comms.mail_claim(100000) where address = 'd@globex.be'), null::text, 'a server switched off sends nothing: the installation''s account takes over');

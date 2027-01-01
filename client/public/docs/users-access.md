@@ -9,8 +9,8 @@ People sign in with a **magic link**: no password, a single-use link mailed to t
 | Variable | Value |
 |---|---|
 | `SORLEAN_BASE_URL` | Your public address, e.g. `https://erp.example.com` |
-| `SORLEAN_EMAIL_PROVIDER` | `resend` or `brevo` |
-| `RESEND_API_KEY` or `BREVO_API_KEY` | The matching provider key |
+| `SORLEAN_EMAIL_PROVIDER` | `resend`, `brevo` or `smtp` |
+| `RESEND_API_KEY` or `BREVO_API_KEY` | The matching provider key (over SMTP: `SORLEAN_SMTP_HOST`, `SORLEAN_SMTP_USER`, `SORLEAN_SMTP_PASSWORD`) |
 | `SORLEAN_MAIL_FROM` | A sender your provider has verified, e.g. `SORlean <signin@example.com>` |
 
 Opening the provider account and verifying your domain is walked through in [Set up e-mail](/docs/deploy#set-up-e-mail).

@@ -103,6 +103,8 @@ Karma itself is a ledger (`web.karma_log`); a user's balance is the sum (`web.us
 
 Delivery, open, click and bounce rates per mailing are in `marketing.mailing_stats`.
 
+A mailing goes out through the installation's mail account unless `mail_server_id` names an SMTP server of its own. See [A mail server for a mailing](/docs/deploy#a-mail-server-for-a-mailing).
+
 ## Events: reminders that run themselves
 
 Each event carries its reminder plan in `reminders`:
