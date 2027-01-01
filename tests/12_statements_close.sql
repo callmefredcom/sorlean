@@ -203,8 +203,8 @@ declare gb bigint := (select id from stco where code = 'gb'); bk bigint; fy bigi
 begin
   perform set_config('app.company_ids', gb::text, true);
   insert into accounting.book (company_id, code, name) values (gb, 'MGMT', 'Management adjustments') returning id into bk;
-  fy := accounting.fiscal_year_ensure(gb, '2026-06-30');
-  e := pg_temp.je(gb, '2026-11-30', '[["800000", 10, 0], ["223000", 0, 10]]');
+  fy := accounting.fiscal_year_ensure(gb, current_date);   -- the open year: demo.seed_closing above closed and locked the one before
+  e := pg_temp.je(gb, current_date, '[["800000", 10, 0], ["223000", 0, 10]]');
   perform pg_temp.fails(format('insert into accounting.book_closing (book_id, fiscal_year_id, journal_entry_id) values (%s, %s, %s)', bk, fy, e),
                         'written_by_actions', 'a book closing cannot be recorded directly');
   perform pg_temp.eq(accounting.is_closing_entry(e), false, 'so the entry still counts in profit and loss');

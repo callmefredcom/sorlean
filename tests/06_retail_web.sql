@@ -51,7 +51,7 @@ begin
   perform pg_temp.eq((select count(*) from web.shop_product where product_id = 1), 1::bigint, 'shop_product view');
 
   -- event with paid tickets sold through an order; capacity enforced
-  insert into marketing.event (name, period, max_seats) values ('Conf', '[2027-03-01 09:00+00,2027-03-02 18:00+00)', 3) returning id into ev;
+  insert into marketing.event (name, period, max_seats) values ('Conf', '[2055-03-01 09:00+00,2055-03-02 18:00+00)', 3) returning id into ev;
   insert into marketing.event_ticket (event_id, name, variant_id, price) values (ev, 'Standard', (select id from catalog.variant where product_id = 2), 150) returning id into tk;
   insert into sales.sales_order (party_id) values (10) returning id into so;
   insert into sales.sales_order_line (order_id, variant_id, quantity, event_ticket_id) values (so, (select id from catalog.variant where product_id = 2), 2, tk);

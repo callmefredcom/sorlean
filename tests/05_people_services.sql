@@ -3,7 +3,8 @@ select set_config('app.user_id','1',false), set_config('app.company_ids','1',fal
 create or replace function pg_temp.eq(a anyelement, b anyelement, msg text) returns void language plpgsql as $$
 begin if a is distinct from b then raise exception 'ASSERT % : got %, expected %', msg, a, b; end if; raise notice 'ok  %', msg; end $$;
 do $$
-declare cal bigint; emp bigint; mgr bigint; lt bigint; lv bigint; ex bigint; je bigint; so bigint; proj bigint; v_task bigint; t2 bigint; ts bigint; inv bigint; app bigint; att bigint; u2 bigint; p2 bigint;
+declare v_mon timestamptz := (date_trunc('week', make_date(extract(year from current_date)::int, 6, 15))::date || ' 00:00+00')::timestamptz;   -- a Monday of this year: the leave balance counts the current year
+  cal bigint; emp bigint; mgr bigint; lt bigint; lv bigint; ex bigint; je bigint; so bigint; proj bigint; v_task bigint; t2 bigint; ts bigint; inv bigint; app bigint; att bigint; u2 bigint; p2 bigint;
 begin
   insert into core.work_calendar (name, tz) values ('40h', 'UTC') returning id into cal;
   insert into core.work_calendar_slot (calendar_id, weekday, from_time, to_time) select cal, d, t.f, t.t from generate_series(1,5) d, (values ('08:00'::time,'12:00'::time),('13:00','17:00')) t(f,t);
@@ -17,15 +18,15 @@ begin
   -- time off: Mon-Wed = 3 days, needs allocation
   insert into hr.leave_type (name) values ('Paid time off') returning id into lt;
   begin
-    insert into hr.leave (employee_id, leave_type_id, period) values (emp, lt, '[2026-12-14 00:00+00,2026-12-17 00:00+00)');
+    insert into hr.leave (employee_id, leave_type_id, period) values (emp, lt, tstzrange(v_mon, v_mon + interval '3 days'));
     raise exception 'leave without allocation accepted';
   exception when sqlstate 'ERP01' then raise notice 'ok  leave refused without allocation'; end;
   insert into hr.leave_allocation (employee_id, leave_type_id, days) values (emp, lt, 20);
-  insert into hr.leave (employee_id, leave_type_id, period) values (emp, lt, '[2026-12-14 00:00+00,2026-12-17 00:00+00)') returning id into lv;
+  insert into hr.leave (employee_id, leave_type_id, period) values (emp, lt, tstzrange(v_mon, v_mon + interval '3 days')) returning id into lv;
   perform pg_temp.eq((select days from hr.leave where id = lv), 3.00, 'leave days from schedule');
   perform pg_temp.eq(hr.leave_approve(lv), 'approved', 'leave approved');
   perform pg_temp.eq((select remaining from hr.leave_balance where employee_id = emp and leave_type_id = lt), 17.00, 'leave balance');
-  perform pg_temp.eq(core.work_hours(cal, '2026-12-14 00:00+00', '2026-12-21 00:00+00', (select resource_id from hr.employee where id = emp)), 16::numeric, 'approved leave removes working hours');
+  perform pg_temp.eq(core.work_hours(cal, v_mon, v_mon + interval '7 days', (select resource_id from hr.employee where id = emp)), 16::numeric, 'approved leave removes working hours');
 
   -- attendance
   att := hr.attendance_toggle(emp);
@@ -102,12 +103,12 @@ insert into hr.employee (name, user_id, calendar_id) values ('Hugo Officer', :u_
 insert into hr.employee (name, company_id) values ('Elsewhere Employee', 9301) returning id as e_x \gset
 insert into hr.leave_type (name) values ('Holidays') returning id as lt \gset
 insert into hr.leave_allocation (employee_id, leave_type_id, days) values (:e_staff, :lt, 10) returning id as alloc \gset
-insert into hr.leave (employee_id, leave_type_id, period) values (:e_staff, :lt, '[2027-01-11 00:00+00,2027-01-13 00:00+00)') returning id as lv \gset
+insert into hr.leave (employee_id, leave_type_id, period) values (:e_staff, :lt, '[2055-01-11 00:00+00,2055-01-13 00:00+00)') returning id as lv \gset
 insert into hr.expense (employee_id, name, total, currency_id) values (:e_staff, 'Client dinner', 80, 1) returning id as x_staff \gset
 insert into hr.expense (employee_id, name, total, currency_id) values (:e_hr, 'Training book', 40, 1) returning id as x_hr \gset
 insert into hr.expense (employee_id, name, total, currency_id, company_id) values (:e_x, 'Elsewhere taxi', 30, 1, 9301) returning id as x_x \gset
 select hr.expense_submit(id) from hr.expense where id in (:x_staff, :x_hr, :x_x) \g /dev/null
-insert into hr.attendance (employee_id, checked_in_at, checked_out_at) values (:e_x, '2027-01-04 08:00+00', '2027-01-04 16:00+00');
+insert into hr.attendance (employee_id, checked_in_at, checked_out_at) values (:e_x, '2055-01-04 08:00+00', '2055-01-04 16:00+00');
 insert into hr.resume_line (employee_id, name) values (:e_x, 'Elsewhere since 2020');
 insert into hr.leave_allocation (employee_id, leave_type_id, days) values (:e_x, :lt, 25);
 insert into hr.skill_type (name) values ('Languages (people tests)') returning id as st \gset
@@ -116,7 +117,7 @@ insert into hr.person_skill (employee_id, skill_id, progress) values (:e_x, :sk,
 select pg_temp.eq((select count(*) from hr.attendance where employee_id = :e_x and company_id = 9301) + (select count(*) from hr.resume_line where employee_id = :e_x and company_id = 9301)
                   + (select count(*) from hr.leave_allocation where employee_id = :e_x and company_id = 9301) + (select count(*) from hr.person_skill where employee_id = :e_x and company_id = 9301),
                   4::bigint, 'attendances, résumé lines, allocations and skills take their employee''s company');
-insert into hr.attendance (employee_id, checked_in_at, checked_out_at, overtime_hours) values (:e_staff, '2027-01-05 08:00+00', '2027-01-05 19:00+00', 3) returning id as att_ot \gset
+insert into hr.attendance (employee_id, checked_in_at, checked_out_at, overtime_hours) values (:e_staff, '2055-01-05 08:00+00', '2055-01-05 19:00+00', 3) returning id as att_ot \gset
 select set_config('app.company_ids', '1', false) \g /dev/null
 
 -- a colleague
@@ -160,7 +161,7 @@ select pg_temp.fails(format('update hr.expense set employee_id = %s where id = %
 select pg_temp.fails(format('update hr.expense set approved_by = %s where id = %s', :u_staff, :x_staff), 'action_only', 'nor is who approved it a field one sets');
 select pg_temp.fails(format('update hr.attendance set overtime_status = %L where id = %s', 'refused', :att_ot), 'overtime_decision', 'nor is overtime decided by its employee');
 select pg_temp.fails(format('insert into hr.attendance (employee_id, checked_in_at, checked_out_at, overtime_hours, overtime_status) values (%s, %L, %L, 4, %L)',
-                            :e_staff, '2027-01-06 08:00+00', '2027-01-06 20:00+00', 'approved'), 'overtime_decision', 'even on a new attendance');
+                            :e_staff, '2055-01-06 08:00+00', '2055-01-06 20:00+00', 'approved'), 'overtime_decision', 'even on a new attendance');
 select remaining as before_request from hr.leave_balance where employee_id = :e_staff and leave_type_id = :lt \gset
 insert into hr.leave_allocation (employee_id, leave_type_id, days) values (:e_staff, :lt, 365) returning id as asked \gset
 select pg_temp.eq((select state from hr.leave_allocation where id = :asked), 'draft', 'an employee''s own allocation is a request');

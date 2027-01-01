@@ -72,9 +72,9 @@ begin
     raise exception 'unbalanced entry was posted';
   exception when sqlstate 'ERP01' then raise notice 'ok  unbalanced entry refused'; end;
 end $$;
-select pg_temp.eq((select sum(debit)-sum(credit) from accounting.trial_balance(1,'2026-01-01','2026-12-31')), 0.00, 'trial balance balanced');
-select pg_temp.eq((select closing from accounting.trial_balance(1,'2026-01-01','2026-12-31') where code='550000'), 1899.70, 'bank balance');
-select pg_temp.eq((select count(*) from accounting.aged_balance(1,'receivable','2027-01-31')), 0::bigint, 'nothing receivable');
+select pg_temp.eq((select sum(debit)-sum(credit) from accounting.trial_balance(1,'2026-01-01',current_date)), 0.00, 'trial balance balanced');
+select pg_temp.eq((select closing from accounting.trial_balance(1,'2026-01-01',current_date) where code='550000'), 1899.70, 'bank balance');
+select pg_temp.eq((select count(*) from accounting.aged_balance(1,'receivable',current_date + 31)), 0::bigint, 'nothing receivable');
 
 -- posted entries, numbering, matches and payments, worked as staff with stock roles: a billing clerk, an accountant and
 -- the accountant's agent
