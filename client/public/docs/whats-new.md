@@ -8,6 +8,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **One call sets the list.** `POST /core/actions/domain_keep` keeps the codes given, adds the domains they need and switches off the rest; `domain_activate` and `domain_deactivate` switch one. The **Domains** screen does the same for administrators.
 - **Chosen before the first start.** `SORLEAN_DOMAINS=sales,crm` sets the list with the first company, and the prompt on [Deploy with your agent](/deploy) has the agent ask what the business does and propose the domains to keep. `/capabilities.json` says what each domain covers and needs.
 - `GET /me` names the domains switched off (`inactive_domains`), and the MCP server's `domains` tool leaves them out of its list.
+- The API contract moves to 0.8.0 with release 0.8.0; nothing breaks for a client written against 0.7.2 (`tools/contract_check.py --base v0.7.2`).
 
 ## 31 December 2026 — tables of your own, secured like SORlean's
 
