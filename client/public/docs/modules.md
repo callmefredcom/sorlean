@@ -4,6 +4,19 @@ SORlean covers the functional areas a business system is expected to handle, one
 
 Each section below names the key tables and the key actions. Actions are called over HTTP as `POST /{domain}/actions/{name}` (for example `POST /sales/actions/order_confirm`); `openapi/ACTIONS.md` lists every one. The browser client shows the same domains under *All resources* in the sidebar.
 
+## Use only the domains you need
+
+Every installation holds the whole schema, and each company uses part of it. A platform administrator switches off the domains the business has no use for. A domain that is off keeps its tables and its rows, and is closed to everyone, administrators and agents included: its entries leave the sidebar, its endpoints answer `403 domain_inactive`, its actions are refused with the same code, and the [MCP server](/docs/mcp)'s `domains` tool lists it as switched off. Switching it on again brings everything back as it was.
+
+- **See them.** `GET /core/domains` lists each domain with what it covers, the domains it needs (`requires`) and whether it is on. In the browser client: **Domains** in the sidebar, for administrators.
+- **Set the list in one call.** `POST /core/actions/domain_keep` with `{"codes": ["sales", "crm"]}` keeps those on, adds what they need (sales needs the catalogue and accounting) and the two every installation runs on (`core`, `comms`), and switches the rest off. Send it with `Prefer: dry-run` to read the result first.
+- **One at a time.** `POST /core/actions/domain_activate` and `POST /core/actions/domain_deactivate`, with `{"domain_id": <id>}`. Switching a domain on switches on what it needs.
+- **From the first start.** `SORLEAN_DOMAINS=sales,crm` sets the list when the first company is created ([Deploy on Railway](/docs/deploy)). An agent choosing for a new company reads what each domain covers in [`/capabilities.json`](/capabilities.json) (`schema.domains`).
+
+The switch is refused, with a hint, for a domain every installation runs on (`domain_always_on`), for one an active domain needs (`domain_needed`) and for one in which people have entered records (`domain_holds_records`) until `hide_records` is `true`: the records stay in the database, hidden until the domain is on again. Only a platform administrator (a core administrator who works in every company) switches domains, because they are the same for every company of the installation.
+
+What stays the same: the database keeps all its tables, so an [upgrade](/docs/upgrades) is unchanged. Rules that cross domains keep working for a domain that is on: confirming a sales order for a storable product still records its stock movement when inventory is off, ready for the day it is switched on. `/openapi.json` describes the whole of SORlean on every installation.
+
 ## Core and contacts
 
 The kernel: who the business deals with, who signs in, and the platform features every other domain uses.

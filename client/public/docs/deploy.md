@@ -86,6 +86,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 | `SORLEAN_SECRET_KEY` | Generated, sealed | Encrypts the API key behind each browser session |
 | `SORLEAN_ADMIN_KEY` | Generated, readable | API key of the first administrator. Read it once, then create personal keys with `api_key_create` and revoke this one |
 | `SORLEAN_COMPANY_NAME`, `SORLEAN_COUNTRY` | `My Company`, `BE` | The first company and its localisation pack (chart of accounts, taxes, tax regimes) |
+| `SORLEAN_DOMAINS` | not set: every domain on | The [domains to keep switched on](/docs/modules#use-only-the-domains-you-need), by code and separated by commas (`sales,crm`), read with the first company. What they need is added; the rest are switched off and can be switched on later |
 
 `SORLEAN_TRUST_PROXY` needs no entry on Railway: the bootstrap sets it to `1` when `RAILWAY_ENVIRONMENT_ID` is present, so rate limits count the address Railway's proxy saw. Anywhere else it defaults to `0`, because a client can write `X-Forwarded-For` itself: set it to `1` only when a proxy that sets the header stands in front of the gateway. An explicit value always wins. Railway's edge rewrites `X-Forwarded-For` as *the address it saw, then its own internal hop*, so on Railway the gateway reads the second entry from the end (`SORLEAN_PROXY_HOPS`, 2 there by default, 1 elsewhere).
 
@@ -115,6 +116,7 @@ SORLEAN_SECRET_KEY=<openssl rand -hex 32>                   # encrypts the API k
 SORLEAN_ADMIN_KEY=<openssl rand -hex 24>                    # first administrator's API key, registered on first start (32+ chars)
 SORLEAN_COMPANY_NAME=My Company                             # first company, read on first start only
 SORLEAN_COUNTRY=BE                                          # its localisation pack: BE, FR, GB, LU or NL
+# SORLEAN_DOMAINS=sales,crm                                # the domains to keep switched on, read on first start only (default: all)
 SORLEAN_TRUST_PROXY=1                                       # behind a proxy that sets X-Forwarded-For (default: 1 on Railway, 0 elsewhere)
 # SORLEAN_TRUST_CLOUDFLARE=1                               # behind Cloudflare's proxy (orange cloud): visitors' addresses from CF-Connecting-IP
 
@@ -173,7 +175,7 @@ SORLEAN_JOBS_EVERY=600                                      # seconds between ru
 
 1. **Schema.** If the database is empty, it loads `sql/*.sql` in order. That is the same schema `load.sh` loads locally, about three seconds on PostgreSQL 18.
 2. **Gateway password.** It sets `erp_gateway`'s password from `SORLEAN_GATEWAY_PASSWORD`. The schema's placeholder password never survives a start.
-3. **First company.** If there is no company yet, it creates one from `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY`, loads the country's localisation pack, and creates the administrator `admin`, whose key is `SORLEAN_ADMIN_KEY`.
+3. **First company.** If there is no company yet, it creates one from `SORLEAN_COMPANY_NAME` and `SORLEAN_COUNTRY`, loads the country's localisation pack, and creates the administrator `admin`, whose key is `SORLEAN_ADMIN_KEY`. With `SORLEAN_DOMAINS` set, it keeps those domains switched on, with the ones they need, and switches off the others.
 4. **Storefront key.** With `SORLEAN_STOREFRONT_HOST` set, it issues a fresh API key for the site company's `public` user (revoking the previous one) and sets the site's address to that host. The key stays in memory and is handed to the server through its environment; it is never printed.
 5. **Serve.** It starts gunicorn on `$PORT`. The gateway connects as `erp_gateway`, and Redis is used through `REDIS_URL`.
 

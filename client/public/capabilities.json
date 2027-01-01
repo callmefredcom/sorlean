@@ -46,86 +46,163 @@
   "pdf": "/{domain}/{resources}/{id}/pdf"
  },
  "schema": {
-  "tables": 295,
+  "tables": 296,
   "views": 28,
-  "columns": 4475,
-  "actions": 262,
-  "api_operations": 1665,
-  "rls_policies": 1152,
-  "audited_tables": 49,
+  "columns": 4487,
+  "actions": 265,
+  "api_operations": 1673,
+  "rls_policies": 1156,
+  "audited_tables": 50,
   "event_topics": 112,
   "domains": {
    "accounting": {
+    "name": "Accounting",
+    "covers": "Invoices and bills, payments, bank statements and reconciliation, the ledger, taxes and returns, assets, budgets and reports.",
+    "needs": [
+     "catalog"
+    ],
+    "always_on": false,
     "tables": 62,
     "actions": 108,
     "read_only_actions": 36
    },
    "catalog": {
+    "name": "Catalogue",
+    "covers": "Products and services, variants, units, price lists and supplier prices.",
+    "needs": [],
+    "always_on": false,
     "tables": 14,
     "actions": 5,
     "read_only_actions": 3
    },
    "comms": {
+    "name": "Conversations",
+    "covers": "Messages and notes on every record, planned activities, the calendar, channels, and the mail going in and out.",
+    "needs": [],
+    "always_on": true,
     "tables": 15,
     "actions": 6,
     "read_only_actions": 0
    },
    "core": {
-    "tables": 70,
-    "actions": 34,
+    "name": "Platform",
+    "covers": "Companies, users, roles, parties (customers, suppliers, contacts), currencies, settings, workflows and insights: what every other domain stands on.",
+    "needs": [],
+    "always_on": true,
+    "tables": 71,
+    "actions": 37,
     "read_only_actions": 8
    },
    "crm": {
+    "name": "CRM",
+    "covers": "Leads and opportunities in a pipeline, and the sales teams that work them.",
+    "needs": [],
+    "always_on": false,
     "tables": 3,
     "actions": 5,
     "read_only_actions": 0
    },
    "hr": {
+    "name": "People",
+    "covers": "Employees, contracts, departments, time off, attendance, expenses, recruitment, skills and vehicles.",
+    "needs": [],
+    "always_on": false,
     "tables": 22,
     "actions": 12,
     "read_only_actions": 0
    },
    "inventory": {
+    "name": "Inventory",
+    "covers": "Warehouses and locations, stock levels, receipts, deliveries and internal transfers, lots, replenishment and stock valuation.",
+    "needs": [
+     "catalog"
+    ],
+    "always_on": false,
     "tables": 25,
     "actions": 14,
     "read_only_actions": 2
    },
    "marketing": {
+    "name": "Marketing",
+    "covers": "Mailing lists and mailings, campaigns, tracked links and events with their registrations.",
+    "needs": [],
+    "always_on": false,
     "tables": 15,
     "actions": 10,
     "read_only_actions": 1
    },
    "mfg": {
+    "name": "Manufacturing",
+    "covers": "Bills of materials, production orders and work orders, work centres, the plant floor, repairs and maintenance.",
+    "needs": [
+     "catalog",
+     "inventory"
+    ],
+    "always_on": false,
     "tables": 16,
     "actions": 16,
     "read_only_actions": 5
    },
    "pos": {
+    "name": "Point of sale",
+    "covers": "Registers, sessions and tickets for a shop or a restaurant, posted to the books.",
+    "needs": [
+     "catalog",
+     "accounting"
+    ],
+    "always_on": false,
     "tables": 9,
     "actions": 9,
     "read_only_actions": 2
    },
    "project": {
+    "name": "Projects",
+    "covers": "Projects, milestones and tasks, with their dependencies and status updates.",
+    "needs": [],
+    "always_on": false,
     "tables": 6,
     "actions": 3,
     "read_only_actions": 0
    },
    "purchasing": {
+    "name": "Purchasing",
+    "covers": "Requests for quotation, purchase orders and purchase agreements through to the supplier bill.",
+    "needs": [
+     "catalog",
+     "accounting"
+    ],
+    "always_on": false,
     "tables": 3,
     "actions": 4,
     "read_only_actions": 0
    },
    "sales": {
+    "name": "Sales",
+    "covers": "Quotations and sales orders through to the invoice, with price rules, quote templates and loyalty programmes.",
+    "needs": [
+     "catalog",
+     "accounting"
+    ],
+    "always_on": false,
     "tables": 8,
     "actions": 8,
     "read_only_actions": 0
    },
    "web": {
+    "name": "Website",
+    "covers": "The website and its pages, the online shop, the blog, the forum, courses and surveys.",
+    "needs": [
+     "catalog",
+     "accounting",
+     "sales"
+    ],
+    "always_on": false,
     "tables": 27,
     "actions": 28,
     "read_only_actions": 10
    }
-  }
+  },
+  "domains_note": "An installation switches off the domains it has no use for: GET /core/domains, POST /core/actions/domain_keep."
  },
  "security": {
   "roles": [
@@ -147,7 +224,7 @@
    "sales_user"
   ],
   "row_level_security": "every table, deny by default, generated from role grants",
-  "column_privileges": "569 field permission rows, enforced by profile roles",
+  "column_privileges": "571 field permission rows, enforced by profile roles",
   "key_scopes": true,
   "agent_principals": true,
   "audit_log": "append-only",
@@ -213,8 +290,8 @@
   "Railway template (.railway/railway.ts)"
  ],
  "tests": {
-  "sql_assertions": 2017,
-  "api_checks": 306,
+  "sql_assertions": 2057,
+  "api_checks": 318,
   "suites": [
    "sql",
    "docs",

@@ -4,7 +4,7 @@ SORlean is one architectural option among several for a business system of recor
 
 ## What SORlean is
 
-An open-source (MIT), schema-first, headless ERP: a PostgreSQL schema of 295 tables across 14 domains (contacts, CRM, sales, purchasing, inventory, manufacturing, accounting, HR, projects, point of sale, website, marketing) in which every business rule, permission, state machine and derived value lives, plus a generic API gateway and a generated OpenAPI contract. The web client, the storefront, the AI assistant and your own apps and agents are replaceable heads. You run it yourself (PostgreSQL 15+, a Python process, optional Redis), on a laptop, a container platform or Railway in one click. See [How it is built](/docs/architecture).
+An open-source (MIT), schema-first, headless ERP: a PostgreSQL schema of 296 tables across 14 domains (contacts, CRM, sales, purchasing, inventory, manufacturing, accounting, HR, projects, point of sale, website, marketing) in which every business rule, permission, state machine and derived value lives, plus a generic API gateway and a generated OpenAPI contract. The web client, the storefront, the AI assistant and your own apps and agents are replaceable heads. You run it yourself (PostgreSQL 15+, a Python process, optional Redis), on a laptop, a container platform or Railway in one click. See [How it is built](/docs/architecture).
 
 ## What SORlean is not
 

@@ -14,7 +14,7 @@ SORlean puts the rules in the one place every application has to go through anyw
 
 Three consequences matter to an owner:
 
-- **You start complete.** 295 tables and 262 business actions cover sales, purchasing, stock, manufacturing, accounting with statutory statements for five countries, people, projects, point of sale, a web shop and marketing. You build only what is specific to your business.
+- **You start complete.** 296 tables and 265 business actions cover sales, purchasing, stock, manufacturing, accounting with statutory statements for five countries, people, projects, point of sale, a web shop and marketing. You build only what is specific to your business.
 - **You own everything.** The software is open source under the MIT licence. Your data sits in a standard PostgreSQL database you can copy in one command. Change implementer, application, host or country and the business comes with you.
 - **Applications are interchangeable.** The web client, the online shop, the AI assistant and your own apps are all heads on the same body. Replace one and nothing else notices.
 

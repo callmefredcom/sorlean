@@ -35,6 +35,7 @@ export const WORKSPACE = [
   { label: "Workflows", icon: "workflow", href: "/app/workflows", staff: true, domain: "core" },
   { label: "Custom", icon: "grid", href: "/app/extensions", extensions: true },
   { label: "Users & access", icon: "userCheck", href: "/app/users", admin: true },
+  { label: "Domains", icon: "columns", href: "/app/domains", admin: true },
   { label: "Assistant", icon: "sparkles", href: "/app/assistant" },
   { label: "Insights", icon: "pulse", href: "/app/insights", staff: true, domain: "core" },
   { label: "AI usage", icon: "gauge", href: "/app/ai-usage" },
@@ -232,6 +233,8 @@ function hrefOf(item) {
   const r = spec.resources.get(item.res);
   return r ? listHref(r, item.view ? { view: item.view } : null) : null;
 }
+
+window.addEventListener("domains:changed", () => { if (els.nav) renderNav(); });   // a domain switched on or off (views/domains.js)
 
 function renderNav() {
   const { nav } = els;

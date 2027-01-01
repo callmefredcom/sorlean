@@ -67,6 +67,7 @@ const isSuper = () => state.me && (state.me.user?.kind === "system" || (state.me
 const LEVELS = { read: 1, write: 2, admin: 3 };
 
 export function permission(domain) {
+  if ((state.me?.inactive_domains || []).includes(domain)) return null;   // switched off for the installation (core.domain)
   if (isSuper()) return { level: "admin", scope: "all" };
   let best = null;
   for (const p of state.me?.permissions || []) {

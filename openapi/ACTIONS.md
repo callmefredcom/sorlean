@@ -11,6 +11,9 @@ Kernel: parties, companies, users and roles, reference data, attachments, events
 - `core/actions/check_invariants` *(read)* — Check the invariants no business state may break
 - `core/actions/company_open` — Create a company (legal entity) in a country
 - `core/actions/custom_field_promote` — Turn a custom field into a real column of its table
+- `core/actions/domain_activate` — Switch a domain on for this installation, with the domains it needs
+- `core/actions/domain_deactivate` — Switch a domain off for this installation
+- `core/actions/domain_keep` — Set the domains this installation uses in one call
 - `core/actions/event_topics` *(read)* — Every business event topic the system emits (sales.sales_order.confirmed, accounting.journal_entry.paid,…
 - `core/actions/format_address` *(read)* — Postal address of a party laid out in the format of its country (one line per row, empty lines removed)
 - `core/actions/insight_board_share` — Share a board without sign-in

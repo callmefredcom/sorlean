@@ -19,6 +19,9 @@ Environment:
     SORLEAN_ADMIN_KEY          API key of the first administrator (32+ characters), registered once on an empty database
     SORLEAN_COMPANY_NAME       first company's name (default "My Company")
     SORLEAN_COUNTRY            its country: BE, FR, GB, LU or NL (default BE), whose localisation pack is loaded
+    SORLEAN_DOMAINS            the business domains to keep switched on, by code and separated by commas (sales,crm), set
+                               once with the first company (core.domain_keep adds what they need); without it every domain
+                               is on. Later changes are made on the Domains screen or with the core.domain_* actions.
     SORLEAN_SEED_DEMO=1        load the Northwind demo (demo/seed.sql) instead of an empty company. A demo database
                                is reloaded from scratch when the SQL files change; any other database is migrated.
     SORLEAN_AUTO_MIGRATE=0     refuse to start while migrations are pending, instead of applying them (default 1)
@@ -539,6 +542,7 @@ def seed_demo(conn):
 
 def first_company(conn, admin_key):
     """An empty install: the first company with its localisation pack, and an administrator holding SORLEAN_ADMIN_KEY."""
+    import psycopg
     from psycopg.types.json import Jsonb
     name = os.environ.get("SORLEAN_COMPANY_NAME", "").strip() or "My Company"
     country = (os.environ.get("SORLEAN_COUNTRY", "").strip() or "BE").upper()
@@ -558,6 +562,16 @@ def first_company(conn, admin_key):
         conn.execute("insert into core.credential (user_id, kind, name, secret_hash) values (%s, 'api_key', 'SORLEAN_ADMIN_KEY', "
                      "encode(digest(%s, 'sha256'), 'hex'))", (uid, admin_key))
     say(f"first company created: {name} ({country}), with the administrator 'admin' (API key: the SORLEAN_ADMIN_KEY variable)")
+    wanted = [c for c in re.split(r"[\s,]+", os.environ.get("SORLEAN_DOMAINS", "").strip().lower()) if c]
+    if wanted:
+        try:
+            with conn.transaction():
+                conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")   # maintenance mode
+                kept = conn.execute("select core.domain_keep(%s)", (wanted,)).fetchone()[0]
+            say(f"domains switched on: {', '.join(kept['active'])}; switched off: {', '.join(kept['deactivated']) or 'none'}")
+        except psycopg.Error as e:   # an unknown code: the company stands with every domain on, and the log says which codes exist
+            say(f"SORLEAN_DOMAINS was left aside, every domain is on: {str(e).strip().splitlines()[0]}"
+                + (f" ({e.diag.message_hint})" if e.diag.message_hint else ""))
 
 
 def demo_keys(conn, path):

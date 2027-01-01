@@ -99,11 +99,11 @@
     <section aria-labelledby="numbers-h" class="border-y border-line bg-surface">
       <h2 id="numbers-h" class="sr-only">SORlean in numbers</h2>
       <dl class="mx-auto max-w-7xl px-4 sm:px-6 py-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-8">
-        <div><dt class="text-xs text-ink-3">Tables</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">295</span><span class="block text-xs text-ink-3">plus 28 views</span></dd></div>
-        <div><dt class="text-xs text-ink-3">Columns</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">4,475</span><span class="block text-xs text-ink-3">typed, constrained, documented</span></dd></div>
-        <div><dt class="text-xs text-ink-3">Business actions</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">262</span><span class="block text-xs text-ink-3">SQL functions</span></dd></div>
+        <div><dt class="text-xs text-ink-3">Tables</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">296</span><span class="block text-xs text-ink-3">plus 28 views</span></dd></div>
+        <div><dt class="text-xs text-ink-3">Columns</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">4,487</span><span class="block text-xs text-ink-3">typed, constrained, documented</span></dd></div>
+        <div><dt class="text-xs text-ink-3">Business actions</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">265</span><span class="block text-xs text-ink-3">SQL functions</span></dd></div>
         <div><dt class="text-xs text-ink-3">ORM</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">0</span><span class="block text-xs text-ink-3">lines; conventions instead</span></dd></div>
-        <div><dt class="text-xs text-ink-3">API operations</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">1,665</span><span class="block text-xs text-ink-3">generated, never written</span></dd></div>
+        <div><dt class="text-xs text-ink-3">API operations</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">1,673</span><span class="block text-xs text-ink-3">generated, never written</span></dd></div>
         <div><dt class="text-xs text-ink-3">API server</dt><dd class="mt-1"><span class="text-2xl lg:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap">~1,750</span><span class="block text-xs text-ink-3">generic lines of Python</span></dd></div>
       </dl>
     </section>
@@ -152,7 +152,7 @@
             <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">1</span>
             <div>
               <h3 class="text-lg font-medium">An ERP's scope fits in a schema you can read.</h3>
-              <p class="mt-2 text-ink-2 leading-7">295 tables cover the structure every business system needs, the building blocks any mature ERP has to cover: contacts, accounting, sales, purchasing, inventory, manufacturing, HR, projects, point of sale, website and marketing. Each area has its tables and its main flow, from quotation to payment.</p>
+              <p class="mt-2 text-ink-2 leading-7">296 tables cover the structure every business system needs, the building blocks any mature ERP has to cover: contacts, accounting, sales, purchasing, inventory, manufacturing, HR, projects, point of sale, website and marketing. Each area has its tables and its main flow, from quotation to payment.</p>
             </div>
           </li>
           <li class="flex gap-4">
@@ -180,7 +180,7 @@
             <span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-accent-soft text-accent text-sm font-semibold">5</span>
             <div>
               <h3 class="text-lg font-medium">An agent can read every rule.</h3>
-              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 2,017 database assertions and 306 API checks to tell it when it got something wrong.</p>
+              <p class="mt-2 text-ink-2 leading-7">Every permission is a SQL policy and every business operation a SQL function. An agent can open it, run it in <code class="font-mono text-sm">psql</code>, look at the rows and change one line, with 2,057 database assertions and 318 API checks to tell it when it got something wrong.</p>
             </div>
           </li>
         </ol>
@@ -347,9 +347,9 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
               <p class="text-xs font-semibold uppercase tracking-wider text-accent">The station</p>
               <p class="mt-2 font-medium">PostgreSQL</p>
               <ul class="mt-2 text-sm text-ink-2 leading-6 list-disc pl-4 space-y-1">
-                <li>295 tables, one per real concept</li>
+                <li>296 tables, one per real concept</li>
                 <li>Triggers that derive totals, taxes, stock and statuses</li>
-                <li>262 actions: the only way to move a document's state</li>
+                <li>265 actions: the only way to move a document's state</li>
                 <li>Row-level security and column privileges per user</li>
                 <li>Audit trail, trash, full-text search, event outbox</li>
               </ul>
@@ -369,7 +369,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
           </div>
           <div>
             <h3 class="font-medium text-ink">Generated, never hand-written</h3>
-            <p class="mt-2">The API specification, its 1,665 operations and the index of actions are generated from the live database. Change the schema, regenerate, and the contract follows.</p>
+            <p class="mt-2">The API specification, its 1,673 operations and the index of actions are generated from the live database. Change the schema, regenerate, and the contract follows.</p>
           </div>
         </div>
       </div>
@@ -396,7 +396,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
           <div class="max-w-4xl mx-auto">
             <svg class="hidden md:block w-full h-auto" viewBox="0 0 800 600" role="img" aria-labelledby="dock-title dock-desc">
               <title id="dock-title">The docking station: one PostgreSQL schema, six disposable heads</title>
-              <desc id="dock-desc">A hub-and-spoke diagram. At the centre, the PostgreSQL schema holds every rule: row-level security and column grants, triggers that derive totals and taxes, 262 actions as SQL functions, audit, trash and search. Around it, a ring: the generated API contract the heads dock to. Six modules dock to the ring, each tagged “zero rules inside”: the browser client, the AI assistant writing SQL, agents and curl, a dashed “your next app”, the PDF renderer and the storefront. Callouts note that the client was rewritten with zero rule edits, that the same question returns 84 rows to a manager and 24 to a salesperson, that a delivery slip cannot contain a cost, and that the storefront runs without JavaScript under the same rules.</desc>
+              <desc id="dock-desc">A hub-and-spoke diagram. At the centre, the PostgreSQL schema holds every rule: row-level security and column grants, triggers that derive totals and taxes, 265 actions as SQL functions, audit, trash and search. Around it, a ring: the generated API contract the heads dock to. Six modules dock to the ring, each tagged “zero rules inside”: the browser client, the AI assistant writing SQL, agents and curl, a dashed “your next app”, the PDF renderer and the storefront. Callouts note that the client was rewritten with zero rule edits, that the same question returns 84 rows to a manager and 24 to a salesperson, that a delivery slip cannot contain a cost, and that the storefront runs without JavaScript under the same rules.</desc>
               <!-- connectors -->
               <g class="stroke-line-strong" stroke-width="1.5">
                 <line x1="165" y1="95" x2="400" y2="310"/>
@@ -437,7 +437,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
               <g class="fill-ink-2" text-anchor="middle" font-size="12.5">
                 <text x="400" y="296">RLS &amp; column grants</text>
                 <text x="400" y="315">triggers derive totals &amp; taxes</text>
-                <text x="400" y="334">262 actions (SQL functions)</text>
+                <text x="400" y="334">265 actions (SQL functions)</text>
                 <text x="400" y="353">audit · trash · search</text>
               </g>
               <!-- docked modules -->
@@ -487,7 +487,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
               <g class="fill-ink-2" text-anchor="middle" font-size="12.5">
                 <text x="200" y="162">RLS &amp; column grants</text>
                 <text x="200" y="181">triggers derive totals &amp; taxes</text>
-                <text x="200" y="200">262 actions (SQL functions)</text>
+                <text x="200" y="200">265 actions (SQL functions)</text>
                 <text x="200" y="219">audit · trash · search</text>
               </g>
               <g text-anchor="middle">
@@ -526,7 +526,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
         <div class="mt-12 grid md:grid-cols-2 gap-x-10 gap-y-10">
           <div>
             <h3 class="text-lg font-medium">The schema is the only place truth lives.</h3>
-            <p class="mt-2 text-ink-2 leading-7">Triggers derive totals, taxes and stock. The 262 business operations are SQL functions, and a document's state moves only through them — nothing else can confirm an order or post an invoice. Row security is row-level security; column security is grants on per-user database roles. Trash, search, custom fields and audit are conventions one function applies to every table. And the OpenAPI contract — 1,665 operations — is generated from the database catalog, so it cannot drift from the schema it describes.</p>
+            <p class="mt-2 text-ink-2 leading-7">Triggers derive totals, taxes and stock. The 265 business operations are SQL functions, and a document's state moves only through them — nothing else can confirm an order or post an invoice. Row security is row-level security; column security is grants on per-user database roles. Trash, search, custom fields and audit are conventions one function applies to every table. And the OpenAPI contract — 1,673 operations — is generated from the database catalog, so it cannot drift from the schema it describes.</p>
           </div>
           <div>
             <h3 class="text-lg font-medium">The assistant is the stress test.</h3>
@@ -535,7 +535,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
           <div>
             <h3 class="text-lg font-medium">The execution layers are demonstrably disposable.</h3>
             <ul class="mt-2 space-y-2 text-ink-2 leading-7 list-disc pl-5">
-              <li>We rewrote the API server wholesale — threaded prototype to pooled WSGI, ~1,750 generic lines, zero per-resource code — and every one of the 2,017 database assertions passed untouched.</li>
+              <li>We rewrote the API server wholesale — threaded prototype to pooled WSGI, ~1,750 generic lines, zero per-resource code — and every one of the 2,057 database assertions passed untouched.</li>
               <li>The browser client reads <a href="/openapi.json" class="text-accent hover:underline font-mono text-sm">/openapi.json</a> at sign-in and knows nothing about invoices.</li>
               <li>When trash, search and field permissions were added, clients gained them by regenerating the spec, not by feature code.</li>
               <li>Bespoke views read their affordances off the catalog: leads get drag-and-drop because <code class="font-mono text-sm">stage_id</code> is writable; orders get action buttons because <code class="font-mono text-sm">state</code> is action-only.</li>
@@ -559,7 +559,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Idempotency-Key: $(uuidgen)" \
               </div>
               <p class="mt-4 text-ink-2 leading-7">One PostgreSQL schema holds every table, rule and permission, and the API contract generated from them. It changes deliberately: a migration, a test, a new version of the contract.</p>
               <div class="mt-5 flex flex-wrap gap-2">
-                <span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Row-level security</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Column grants</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Triggers</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">262 actions</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Audit &amp; trash</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">OpenAPI contract</span>
+                <span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Row-level security</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Column grants</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Triggers</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">265 actions</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">Audit &amp; trash</span><span class="inline-flex items-center h-7 px-2.5 rounded-md border border-line bg-bg text-xs text-ink-2">OpenAPI contract</span>
               </div>
             </div>
             <div class="relative flex md:flex-col items-center justify-center px-6 md:px-0 py-2 md:py-0" aria-hidden="true">

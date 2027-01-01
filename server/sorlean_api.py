@@ -1259,6 +1259,7 @@ class App:
                 select_list(cat.resources[("core", "app_users")], acc)), (ident["user_id"],)).fetchone()[0]
             rest = json.dumps({"roles": ident["roles"], "permissions": ident["permissions"], "company_ids": ident["company_ids"],
                                "key_scope": ident.get("scope"), "field_restrictions": ident.get("fields") or {}, "showroom": showroom,
+                               "inactive_domains": ident.get("inactive_domains") or [],
                                "alive": self.alive is not None and (self.alive.is_seat(ident.get("login")) or self.alive.is_guest(ident.get("login"))),
                                "guest": self.alive is not None and self.alive.is_guest(ident.get("login"))})
             return 200, Raw('{"user": ' + user + ", " + rest[1:])
@@ -1318,6 +1319,9 @@ class App:
             status, body = 200, self.one(cur, r, acc, int(parts[2]))
         elif len(parts) in (2, 3) and (parts[0], parts[1]) in cat.resources:
             r = cat.resources[(parts[0], parts[1])]
+            if r["schema"] in (ident.get("inactive_domains") or []):   # core.perm_scope closes it to everyone: say why
+                raise Problem(403, "domain_inactive", f"the {r['schema']} domain is switched off on this installation",
+                              "A platform administrator switches it on with POST /core/actions/domain_activate (GET /core/domains lists them).")
             domains = {p["domain"] for p in ident["permissions"]}
             if req.method == "GET" and ident["kind"] != "system" and r["full"] not in cat.public and not domains & {r["schema"], "*"}:
                 raise Problem(403, "permission_denied", f"your roles give no read access to the {r['schema']} domain",

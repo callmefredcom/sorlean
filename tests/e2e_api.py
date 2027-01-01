@@ -743,6 +743,38 @@ def main():
         ok(int(psql(f"select count(*) from core.audit_log where entity = 'workshop.job' and entity_id = {job['id']}")) >= 4, "an audited table keeps its history")
         call(ADM, "DELETE", "/core/role_grants", query={"role_id": role_id, "domain": "workshop", "level": "write"})
 
+        # domains switched off for the installation (sql/37_domains.sql): closed to everyone, then back as they were
+        st, doms = call(ADM, "GET", "/core/domains", query={"limit": 100})
+        dom = {d["code"]: d for d in doms["data"]}
+        ok(st == 200 and len(dom) == 14 and all(d["is_active"] for d in dom.values()) and dom["sales"]["requires"] == ["catalog", "accounting"]
+           and dom["core"]["is_always_on"], "GET /core/domains lists every domain with what it needs, all switched on")
+        st, err = call(K, "POST", "/core/actions/domain_deactivate", {"domain_id": dom["mfg"]["id"]})
+        ok(st == 403, "a salesperson switches no domain off")
+        st, plan = call(ADM, "POST", "/core/actions/domain_keep", {"codes": ["sales"], "hide_records": True}, headers={"Prefer": "dry-run"}, expect=200)
+        st, me = call(ADM, "GET", "/me")
+        ok(plan["result"]["active"] == ["accounting", "catalog", "comms", "core", "sales"] and plan["result"]["added_as_needed"] == ["accounting", "catalog"]
+           and me["inactive_domains"] == [], "Prefer: dry-run on domain_keep answers the list it would keep, with what sales needs, and switches nothing")
+        st, err = call(ADM, "POST", "/core/actions/domain_keep", {"codes": ["sales", "fishing"]})
+        ok(st in (409, 422) and err["code"] == "unknown_domain" and "accounting" in err["hint"], "an unknown code is refused with the list of domains")
+        st, err = call(ADM, "POST", "/core/actions/domain_deactivate", {"domain_id": dom["core"]["id"]})
+        ok(st in (409, 422) and err["code"] == "domain_always_on", "the platform's own domain stays on")
+        st, err = call(ADM, "POST", "/core/actions/domain_deactivate", {"domain_id": dom["catalog"]["id"]})
+        ok(st in (409, 422) and err["code"] == "domain_needed" and "sales" in err["detail"], "a domain another one needs stays on, and the answer names which")
+        st, off = call(ADM, "POST", "/core/actions/domain_deactivate", {"domain_id": dom["mfg"]["id"], "hide_records": True}, expect=200)
+        st, me = call(ADM, "GET", "/me")
+        ok(off["result"]["deactivated"] == ["mfg"] and me["inactive_domains"] == ["mfg"], "manufacturing is switched off, and GET /me says so")
+        st, err = call(ADM, "GET", "/mfg/work_centers")
+        ok(st == 403 and err["code"] == "domain_inactive" and "domain_activate" in err["hint"], "its resources answer 403 domain_inactive to an administrator")
+        st, err = call(A, "GET", "/mfg/work_centers")
+        ok(st == 403 and err["code"] == "domain_inactive", "and to an agent that reads every domain")
+        st, err = call(ADM, "POST", "/mfg/actions/production_confirm", {"production_id": 1})
+        ok(st in (409, 422) and err["code"] == "domain_inactive", "its actions are refused with the same code")
+        st, page = call(ADM, "GET", "/sales/sales_orders", query={"limit": 1})
+        ok(st == 200 and page["data"], "the other domains answer as before")
+        st, on = call(ADM, "POST", "/core/actions/domain_activate", {"domain_id": dom["mfg"]["id"]}, expect=200)
+        st, page = call(ADM, "GET", "/mfg/work_centers")
+        ok(on["result"]["activated"] == ["mfg"] and st == 200, "switched on again, it answers as it did")
+
         public_demo(env, K, A)
         private_instance(env, K, keys["admin"])
 

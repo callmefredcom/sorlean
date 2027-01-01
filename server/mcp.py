@@ -80,7 +80,7 @@ RESOURCE = J("A resource as domain/plural, e.g. sales/sales_orders (domain.plura
 TOOLS = [
     {"name": "whoami", "description": "Who the key is: user, roles, permissions per domain (level and scope), companies, key scope and hidden fields. Call it first.",
      "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "domains", "description": "The business domains with their table and action counts, where to read each one's spec, and the installation's own extensions when it has any.",
+    {"name": "domains", "description": "The business domains this installation uses, with their purpose, table and action counts, where to read each one's spec, the domains switched off, and the installation's own extensions when it has any.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "describe", "description": "One resource (its fields, enums, references, read-only fields, who may read and write) or one action (arguments, the states it applies to, whether it is read-only, the events it emits), from the domain's OpenAPI spec.",
      "inputSchema": {"type": "object", "properties": {"name": J("sales/sales_orders, sales.sales_order, sales/actions/order_confirm or sales.order_confirm; for an extension: custom, custom.note_add or custom/tables/note")}, "required": ["name"]}},
@@ -219,7 +219,12 @@ def call_tool(gw, name, a):
     if name == "domains":
         status, caps = gw.request("GET", "/capabilities.json")
         if status == 200 and isinstance(caps, dict):
-            return 200, {"version": caps.get("version"), "domains": caps["schema"]["domains"], "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md", **extension_counts(gw)}
+            status, me = gw.request("GET", "/me")
+            off = set(me.get("inactive_domains") or []) if status == 200 and isinstance(me, dict) else set()
+            note = {"inactive_domains": sorted(off), "inactive_note": "Switched off on this installation (core.domain): closed to everyone until a platform administrator "
+                                                                       "runs core.domain_activate."} if off else {}
+            return 200, {"version": caps.get("version"), "domains": {d: v for d, v in caps["schema"]["domains"].items() if d not in off}, **note,
+                         "spec": "/openapi/domains/{domain}.json", "actions_index": "/openapi/actions.md", **extension_counts(gw)}
         status, md = gw.request("GET", "/openapi/actions.md")
         if status != 200 or not isinstance(md, str):
             raise ToolError(f"the gateway served neither /capabilities.json nor /openapi/actions.md ({status}): check SORLEAN_API_URL and the key")

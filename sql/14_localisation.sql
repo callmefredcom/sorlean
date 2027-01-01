@@ -433,9 +433,10 @@ begin
   perform set_config('app.user_id', v ->> 'user_id', true), set_config('app.company_ids', array_to_string(v_companies, ','), true),
           set_config('app.lang', coalesce(v ->> 'lang', ''), true), set_config('app.key_scope', coalesce(v ->> 'scope', ''), true),
           set_config('app.credential_id', v ->> 'credential_id', true), set_config('app.principal_id', coalesce(v ->> 'principal_id', ''), true);
-  return v || core.user_access() || jsonb_build_object('company_ids', to_jsonb(v_companies), 'schema_version', core.schema_version());
+  return v || core.user_access() || jsonb_build_object('company_ids', to_jsonb(v_companies), 'schema_version', core.schema_version(),
+           'inactive_domains', (select coalesce(jsonb_agg(code order by code), '[]') from core.domain where not is_active));
 end $$;
-comment on function core.begin_request(text, bigint[]) is 'Gateway use, once per request: authenticates the API key, checks the requested companies, sets the transaction''s user context (user, key, agent''s principal) and key scope, and returns the identity with its field restrictions. Null when the key is invalid.';
+comment on function core.begin_request(text, bigint[]) is 'Gateway use, once per request: authenticates the API key, checks the requested companies, sets the transaction''s user context (user, key, agent''s principal) and key scope, and returns the identity with its field restrictions and the domains switched off on this installation. Null when the key is invalid.';
 
 create function core.idempotency_claim(p_key text, p_operation text, p_request_hash text) returns jsonb language plpgsql as $$
 declare r core.idempotency_key; v_key text := core.uid()::text || ':' || p_key;

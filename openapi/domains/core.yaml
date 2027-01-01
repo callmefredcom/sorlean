@@ -1053,6 +1053,187 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /core/actions/domain_activate:
+    post:
+      operationId: core_domain_activate
+      tags:
+      - core
+      summary: Switch a domain on for this installation, with the domains it needs
+      description: 'Switch a domain on for this installation, with the domains it needs. Its screens, endpoints and actions
+        open to the roles that hold a grant on it, and the rows it held before come back as they were. Returns the domains
+        this switched on and the full list now active.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.domain_activate
+      x-when:
+        is_active:
+        - 'false'
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                domain_id:
+                  type: integer
+                  format: int64
+                  description: Id of the domain.
+                  x-references: core.domain
+              required:
+              - domain_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/domain_deactivate:
+    post:
+      operationId: core_domain_deactivate
+      tags:
+      - core
+      summary: Switch a domain off for this installation
+      description: 'Switch a domain off for this installation: it closes to every user, administrators and agents included,
+        and its tables and rows stay as they are until it is switched on again. Refused for a domain every installation runs
+        on, for one another active domain needs, and, unless p_hide_records is true, for one in which people have entered
+        records.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.domain_deactivate
+      x-when:
+        is_active:
+        - 'true'
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                domain_id:
+                  type: integer
+                  format: int64
+                  description: Id of the domain.
+                  x-references: core.domain
+                hide_records:
+                  type: boolean
+                  default: false
+                  description: Hide records.
+              required:
+              - domain_id
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/actions/domain_keep:
+    post:
+      operationId: core_domain_keep
+      tags:
+      - core
+      summary: Set the domains this installation uses in one call
+      description: 'Set the domains this installation uses in one call: the codes given stay on with the domains they need
+        and the ones every installation runs on, and every other domain is switched off. Send it with Prefer: dry-run to see
+        the result first. Returns the active list, what was added because another domain needs it, and what this switched
+        on and off. Refused, unless p_hide_records is true, when a domain to switch off holds records people entered.
+
+
+        Changes data atomically: either everything happens or nothing does. Send an Idempotency-Key so a retry cannot repeat
+        it.'
+      x-read-only: false
+      x-sql-function: core.domain_keep
+      parameters:
+      - $ref: '#/components/parameters/Companies'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                codes:
+                  type: array
+                  items:
+                    type: string
+                  description: Codes.
+                hide_records:
+                  type: boolean
+                  default: false
+                  description: Hide records.
+              required:
+              - codes
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result: {}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /core/actions/event_topics:
     post:
       operationId: core_event_topics
@@ -5729,6 +5910,223 @@ paths:
       - core
       summary: Delete a device
       description: Deletes a core.device row. Refused with 409 while other rows reference it; documents with history (posted
+        entries, done stock movements) can only be cancelled or reversed through their actions.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/domains:
+    get:
+      operationId: core_domain_list
+      tags:
+      - core
+      summary: List domains
+      description: 'The business domains of SORlean (one per schema: sales, inventory, hr ...) and whether each is switched
+        on for this installation. A domain that is off keeps its tables and rows and is closed to every user, administrators
+        included: its screens, endpoints and actions answer as if nobody held a grant on it. A platform administrator switches
+        domains with core.domain_activate, core.domain_deactivate and core.domain_keep.
+
+
+        Returns a page of core.domain rows (table), filtered by the query parameters, restricted to what the user may see.'
+      parameters:
+      - name: id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+        description: Only rows where id equals this value.
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where code equals this value.
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only rows where name equals this value.
+      - name: is_always_on
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_always_on equals this value.
+      - name: is_active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only rows where is_active equals this value.
+      - $ref: '#/components/parameters/Filter'
+      - $ref: '#/components/parameters/TextSearch'
+      - $ref: '#/components/parameters/Order'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Count'
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoreDomain'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                    description: Pass as `cursor` to get the next page; null on the last page.
+                  total:
+                    type: integer
+                    description: Number of matching rows (only with count=true).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: core_domain_create
+      tags:
+      - core
+      summary: Create a domain
+      description: Creates a core.domain row. Omitted fields take their defaults; read-only fields are computed by the server.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/CoreDomainInput'
+              - type: object
+                required:
+                - code
+                - name
+                - description
+      responses:
+        '201':
+          description: The created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreDomain'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /core/domains/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: core_domain_get
+      tags:
+      - core
+      summary: Get a domain
+      description: Returns one core.domain row by id.
+      parameters:
+      - $ref: '#/components/parameters/Fields'
+      - $ref: '#/components/parameters/Companies'
+      responses:
+        '200':
+          description: The row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreDomain'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: core_domain_update
+      tags:
+      - core
+      summary: Update a domain
+      description: Changes the given fields of a core.domain row; fields not sent are left untouched.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/Companies'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreDomainInput'
+      responses:
+        '200':
+          description: The updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreDomain'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: core_domain_delete
+      tags:
+      - core
+      summary: Delete a domain
+      description: Deletes a core.domain row. Refused with 409 while other rows reference it; documents with history (posted
         entries, done stock movements) can only be cancelled or reversed through their actions.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -17128,6 +17526,108 @@ components:
         active:
           type: boolean
           description: Whether the device is in service.
+          default: true
+    CoreDomain:
+      type: object
+      description: 'The business domains of SORlean (one per schema: sales, inventory, hr ...) and whether each is switched
+        on for this installation. A domain that is off keeps its tables and rows and is closed to every user, administrators
+        included: its screens, endpoints and actions answer as if nobody held a grant on it. A platform administrator switches
+        domains with core.domain_activate, core.domain_deactivate and core.domain_keep.'
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Primary key.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp (server set).
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp (server set).
+          readOnly: true
+        created_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who created the row (server set).
+          readOnly: true
+        updated_by:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          x-references: core.app_user
+          description: User who last modified the row (server set).
+          readOnly: true
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        code:
+          type: string
+          description: The domain's schema name (sales, hr), as core.role_grant.domain names it.
+        name:
+          type: string
+          description: Name shown to people.
+        description:
+          type: string
+          description: What the domain covers, in a sentence a business owner can choose from.
+        requires:
+          type: array
+          items:
+            type: string
+          description: Codes of the domains this one needs switched on to work (sales needs catalog and accounting). Switching
+            it on switches them on too.
+        is_always_on:
+          type: boolean
+          description: 'True for the domains every installation runs on (core, comms): they stay on.'
+          default: false
+        is_active:
+          type: boolean
+          description: Whether the domain is switched on, set by core.domain_activate, core.domain_deactivate and core.domain_keep.
+            Off closes it to every user and leaves its data untouched.
+          default: true
+      x-table: core.domain
+      x-flags:
+      - audited
+      - append-only
+      x-access:
+        domain: core
+        read: read
+        write: write
+    CoreDomainInput:
+      type: object
+      description: Writable fields of core.domain.
+      properties:
+        extra:
+          description: Custom and country-specific fields, validated against core.custom_field.
+        code:
+          type: string
+          description: The domain's schema name (sales, hr), as core.role_grant.domain names it.
+        name:
+          type: string
+          description: Name shown to people.
+        description:
+          type: string
+          description: What the domain covers, in a sentence a business owner can choose from.
+        requires:
+          type: array
+          items:
+            type: string
+          description: Codes of the domains this one needs switched on to work (sales needs catalog and accounting). Switching
+            it on switches them on too.
+        is_always_on:
+          type: boolean
+          description: 'True for the domains every installation runs on (core, comms): they stay on.'
+          default: false
+        is_active:
+          type: boolean
+          description: Whether the domain is switched on, set by core.domain_activate, core.domain_deactivate and core.domain_keep.
+            Off closes it to every user and leaves its data untouched.
           default: true
     CoreEvent:
       type: object

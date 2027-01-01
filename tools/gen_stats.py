@@ -226,6 +226,7 @@ def capabilities(stats, domains):
         'audited_tables', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
                             where c.relkind = 'r' and obj_description(c.oid) ~ '\\| flags:.*\\maudited\\M'),
         'field_permissions', (select count(*) from core.field_permission),
+        'domains', (select json_object_agg(code, json_build_object('name', name, 'covers', description, 'needs', requires, 'always_on', is_always_on)) from core.domain),
         'workflow_step_modes', (select json_agg(m[1] order by m[1]) from pg_constraint k,
                                  regexp_matches(pg_get_constraintdef(k.oid), $q$'([a-z_]+)'$q$, 'g') m
                                 where k.conrelid = 'core.workflow_step'::regclass and k.contype = 'c'
@@ -244,7 +245,8 @@ def capabilities(stats, domains):
                        "pdf": "/{domain}/{resources}/{id}/pdf"},
         "schema": {"tables": stats["tables"], "views": stats["views"], "columns": stats["columns"], "actions": stats["actions"],
                    "api_operations": stats["operations"], "rls_policies": stats["policies"], "audited_tables": db["audited_tables"],
-                   "event_topics": db["event_topics"], "domains": {d: {"tables": stats["domain_tables"].get(d, 0), **actions[d]} for d in domains}},
+                   "event_topics": db["event_topics"], "domains": {d: {**db["domains"].get(d, {}), "tables": stats["domain_tables"].get(d, 0), **actions[d]} for d in domains},
+                   "domains_note": "An installation switches off the domains it has no use for: GET /core/domains, POST /core/actions/domain_keep."},
         "security": {"roles": db["roles"], "row_level_security": "every table, deny by default, generated from role grants",
                      "column_privileges": f"{db['field_permissions']} field permission rows, enforced by profile roles",
                      "key_scopes": True, "agent_principals": True, "audit_log": "append-only", "authentication": ["API key", "magic link to a browser session"],

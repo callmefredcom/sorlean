@@ -2,6 +2,13 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 1 January 2027 — use only the domains you need
+
+- **Domains switch on and off.** `core.domain` lists SORlean's business domains with what each covers and needs. A platform administrator switches off the ones the company has no use for: they close for everyone, screens, endpoints, actions and agents alike, and keep their data until they are switched on again. See [Use only the domains you need](/docs/modules#use-only-the-domains-you-need).
+- **One call sets the list.** `POST /core/actions/domain_keep` keeps the codes given, adds the domains they need and switches off the rest; `domain_activate` and `domain_deactivate` switch one. The **Domains** screen does the same for administrators.
+- **Chosen before the first start.** `SORLEAN_DOMAINS=sales,crm` sets the list with the first company, and the prompt on [Deploy with your agent](/deploy) has the agent ask what the business does and propose the domains to keep. `/capabilities.json` says what each domain covers and needs.
+- `GET /me` names the domains switched off (`inactive_domains`), and the MCP server's `domains` tool leaves them out of its list.
+
 ## 31 December 2026 — tables of your own, secured like SORlean's
 
 - **One call secures an add-on's schema.** `select core.apply_extension_conventions('<schema>')` at the end of an add-on's migration gives its tables what SORlean's own have: row-level security by company, audit, the trash, `[action-only]` guards, custom fields, indexes and grants. The schema's name is a permission domain: a role sees its rows once an administrator grants it read or write, and a new extension starts as the administrators' alone. See [Tables of your own, secured like SORlean's](/docs/extending#tables-of-your-own-secured-like-sorlean-s).

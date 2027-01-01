@@ -14,7 +14,7 @@ SORlean legt de regels op de ene plaats waar elke toepassing toch al langs moet:
 
 Drie gevolgen die tellen voor een zaakvoerder:
 
-- **U start volledig.** 295 tabellen en 262 bedrijfsacties dekken verkoop, aankoop, voorraad, productie, boekhouding met wettelijke jaarrekeningen voor vijf landen, personeel, projecten, kassa, een webshop en marketing. U bouwt alleen wat eigen is aan uw bedrijf.
+- **U start volledig.** 296 tabellen en 265 bedrijfsacties dekken verkoop, aankoop, voorraad, productie, boekhouding met wettelijke jaarrekeningen voor vijf landen, personeel, projecten, kassa, een webshop en marketing. U bouwt alleen wat eigen is aan uw bedrijf.
 - **U bezit alles.** De software is open source onder de MIT-licentie. Uw gegevens staan in een standaard PostgreSQL-databank die u met één opdracht kopieert. Verander van implementatiepartner, toepassing, hosting of land en het bedrijf gaat mee.
 - **Toepassingen zijn inwisselbaar.** De webclient, de webshop, de AI-assistent en uw eigen apps zijn allemaal hoofden op hetzelfde lichaam. Vervang er één en de rest merkt er niets van.
 

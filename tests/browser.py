@@ -98,13 +98,14 @@ def step(page, name):
 
 
 def expected(url, status):
-    """The client asks whether a living company runs (GET /demo/alive); this server runs none, and says so with a 404."""
-    return status == 404 and url.endswith("/demo/alive")
+    """The client asks whether a living company runs (GET /demo/alive); this server runs none, and says so with a 404.
+    Switching off a domain that holds entered records is refused once (422), and the Domains screen then asks."""
+    return (status == 404 and url.endswith("/demo/alive")) or (status == 422 and url.endswith("/core/actions/domain_deactivate"))
 
 
 def watch(page):
     page.on("console", lambda m: problems.append(f"[{step_name}] console {m.type}: {m.text}")
-            if m.type == "error" and not expected(m.location.get("url", ""), 404) else None)
+            if m.type == "error" and not any(expected(m.location.get("url", ""), s) for s in (404, 422)) else None)
     page.on("pageerror", lambda e: problems.append(f"[{step_name}] page error: {e}"))
     page.on("response", lambda r: problems.append(f"[{step_name}] {r.status} {r.request.method} {r.url}")
             if r.status >= 400 and not expected(r.url, r.status) else None)
@@ -400,6 +401,33 @@ def run(page):
     ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "the extension's record fits a 390 px screen in dark mode")
     page.evaluate("document.documentElement.classList.remove('dark')")
     page.set_viewport_size({"width": 1280, "height": 900})
+    # --- admin: the installation's domains (sql/37_domains.sql): manufacturing switched off leaves the sidebar, then comes back
+    page.goto(f"{BASE}/app/domains")
+    page.wait_for_selector('[data-domain="mfg"][data-active="true"]')
+    step(page, "admin domains")
+    ok(page.locator("[data-domain]").count() == 14 and page.locator('[data-domain-switch="core"]').count() == 0 and page.locator('nav a[href="/app/floor"]').count() == 1,
+       "the Domains screen lists every domain, offers no switch for the platform's own, and the sidebar shows the plant floor")
+    page.click('[data-domain-switch="mfg"]')
+    page.locator('[role="dialog"] button:has-text("Switch off")').click()
+    page.wait_for_selector('[data-domain="mfg"][data-active="false"], [role="dialog"] button:has-text("Hide them and switch off")')
+    if page.locator('[role="dialog"] button:has-text("Hide them and switch off")').count():   # the demo's production orders were entered by its users
+        step(page, "admin domains holds records")
+        page.locator('[role="dialog"] button:has-text("Hide them and switch off")').click()
+    page.wait_for_selector('[data-domain="mfg"][data-active="false"]')
+    step(page, "admin domains mfg off")
+    ok(psql("select is_active from core.domain where code = 'mfg'") == "f" and page.locator('nav a[href="/app/floor"]').count() == 0,
+       "an administrator switches manufacturing off from the Domains screen, and its entry leaves the sidebar")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('dark')")
+    page.wait_for_timeout(200)
+    step(page, "admin domains phone dark")
+    ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "the Domains screen fits a 390 px screen in dark mode")
+    page.evaluate("document.documentElement.classList.remove('dark')")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.click('[data-domain-switch="mfg"]')
+    page.wait_for_selector('[data-domain="mfg"][data-active="true"]')
+    ok(psql("select is_active from core.domain where code = 'mfg'") == "t" and page.locator('nav a[href="/app/floor"]').count() == 1,
+       "switched on again, it is back in the sidebar")
     # --- maria, a sales manager, now reads it
     sign_in(page, "maria", "/app/extensions")
     page.wait_for_selector('[data-extension-table="workshop.job"] td:has-text("Fit the new blade")')

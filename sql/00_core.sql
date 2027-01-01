@@ -474,6 +474,29 @@ comment on table core.user_role is 'Roles held by a user.';
 comment on column core.user_role.user_id is 'User holding the role.';
 comment on column core.user_role.role_id is 'Role held.';
 
+create table core.domain (
+  like core._base including all,
+  code         text not null unique,
+  name         text not null,
+  description  text not null,
+  requires     text[] not null default '{}',
+  is_always_on boolean not null default false,
+  is_active    boolean not null default true,
+  check (is_active or not is_always_on)
+);
+comment on table core.domain is 'The business domains of SORlean (one per schema: sales, inventory, hr ...) and whether each is switched on for this installation. A domain that is off keeps its tables and rows and is closed to every user, administrators included: its screens, endpoints and actions answer as if nobody held a grant on it. A platform administrator switches domains with core.domain_activate, core.domain_deactivate and core.domain_keep. | flags: audited, append-only';
+comment on column core.domain.code is 'The domain''s schema name (sales, hr), as core.role_grant.domain names it.';
+comment on column core.domain.name is 'Name shown to people.';
+comment on column core.domain.description is 'What the domain covers, in a sentence a business owner can choose from.';
+comment on column core.domain.requires is 'Codes of the domains this one needs switched on to work (sales needs catalog and accounting). Switching it on switches them on too.';
+comment on column core.domain.is_always_on is 'True for the domains every installation runs on (core, comms): they stay on.';
+comment on column core.domain.is_active is 'Whether the domain is switched on, set by core.domain_activate, core.domain_deactivate and core.domain_keep. Off closes it to every user and leaves its data untouched.';
+
+create function core.domain_is_active(p_domain text) returns boolean
+language sql stable security definer set search_path = core, pg_temp as
+$$ select coalesce((select is_active from core.domain where code = p_domain), true) $$;
+comment on function core.domain_is_active(text) is 'False for a domain switched off on this installation (core.domain); true for every other domain name, an extension''s included.';
+
 create function core.scope_allows(p_scope text, p_domain text, p_level text) returns boolean language sql immutable parallel safe as $$
   select p_scope is null or exists (
     select 1 from regexp_split_to_table(btrim(p_scope), '[\s,]+') t
@@ -487,6 +510,7 @@ comment on function core.scope_allows(text, text, text) is 'True when an API key
 create function core.perm_scope(p_domain text, p_level text) returns text
 language plpgsql stable security definer set search_path = core, pg_temp as $$
 begin
+  if not core.domain_is_active(p_domain) then return null; end if;   -- switched off for this installation: closed to everyone
   -- a scoped API key narrows its user's roles, whatever they are (set by core.begin_request for the transaction)
   if not core.scope_allows(nullif(current_setting('app.key_scope', true), ''), p_domain, p_level) then return null; end if;
   if (select kind from core.app_user where id = core.uid()) = 'system' then return 'all'; end if;
@@ -500,7 +524,7 @@ begin
            order by array_position(array['all','own','party'], g.scope)
            limit 1);
 end $$;
-comment on function core.perm_scope(text, text) is 'Widest row scope (all > own > party) the current user has in a domain at the given level, within the scope of the API key in use; NULL = no access.';
+comment on function core.perm_scope(text, text) is 'Widest row scope (all > own > party) the current user has in a domain at the given level, within the scope of the API key in use; NULL = no access. A domain that is switched off (core.domain) gives no access to anyone.';
 
 create function core.my_party_id() returns bigint
 language sql stable security definer set search_path = core, pg_temp as
@@ -537,6 +561,10 @@ comment on function core.is_trusted() is 'True inside a core.trust_begin() / cor
 create function core.require(p_domain text, p_level text) returns void language plpgsql stable as $$
 begin
   if core.is_maintenance() or core.is_trusted() then return; end if;
+  if not core.domain_is_active(p_domain) then
+    perform core.fail('domain_inactive', format('the %s domain is switched off on this installation', p_domain),
+                      'A platform administrator switches it on with core.domain_activate (POST /core/actions/domain_activate).');
+  end if;
   if core.perm_scope(p_domain, p_level) is null then
     raise exception using errcode = '42501', message = format('permission denied: %s access to %s required', p_level, p_domain);
   end if;
@@ -580,6 +608,10 @@ begin
   select * into r from core.rls_rule where entity = v_entity;
   if not found then
     raise exception using errcode = '42501', message = format('permission denied: %s is not an accessible entity', p_entity);
+  end if;
+  if not core.domain_is_active(r.domain) then
+    perform core.fail('domain_inactive', format('the %s domain is switched off on this installation', r.domain),
+                      'A platform administrator switches it on with core.domain_activate (POST /core/actions/domain_activate).');
   end if;
   if r.parent is not null then
     perform core.require(r.domain, case p_level when 'read' then r.read_level else r.write_level end);

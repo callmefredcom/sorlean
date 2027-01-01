@@ -49,11 +49,11 @@ def opener(req, timeout=None):
     calls.append((req.get_method(), req.full_url, {k.lower(): v for k, v in req.header_items()}, req.data))
     path = req.full_url.split("://", 1)[1].split("/", 1)[1].split("?")[0]
     if path == "me":
-        return Resp(200, {"user": {"login": "agent.sales"}, "roles": ["sales_user"]})
+        return Resp(200, {"user": {"login": "agent.sales"}, "roles": ["sales_user"], "inactive_domains": ["mfg"]})
     if path == "openapi/domains/sales.json":
         return Resp(200, SPEC)
     if path == "capabilities.json":
-        return Resp(200, {"version": "0.3.0", "schema": {"domains": {"sales": {"tables": 8, "actions": 20, "read_only_actions": 1}}}})
+        return Resp(200, {"version": "0.3.0", "schema": {"domains": {"sales": {"tables": 8, "actions": 20, "read_only_actions": 1}, "mfg": {"tables": 16, "actions": 12, "read_only_actions": 5}}}})
     if path == "sales/sales_orders" and req.get_method() == "GET":
         return Resp(200, {"data": [{"id": 1}], "next_cursor": None})
     if path == "sales/sales_orders" and req.get_method() == "POST":
@@ -96,6 +96,8 @@ ok(h["user-agent"] == mcp.USER_AGENT, "every request names its user agent, as Cl
 
 r = rpc(srv, "tools/call", {"name": "domains"})
 ok(json.loads(r["result"]["content"][0]["text"])["domains"]["sales"]["actions"] == 20, "domains reads /capabilities.json")
+doms = json.loads(r["result"]["content"][0]["text"])
+ok("mfg" not in doms["domains"] and doms["inactive_domains"] == ["mfg"], "domains leaves out a domain the installation switched off, and names it")
 
 
 
