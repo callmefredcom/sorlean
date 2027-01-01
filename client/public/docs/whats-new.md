@@ -7,6 +7,7 @@ Every feature lands here as it ships, newest first. Each entry links to the page
 - **A front end in the add-on.** Static files in `addons/<name>/public/` are served at `/heads/<name>/`, same origin as the API and under the same content security policy, and `GET /heads/index.json` lists them. The rules stay in the add-on's SQL; the page is one more head. See [A front end of its own](/docs/extending#a-front-end-of-its-own).
 - **Several add-ons from one repository.** `SORLEAN_ADDONS=owner/repo` installs each folder of the repository's `addons/`, so a client's own repository deploys as it is laid out.
 - **Examples that answer for real.** On a demo, an add-on brings its sample company (`demo.sql`) and its seats, and those seats rehearse actions with `Prefer: dry-run`: the rule runs, answers, and nothing is kept. The page at `/showcase` shows one card per front end served.
+- The API contract moves to 0.9.0 with release 0.9.0; nothing breaks for a client written against 0.8.2 (`tools/contract_check.py --base v0.8.2`).
 
 ## 1 January 2027 — set up e-mail, step by step
 
