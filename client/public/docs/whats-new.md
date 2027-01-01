@@ -2,6 +2,10 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 1 January 2027 — set up e-mail, step by step
+
+- **A guide from provider account to first mail.** Verifying your sending domain, the key, the four variables, what to read when a mail does not arrive, and how a rule of your own queues mail. See [Set up e-mail](/docs/deploy#set-up-e-mail).
+
 ## 1 January 2027 — use only the domains you need
 
 - **Domains switch on and off.** `core.domain` lists SORlean's business domains with what each covers and needs. A platform administrator switches off the ones the company has no use for: they close for everyone, screens, endpoints, actions and agents alike, and keep their data until they are switched on again. See [Use only the domains you need](/docs/modules#use-only-the-domains-you-need).

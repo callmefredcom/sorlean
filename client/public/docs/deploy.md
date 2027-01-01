@@ -92,7 +92,7 @@ The file declares these on the `sorlean` service. Generated values are created o
 
 Variables the file leaves alone are yours to set in the dashboard:
 
-- **Sign-in mail:** `SORLEAN_EMAIL_PROVIDER` (`resend` or `brevo`), the matching `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM`, and `SORLEAN_BASE_URL` set to the service's public address — magic links refuse to guess it from request headers. Without these, people sign in with `SORLEAN_ADMIN_KEY`-style API keys only.
+- **Mail** (steps in [Set up e-mail](#set-up-e-mail)): `SORLEAN_EMAIL_PROVIDER` (`resend` or `brevo`), the matching `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM`, and `SORLEAN_BASE_URL` set to the service's public address — magic links refuse to guess it from request headers. Without these, people sign in with `SORLEAN_ADMIN_KEY`-style API keys only.
 - **AI providers:** `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `HF_API_KEY`, `HF_VISION_MODEL`. See [Run and configure the demo](/docs/demo#environment-variables).
 - **Bank feeds:** `ENABLEBANKING_*`. See [Set up bank feeds](/docs/accounting-bank#set-up-bank-feeds).
 - **Tuning:** `SORLEAN_RATE_*`, `SORLEAN_SESSION_IDLE`, `SORLEAN_SESSION_MAX`, `WEB_CONCURRENCY` (gunicorn workers, default 2), `SORLEAN_THREADS` (default 8), `SORLEAN_POOL_SIZE`, `SORLEAN_JOBS_EVERY` (seconds between scheduled-job runs, default 600, `0` turns them off), `SORLEAN_WORKER_EVERY` (seconds between webhook and e-mail rounds, default 5, `0` turns the worker off). See [Run it in production](/docs/operations).
@@ -101,6 +101,21 @@ Variables the file leaves alone are yours to set in the dashboard:
 - **Storefront:** `SORLEAN_STOREFRONT_HOST` and `SORLEAN_SITE_ID`, in [A public demo](#a-public-demo) below; the same two variables serve your own shop.
 - **Demo:** `SORLEAN_SEED_DEMO`, `SORLEAN_PUBLIC_DEMO` and `SORLEAN_RATE_AI_DAILY`, below.
 - **The public site:** `SORLEAN_PUBLIC_SITE=1` serves sorlean.com's own pages on this installation: the landing page, the pages for companies, the prompt library, the contact form, the sitemap and `llms.txt`. It defaults to `1` with a demo (`SORLEAN_PUBLIC_DEMO=1`, or the demo keys `./demo.sh` passes) and to `0` otherwise, so a company's own installation serves the web client at `/app/`, the API and the Help Docs, sends `/` to `/app/`, and tells search engines to stay out.
+
+## Set up e-mail
+
+SORlean sends three kinds of mail: the sign-in links and invitations, the messages people send from a record, and the mail its actions queue (payment reminders, mailings, your own add-on's notices). All of it goes out through one provider account, [Resend](https://resend.com) or [Brevo](https://www.brevo.com), from an address on a domain you own.
+
+1. **Open an account** with one of the two providers.
+2. **Add your domain there.** A subdomain kept for this, such as `mail.example.com`, leaves your everyday mailbox untouched. The provider shows a few DNS records (they sign your mail and name the provider as an allowed sender).
+3. **Create those records** where your domain's DNS is managed, then press the provider's verify button. Until the domain shows as verified, the provider refuses to send from it.
+4. **Create an API key** at the provider, limited to sending where it offers that.
+5. **Set the variables** on the `sorlean` service in the Railway dashboard (**Variables**), and nowhere else: `SORLEAN_EMAIL_PROVIDER` (`resend` or `brevo`), the key in `RESEND_API_KEY` or `BREVO_API_KEY`, `SORLEAN_MAIL_FROM` with an address on the verified domain (`Acme <erp@mail.example.com>`), and `SORLEAN_BASE_URL` with the installation's public address. Paste the key into that tab only, never into a conversation with an agent or into the repository.
+6. **Try it.** Open **Users & access**, invite yourself and check the link arrives. See [Invite your team and manage access](/docs/users-access).
+
+When a mail does not arrive, `POST /core/actions/ops_status` lists the failed deliveries, each `comms.delivery` row carries the provider's answer in `failure_reason`, and `comms.delivery_retry` queues them again once the cause is fixed. See [Run it in production](/docs/operations).
+
+To send mail from a rule of your own, queue it and let the worker send it: write a row in `comms.template` (its `entity`, a `code`, a subject and a body with `{{column}}` placeholders) and call `comms.send_template` with the code and the row's id, or call `comms.post_message` with the kind `email_out`. The provider key stays with the server; no rule or add-on calls the provider itself.
 
 ## Every variable in one block
 
