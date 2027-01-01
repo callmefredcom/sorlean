@@ -8,6 +8,7 @@ drives quote-to-cash over HTTP. Every response is validated against openapi/sorl
 
     PGHOST=/tmp PGUSER=postgres python3 tests/e2e_api.py [dbname]
 """
+import shutil
 import hashlib, json, os, re, subprocess, sys, time, urllib.request, urllib.parse, urllib.error
 import yaml
 from jsonschema import Draft202012Validator
@@ -935,9 +936,23 @@ def public_demo(env, showroom_key, other_key):
          "u as (insert into core.app_user (login, party_id, kind, company_id) select 'agent.robo', id, 'agent', 1 from p returning id) "
          "insert into core.user_role (user_id, role_id) select u.id, r.id from u, core.role r where r.code = 'agent_readonly'")
     robo_key = psql("select core.api_key_create((select id from core.app_user where login = 'agent.robo'), 'mcp seat')")
+    # an add-on that ships a front end, with a seat of its own that may rehearse actions (the showcase on sorlean.com)
+    psql("with p as (insert into core.party (name, kind, company_id) values ('E2E Rehearse', 'person', 1) returning id), "
+         "u as (insert into core.app_user (login, party_id, kind, company_id) select 'e2e.rehearse', id, 'internal', 1 from p returning id) "
+         "insert into core.user_role (user_id, role_id) select u.id, r.id from u, core.role r where r.code in ('employee', 'sales_manager')")
+    rehearse_key = psql("select core.api_key_create((select id from core.app_user where login = 'e2e.rehearse'), 'showcase seat')")
+    head_dir = os.path.join(ROOT, "addons", "e2e_head")
+    os.makedirs(os.path.join(head_dir, "public"), exist_ok=True)
+    with open(os.path.join(head_dir, "public", "index.html"), "w") as f:
+        f.write("<!doctype html><title>E2E head</title><script src=\"app.js\"></script>")
+    with open(os.path.join(head_dir, "public", "app.js"), "w") as f:
+        f.write("// e2e\n")
+    with open(os.path.join(head_dir, "showcase.json"), "w") as f:
+        json.dump({"name": "E2E Head", "seats": [{"login": "e2e.rehearse", "description": "rehearses"}]}, f)
     seats = os.path.join(ROOT, "tests", ".e2e_showroom.json")
     with open(seats, "w") as f:
-        json.dump([{"login": "agent.sales", "key": showroom_key}, {"login": "agent.robo", "kind": "agent", "roles": ["agent_readonly"], "key": robo_key}], f)
+        json.dump([{"login": "agent.sales", "key": showroom_key}, {"login": "agent.robo", "kind": "agent", "roles": ["agent_readonly"], "key": robo_key},
+                   {"login": "e2e.rehearse", "kind": "internal", "key": rehearse_key, "showcase": "e2e_head"}], f)
     env2 = {k: v for k, v in env.items() if k != "SORLEAN_EMAIL_PROVIDER"}
     env2 = dict(env2, SORLEAN_PUBLIC_DEMO="1", SORLEAN_DEMO_KEYS=seats, SORLEAN_DSN=f"host=127.0.0.1 dbname={DB} user=erp_gateway password=e2e",
                 SORLEAN_BASE_URL="https://e2e.test",   # a public address with no mail provider configured (see below)
@@ -966,6 +981,34 @@ def public_demo(env, showroom_key, other_key):
         ok(psql("select count(*) from crm.lead where name = 'Showroom lead'") == "0", "public demo: and nothing was written")
         st, b, _ = raw(base, "GET", "/sales/sales_orders?limit=1", key=showroom_key)
         ok(st == 200, "public demo: showroom seats still read")
+
+        # an add-on's front end, its seats, and actions rehearsed by those seats
+        st, b, _ = raw(base, "GET", "/demo/users")
+        ok(st == 200 and "e2e.rehearse" not in [u["login"] for u in json.loads(b)], "heads: the sign-in list leaves an example's seats out")
+        st, b, _ = raw(base, "GET", "/demo/users?showcase=e2e_head")
+        ok(st == 200 and [u["login"] for u in json.loads(b)] == ["e2e.rehearse"], "heads: GET /demo/users?showcase=<name> gives that example's seats")
+        st, b, _ = raw(base, "GET", "/heads/index.json")
+        entry = next((e for e in json.loads(b) if e["slug"] == "e2e_head"), {}) if st == 200 else {}
+        ok(entry.get("path") == "/heads/e2e_head/" and entry.get("name") == "E2E Head" and "seats" not in entry, "heads: /heads/index.json lists the front ends served, without their seats")
+        st, b, hd = raw(base, "GET", "/heads/e2e_head", follow=False)
+        ok(st == 301 and hd.get("Location") == "/heads/e2e_head/", "heads: /heads/<name> redirects to its folder")
+        st, b, hd = raw(base, "GET", "/heads/e2e_head/")
+        ok(st == 200 and "E2E head" in b and "text/html" in hd.get("Content-Type", "") and "script-src 'self'" in hd.get("Content-Security-Policy", ""),
+           "heads: the front end is served with the site's content security policy")
+        st, b, hd = raw(base, "GET", "/heads/e2e_head/app.js")
+        ok(st == 200 and "javascript" in hd.get("Content-Type", ""), "heads: and its files")
+        st, b, _ = raw(base, "GET", "/heads/e2e_head/nope.js")
+        st2, b2, _ = raw(base, "GET", "/heads/e2e_head/%2e%2e/showcase.json")
+        ok(st == 404 and st2 == 404, f"heads: a file it does not hold, or one outside its folder, is a 404 ({st} {st2})")
+        st, b, _ = raw(base, "POST", "/crm/leads", {"name": "Rehearsed lead"}, key=rehearse_key)
+        ok(st == 403 and json.loads(b)["code"] == "demo_showroom", "heads: an example's seat is a showroom seat: a plain write is refused")
+        st, b, hd = raw(base, "POST", "/crm/leads", {"name": "Rehearsed lead"}, key=rehearse_key, headers={"Prefer": "dry-run"})
+        ok(st == 201 and json.loads(b)["name"] == "Rehearsed lead" and hd.get("Preference-Applied") == "dry-run", f"heads: with Prefer: dry-run the write runs and answers ({st} {b[:200]})")
+        st, b, _ = raw(base, "POST", "/sales/actions/order_confirm", {"order_id": 999999999}, key=rehearse_key, headers={"Prefer": "dry-run"})
+        ok(st == 404 and json.loads(b)["code"] == "not_found", "heads: a rehearsed action is refused by the rules as any other")
+        ok(psql("select count(*) from crm.lead where name = 'Rehearsed lead'") == "0", "heads: and nothing of the rehearsal was kept")
+        st, b, _ = raw(base, "POST", "/crm/leads", {"name": "Rehearsed lead"}, key=showroom_key, headers={"Prefer": "dry-run"})
+        ok(st == 403 and json.loads(b)["code"] == "demo_showroom", "heads: the other showroom seats stay read-only, dry-run or not")
         st, b, _ = raw(base, "GET", "/me", key=other_key)
         ok(json.loads(b)["showroom"] is False, "public demo: other users (visitors' own companies) are not showroom seats")
         first, _, _ = raw(base, "POST", "/assistant/query", {"question": "How many customers?"}, key=other_key)
@@ -1251,6 +1294,7 @@ def public_demo(env, showroom_key, other_key):
     finally:
         srv.terminate()
         os.remove(seats)
+        shutil.rmtree(head_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

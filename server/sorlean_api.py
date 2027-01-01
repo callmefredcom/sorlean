@@ -506,6 +506,10 @@ class App:
             self.wizard.on_event = self.emit
         # private add-ons (addons/<name>/addon.py): extra routes, platform events, scripts on the public pages
         self.addons = load_addons(self)
+        # an add-on's own front end (addons/<name>/public/), served at /heads/<name>/, and what it says of itself
+        # (addons/<name>/showcase.json) for the showcase page; the seats its demo names may rehearse actions (dry-run)
+        self.heads, self.showcase = load_heads()
+        self.rehearse = {u["login"] for u in demo_keys or [] if u.get("showcase")}
         self.addon_head = "".join(f'  <script src="{src}" defer></script>\n' for a in self.addons for src in getattr(a, "head", ())).encode()
 
     # --- WSGI plumbing
@@ -836,7 +840,16 @@ class App:
                 return 200, {"status": "ok", "kv": self.kv.health()}, "application/json", [("Cache-Control", "no-store")]
             if parts == ["demo", "users"] and (self.demo_keys is not None or self.alive is not None):
                 self.limit(req, "demo", self.client_ip(req))
-                return 200, (self.demo_keys or []) + (self.alive.seats() if self.alive else []), "application/json", [("Cache-Control", "no-store")]
+                wanted = dict(req.query).get("showcase")   # an example's own seats, for its front end; the sign-in list leaves them out
+                if wanted:
+                    return 200, [u for u in self.demo_keys or [] if u.get("showcase") == wanted], "application/json", [("Cache-Control", "no-store")]
+                return 200, [u for u in self.demo_keys or [] if not u.get("showcase")] + (self.alive.seats() if self.alive else []), "application/json", [("Cache-Control", "no-store")]
+            if parts == ["heads", "index.json"]:   # the front ends this installation serves, with what each says of itself
+                return 200, self.showcase, "application/json", [("Cache-Control", "no-cache")]
+            if parts[:1] == ["heads"] and len(parts) >= 2 and parts[1] in self.heads:
+                if len(parts) == 2 and not req.path.endswith("/"):   # relative links in the page resolve under /heads/<name>/
+                    return 301, None, None, [("Location", f"/heads/{parts[1]}/"), ("Cache-Control", "public, max-age=3600")]
+                return self.static(parts[2:], req, base=self.heads[parts[1]])
 
             if self.client_dir and not parts:
                 if self.site and os.path.isfile(os.path.join(self.client_dir, "landing.html")):
@@ -887,6 +900,8 @@ class App:
                 if not os.path.isfile(os.path.join(self.client_dir, "capabilities.json")):
                     raise Problem(404, "not_found", "this build has no capability description", "Run ./test.sh: tools/gen_stats.py writes client/public/capabilities.json.")
                 return self.static(["capabilities.json"], req)
+            if self.client_dir and self.site and parts == ["showcase"]:
+                return self.static(["showcase.html"], req)   # the examples: businesses with rules and front ends of their own (/heads/<name>/)
             if self.client_dir and self.site and parts == ["app", "agentic-flow"]:
                 return self.static(["agentic-flow.html"], req)   # deploying and customising by agent, step by step: shared by link
             if self.client_dir and (not parts or parts[0] == "app"):
@@ -1184,13 +1199,19 @@ class App:
             return 200, gzip.compress(raw, 6), ctype, headers + [("Content-Encoding", "gzip")]
         return 200, raw, ctype, headers
 
-    def static(self, parts, req=None):
+    def static(self, parts, req=None, base=None):
+        """A file of the web client, or of an add-on's front end when base is its folder."""
+        root = base or self.client_dir
         rel = "/".join(parts) or "index.html"
         try:
-            path = os.path.realpath(os.path.join(self.client_dir, rel))
+            path = os.path.realpath(os.path.join(root, rel))
+            if base and os.path.isdir(path):
+                path = os.path.join(path, "index.html")
         except ValueError:   # a null byte in the path
             path = ""
-        if not path.startswith(os.path.realpath(self.client_dir) + os.sep) or not os.path.isfile(path):
+        if not path.startswith(os.path.realpath(root) + os.sep) or not os.path.isfile(path):
+            if base:
+                raise Problem(404, "not_found", "this front end has no such file")
             path = os.path.join(self.client_dir, "index.html")   # single-page app: unknown paths render the shell
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
         text = ctype.startswith("text/") or ctype.endswith(("javascript", "json", "svg+xml"))
@@ -1202,7 +1223,7 @@ class App:
         cached = self._static.get((path, etag))
         if cached is None:
             raw = open(path, "rb").read()
-            if self.addon_head and path.endswith(".html"):   # an add-on's scripts on every page (a tracker, say)
+            if self.addon_head and path.endswith(".html") and not base:   # an add-on's scripts on every page (a tracker, say)
                 raw = raw.replace(b"</head>", self.addon_head + b"</head>", 1)
             cached = (raw, gzip.compress(raw, 6) if text and len(raw) > 1024 else None)
             if len(self._static) > 512:
@@ -1239,7 +1260,10 @@ class App:
             cur.execute(S.SQL("set local role {}").format(S.Identifier(ident["db_role"])))
         # the shared demo seats, and the living company's team, whose seats visitors watch through
         showroom = ident.get("login") in self.showroom or (self.alive is not None and self.alive.is_seat(ident.get("login")))
-        if showroom and req.method != "GET":   # the database refuses every write of this request (25006 -> demo_showroom)
+        # the database refuses every write of this request (25006 -> demo_showroom); an example's seat may rehearse one with
+        # Prefer: dry-run: the rules run and answer, and the transaction is rolled back
+        rehearsal = getattr(req, "dry_run", False) and ident.get("login") in self.rehearse
+        if showroom and req.method != "GET" and not rehearsal:
             cur.execute("set transaction read only")
         if req.method != "GET":   # why what this request changes happened: the action, or the direct write (core.event.cause, core.audit_log.cause)
             cause = (f"{parts[0]}.{parts[2]}" if len(parts) == 3 and parts[1] == "actions"
@@ -1805,6 +1829,20 @@ def load_addons(gateway):
         out.append(mod.setup(gateway, sys.modules[__name__]))
         print(f"[addons] {name} loaded", file=sys.stderr, flush=True)
     return out
+
+
+def load_heads():
+    """({name: folder} of the add-ons that ship a front end, [what each add-on says of itself]). A front end is
+    addons/<name>/public/ with an index.html; showcase.json describes the example (its seats are left out here)."""
+    heads, entries, base = {}, [], os.path.join(ROOT, "addons")
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        public = os.path.join(base, name, "public")
+        if re.fullmatch(r"[a-z][a-z0-9_]*", name) and os.path.isfile(os.path.join(public, "index.html")):
+            heads[name] = public
+            about = os.path.join(base, name, "showcase.json")
+            entry = json.load(open(about, encoding="utf-8")) if os.path.isfile(about) else {}
+            entries.append({**{k: v for k, v in entry.items() if k != "seats"}, "slug": name, "path": f"/heads/{name}/"})
+    return heads, entries
 
 
 def load_storefront(gateway):

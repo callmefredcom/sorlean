@@ -179,7 +179,7 @@ SORLEAN_SESSION_IDLE=43200                                  # session idle timeo
 SORLEAN_SESSION_MAX=604800                                  # session absolute lifetime, seconds
 SORLEAN_JOBS_EVERY=600                                      # seconds between runs of the scheduled jobs (0 = off)
 # SORLEAN_RATE_API=1200/60                                  # override any rate limit as <count>/<seconds>
-# SORLEAN_ADDONS=owner/repo[@ref]                           # private add-ons installed at start (see /docs/extending#private-add-ons)
+# SORLEAN_ADDONS=owner/repo[@ref]                           # add-ons installed at start: one per repository, or each folder of its addons/ (see /docs/extending#private-add-ons)
 # SORLEAN_ADDONS_TOKEN=                                     # a GitHub token that may read them
 
 # ── Files in Cloudflare R2 (optional; without it files stay in the database) ─

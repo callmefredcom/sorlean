@@ -131,7 +131,7 @@ Code you keep out of this repository (your own dashboards, integrations or repor
 - `event(kind, actor, ok, detail)`: platform events as they happen: `signin` (who, by key or e-mail link, a demo seat or not), `proposal` (a setup-wizard proposal, with the description the visitor typed), `provision` (a company created or failed) and `ai` (one language-model call, with tokens). A failing add-on is logged and never breaks the request.
 - `head`: script URLs the gateway adds to every HTML page it serves.
 
-An add-on's own Python packages go in `addons/<name>/requirements.txt`, which `server/bootstrap.py` installs with pip at start, so they never enter this repository's requirements. An optional `addons/<name>/prepare.sql` runs as the database owner on every start (`server/bootstrap.py`, `demo.sh`); put the add-on's own tables in their own schema, which a demo rebuild leaves alone. `addons/` is ignored by git. On a hosted deployment, `SORLEAN_ADDONS=owner/repo[@ref]` downloads add-ons from GitHub at start, with `SORLEAN_ADDONS_TOKEN` (a fine-grained token that may only read those repositories) for private ones; a failed download is logged and the server starts without it.
+An add-on's own Python packages go in `addons/<name>/requirements.txt`, which `server/bootstrap.py` installs with pip at start, so they never enter this repository's requirements. An optional `addons/<name>/prepare.sql` runs as the database owner on every start (`server/bootstrap.py`, `demo.sh`); put the add-on's own tables in their own schema, which a demo rebuild leaves alone. `addons/` is ignored by git. On a hosted deployment, `SORLEAN_ADDONS=owner/repo[@ref]` downloads add-ons from GitHub at start, with `SORLEAN_ADDONS_TOKEN` (a fine-grained token that may only read those repositories) for private ones; a failed download is logged and the server starts without it. A repository that holds several add-ons in its own `addons/` folder (the layout of a client's repository) installs each of them.
 
 ## Add-ons with their own schema
 
@@ -211,6 +211,14 @@ So the migration is the whole add-on:
 - A table is served once row-level security is on, with its policy and a `select` grant; a view once it is `security_invoker`. `core.apply_extension_conventions` writes all of that (the section above); an add-on that writes its own policies instead is served here read-only, and its rows are written through its actions.
 
 The same routes are behind the [MCP server](/docs/mcp)'s tools (`domains` names the extensions, `describe`, `action` and `list` take them) and the web client's **Custom** screen, which appears in the sidebar when the installation has an extension: each action opens as a form built from its arguments, each table shows its rows. `GET /extensions` lists an extension the conventions secured for the roles granted it, with `managed: true` and each table's resource `path`.
+
+### A front end of its own
+
+An add-on can ship the interface too. Static files in `addons/<name>/public/`, with an `index.html`, are served at `/heads/<name>/`, from the same origin as the API: the page calls the API directly with the caller's key, under the same content security policy as the web client (scripts, styles and fonts from the installation itself, no CDN). It is a head like any other: it holds no rule, and the database answers it exactly as it answers the web client, an agent or `curl`.
+
+`GET /heads/index.json` lists the front ends an installation serves. An add-on describes itself in `addons/<name>/showcase.json` (`name`, `business`, `tagline`, `rules`, `adds`, `card`, `source`), and that description is what the list returns.
+
+On a demo installation an add-on can also bring a sample company: `addons/<name>/demo.sql` runs as the database owner after the add-on's migrations, on every start, so it is written to add nothing the second time. Such an add-on keeps its tables in the schema of its own name; when the demo is rebuilt, that schema is dropped and its migrations are applied again. The seats `showcase.json` names (`seats`: `login` and `description`) are handed to the front end by `GET /demo/users?showcase=<name>` and stay out of the demo's sign-in list. On a public demo they are showroom seats with one difference: a write sent with `Prefer: dry-run` runs, answers with the real result or the real refusal, and is rolled back. Without the header they are refused like every showroom seat (`403 demo_showroom`).
 
 ## Custom fields without DDL
 

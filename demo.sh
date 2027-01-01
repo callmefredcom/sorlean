@@ -11,7 +11,7 @@ PY="$HERE/.venv/bin/python"; [ -x "$PY" ] || PY=python3
 "$HERE"/load.sh "$DB" || exit 1
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$HERE"/demo/seed.sql >/dev/null || { echo "FAILED in demo/seed.sql"; exit 1; }
 DATABASE_URL="host=$PGHOST dbname=$DB user=$PGUSER" "$PY" "$HERE"/server/bootstrap.py demo-media || exit 1   # product and staff photos (demo/media)
-DATABASE_URL="host=$PGHOST dbname=$DB user=$PGUSER" "$PY" "$HERE"/server/bootstrap.py addons || exit 1   # add-ons' migrations
+DATABASE_URL="host=$PGHOST dbname=$DB user=$PGUSER" "$PY" "$HERE"/server/bootstrap.py addons || exit 1   # add-ons' migrations and demo data
 for f in "$HERE"/addons/*/prepare.sql; do   # private add-ons' own tables, when any are installed
   [ -f "$f" ] && { psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" >/dev/null || { echo "FAILED in $f"; exit 1; }; }
 done
@@ -32,6 +32,7 @@ select json_agg(json_build_object('login', u.login, 'name', p.name, 'kind', u.ki
                ('globex', 9, 'Portal customer: their own orders and invoices, no product costs.')) d(login, ord, description)
   join core.app_user u on u.login = d.login join core.party p on p.id = u.party_id;
 SQL
+DATABASE_URL="host=$PGHOST dbname=$DB user=$PGUSER" "$PY" "$HERE"/server/bootstrap.py showcase-seats "$HERE"/demo/.keys.json || exit 1   # installed examples' seats
 
 if [ ! -f "$HERE"/client/public/assets/app.css ]; then
   "$HERE"/client/build.sh || exit 1

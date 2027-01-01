@@ -161,7 +161,7 @@ def attach_demo_media(conn):
 # ------------------------------------------------------------------ private add-ons
 def fetch_addons():
     """SORLEAN_ADDONS=owner/repo[@ref],...: download each add-on from GitHub into addons/<repo>/, where the gateway loads
-    it (server/sorlean_api.py, load_addons). SORLEAN_ADDONS_TOKEN reads private repositories (a fine-grained token with
+    it (server/sorlean_api.py, load_addons). A repository whose add-ons sit in its own addons/ folder installs each of them. SORLEAN_ADDONS_TOKEN reads private repositories (a fine-grained token with
     read access to their contents only). A download that fails is logged and the server starts without that add-on."""
     token = os.environ.get("SORLEAN_ADDONS_TOKEN", "").strip()
     for item in [x.strip() for x in os.environ.get("SORLEAN_ADDONS", "").split(",") if x.strip()]:
@@ -186,6 +186,16 @@ def fetch_addons():
                     os.makedirs(os.path.dirname(out), exist_ok=True)
                     with open(out, "wb") as f:
                         f.write(tar.extractfile(m).read())
+            inner = os.path.join(dest, "addons")
+            if os.path.isdir(inner) and not os.path.isdir(os.path.join(dest, "migrations")) and not os.path.isfile(os.path.join(dest, "addon.py")):
+                # a repository that holds several add-ons (the layout of a client's own repository): each becomes addons/<its name>/
+                found = sorted(n for n in os.listdir(inner) if os.path.isdir(os.path.join(inner, n)) and re.fullmatch(r"[a-z][a-z0-9_]*", n))
+                for n in found:
+                    shutil.rmtree(os.path.join(ROOT, "addons", n), ignore_errors=True)
+                    shutil.move(os.path.join(inner, n), os.path.join(ROOT, "addons", n))
+                shutil.rmtree(dest, ignore_errors=True)
+                say(f"add-ons {', '.join(found) or 'none'} installed from {repo}" + (f"@{ref}" if ref else ""))
+                continue
             say(f"add-on {name} installed from {repo}" + (f"@{ref}" if ref else ""))
         except Exception as e:   # no token or URL in the message
             say(f"add-on {repo} could not be installed ({type(e).__name__}{f' {e.code}' if hasattr(e, 'code') else ''}): starting without it")
@@ -517,7 +527,15 @@ def upgrade(conn):
 
 
 def drop_schema(conn):
-    """Demo databases only: remove every SORlean schema and the profile roles left without privileges."""
+    """Demo databases only: remove every SORlean schema and the profile roles left without privileges. An add-on that
+    ships sample data (addons/<name>/demo.sql) keeps its tables in the schema of its name: that schema goes too, and its
+    migrations are applied again on the reloaded schema. Every other add-on's schema is left alone."""
+    for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "demo.sql"))):
+        name = os.path.basename(os.path.dirname(path))
+        if re.fullmatch(r"[a-z][a-z0-9_]*", name) and name not in SCHEMAS and name != "public":
+            conn.execute(f'drop schema if exists "{name}" cascade')
+            if conn.execute("select to_regclass('public.sorlean_addon_migration') is not null").fetchone()[0]:
+                conn.execute("delete from public.sorlean_addon_migration where addon = %s", (name,))
     for s in SCHEMAS:
         conn.execute(f'drop schema if exists "{s}" cascade')
     roles = conn.execute("select rolname from pg_roles r where rolname like 'erp\\_api\\_%' "
@@ -538,6 +556,41 @@ def seed_demo(conn):
     with conn.transaction():
         conn.execute(body.replace("\nbegin;", "\n", 1))
     say("demo data loaded (Northwind Trading and its subsidiaries)")
+
+
+def seed_addons(conn):
+    """Demo only: each add-on's own sample company (addons/<name>/demo.sql), after its migrations. The file is written to
+    run on every start and add nothing the second time. Runs as the owner, in maintenance mode, one transaction each."""
+    for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "demo.sql"))):
+        with conn.transaction():
+            conn.execute("select set_config('app.user_id', '', true), set_config('app.company_ids', '', true)")
+            conn.execute("select set_config('app.action', 'on', true)")
+            conn.execute(open(path, encoding="utf-8").read())
+        say(f"add-on {os.path.basename(os.path.dirname(path))}: demo data ready")
+
+
+def showcase_entries():
+    """What each add-on says about itself for the showcase (addons/<name>/showcase.json), in name order."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "addons", "*", "showcase.json"))):
+        entry = json.load(open(path, encoding="utf-8"))
+        entry["slug"] = os.path.basename(os.path.dirname(path))
+        out.append(entry)
+    return out
+
+
+def showcase_seats(conn):
+    """Demo only: a fresh key for each seat an add-on's showcase.json names, for GET /demo/users?showcase=<name>."""
+    out = []
+    for entry in showcase_entries():
+        for seat in entry.get("seats", []):
+            row = conn.execute("select json_build_object('login', u.login, 'name', p.name, 'kind', u.kind, 'roles', "
+                               "(select json_agg(r.code order by r.code) from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id), "
+                               "'key', core.api_key_create(u.id, 'demo')) from core.app_user u join core.party p on p.id = u.party_id "
+                               "where u.login = %s and u.active", (seat["login"],)).fetchone()
+            if row:
+                out.append(dict(row[0], description=seat.get("description", ""), showcase=entry["slug"]))
+    return out
 
 
 def first_company(conn, admin_key):
@@ -579,10 +632,11 @@ def demo_keys(conn, path):
     with conn.transaction():
         conn.execute("delete from core.credential where kind = 'api_key' and name = 'demo'")
         rows = conn.execute(open(os.path.join(ROOT, "demo.sh"), encoding="utf-8").read().split("<<'SQL' || exit 1\n", 1)[1].split("\nSQL\n", 1)[0]).fetchone()
+        seats = rows[0] + showcase_seats(conn)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump(rows[0], f)
-    say(f"demo sign-in list ready ({len(rows[0])} users)")
+        json.dump(seats, f)
+    say(f"demo sign-in list ready ({len(seats)} users)")
 
 
 def storefront_key(conn, host, site_id):
@@ -656,6 +710,7 @@ def prepare():
                         f"end its next migration with select core.apply_extension_conventions('{schema[0]}')")
             if demo:
                 attach_demo_media(conn)
+                seed_addons(conn)
             if not demo and not conn.execute("select exists (select 1 from core.company)").fetchone()[0]:
                 if len(admin_key) < 32:
                     fail("SORLEAN_ADMIN_KEY must be set (32 characters or more) to create the first administrator")
@@ -775,6 +830,15 @@ if __name__ == "__main__":
                 done = migrate_addon(c, os.path.basename(os.path.dirname(folder)), folder)
                 if done:
                     say(f"add-on {os.path.basename(os.path.dirname(folder))}: migrations {', '.join(f'{v:04d}' for v in done)} applied")
+            seed_addons(c)
+    elif cmd == "showcase-seats":   # local demos (demo.sh): the examples' seats added to the key file it wrote
+        import psycopg
+        with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:
+            with c.transaction():
+                seats = showcase_seats(c)
+        keys = json.load(open(sys.argv[2], encoding="utf-8"))
+        with open(sys.argv[2], "w", encoding="utf-8") as f:
+            json.dump(keys + seats, f)
     elif cmd == "manifest":   # migrations/schema.json from a freshly loaded database (test.sh runs it)
         import psycopg
         with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:

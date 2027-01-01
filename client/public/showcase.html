@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SORlean showcase: one system of record, many businesses, many interfaces</title>
+<meta name="description" content="Working examples of SORlean adapted to one business each: rules of their own in PostgreSQL and a front end of their own, all on the same installation. Open one and act in it.">
+<meta property="og:title" content="SORlean showcase: one system of record, many interfaces">
+<meta property="og:description" content="Each example adds its own rules to SORlean and brings its own front end. Every tap is a real API call.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sorlean.com/showcase">
+<meta property="og:image" content="https://sorlean.com/app/assets/og.png">
+<link rel="canonical" href="https://sorlean.com/showcase">
+<link rel="icon" type="image/svg+xml" href="/app/assets/favicon.svg">
+<style>
+@font-face{font-family:"InterVariable";font-style:normal;font-display:swap;font-weight:100 900;src:url("/app/assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--bg:250 250 251;--surface:255 255 255;--subtle:244 244 246;--muted:236 236 240;--line:229 229 234;--line-strong:210 210 218;--ink:24 24 32;--ink-2:82 82 96;--ink-3:128 128 142;--accent:79 70 229;--accent-ink:255 255 255;--accent-soft:238 240 255;--ok:5 150 105;--warn:217 119 6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:14 14 18;--surface:22 22 28;--subtle:28 28 35;--muted:38 38 47;--line:42 42 52;--line-strong:60 60 74;--ink:236 236 242;--ink-2:172 172 186;--ink-3:120 120 136;--accent:129 140 248;--accent-ink:14 14 24;--accent-soft:34 36 68;--ok:52 211 153;--warn:251 191 36;color-scheme:dark}}
+*{box-sizing:border-box}
+html{font-feature-settings:"cv11","ss01","ss03";-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+body{margin:0;background:rgb(var(--bg));color:rgb(var(--ink));font:16px/1.6 InterVariable,Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:rgb(var(--accent));text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid rgb(var(--accent)/.7);outline-offset:2px;border-radius:6px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:5;background:rgb(var(--bg)/.85);backdrop-filter:blur(10px);border-bottom:1px solid rgb(var(--line))}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
+nav .links{display:flex;gap:20px;font-size:14px}
+nav .links a{color:rgb(var(--ink-2))}
+.btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid rgb(var(--line-strong));color:rgb(var(--ink));background:rgb(var(--surface))}
+.btn:hover{text-decoration:none;border-color:rgb(var(--ink-3))}
+.btn.primary{background:rgb(var(--accent));border-color:rgb(var(--accent));color:rgb(var(--accent-ink))}
+.btn.primary:hover{filter:brightness(1.08)}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:rgb(var(--ink-2));background:rgb(var(--surface));border:1px solid rgb(var(--line));border-radius:999px;padding:5px 12px}
+.dot{width:7px;height:7px;border-radius:50%;background:rgb(var(--ok))}
+header.hero{padding:72px 0 56px;position:relative;overflow:hidden}
+header.hero::before{content:"";position:absolute;inset:-40% 30% auto -10%;height:520px;background:radial-gradient(closest-side,rgb(var(--accent)/.13),transparent);pointer-events:none}
+h1{font-size:clamp(2.2rem,5.6vw,3.75rem);line-height:1.05;letter-spacing:-.03em;font-weight:600;margin:22px 0 0;max-width:15ch}
+h1 em{font-style:normal;color:rgb(var(--accent))}
+footer{border-top:1px solid rgb(var(--line));padding:26px 0;font-size:13px;color:rgb(var(--ink-3))}
+footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.lead{font-size:1.15rem;color:rgb(var(--ink-2));max-width:62ch;margin:18px 0 0}
+.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:36px 0 0;padding:0;list-style:none}
+.points li{padding:16px 18px;border:1px solid rgb(var(--line));border-radius:14px;background:rgb(var(--surface));font-size:14.5px;color:rgb(var(--ink-2))}
+.points b{display:block;color:rgb(var(--ink));font-size:15.5px;margin-bottom:2px}
+main{padding:8px 0 80px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:22px;margin:0;padding:0;list-style:none}
+.card{display:flex;flex-direction:column;border:1px solid rgb(var(--line));border-radius:18px;background:rgb(var(--surface));overflow:hidden}
+.card .shot{display:block;aspect-ratio:3 / 2;background:rgb(var(--muted));border-bottom:1px solid rgb(var(--line));overflow:hidden}
+.card .shot img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.card .body{display:flex;flex-direction:column;gap:10px;padding:18px 20px 20px;flex:1}
+.card h2{font-size:1.3rem;letter-spacing:-.02em;margin:0;font-weight:600}
+.card .biz{margin:0;color:rgb(var(--ink-3));font-size:13.5px}
+.card .tag{margin:0;color:rgb(var(--ink-2));font-size:15px}
+.card ul{margin:2px 0 0;padding:0 0 0 18px;color:rgb(var(--ink-2));font-size:14px;display:grid;gap:4px}
+.card .meta{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:rgb(var(--ink-3));margin:2px 0 0}
+.card .look{font-size:13px;color:rgb(var(--ink-3));margin:0}
+.card .go{display:flex;gap:10px;margin-top:auto;padding-top:10px}
+.card .go .btn{height:38px;font-size:14px;padding:0 14px}
+.empty{padding:40px 24px;border:1px dashed rgb(var(--line-strong));border-radius:18px;color:rgb(var(--ink-2));text-align:center}
+h3.sec{font-size:1.5rem;letter-spacing:-.02em;font-weight:600;margin:56px 0 18px}
+.limits{color:rgb(var(--ink-2));font-size:14.5px;max-width:70ch;display:grid;gap:6px;padding-left:18px}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a href="/" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="28" height="28"></a>
+  <div class="links"><a href="/app/">The standard client</a><a href="/docs/extending">How it is extended</a><a href="/deploy">Deploy yours</a></div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="eyebrow"><span class="dot"></span>Live, on this installation</span>
+  <h1>One system of record. <em>Every business its own.</em></h1>
+  <p class="lead">Each example below is a company with rules SORlean does not ship, added as SQL the way an agent adds them to a client's repository, and a front end that looks nothing like the standard client. They all run on the same database as the demo you can sign in to.</p>
+  <ul class="points">
+    <li><b>Rules of their own</b>Tables, actions and refusals in a schema of the business, tested, secured by SORlean's conventions.</li>
+    <li><b>An interface of their own</b>A phone app, a wallboard, a kiosk. The API is the product; the interface is a choice.</li>
+    <li><b>Real calls</b>Every tap is a request to the API. Actions are rehearsed: they run in the database, answer, and are rolled back.</li>
+  </ul>
+</div></header>
+
+<main><div class="wrap">
+  <h3 class="sec">The examples</h3>
+  <ul class="cards" id="cards" aria-live="polite"></ul>
+  <div class="empty" id="none" hidden>No example is installed on this installation.</div>
+
+  <h3 class="sec">What to keep in mind</h3>
+  <ul class="limits">
+    <li>On this public site the examples' actions are rehearsed: nothing a visitor does is kept.</li>
+    <li>The examples share one installation, so every domain stays switched on here. Each card names the domains that business would keep.</li>
+    <li>Each example's SQL and tests are public, linked from its card.</li>
+  </ul>
+</div></main>
+
+<footer><div class="wrap">
+  <a href="/" aria-label="SORlean home"><img src="/app/assets/logo.svg" alt="SORlean" width="24" height="24"></a>
+  <span>Open source, MIT licence · <a href="/">sorlean.com</a></span>
+</div></footer>
+<script type="module" src="/app/js/showcase.js"></script>
+</body>
+</html>

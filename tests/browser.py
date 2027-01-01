@@ -36,6 +36,22 @@ def ok(cond, msg):
 SPEC_DIR = tempfile.mkdtemp(prefix="sorlean_browser_spec_")
 
 
+# a front end as an add-on ships one: it takes its own seat, rehearses an action and shows what the database answers
+HEAD_DIR = os.path.join(ROOT, "addons", "browser_head")
+HEAD_FILES = {
+    "showcase.json": json.dumps({"name": "Browser Head", "business": "A fixture", "rules": ["A note needs a text"], "adds": {"tables": 1, "actions": 2}}),
+    "public/index.html": '<!doctype html><html lang="en"><meta charset="utf-8"><title>Browser head</title><link rel="icon" href="data:,">'
+                         '<button id="go">Add an empty note</button><p id="answer"></p><script src="app.js" defer></script></html>',
+    "public/app.js": """document.getElementById("go").addEventListener("click", async () => {
+  const seat = (await (await fetch("/demo/users?showcase=browser_head")).json())[0];
+  const r = await fetch("/extensions/custom/actions/note_add", { method: "POST", body: JSON.stringify({ body: "" }),
+    headers: { Authorization: "Bearer " + seat.key, "Content-Type": "application/json", Prefer: "dry-run" } });
+  document.getElementById("answer").textContent = r.status + " " + (await r.json()).code;
+});
+""",
+}
+
+
 def psql(sql):
     out = subprocess.run(["psql", "-d", DB, "-AtX", "-q", "-v", "ON_ERROR_STOP=1"], input=sql, capture_output=True, text=True)
     if out.returncode:
@@ -56,6 +72,16 @@ def setup():
       select json_agg(json_build_object('login', u.login, 'name', p.name, 'kind', u.kind, 'description', '', 'key', core.api_key_create(u.id, 'browser test'),
                'roles', (select json_agg(r.code order by r.code) from core.user_role ur join core.role r on r.id = ur.role_id where ur.user_id = u.id)))
         from core.app_user u join core.party p on p.id = u.party_id where u.login in ('admin', 'maria', 'sam', 'alex', 'will', 'hana')""")
+    # an add-on with a front end of its own (addons/<name>/public/), and the seat that front end takes
+    psql("with p as (insert into core.party (name, kind, company_id) values ('Head Seat', 'person', 1) returning id), "
+         "u as (insert into core.app_user (login, party_id, kind, company_id) select 'head.seat', id, 'internal', 1 from p returning id) "
+         "insert into core.user_role (user_id, role_id) select u.id, r.id from u, core.role r where r.code in ('employee', 'sales_manager')")
+    head_key = psql("select core.api_key_create((select id from core.app_user where login = 'head.seat'), 'browser test head')")
+    seats = json.dumps(json.loads(seats) + [{"login": "head.seat", "name": "Head Seat", "kind": "internal", "description": "", "key": head_key, "showcase": "browser_head"}])
+    os.makedirs(os.path.join(HEAD_DIR, "public"), exist_ok=True)
+    for name, text in HEAD_FILES.items():
+        with open(os.path.join(HEAD_DIR, name), "w") as f:
+            f.write(text)
     fd, path = tempfile.mkstemp(prefix="sorlean_browser_", suffix=".json")
     with os.fdopen(fd, "w") as f:   # mode 600: these keys sign in as the demo users
         f.write(seats)
@@ -99,8 +125,9 @@ def step(page, name):
 
 def expected(url, status):
     """The client asks whether a living company runs (GET /demo/alive); this server runs none, and says so with a 404.
-    Switching off a domain that holds entered records is refused once (422), and the Domains screen then asks."""
-    return (status == 404 and url.endswith("/demo/alive")) or (status == 422 and url.endswith("/core/actions/domain_deactivate"))
+    Switching off a domain that holds entered records is refused once (422), and the Domains screen then asks. The
+    add-on's front end trips a rule on purpose (422)."""
+    return (status == 404 and url.endswith("/demo/alive")) or (status == 422 and url.endswith(("/core/actions/domain_deactivate", "/extensions/custom/actions/note_add")))
 
 
 def watch(page):
@@ -442,6 +469,26 @@ def run(page):
     page.wait_for_url(job_url)
     ok(page.url == job_url, "Enter on the Custom row opens the same record")
 
+    # --- a visitor: the showcase page lists the add-on's front end, which opens and rehearses an action
+    page.goto(f"{BASE}/showcase")
+    page.wait_for_selector('#cards .card')
+    step(page, "showcase")
+    card = page.locator('#cards .card').filter(has_text="Browser Head")
+    ok(card.count() == 1 and "1 table · 2 actions" in card.inner_text(), "the showcase page has a card for each front end the installation serves, with what it adds")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(200)
+    step(page, "showcase phone")
+    ok(page.evaluate("document.documentElement.scrollWidth") <= 390, "the showcase page fits a 390 px screen")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    card.locator('a:has-text("Open it")').click()
+    page.wait_for_url(f"{BASE}/heads/browser_head/")
+    notes = psql("select count(*) from custom.note")
+    page.click("#go")
+    page.wait_for_selector('#answer:has-text("note_empty")')
+    step(page, "head refusal")
+    ok(page.inner_text("#answer") == "422 note_empty", "an add-on's front end, served at /heads/<name>/, rehearses an action as its own seat and shows the rule's refusal")
+    ok(psql("select count(*) from custom.note") == notes, "and the rehearsal left nothing behind")
+
 
 def main():
     owner, keys = setup()
@@ -462,6 +509,7 @@ def main():
         srv.terminate()
         os.unlink(keys)
         shutil.rmtree(SPEC_DIR, ignore_errors=True)
+        shutil.rmtree(HEAD_DIR, ignore_errors=True)
     if problems:
         print("\n".join(problems))
         sys.exit(f"FAIL {len(problems)} console errors or failed responses")
