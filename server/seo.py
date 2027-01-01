@@ -207,9 +207,10 @@ class Seo:
         except OSError:
             md = f"# {page['title']}\n\nThis page is being written. In the meantime: {page.get('summary', '')}"
         doc = self.deploy_chrome(doc, "en")
-        body_html, h1 = markdown(md)
-        title = h1 or page["title"]
         path = self.docs_path(page["slug"])
+        collect = {"lang": "en", "path": path, "seo": self}
+        body_html, h1 = markdown(md, collect)
+        title = h1 or page["title"]
         desc = _clip(page.get("summary", ""), 160)
         article = {"@type": "TechArticle", "@id": self.url(path) + "#article", "headline": title, "description": desc,
                    "url": self.url(path), "inLanguage": "en", "isPartOf": {"@id": self.url("/#website")},
@@ -221,6 +222,9 @@ class Seo:
             law = any(w in page["framework"] for w in LEGISLATION)
             article["about"] = {"@type": "Legislation" if law else "CreativeWork", "name": page["framework"]}
         graph = [article]
+        if collect.get("faq"):   # a page with a :::faq block: its questions and answers
+            graph.append({"@type": "FAQPage", "@id": self.url(path) + "#faq", "mainEntity": [
+                {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, _, a in collect["faq"]]})
         crumbs = [("Help docs", "/docs")]
         if page["slug"] != "start":
             if page.get("section") == EXT_SECTION and page["slug"] != "extensions":

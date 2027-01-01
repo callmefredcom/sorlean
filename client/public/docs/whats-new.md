@@ -2,6 +2,12 @@
 
 Every feature lands here as it ships, newest first. Each entry links to the page that documents it.
 
+## 1 January 2027 — SORlean for beginners
+
+- **The ideas in plain words.** [SORlean for beginners](/docs/for-beginners) explains schema-first and headless, roles and grants, row-level security, states and actions without assuming any of the vocabulary, follows one click from the screen to the audit log, and answers the questions newcomers ask.
+- **A block to hand to an agent.** The page ends with the same material as one JSON block with a **Copy** button: the concepts, the security checks in order, the states of a sales order and the rules an agent should follow.
+- **Questions and answers as structured data.** A Help Docs page with a `:::faq` block now carries `FAQPage` data beside its `TechArticle`, as the pages for companies do.
+
 ## 1 January 2027 — an add-on ships its own front end
 
 - **A front end in the add-on.** Static files in `addons/<name>/public/` are served at `/heads/<name>/`, same origin as the API and under the same content security policy, and `GET /heads/index.json` lists them. The rules stay in the add-on's SQL; the page is one more head. See [A front end of its own](/docs/extending#a-front-end-of-its-own).

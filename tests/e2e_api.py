@@ -1041,6 +1041,11 @@ def public_demo(env, showroom_key, other_key):
             ok(st == 200 and f'<link rel="canonical" href="https://e2e.test{path}">' in b and f'content="https://e2e.test{path}"' in b
                and desc and 0 < len(desc.group(1)) <= 160 and b.count("<h1") == 1 and graph and graph[0]["@type"] == "TechArticle",
                f"docs: {path} has its own description, canonical, og:url, one h1 and TechArticle data")
+        st, b, _ = raw(base, "GET", "/docs/for-beginners")
+        ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', b, re.S)
+        faq = next((n for n in json.loads(ld.group(1).replace("<\\/", "</"))["@graph"] if n["@type"] == "FAQPage"), {}) if ld else {}
+        ok(st == 200 and any(q["name"] == "What is row-level security?" and "record by record" in q["acceptedAnswer"]["text"] for q in faq.get("mainEntity", []))
+           and "Copy this for your agent" in b, "docs: a page with a faq block carries FAQPage data, and the beginners' page its block for agents")
         st, b, _ = raw(base, "GET", "/docs/ext-nis2")
         ok("Art. 23" in b or "Article 23" in b, "docs: an extension page's content is in the HTML, for crawlers that run no JavaScript")
         st, b, _ = raw(base, "GET", "/docs/no-such-page")

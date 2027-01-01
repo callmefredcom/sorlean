@@ -25,6 +25,26 @@
       ]
     },
     {
+      "slug": "for-beginners",
+      "section": "Getting started",
+      "title": "SORlean for beginners",
+      "summary": "Schema-first, headless, row-level security, states and actions explained in plain words, with a block to copy for an AI agent.",
+      "keywords": [
+        "beginner",
+        "plain english",
+        "explained",
+        "what is row-level security",
+        "RLS",
+        "what is a state",
+        "state machine",
+        "schema-first",
+        "headless",
+        "glossary",
+        "security basics",
+        "copy for an agent"
+      ]
+    },
+    {
       "slug": "tour",
       "section": "Getting started",
       "title": "A tour of the workspace",

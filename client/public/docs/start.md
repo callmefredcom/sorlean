@@ -24,6 +24,7 @@ The demo runs a fictional group, **Northwind**, with a Belgian parent company an
 
 ## Where to go next
 
+- **New to all of this?** [SORlean for beginners](/docs/for-beginners) explains schema-first, row-level security and states in plain words.
 - **Understand the idea.** [The approach: the ERP is the schema](/docs/manifesto) explains why every rule lives in one PostgreSQL schema, and [How it is built](/docs/architecture) shows how that is executed.
 - **Learn the screens.** [A tour of the workspace](/docs/tour) covers every page of the browser client.
 - **Build on it.** [Using the API](/docs/api) and [API recipes](/docs/api-recipes) take you from your first request to a full quote-to-cash flow.
